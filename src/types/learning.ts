@@ -1,0 +1,539 @@
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
+export type AgeTrack = 'kids' | 'teens' | 'adults';
+
+export type LessonCategory =
+  | 'sentence-structure'
+  | 'pronouns-verbs'
+  | 'prepositions'
+  | 'verbs-perspective'
+  | 'perception'
+  | 'grammar'
+  | 'vocabulary'
+  | 'phrasal-verbs'
+  | 'fluency';
+
+export type SceneId =
+  | 'studio-neutral'
+  | 'fish-meal'
+  | 'box-place'
+  | 'table-counter'
+  | 'doorway'
+  | 'calendar-clock'
+  | 'tunnel-path'
+  | 'stairs'
+  | 'fence'
+  | 'sofa'
+  | 'rug-chair'
+  | 'toy-back'
+  | 'two-cats-exchange'
+  | 'requester-path'
+  | 'fallen-bowl'
+  | 'headphones-music'
+  | 'bird-perch'
+  | 'classroom-lecture'
+  | 'tiny-vs-fit-box'
+  | 'word-blocks'
+  | 'shop-counter'
+  | 'cushion-stool'
+  | 'passive-stage'
+  | 'clause-bridge'
+  | 'cozy-lounge';
+
+export type CatAction =
+  | 'idle'
+  | 'eatFish'
+  | 'sleep'
+  | 'sitInside'
+  | 'sitOn'
+  | 'waitBeside'
+  | 'jumpInto'
+  | 'jumpOutOf'
+  | 'moveThrough'
+  | 'jumpOff'
+  | 'climbUp'
+  | 'climbDown'
+  | 'jumpOver'
+  | 'hideUnder'
+  | 'moveAcross'
+  | 'movePast'
+  | 'giveObject'
+  | 'receiveObject'
+  | 'searchFor'
+  | 'discover'
+  | 'listenTo'
+  | 'noticeSound'
+  | 'speakTo'
+  | 'whisperTo'
+  | 'watchBird'
+  | 'noticeBird'
+  | 'lookBored'
+  | 'lecture'
+  | 'squeezeFail'
+  | 'fitComfortably'
+  | 'smileHappy'
+  | 'lookHungry'
+  | 'inspectClues'
+  | 'runShop'
+  | 'runFast'
+  | 'calmDown'
+  | 'recoverRest'
+  | 'compareBig'
+  | 'focusAgent'
+  | 'focusReceiver'
+  | 'linkCauseEffect'
+  | 'invertClauses'
+  | 'correlateRise'
+  | 'stretchBow'
+  | 'pounceSpring'
+  | 'kneadPaws'
+  | 'knockOver'
+  | 'peekOut'
+  | 'sayWords'
+  | 'tellListener'
+  | 'doTask'
+  | 'makeBuild'
+  | 'riseSelf'
+  | 'raiseObject'
+  | 'remindTrigger'
+  | 'waveHello'
+  | 'hoverAbove'
+  | 'sitBehind'
+  | 'sitInFront'
+  | 'sitBetween'
+  | 'brushCat';
+
+export type ScenePropItem =
+  | 'brush'
+  | 'milk'
+  | 'book'
+  | 'key'
+  | 'ball'
+  | 'gift'
+  | 'cup'
+  | 'umbrella'
+  | 'lamp'
+  | 'letter'
+  | 'hat'
+  | 'mirror'
+  | 'phone'
+  | 'treat'
+  | 'coat'
+  | 'window'
+  | 'fish'
+  | 'camera'
+  | 'ticket'
+  | 'piano';
+
+export type CatMood = 'idle' | 'happy' | 'curious' | 'sleepy' | 'teaching' | 'bored' | 'surprised';
+
+export type SubjectHighlight =
+  | 'none'
+  | 'speaker'
+  | 'listener'
+  | 'friend-cat'
+  | 'toy'
+  | 'group'
+  | 'requester';
+
+export interface SceneSpec {
+  sceneId: SceneId;
+  action: CatAction;
+  mood: CatMood;
+  accessibleText: string;
+  caption: string;
+  professorMode?: boolean;
+  characterCount?: 1 | 2 | 3;
+  highlight?: SubjectHighlight;
+  boxSize?: 'normal' | 'tiny' | 'adequate';
+  timeDisplay?: {
+    kind: 'month' | 'day' | 'clock';
+    label: string;
+  };
+  wordBlocksLabels?: string[];
+  clauseLabels?: [string, string, string?];
+  showToyItem?: boolean;
+  showBird?: boolean;
+  showHeadphones?: boolean;
+  showFallenBowl?: boolean;
+  propItem?: ScenePropItem;
+  secondaryProp?: 'bowl' | 'window' | 'brush';
+}
+
+export type ExerciseType =
+  | 'choose-sentence'
+  | 'choose-scene'
+  | 'fill-gap'
+  | 'sentence-builder'
+  | 'drag-position'
+  | 'switch-compare'
+  | 'correct-error'
+  | 'typed-answer';
+
+export interface ExploreOption {
+  id: string;
+  label: string;
+  exampleSentence: string;
+  explanation: string;
+  ruExplanation: string;
+  physicsCue?: string;
+  ruPhysicsCue?: string;
+  vectorFormula?: string;
+  contrastPair?: string;
+  scene: SceneSpec;
+}
+
+export interface UnderstandBlock {
+  title: string;
+  explanation: string;
+  ruExplanation: string;
+  physicsCue?: string;
+  ruPhysicsCue?: string;
+  vectorFormula?: string;
+  contrastA: {
+    label: string;
+    example: string;
+    note: string;
+    scene: SceneSpec;
+  };
+  contrastB: {
+    label: string;
+    example: string;
+    note: string;
+    scene: SceneSpec;
+  };
+}
+
+export interface PositionTarget {
+  id: string;
+  label: string;
+  scene: SceneSpec;
+}
+
+export interface SceneChoiceOption {
+  id: string;
+  label: string;
+  scene: SceneSpec;
+}
+
+export interface ContrastSceneEntry {
+  label?: string;
+  note?: string;
+  ruNote?: string;
+  vectorFormula?: string;
+  scene: SceneSpec;
+}
+
+export interface ExerciseItem {
+  id: string;
+  stage: 'choose' | 'build' | 'apply';
+  type: ExerciseType;
+  isTransfer?: boolean;
+  reviewTag: string;
+  prompt: string;
+  spokenSentence: string;
+  hint: string;
+  ruHint?: string;
+  physicsCue?: string;
+  ruPhysicsCue?: string;
+  vectorFormula?: string;
+  contrastPair?: string;
+  scene: SceneSpec;
+  // choose-sentence, fill-gap, correct-error
+  options?: string[];
+  correctAnswer: string;
+  acceptedAnswers?: string[];
+  // sentence-builder
+  tokens?: string[];
+  // choose-scene
+  sceneChoices?: SceneChoiceOption[];
+  // drag-position
+  positionTargets?: PositionTarget[];
+  // switch-compare
+  compareOptions?: ExploreOption[];
+  // error correction display sentence
+  erroneousSentence?: string;
+  // gap fill template with ___
+  gapTemplate?: string;
+  explanation: string;
+  ruExplanation: string;
+  contrastFeedback?: Record<string, string>;
+  contrastScenes?: Record<string, ContrastSceneEntry>;
+}
+
+export interface Lesson {
+  id: string;
+  order: number;
+  title: string;
+  subtitle: string;
+  estimatedLevel: CefrLevel;
+  levelLabel?: string; // e.g. "A1–A2 Review"
+  category: LessonCategory;
+  estimatedMinutes: number;
+  prerequisites: string[];
+  objectives: string[];
+  reviewTags: string[];
+  defaultScene: SceneSpec;
+  exploreOptions: ExploreOption[];
+  understand: UnderstandBlock;
+  exercises: ExerciseItem[];
+  trackNotes?: Record<AgeTrack, string>;
+}
+
+export interface CurriculumTopicMeta {
+  id: string;
+  order: number;
+  title: string;
+  subtitle: string;
+  estimatedLevel: CefrLevel;
+  levelLabel?: string;
+  category: LessonCategory;
+  prerequisites: string[];
+  objectives: string[];
+  explanations: string[];
+  ruExplanations?: string[];
+  examples: string[];
+  sceneVariants: SceneId[];
+  exerciseTypes: ExerciseType[];
+  acceptedAnswers?: string[];
+  feedback?: string;
+  reviewTags: string[];
+  status: 'ready' | 'coming-soon';
+  queuePriority?: 'next-content' | 'roadmap';
+}
+
+export interface ComplexGrammarLessonStructure {
+  id: string;
+  title: string;
+  subtitle: string;
+  estimatedLevel: Extract<CefrLevel, 'B1' | 'B2' | 'C1' | 'C2'>;
+  grammarTopic: string;
+  category: LessonCategory;
+  status: 'ready' | 'coming-soon';
+  estimatedMinutes: number;
+  prerequisites: string[];
+  objectives: string[];
+  explanations: string[];
+  ruExplanations: string[];
+  reviewTags: string[];
+  defaultScene: SceneSpec;
+  exploreOptions: ExploreOption[];
+  understand: UnderstandBlock;
+  exercises: ExerciseItem[];
+}
+
+export interface LessonRecord {
+  lessonId: string;
+  completedCount: number;
+  bestAccuracy: number;
+  firstAttemptAccuracy: number;
+  xpAwarded: boolean;
+  lastCompletedAt: string;
+  tracksCompleted: AgeTrack[];
+  needsReview: boolean;
+}
+
+export interface ReviewItem {
+  id: string; // `${lessonId}:${exerciseId}`
+  lessonId: string;
+  exerciseId: string;
+  reviewTag: string;
+  prompt: string;
+  correctAnswer: string;
+  missedAtIso: string;
+  timesMissed: number;
+  timesResolved: number;
+}
+
+export interface BadgeDefinition {
+  id: string;
+  title: string;
+  description: string;
+  category: 'streak' | 'accuracy' | 'mastery' | 'explorer';
+  targetValue: number;
+}
+
+export interface DailyActivity {
+  dateIso: string;
+  xp: number;
+  lessonsCompleted: number;
+}
+
+export interface SpatialQuizStats {
+  totalAnswered: number;
+  totalCorrect: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface CatMoodDiaryEntry {
+  id: string; // `${dateIso}:${lessonId}`
+  dateIso: string;
+  lessonId: string;
+  lessonTitle: string;
+  lessonOrder: number;
+  category: LessonCategory;
+  mood: CatMood;
+  accuracy: number;
+  note: string;
+}
+
+export interface WordDetectiveContrast {
+  labelA: string;
+  sentenceA: string;
+  roleA: string;
+  sceneA: SceneSpec;
+  labelB: string;
+  sentenceB: string;
+  roleB: string;
+  sceneB: SceneSpec;
+}
+
+export interface WordDetectiveCase {
+  id: string;
+  word: string;
+  level: CefrLevel;
+  clueStrategy: 'word-parts' | 'how-used' | 'context';
+  clueStrategyLabel: string;
+  sentence: string;
+  sentenceRu: string;
+  phonetic: string;
+  partOfSpeech: string;
+  ruTranslation: string;
+  dictionaryDefinition: string;
+  cautionNote: string;
+  physicsCue?: string;
+  ruPhysicsCue?: string;
+  vectorFormula?: string;
+  contrastPair?: string;
+  wordBlocks: { text: string; kind: 'prefix' | 'root' | 'suffix'; meaning: string }[];
+  contrast?: WordDetectiveContrast;
+  options: string[];
+  correctMeaning: string;
+  explanation: string;
+  ruExplanation: string;
+  scene: SceneSpec;
+}
+
+export type VocabSrsRating = 'again' | 'hard' | 'good' | 'easy';
+
+export type VocabSourceKind = 'lesson' | 'mistake' | 'detective' | 'saved';
+
+export interface VocabCardEntry {
+  id: string;
+  word: string;
+  phonetic: string;
+  partOfSpeech: string;
+  level: CefrLevel;
+  sourceLessonId: string;
+  sourceLessonTitle: string;
+  sourceDetectiveId?: string;
+  meaning: string;
+  ruMeaning: string;
+  example: string;
+  memoryNote: string;
+  physicsCue?: string;
+  ruPhysicsCue?: string;
+  vectorFormula?: string;
+  contrastPair?: string;
+  reviewTags: string[];
+  scene: SceneSpec;
+}
+
+export interface VocabCardProgress {
+  cardId: string;
+  savedManually?: boolean;
+  flaggedChallenging?: boolean;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  lapses: number;
+  dueDateIso: string;
+  lastReviewedAt: string | null;
+  lastRating?: VocabSrsRating;
+}
+
+export type CatPersonaId = 'classic' | 'pink-teacher';
+
+export type CatOutfitId =
+  | 'beret'
+  | 'professor-set'
+  | 'pilot-goggles'
+  | 'headphones'
+  | 'mint-scarf'
+  | 'dapper-bowtie'
+  | 'star-crown'
+  | 'wizard-hat'
+  | 'astro-helmet'
+  | 'bunny-ears'
+  | 'superhero-cape'
+  | 'mini-jetpack'
+  | 'fairy-wings'
+  | 'explorer-pack'
+  | 'roman-crest'
+  | 'propeller-beanie'
+  | 'neon-visor'
+  | 'chef-hat'
+  | 'monocle-mustache'
+  | 'star-shades'
+  | 'detective-loupe'
+  | 'spiked-collar'
+  | 'pearl-necklace'
+  | 'walkie-strap'
+  | 'rocket-booster'
+  | 'pencil-quiver'
+  | 'sushi-pillow'
+  | 'emblem-cape';
+
+export interface UserProgress {
+  track: AgeTrack;
+  xp: number;
+  coins: number;
+  streakDays: number;
+  lastActiveDateIso: string | null;
+  lastDailyGoalCoinDateIso?: string | null;
+  dailyGoalXp: number;
+  todayXp: number;
+  soundEnabled: boolean;
+  voiceEnabled: boolean;
+  professorAccessories: boolean;
+  activeCatPersona: CatPersonaId;
+  ownedOutfitIds: CatOutfitId[];
+  equippedOutfitIds: CatOutfitId[];
+  showRussian: boolean;
+  reducedMotion: boolean;
+  staticSceneMode: boolean;
+  lessonRecords: Record<string, LessonRecord>;
+  solvedDetectiveIds: string[];
+  solvedPuzzleIds: string[];
+  kidsAlphabetLetters?: string[];
+  kidsAlphabetWords?: string[];
+  townCompletedChallengeIds?: string[];
+  townVisitedLandmarks?: string[];
+  talkCompletedTaskIds?: string[];
+  gambitBestScore?: number;
+  gambitRunsCompleted?: number;
+  gambitRunsWon?: number;
+  vocabSrs: Record<string, VocabCardProgress>;
+  customVocabCards?: VocabCardEntry[];
+  categoryXp: Record<LessonCategory, number>;
+  mistakeCountsByTag: Record<string, number>;
+  reviewQueue: ReviewItem[];
+  unlockedBadgeIds: string[];
+  activityHistory: DailyActivity[];
+  moodDiary: CatMoodDiaryEntry[];
+  morningLessonsCount: number;
+  spatialQuizStats: SpatialQuizStats;
+  firstAttemptCorrect: number;
+  firstAttemptTotal: number;
+  totalCorrectAnswers: number;
+  totalAnswers: number;
+}
+
+export interface LevelInfo {
+  level: number;
+  title: string;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  progressPercent: number;
+}

@@ -1,0 +1,1040 @@
+import { BADGE_DEFINITIONS } from '../data/curriculum';
+import {
+  AgeTrack,
+  BadgeDefinition,
+  ExerciseItem,
+  Lesson,
+  LessonCategory,
+  LevelInfo,
+  ReviewItem,
+  UserProgress,
+} from '../types/learning';
+import {
+  createMoodDiaryEntryForLesson,
+  mergeMoodDiaryEntries,
+} from './catMoodDiaryEngine';
+
+export const LEVEL_THRESHOLDS: { level: number; minXp: number; title: string }[] = [
+  { level: 1, minXp: 0, title: 'Curious Kitten' },
+  { level: 2, minXp: 100, title: 'Word Explorer' },
+  { level: 3, minXp: 240, title: 'Sentence Builder' },
+  { level: 4, minXp: 420, title: 'Grammar Scholar' },
+  { level: 5, minXp: 650, title: 'Fluency Cat' },
+  { level: 6, minXp: 950, title: 'Professor Whiskers' },
+];
+
+export const DAILY_GOAL_COIN_BONUS = 25;
+
+export function createInitialProgress(
+  track: AgeTrack = 'teens',
+  todayIso = getTodayIso()
+): UserProgress {
+  return {
+    track,
+    xp: 0,
+    streakDays: 0,
+    lastActiveDateIso: null,
+    lastDailyGoalCoinDateIso: null,
+    dailyGoalXp: 60,
+    todayXp: 0,
+    soundEnabled: true,
+    voiceEnabled: true,
+    professorAccessories: false,
+    showRussian: false,
+    reducedMotion: false,
+    staticSceneMode: false,
+    coins: 60,
+    activeCatPersona: 'classic',
+    ownedOutfitIds: [],
+    equippedOutfitIds: [],
+    townCompletedChallengeIds: [],
+    townVisitedLandmarks: [],
+    talkCompletedTaskIds: [],
+    gambitBestScore: 0,
+    gambitRunsCompleted: 0,
+    gambitRunsWon: 0,
+    lessonRecords: {},
+    solvedDetectiveIds: [],
+    solvedPuzzleIds: [],
+    kidsAlphabetLetters: [],
+    kidsAlphabetWords: [],
+    vocabSrs: {},
+    customVocabCards: [],
+    categoryXp: {
+      'sentence-structure': 0,
+      'pronouns-verbs': 0,
+      prepositions: 0,
+      'verbs-perspective': 0,
+      perception: 0,
+      grammar: 0,
+      vocabulary: 0,
+      'phrasal-verbs': 0,
+      fluency: 0,
+    },
+    mistakeCountsByTag: {},
+    reviewQueue: [],
+    unlockedBadgeIds: [],
+    activityHistory: buildRollingWeek(todayIso),
+    moodDiary: [],
+    morningLessonsCount: 0,
+    spatialQuizStats: {
+      totalAnswered: 0,
+      totalCorrect: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+    },
+    firstAttemptCorrect: 0,
+    firstAttemptTotal: 0,
+    totalCorrectAnswers: 0,
+    totalAnswers: 0,
+  };
+}
+
+export function isMorningLessonHour(hour: number): boolean {
+  return Number.isFinite(hour) && hour >= 5 && hour < 12;
+}
+
+export function getTodayIso(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function shiftIsoDate(dateIso: string, offsetDays: number): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + offsetDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+export const ACTIVITY_HISTORY_RETENTION_DAYS = 35;
+
+export function buildRollingWeek(
+  todayIso: string,
+  daysCount = 7
+): { dateIso: string; xp: number; lessonsCompleted: number }[] {
+  const days = [];
+  for (let i = -(daysCount - 1); i <= 0; i++) {
+    days.push({
+      dateIso: shiftIsoDate(todayIso, i),
+      xp: 0,
+      lessonsCompleted: 0,
+    });
+  }
+  return days;
+}
+
+export function mergeActivityHistory(
+  existing: { dateIso: string; xp: number; lessonsCompleted: number }[],
+  todayIso: string,
+  delta: { xp: number; lessonsCompleted?: number },
+  retentionDays = ACTIVITY_HISTORY_RETENTION_DAYS
+): { dateIso: string; xp: number; lessonsCompleted: number }[] {
+  const windowDays = Math.max(7, retentionDays);
+  const cutoffIso = shiftIsoDate(todayIso, -(windowDays - 1));
+  const map = new Map<string, { dateIso: string; xp: number; lessonsCompleted: number }>();
+
+  for (const day of buildRollingWeek(todayIso, 7)) {
+    map.set(day.dateIso, day);
+  }
+
+  for (const entry of existing) {
+    if (entry.dateIso >= cutoffIso && entry.dateIso <= todayIso) {
+      map.set(entry.dateIso, {
+        dateIso: entry.dateIso,
+        xp: Math.max(0, entry.xp),
+        lessonsCompleted: Math.max(0, entry.lessonsCompleted),
+      });
+    }
+  }
+
+  const currentToday = map.get(todayIso) ?? {
+    dateIso: todayIso,
+    xp: 0,
+    lessonsCompleted: 0,
+  };
+
+  map.set(todayIso, {
+    dateIso: todayIso,
+    xp: currentToday.xp + Math.max(0, delta.xp),
+    lessonsCompleted:
+      currentToday.lessonsCompleted + Math.max(0, delta.lessonsCompleted ?? 0),
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+}
+
+export function calculateExerciseXp(
+  isCorrect: boolean,
+  consecutiveCorrect: number,
+  difficulty: 1 | 2 | 3 = 1
+): number {
+  if (!isCorrect) return 0;
+  const base = 10 + (difficulty - 1) * 5;
+  const comboBonus = Math.min(Math.max(consecutiveCorrect - 1, 0) * 3, 12);
+  return base + comboBonus;
+}
+
+export function computeLevelFromXp(xp: number): LevelInfo {
+  const safeXp = Math.max(0, Math.floor(xp));
+  let current = LEVEL_THRESHOLDS[0];
+  let next = LEVEL_THRESHOLDS[1];
+
+  for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
+    if (safeXp >= LEVEL_THRESHOLDS[i].minXp) {
+      current = LEVEL_THRESHOLDS[i];
+      next = LEVEL_THRESHOLDS[i + 1] ?? {
+        level: current.level + 1,
+        minXp: current.minXp + 400,
+        title: current.title,
+      };
+    }
+  }
+
+  const span = Math.max(1, next.minXp - current.minXp);
+  const progressPercent = Math.min(
+    100,
+    Math.round(((safeXp - current.minXp) / span) * 100)
+  );
+
+  return {
+    level: current.level,
+    title: current.title,
+    currentLevelXp: current.minXp,
+    nextLevelXp: next.minXp,
+    progressPercent,
+  };
+}
+
+export function updateStreakForDate(
+  currentStreak: number,
+  lastActiveDateIso: string | null,
+  todayIso: string
+): number {
+  if (!lastActiveDateIso) return 1;
+  if (lastActiveDateIso === todayIso) return Math.max(1, currentStreak);
+  const yesterdayIso = shiftIsoDate(todayIso, -1);
+  if (lastActiveDateIso === yesterdayIso) {
+    return currentStreak + 1;
+  }
+  return 1;
+}
+
+export function normalizeSentence(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
+
+export function normalizeAnswerForTypedCheck(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function checkSentenceOrder(
+  selectedTokens: string[],
+  targetSentence: string
+): boolean {
+  return (
+    normalizeSentence(selectedTokens.join(' ')) === normalizeSentence(targetSentence)
+  );
+}
+
+export function checkTypedAnswer(
+  input: string,
+  correctAnswer: string,
+  acceptedAnswers: string[] = []
+): boolean {
+  const normalized = normalizeAnswerForTypedCheck(input);
+  if (!normalized) return false;
+  const validSet = new Set(
+    [correctAnswer, ...acceptedAnswers].map(normalizeAnswerForTypedCheck)
+  );
+  return validSet.has(normalized);
+}
+
+export function shuffleDeterministically<T>(items: T[], seedStr: string): T[] {
+  const copy = [...items];
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+  }
+  for (let i = copy.length - 1; i > 0; i--) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function evaluateUnlockedBadges(progress: UserProgress): string[] {
+  const unlocked = new Set(progress.unlockedBadgeIds);
+  const completedLessonsCount = Object.keys(progress.lessonRecords).length;
+  const hasPerfectLesson = Object.values(progress.lessonRecords).some(
+    (rec) => rec.bestAccuracy >= 100
+  );
+  const reviewedCardsCount = Object.values(progress.vocabSrs ?? {}).filter((card) =>
+    Boolean(card.lastReviewedAt)
+  ).length;
+  const spatialTotal = progress.spatialQuizStats?.totalAnswered ?? 0;
+  const spatialCorrect = progress.spatialQuizStats?.totalCorrect ?? 0;
+  const spatialAccuracy =
+    spatialTotal > 0 ? Math.round((spatialCorrect / spatialTotal) * 100) : 0;
+
+  if (completedLessonsCount >= 1) unlocked.add('first-purr');
+  if ((progress.morningLessonsCount ?? 0) >= 1) unlocked.add('early-bird');
+  if (progress.lessonRecords['in-on-at']) unlocked.add('spatial-whisker');
+  if (hasPerfectLesson) unlocked.add('sharp-ears');
+  if (spatialTotal >= 5 && spatialAccuracy >= 80) unlocked.add('grammar-guru');
+  if (progress.streakDays >= 3) unlocked.add('three-day-streak');
+  if (completedLessonsCount >= 3) unlocked.add('all-age-scholar');
+  if (progress.xp >= 500) unlocked.add('grammar-professor');
+  if (progress.solvedDetectiveIds.length >= 3) unlocked.add('word-detective');
+  if (reviewedCardsCount >= 5) unlocked.add('vocab-collector');
+  if ((progress.moodDiary?.length ?? 0) >= 5) unlocked.add('cat-chronicler');
+  if (
+    progress.lessonRecords['phrasal-verbs-picture'] ||
+    progress.lessonRecords['simple-continuous-perfect'] ||
+    progress.lessonRecords['modal-verbs-nuance'] ||
+    progress.lessonRecords['word-parts-noun-suffixes'] ||
+    progress.lessonRecords['b2-conditionals-hindsight'] ||
+    progress.lessonRecords['negative-inversion'] ||
+    progress.lessonRecords['c1-register-hedging'] ||
+    progress.lessonRecords['c2-precision-mastery'] ||
+    progress.lessonRecords['b1-passive-relative-clauses'] ||
+    progress.lessonRecords['b2-participles-mixed-clauses'] ||
+    progress.lessonRecords['c1-inversion-concessive-syntax'] ||
+    progress.lessonRecords['c2-correlatives-subjunctive-clauses'] ||
+    progress.lessonRecords['b1-passive-voice-blueprint'] ||
+    progress.lessonRecords['b2-modal-perfects-blueprint'] ||
+    progress.lessonRecords['c1-inversion-fronting-blueprint'] ||
+    progress.lessonRecords['c2-subjunctive-mood-blueprint']
+  ) {
+    unlocked.add('upper-level-explorer');
+  }
+
+  return BADGE_DEFINITIONS.map((b) => b.id).filter((id) => unlocked.has(id));
+}
+
+export function recordSpatialQuizAnswerInProgress(
+  prev: UserProgress,
+  isCorrect: boolean
+): { nextProgress: UserProgress; newlyUnlockedBadges: BadgeDefinition[] } {
+  const prevStats = prev.spatialQuizStats ?? {
+    totalAnswered: 0,
+    totalCorrect: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+  };
+  const nextCurrentStreak = isCorrect ? prevStats.currentStreak + 1 : 0;
+  const nextStats = {
+    totalAnswered: prevStats.totalAnswered + 1,
+    totalCorrect: prevStats.totalCorrect + (isCorrect ? 1 : 0),
+    currentStreak: nextCurrentStreak,
+    bestStreak: Math.max(prevStats.bestStreak, nextCurrentStreak),
+  };
+
+  const draft: UserProgress = {
+    ...prev,
+    spatialQuizStats: nextStats,
+  };
+  const nextUnlockedIds = evaluateUnlockedBadges(draft);
+  const prevSet = new Set(prev.unlockedBadgeIds);
+  const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
+    (b) => nextUnlockedIds.includes(b.id) && !prevSet.has(b.id)
+  );
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: nextUnlockedIds,
+    },
+    newlyUnlockedBadges,
+  };
+}
+
+export function calculateLessonCompletionBonus(
+  firstAttemptCorrectCount: number,
+  totalCount: number
+): { accuracy: number; completionBonus: number } {
+  const accuracy =
+    totalCount > 0
+      ? Math.round((firstAttemptCorrectCount / totalCount) * 100)
+      : 100;
+  const completionBonus = accuracy >= 80 ? 20 : 10;
+  return { accuracy, completionBonus };
+}
+
+function resolveDailyGoalCoinBonus(
+  prev: UserProgress,
+  nextTodayXp: number,
+  todayIso: string
+): { dailyGoalCoinsAwarded: number; nextLastDailyGoalCoinDateIso: string | null } {
+  const goal = Math.max(1, prev.dailyGoalXp ?? 60);
+  const alreadyClaimedToday = prev.lastDailyGoalCoinDateIso === todayIso;
+  if (!alreadyClaimedToday && nextTodayXp >= goal) {
+    return {
+      dailyGoalCoinsAwarded: DAILY_GOAL_COIN_BONUS,
+      nextLastDailyGoalCoinDateIso: todayIso,
+    };
+  }
+  return {
+    dailyGoalCoinsAwarded: 0,
+    nextLastDailyGoalCoinDateIso: prev.lastDailyGoalCoinDateIso ?? null,
+  };
+}
+
+export function completeLessonInProgress(
+  prev: UserProgress,
+  params: {
+    lesson: Lesson;
+    earnedXp: number;
+    firstAttemptCorrectCount: number;
+    totalCount: number;
+    missedExercises?: ExerciseItem[];
+    resolvedExerciseIds?: string[];
+    todayIso?: string;
+    completedHour?: number;
+  }
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  alreadyAwarded: boolean;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const todayIso = params.todayIso ?? getTodayIso();
+  const completedHour = params.completedHour ?? new Date().getHours();
+  const isMorning = isMorningLessonHour(completedHour);
+  const { accuracy, completionBonus } = calculateLessonCompletionBonus(
+    params.firstAttemptCorrectCount,
+    params.totalCount
+  );
+
+  const existingRecord = prev.lessonRecords[params.lesson.id];
+  const alreadyAwarded = Boolean(existingRecord?.xpAwarded);
+  // Completion XP is awarded once per lesson; replay never duplicates XP!
+  const awardedXp = alreadyAwarded ? 0 : params.earnedXp + completionBonus;
+
+  const missedList = params.missedExercises ?? [];
+  const resolvedSet = new Set(params.resolvedExerciseIds ?? []);
+
+  // Update mistakeCountsByTag
+  const nextMistakes = { ...prev.mistakeCountsByTag };
+  for (const ex of missedList) {
+    nextMistakes[ex.reviewTag] = (nextMistakes[ex.reviewTag] ?? 0) + 1;
+  }
+
+  // Update reviewQueue: remove resolved items from this lesson, enqueue/increment missed items
+  const queueMap = new Map<string, ReviewItem>();
+  for (const item of prev.reviewQueue) {
+    if (item.lessonId === params.lesson.id && resolvedSet.has(item.exerciseId)) {
+      continue;
+    }
+    queueMap.set(item.id, item);
+  }
+  for (const ex of missedList) {
+    const key = `${params.lesson.id}:${ex.id}`;
+    const existing = queueMap.get(key);
+    queueMap.set(key, {
+      id: key,
+      lessonId: params.lesson.id,
+      exerciseId: ex.id,
+      reviewTag: ex.reviewTag,
+      prompt: ex.prompt,
+      correctAnswer: ex.correctAnswer,
+      missedAtIso: todayIso,
+      timesMissed: (existing?.timesMissed ?? 0) + 1,
+      timesResolved: existing?.timesResolved ?? 0,
+    });
+  }
+
+  const nextReviewQueue = Array.from(queueMap.values());
+  const lessonStillHasReview = nextReviewQueue.some(
+    (item) => item.lessonId === params.lesson.id
+  );
+  const needsReview = lessonStillHasReview || accuracy < 80;
+
+  const tracksSet = new Set(existingRecord?.tracksCompleted ?? []);
+  tracksSet.add(prev.track);
+
+  const updatedRecords = {
+    ...prev.lessonRecords,
+    [params.lesson.id]: {
+      lessonId: params.lesson.id,
+      completedCount: (existingRecord?.completedCount ?? 0) + 1,
+      bestAccuracy: Math.max(existingRecord?.bestAccuracy ?? 0, accuracy),
+      firstAttemptAccuracy: accuracy,
+      xpAwarded: true,
+      lastCompletedAt: todayIso,
+      tracksCompleted: Array.from(tracksSet),
+      needsReview,
+    },
+  };
+
+  const nextStreak = updateStreakForDate(
+    prev.streakDays,
+    prev.lastActiveDateIso,
+    todayIso
+  );
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 1,
+  });
+
+  const moodEntry = createMoodDiaryEntryForLesson(
+    params.lesson,
+    accuracy,
+    todayIso
+  );
+  const nextMoodDiary = mergeMoodDiaryEntries(prev.moodDiary ?? [], moodEntry);
+
+  const nextCategoryXp = {
+    ...prev.categoryXp,
+    [params.lesson.category]:
+      (prev.categoryXp[params.lesson.category] ?? 0) + awardedXp,
+  };
+
+  const coinsBonus = awardedXp > 0 ? Math.max(8, Math.round(awardedXp * 0.4)) : 0;
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = coinsBonus + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: todayIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    lessonRecords: updatedRecords,
+    categoryXp: nextCategoryXp,
+    mistakeCountsByTag: nextMistakes,
+    reviewQueue: nextReviewQueue,
+    activityHistory: nextHistory,
+    moodDiary: nextMoodDiary,
+    morningLessonsCount: (prev.morningLessonsCount ?? 0) + (isMorning ? 1 : 0),
+    firstAttemptCorrect: prev.firstAttemptCorrect + params.firstAttemptCorrectCount,
+    firstAttemptTotal: prev.firstAttemptTotal + params.totalCount,
+    totalCorrectAnswers: prev.totalCorrectAnswers + params.firstAttemptCorrectCount,
+    totalAnswers: prev.totalAnswers + params.totalCount,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    alreadyAwarded,
+    awardedCoins,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function resolveReviewItemInProgress(
+  prev: UserProgress,
+  reviewId: string
+): UserProgress {
+  const target = prev.reviewQueue.find((r) => r.id === reviewId);
+  if (!target) return prev;
+  const nextQueue = prev.reviewQueue.filter((r) => r.id !== reviewId);
+  const lessonStillDue = nextQueue.some((r) => r.lessonId === target.lessonId);
+  const existingRec = prev.lessonRecords[target.lessonId];
+
+  const nextRecords = existingRec
+    ? {
+        ...prev.lessonRecords,
+        [target.lessonId]: {
+          ...existingRec,
+          needsReview: lessonStillDue,
+        },
+      }
+    : prev.lessonRecords;
+
+  return {
+    ...prev,
+    reviewQueue: nextQueue,
+    lessonRecords: nextRecords,
+  };
+}
+
+export function solveDetectiveCaseInProgress(
+  prev: UserProgress,
+  caseId: string,
+  xpReward = 15,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  alreadySolved: boolean;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const alreadySolved = prev.solvedDetectiveIds.includes(caseId);
+  const awardedXp = alreadySolved ? 0 : xpReward;
+  const nextSolved = alreadySolved ? prev.solvedDetectiveIds : [...prev.solvedDetectiveIds, caseId];
+
+  const nextStreak = awardedXp > 0
+    ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+    : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const coinBonus = awardedXp > 0 ? 10 : 0;
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = coinBonus + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    solvedDetectiveIds: nextSolved,
+    categoryXp: {
+      ...prev.categoryXp,
+      vocabulary: (prev.categoryXp.vocabulary ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    alreadySolved,
+    awardedCoins,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function solvePhysicsPuzzleInProgress(
+  prev: UserProgress,
+  puzzleId: string,
+  xpReward = 20,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  alreadySolved: boolean;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const existingSolved = prev.solvedPuzzleIds ?? [];
+  const alreadySolved = existingSolved.includes(puzzleId);
+  const awardedXp = alreadySolved ? 0 : xpReward;
+  const nextSolved = alreadySolved ? existingSolved : [...existingSolved, puzzleId];
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const coinBonus = awardedXp > 0 ? 12 : 0;
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = coinBonus + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    solvedPuzzleIds: nextSolved,
+    categoryXp: {
+      ...prev.categoryXp,
+      prepositions: (prev.categoryXp.prepositions ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    alreadySolved,
+    awardedCoins,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function recordKidsAlphabetProgressInProgress(
+  prev: UserProgress,
+  payload: { letter?: string; wordId?: string; xpReward?: number },
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  alreadyRecorded: boolean;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const existingLetters = prev.kidsAlphabetLetters ?? [];
+  const existingWords = prev.kidsAlphabetWords ?? [];
+
+  const normalizedLetter = payload.letter ? payload.letter.trim().toUpperCase() : undefined;
+  const wordId = payload.wordId ? payload.wordId.trim() : undefined;
+
+  const isNewLetter = Boolean(normalizedLetter && !existingLetters.includes(normalizedLetter));
+  const isNewWord = Boolean(wordId && !existingWords.includes(wordId));
+  const alreadyRecorded = !isNewLetter && !isNewWord;
+
+  const defaultXp = isNewWord ? 15 : isNewLetter ? 10 : 0;
+  const awardedXp = alreadyRecorded ? 0 : (payload.xpReward ?? defaultXp);
+
+  const nextLetters =
+    isNewLetter && normalizedLetter ? [...existingLetters, normalizedLetter] : existingLetters;
+  const nextWords = isNewWord && wordId ? [...existingWords, wordId] : existingWords;
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const coinBonus = awardedXp > 0 ? (isNewWord ? 8 : 5) : 0;
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = coinBonus + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    kidsAlphabetLetters: nextLetters,
+    kidsAlphabetWords: nextWords,
+    categoryXp: {
+      ...prev.categoryXp,
+      vocabulary: (prev.categoryXp.vocabulary ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    alreadyRecorded,
+    awardedCoins,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function recordTownChallengeInProgress(
+  prev: UserProgress,
+  challengeId: string,
+  coinReward = 15,
+  xpReward = 15,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedCoins: number;
+  awardedXp: number;
+  alreadyCompleted: boolean;
+  dailyGoalCoinsAwarded: number;
+} {
+  const existing = prev.townCompletedChallengeIds ?? [];
+  const alreadyCompleted = existing.includes(challengeId);
+  const baseCoins = alreadyCompleted ? 0 : Math.max(0, coinReward);
+  const awardedXp = alreadyCompleted ? 0 : Math.max(0, xpReward);
+  const nextCompleted = alreadyCompleted ? existing : [...existing, challengeId];
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    townCompletedChallengeIds: nextCompleted,
+    categoryXp: {
+      ...prev.categoryXp,
+      prepositions: (prev.categoryXp.prepositions ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedCoins,
+    awardedXp,
+    alreadyCompleted,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function recordTownLandmarkVisitInProgress(
+  prev: UserProgress,
+  landmarkId: string
+): UserProgress {
+  const existing = prev.townVisitedLandmarks ?? [];
+  if (existing.includes(landmarkId)) return prev;
+  return {
+    ...prev,
+    townVisitedLandmarks: [...existing, landmarkId],
+  };
+}
+
+export function recordTalkMicroTaskInProgress(
+  prev: UserProgress,
+  taskId: string,
+  coinReward = 10,
+  xpReward = 10,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedCoins: number;
+  awardedXp: number;
+  alreadyCompleted: boolean;
+  dailyGoalCoinsAwarded: number;
+} {
+  const existing = prev.talkCompletedTaskIds ?? [];
+  const alreadyCompleted = existing.includes(taskId);
+  const baseCoins = alreadyCompleted ? 0 : Math.max(0, coinReward);
+  const awardedXp = alreadyCompleted ? 0 : Math.max(0, xpReward);
+  const nextCompleted = alreadyCompleted ? existing : [...existing, taskId];
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    talkCompletedTaskIds: nextCompleted,
+    categoryXp: {
+      ...prev.categoryXp,
+      fluency: (prev.categoryXp.fluency ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedCoins,
+    awardedXp,
+    alreadyCompleted,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function recordCatGambitRunInProgress(
+  prev: UserProgress,
+  payload: {
+    bankedCoins: number;
+    bankedXp: number;
+    scoreValue: number;
+    won: boolean;
+    todayIso?: string;
+  }
+): {
+  nextProgress: UserProgress;
+  awardedCoins: number;
+  awardedXp: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const todayIso = payload.todayIso ?? getTodayIso();
+  const baseCoins = payload.won ? Math.max(0, Math.round(payload.bankedCoins)) : 0;
+  const awardedXp = payload.won ? Math.max(0, Math.round(payload.bankedXp)) : 0;
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
+  const nextBest = Math.max(prev.gambitBestScore ?? 0, Math.max(0, Math.round(payload.scoreValue)));
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    gambitBestScore: nextBest,
+    gambitRunsCompleted: (prev.gambitRunsCompleted ?? 0) + 1,
+    gambitRunsWon: (prev.gambitRunsWon ?? 0) + (payload.won ? 1 : 0),
+    categoryXp: {
+      ...prev.categoryXp,
+      fluency: (prev.categoryXp.fluency ?? 0) + Math.round(awardedXp * 0.5),
+      vocabulary: (prev.categoryXp.vocabulary ?? 0) + Math.round(awardedXp * 0.5),
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedCoins,
+    awardedXp,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function computeMasteryByCategory(
+  progress: UserProgress,
+  lessons: Lesson[]
+): {
+  category: LessonCategory;
+  label: string;
+  completed: number;
+  total: number;
+  xp: number;
+  percent: number;
+}[] {
+  const categories: { category: LessonCategory; label: string }[] = [
+    { category: 'sentence-structure', label: 'Sentence Structure' },
+    { category: 'pronouns-verbs', label: 'Pronouns & Be Verbs' },
+    { category: 'prepositions', label: 'Space & Time Prepositions' },
+    { category: 'verbs-perspective', label: 'Action & Perspective' },
+    { category: 'perception', label: 'Perception Verbs' },
+    { category: 'grammar', label: 'Grammar, Aspect & Modals' },
+    { category: 'phrasal-verbs', label: 'Phrasal Verbs' },
+    { category: 'vocabulary', label: 'Word Parts & Detective' },
+    { category: 'fluency', label: 'C1–C2 Nuance & Register' },
+  ];
+
+  return categories.map(({ category, label }) => {
+    const catLessons = lessons.filter((l) => l.category === category);
+    const completed = catLessons.filter((l) =>
+      Boolean(progress.lessonRecords[l.id])
+    ).length;
+    const xp = progress.categoryXp[category] ?? 0;
+    const lessonRatio = catLessons.length > 0 ? completed / catLessons.length : 0;
+    const xpRatio = Math.min(1, xp / 120);
+    const percent = Math.min(
+      100,
+      Math.round((lessonRatio * 0.7 + xpRatio * 0.3) * 100)
+    );
+
+    return {
+      category,
+      label,
+      completed,
+      total: catLessons.length,
+      xp,
+      percent,
+    };
+  });
+}
+
+export function computeOverallAccuracy(progress: UserProgress): number {
+  if (progress.firstAttemptTotal <= 0) return 0;
+  return Math.round(
+    (progress.firstAttemptCorrect / progress.firstAttemptTotal) * 100
+  );
+}

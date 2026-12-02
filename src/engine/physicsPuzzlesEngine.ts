@@ -1,0 +1,718 @@
+import { CefrLevel, SceneSpec } from '../types/learning';
+
+export type PuzzleMechanic =
+  | 'trajectory-tuner'
+  | 'vector-choice'
+  | 'boundary-fit'
+  | 'slowmo-timing';
+
+export interface PuzzleVectorOption {
+  id: string;
+  label: string;
+  vectorSummary: string;
+  scene: SceneSpec;
+}
+
+export interface PuzzleBoundaryOption {
+  id: string;
+  label: string;
+  specLabel: string;
+  scene: SceneSpec;
+}
+
+export interface PhysicsPuzzleTargetMarker {
+  x: number;
+  y: number;
+  z: number;
+  label: string;
+}
+
+export interface PhysicsPuzzleDefinition {
+  id: string;
+  order: number;
+  title: string;
+  level: CefrLevel;
+  mechanic: PuzzleMechanic;
+  mechanicLabel: string;
+  xpReward: number;
+  prompt: string;
+  ruPrompt: string;
+  physicsGoal: string;
+  hint: string;
+  ruHint: string;
+  sentenceBeforeGap: string;
+  sentenceAfterGap: string;
+  phraseOptions: string[];
+  correctPhrase: string;
+  baseScene: SceneSpec;
+  targetMarker: PhysicsPuzzleTargetMarker;
+  requiresSlowMo?: boolean;
+  // Trajectory tuner parameters
+  tunerConfig?: {
+    paramKind: 'arcPeakY' | 'reachScale' | 'catScale';
+    label: string;
+    unit: string;
+    min: number;
+    max: number;
+    step: number;
+    initialValue: number;
+    validMin: number;
+    validMax: number;
+    barrierNote: string;
+  };
+  // Vector choice options
+  vectorOptions?: PuzzleVectorOption[];
+  correctVectorId?: string;
+  // Boundary fit options
+  boundaryOptions?: PuzzleBoundaryOption[];
+  correctBoundaryId?: string;
+  // Slow-mo timing checkpoint window (percent 0-100)
+  timingWindow?: {
+    minPercent: number;
+    maxPercent: number;
+    targetBadge: string;
+    instruction: string;
+  };
+  successPhysicsNote: string;
+}
+
+export interface PuzzleAttemptInput {
+  selectedPhrase: string | null;
+  tunerValue?: number;
+  selectedVectorId?: string | null;
+  selectedBoundaryId?: string | null;
+  capturedTimingPercent?: number | null;
+}
+
+export interface PuzzleEvaluationResult {
+  passed: boolean;
+  physicsPassed: boolean;
+  phrasePassed: boolean;
+  physicsFeedback: string;
+  phraseFeedback: string;
+  markerStatus: 'target' | 'hit' | 'miss';
+}
+
+export const PHYSICS_PUZZLES: PhysicsPuzzleDefinition[] = [
+  {
+    id: 'puzzle-box-rim-arc',
+    order: 1,
+    title: 'Clear the Cardboard Rim',
+    level: 'A1',
+    mechanic: 'trajectory-tuner',
+    mechanicLabel: 'Trajectory Arc',
+    xpReward: 20,
+    prompt: 'Tune the jump arc height so the cat clears the 0.78 m box rim and lands inside.',
+    ruPrompt: 'Настрой высоту дуги прыжка, чтобы кот перелетел край коробки (0.78 м) и приземлился внутрь.',
+    physicsGoal: 'Peak arc between 0.88 m and 1.38 m to clear the wall without overshooting.',
+    hint: 'The cardboard rim stands at 0.78 m. Aim slightly above 0.88 m so the cat drops cleanly inside.',
+    ruHint: 'Край коробки на высоте 0.78 м — задай пик дуги чуть выше 0.88 м.',
+    sentenceBeforeGap: 'The cat leaps',
+    sentenceAfterGap: 'the mint box.',
+    phraseOptions: ['into', 'under', 'off', 'behind'],
+    correctPhrase: 'into',
+    baseScene: {
+      sceneId: 'box-place',
+      action: 'jumpInto',
+      mood: 'happy',
+      accessibleText: 'The cat prepares to jump into the mint box.',
+      caption: 'Adjust Peak Arc Height and launch into the box.',
+    },
+    targetMarker: { x: 0, y: 0.09, z: 0.02, label: 'Inside Box Target' },
+    tunerConfig: {
+      paramKind: 'arcPeakY',
+      label: 'Peak Arc Height',
+      unit: 'm',
+      min: 0.4,
+      max: 1.65,
+      step: 0.05,
+      initialValue: 0.5,
+      validMin: 0.88,
+      validMax: 1.38,
+      barrierNote: 'Box Rim Height: 0.78 m',
+    },
+    successPhysicsNote:
+      'Clean parabolic entry! Rising above 0.78 m carried the cat across the rim into enclosed space.',
+  },
+  {
+    id: 'puzzle-fence-hurdle',
+    order: 2,
+    title: 'Hurdle Plane Clearance',
+    level: 'A1',
+    mechanic: 'trajectory-tuner',
+    mechanicLabel: 'Trajectory Arc',
+    xpReward: 20,
+    prompt: 'Raise the vertical clearance so the cat sails cleanly above the 0.74 m fence plane.',
+    ruPrompt: 'Подними дугу прыжка, чтобы кот чисто перелетел над барьером (0.74 м).',
+    physicsGoal: 'Peak arc >= 0.95 m clears the vertical fence barrier at z = 0.',
+    hint: 'A vertical barrier stands at 0.74 m. Any arc below 0.95 m clips the top rail!',
+    ruHint: 'Верхняя перекладина на высоте 0.74 м — чтобы не задеть, нужно минимум 0.95 м.',
+    sentenceBeforeGap: 'The cat jumps',
+    sentenceAfterGap: 'the fence.',
+    phraseOptions: ['over', 'through', 'under', 'inside'],
+    correctPhrase: 'over',
+    baseScene: {
+      sceneId: 'fence',
+      action: 'jumpOver',
+      mood: 'happy',
+      accessibleText: 'The cat prepares to jump over the fence.',
+      caption: 'Set hurdle clearance above 0.74 m and launch.',
+    },
+    targetMarker: { x: 0.45, y: 0.03, z: 1.15, label: 'Beyond Fence Target' },
+    tunerConfig: {
+      paramKind: 'arcPeakY',
+      label: 'Hurdle Peak Height',
+      unit: 'm',
+      min: 0.45,
+      max: 1.75,
+      step: 0.05,
+      initialValue: 0.55,
+      validMin: 0.95,
+      validMax: 1.75,
+      barrierNote: 'Fence Top Rail: 0.74 m',
+    },
+    successPhysicsNote:
+      'Zero barrier collision! An arc clearing the vertical plane above top height defines OVER.',
+  },
+  {
+    id: 'puzzle-box-volume-fit',
+    order: 3,
+    title: 'Volume & Container Fit',
+    level: 'A2',
+    mechanic: 'boundary-fit',
+    mechanicLabel: 'Boundary Fit',
+    xpReward: 20,
+    prompt: 'Select a container boundary wide enough for the cat’s volume and complete the phrase.',
+    ruPrompt: 'Выбери контейнер достаточного объёма, чтобы кот поместился внутри, и дополни фразу.',
+    physicsGoal: 'Container interior exceeds the cat body span (no wall collision).',
+    hint: 'Compare the wireframe bounds: 0.56x compresses the walls, while 1.22x gives full clearance.',
+    ruHint: 'Сравни каркас границ: 0.56x слишком тесно, а 1.22x даёт свободный объём.',
+    sentenceBeforeGap: 'This mint box is',
+    sentenceAfterGap: 'for the cat.',
+    phraseOptions: ['big enough', 'too small', 'off the rim', 'behind'],
+    correctPhrase: 'big enough',
+    baseScene: {
+      sceneId: 'tiny-vs-fit-box',
+      action: 'squeezeFail',
+      mood: 'curious',
+      boxSize: 'tiny',
+      accessibleText: 'A tiny box blocks the cat from fitting inside.',
+      caption: 'Choose a valid container boundary to fit comfortably.',
+    },
+    targetMarker: { x: 0, y: 0.09, z: 0.02, label: 'Interior Volume Center' },
+    boundaryOptions: [
+      {
+        id: 'tiny-box',
+        label: 'Compact Box (0.56×)',
+        specLabel: '0.85 m span · Wall block',
+        scene: {
+          sceneId: 'tiny-vs-fit-box',
+          action: 'squeezeFail',
+          mood: 'curious',
+          boxSize: 'tiny',
+          accessibleText: 'The cat tries to squeeze into a tiny box and bounces back.',
+          caption: 'Tiny box volume: wall blocks entry.',
+        },
+      },
+      {
+        id: 'wide-box',
+        label: 'Wide Fit Box (1.22×)',
+        specLabel: '1.85 m span · Full fit',
+        scene: {
+          sceneId: 'tiny-vs-fit-box',
+          action: 'fitComfortably',
+          mood: 'happy',
+          boxSize: 'adequate',
+          accessibleText: 'The cat fits comfortably inside the wide box.',
+          caption: 'Adequate box volume: comfortable interior fit.',
+        },
+      },
+    ],
+    correctBoundaryId: 'wide-box',
+    successPhysicsNote:
+      'Boundary match! ENOUGH means the surrounding volume meets or exceeds the object inside it.',
+  },
+  {
+    id: 'puzzle-tunnel-vector',
+    order: 4,
+    title: 'Enclosed Tube Vector',
+    level: 'A2',
+    mechanic: 'vector-choice',
+    mechanicLabel: 'Vector Direction',
+    xpReward: 20,
+    prompt: 'Pick the movement vector that drives straight through the tunnel portals to the exit.',
+    ruPrompt: 'Выбери вектор движения, ведущий прямо сквозь порталы туннеля к выходу.',
+    physicsGoal: 'Follow the interior axis from Entry Ring (x=-1.05) to Exit Ring (x=+1.05).',
+    hint: 'Choose the vector running inside the enclosed tube axis rather than stopping outside or leaping above.',
+    ruHint: 'Нужен вектор вдоль внутренней оси цилиндра — от входа до выхода.',
+    sentenceBeforeGap: 'The cat sprints',
+    sentenceAfterGap: 'the mint tunnel.',
+    phraseOptions: ['through', 'over', 'off', 'under'],
+    correctPhrase: 'through',
+    baseScene: {
+      sceneId: 'tunnel-path',
+      action: 'waitBeside',
+      mood: 'curious',
+      accessibleText: 'The cat stands near the mint tunnel.',
+      caption: 'Select the matching 3D trajectory vector.',
+    },
+    targetMarker: { x: 1.45, y: 0.03, z: -0.05, label: 'Tunnel Exit Target' },
+    vectorOptions: [
+      {
+        id: 'vec-through',
+        label: 'Linear Axis (+X Interior)',
+        vectorSummary: 'Entry Ring → Tube Axis → Exit Ring',
+        scene: {
+          sceneId: 'tunnel-path',
+          action: 'moveThrough',
+          mood: 'happy',
+          accessibleText: 'The cat runs straight through the tunnel.',
+          caption: 'Linear path passes inside the enclosed cylinder.',
+        },
+      },
+      {
+        id: 'vec-over',
+        label: 'High Arc (+Y Over)',
+        vectorSummary: 'Parabolic arc above surface',
+        scene: {
+          sceneId: 'fence',
+          action: 'jumpOver',
+          mood: 'curious',
+          accessibleText: 'The cat leaps high in the air.',
+          caption: 'Parabolic arc goes above instead of inside.',
+        },
+      },
+      {
+        id: 'vec-wait',
+        label: 'Stationary Anchor',
+        vectorSummary: '0.0 m/s outside entrance',
+        scene: {
+          sceneId: 'tunnel-path',
+          action: 'waitBeside',
+          mood: 'idle',
+          accessibleText: 'The cat waits outside the tunnel.',
+          caption: 'No forward displacement along tunnel axis.',
+        },
+      },
+    ],
+    correctVectorId: 'vec-through',
+    successPhysicsNote:
+      'Portal-to-portal transit complete! Entering one side and exiting the opposite side defines THROUGH.',
+  },
+  {
+    id: 'puzzle-sofa-clearance',
+    order: 5,
+    title: 'Underside Shelter Clearance',
+    level: 'A2',
+    mechanic: 'trajectory-tuner',
+    mechanicLabel: 'Clearance Fit',
+    xpReward: 25,
+    prompt: 'Lower the cat’s crouch scale so its body clears beneath the 0.58 m sofa underside.',
+    ruPrompt: 'Уменьши высоту пригибания кота, чтобы он поместился под диваном (клиренс 0.58 м).',
+    physicsGoal: 'Cat crouch scale <= 0.50x keeps body height below the 0.58 m underside plane.',
+    hint: 'A standing cat (~0.92 m tall) cannot slip beneath a 0.58 m clearance. Lower crouch scale to 0.50x or less!',
+    ruHint: 'В полный рост кот выше проёма 0.58 м — уменьши масштаб приседа до 0.50x или ниже.',
+    sentenceBeforeGap: 'The cat hides quietly',
+    sentenceAfterGap: 'the sofa.',
+    phraseOptions: ['under', 'on top of', 'above', 'across'],
+    correctPhrase: 'under',
+    baseScene: {
+      sceneId: 'sofa',
+      action: 'hideUnder',
+      mood: 'curious',
+      accessibleText: 'The cat inspects the underside clearance beneath the sofa.',
+      caption: 'Adjust crouch scale to fit inside the lower clearance box.',
+    },
+    targetMarker: { x: 0, y: 0.03, z: 0.14, label: 'Sofa Underside Zone' },
+    tunerConfig: {
+      paramKind: 'catScale',
+      label: 'Cat Crouch Scale',
+      unit: '×',
+      min: 0.25,
+      max: 0.9,
+      step: 0.05,
+      initialValue: 0.75,
+      validMin: 0.25,
+      validMax: 0.5,
+      barrierNote: 'Sofa Underside Clearance: 0.58 m',
+    },
+    successPhysicsNote:
+      'Tucked cleanly beneath the sofa base! UNDER occupies the sheltered volume directly below an upper plane.',
+  },
+  {
+    id: 'puzzle-slowmo-rim-timing',
+    order: 6,
+    title: 'Slow-Mo Threshold Lock',
+    level: 'B1',
+    mechanic: 'slowmo-timing',
+    mechanicLabel: 'Slow-Mo Timing',
+    xpReward: 25,
+    requiresSlowMo: true,
+    prompt: 'Inspect the jump in Slow-Mo and lock the timeline right as the cat crosses the box rim threshold (35%–68%).',
+    ruPrompt: 'Отследи прыжок в Slow-Mo и зафиксируй момент, когда кот пересекает край коробки (35%–68%).',
+    physicsGoal: 'Scrub or pause inside the 35%–68% threshold crossing zone and complete the spatial rule.',
+    hint: 'Drag the Slow-Mo scrubber (or Pause mid-jump) until the boundary badge reads Rim Threshold, then click Lock Frame!',
+    ruHint: 'Передвинь ползунок Slow-Mo (или поставь паузу в полёте), пока не увидишь «Rim Threshold», и нажми проверку.',
+    sentenceBeforeGap: 'At peak elevation, the cat crosses',
+    sentenceAfterGap: 'the open rim into containment.',
+    phraseOptions: ['over', 'under', 'below', 'behind'],
+    correctPhrase: 'over',
+    baseScene: {
+      sceneId: 'box-place',
+      action: 'jumpInto',
+      mood: 'happy',
+      accessibleText: 'The cat jumps in slow motion over the rim into the box.',
+      caption: 'Use Slow-Mo scrubber to lock the Rim Threshold frame.',
+    },
+    targetMarker: { x: -0.68, y: 0.79, z: 0.02, label: 'Rim Threshold Plane' },
+    timingWindow: {
+      minPercent: 35,
+      maxPercent: 68,
+      targetBadge: 'Rim Threshold',
+      instruction: 'Lock the timeline between 35% and 68% while the cat is crossing y >= 0.72 m.',
+    },
+    successPhysicsNote:
+      'Threshold locked! Slow-Mo reveals the exact instant vertical clearance crosses the container rim boundary.',
+  },
+  {
+    id: 'puzzle-table-exit-reach',
+    order: 7,
+    title: 'Edge Drop Horizontal Reach',
+    level: 'B1',
+    mechanic: 'trajectory-tuner',
+    mechanicLabel: 'Trajectory Reach',
+    xpReward: 25,
+    prompt: 'Tune horizontal push reach so the cat clears the tabletop edge and lands on the floor pad.',
+    ruPrompt: 'Настрой горизонтальный импульс, чтобы кот соскочил со стола точно на точку приземления.',
+    physicsGoal: 'Horizontal reach >= 0.85x lands beyond table edge (x >= 1.25 m).',
+    hint: 'The tabletop extends to x = +0.98 m. Set reach >= 0.85x so the downward arc clears the rim!',
+    ruHint: 'Край столешницы на x = +0.98 м — задай импульс не меньше 0.85x.',
+    sentenceBeforeGap: 'The cat leaps',
+    sentenceAfterGap: 'the counter onto the studio floor.',
+    phraseOptions: ['off', 'into', 'inside', 'under'],
+    correctPhrase: 'off',
+    baseScene: {
+      sceneId: 'table-counter',
+      action: 'jumpOff',
+      mood: 'happy',
+      accessibleText: 'The cat jumps off the table onto the floor.',
+      caption: 'Adjust Horizontal Reach to hit the floor landing target.',
+    },
+    targetMarker: { x: 1.48, y: 0.03, z: 0.15, label: 'Floor Landing Pad' },
+    tunerConfig: {
+      paramKind: 'reachScale',
+      label: 'Horizontal Push Reach',
+      unit: '×',
+      min: 0.3,
+      max: 1.25,
+      step: 0.05,
+      initialValue: 0.4,
+      validMin: 0.85,
+      validMax: 1.18,
+      barrierNote: 'Table Edge at x = +0.98 m',
+    },
+    successPhysicsNote:
+      'Clean surface separation! Moving away from contact with an upper horizontal plane defines OFF.',
+  },
+  {
+    id: 'puzzle-requester-direction',
+    order: 8,
+    title: 'Origin-to-Crate Transfer',
+    level: 'B1',
+    mechanic: 'vector-choice',
+    mechanicLabel: 'Vector Origin',
+    xpReward: 25,
+    prompt: 'Direct the transfer vector away from the speaker origin ("Here") toward the far crate ("There").',
+    ruPrompt: 'Направь вектор передачи от говорящего («Здесь») к дальнему ящику («Там»).',
+    physicsGoal: 'Outward vector from Here (-1.15) to There (+1.25) matches TAKE.',
+    hint: 'BRING pulls inward toward the speaker ("here"); TAKE pushes outward toward a distant target ("there").',
+    ruHint: 'BRING тянет к говорящему («сюда»), а TAKE уносит от него к дальней цели («туда»).',
+    sentenceBeforeGap: 'Please',
+    sentenceAfterGap: 'the toy fish over to the crate.',
+    phraseOptions: ['take', 'bring', 'sit', 'hover'],
+    correctPhrase: 'take',
+    baseScene: {
+      sceneId: 'requester-path',
+      action: 'receiveObject',
+      mood: 'curious',
+      showToyItem: true,
+      accessibleText: 'Speaker origin pad and far crate path.',
+      caption: 'Pick the outward vs. inward perspective vector.',
+    },
+    targetMarker: { x: 1.25, y: 0.48, z: -0.15, label: 'Far Crate ("There")' },
+    vectorOptions: [
+      {
+        id: 'vec-take-out',
+        label: 'Outward Flow (Here → There)',
+        vectorSummary: 'x: -0.75 m → +1.15 m away from speaker',
+        scene: {
+          sceneId: 'requester-path',
+          action: 'receiveObject',
+          mood: 'happy',
+          showToyItem: true,
+          accessibleText: 'Toy fish travels outward away from the speaker toward the crate.',
+          caption: 'Outward vector away from speaker origin.',
+        },
+      },
+      {
+        id: 'vec-bring-in',
+        label: 'Inward Flow (There → Here)',
+        vectorSummary: 'x: +0.95 m → -0.75 m toward speaker',
+        scene: {
+          sceneId: 'requester-path',
+          action: 'giveObject',
+          mood: 'curious',
+          showToyItem: true,
+          accessibleText: 'Toy fish travels inward toward the speaker.',
+          caption: 'Inward vector returns toward speaker.',
+        },
+      },
+    ],
+    correctVectorId: 'vec-take-out',
+    successPhysicsNote:
+      'Perspective locked! Verbs like BRING and TAKE encode which direction the vector travels relative to the speaker.',
+  },
+  {
+    id: 'puzzle-passive-focus',
+    order: 9,
+    title: 'Spotlight Receiver Plinth',
+    level: 'B2',
+    mechanic: 'boundary-fit',
+    mechanicLabel: 'Force Focus',
+    xpReward: 30,
+    prompt: 'Place the toy fish onto the elevated spotlight plinth so the receiver—not the actor—holds sentence focus.',
+    ruPrompt: 'Подними игрушку на центральный пьедестал так, чтобы фокус сцены был на получателе действия.',
+    physicsGoal: 'Activate the Receiver Plinth boundary (y = 0.56 m) instead of the floor actor focus.',
+    hint: 'When the target sits up on the lit plinth while the actor steps back, the structure shifts to passive receiver focus.',
+    ruHint: 'Когда цель на освещённом пьедестале, а исполнитель отходит в тень — это пассивный фокус.',
+    sentenceBeforeGap: 'The coral fish',
+    sentenceAfterGap: 'onto the spotlight plinth.',
+    phraseOptions: ['was placed', 'placed the cat', 'jumped off', 'waited under'],
+    correctPhrase: 'was placed',
+    baseScene: {
+      sceneId: 'passive-stage',
+      action: 'focusAgent',
+      mood: 'curious',
+      showToyItem: true,
+      highlight: 'speaker',
+      accessibleText: 'Active vs passive spotlight stage.',
+      caption: 'Shift stage spotlight onto the receiver plinth.',
+    },
+    targetMarker: { x: 0.45, y: 0.42, z: 0.05, label: 'Receiver Plinth Focus' },
+    boundaryOptions: [
+      {
+        id: 'focus-agent',
+        label: 'Actor Spotlight (Active)',
+        specLabel: 'Actor leads · Toy on floor',
+        scene: {
+          sceneId: 'passive-stage',
+          action: 'focusAgent',
+          mood: 'curious',
+          showToyItem: true,
+          highlight: 'speaker',
+          accessibleText: 'Spotlight highlights the cat acting on the toy.',
+          caption: 'Active focus: actor carries the primary ring.',
+        },
+      },
+      {
+        id: 'focus-receiver',
+        label: 'Receiver Plinth (Passive)',
+        specLabel: 'Target elevated · Plinth lit',
+        scene: {
+          sceneId: 'passive-stage',
+          action: 'focusReceiver',
+          mood: 'teaching',
+          showToyItem: true,
+          highlight: 'toy',
+          accessibleText: 'Spotlight elevates the coral fish onto the receiver plinth.',
+          caption: 'Passive focus: receiver stands on the lit plinth.',
+        },
+      },
+    ],
+    correctBoundaryId: 'focus-receiver',
+    successPhysicsNote:
+      'Spotlight shifted! Passive framing moves the receiver object onto the elevated anchor before the action verb.',
+  },
+  {
+    id: 'puzzle-clause-inversion',
+    order: 10,
+    title: 'Front-Loaded Inversion Jump',
+    level: 'C1',
+    mechanic: 'vector-choice',
+    mechanicLabel: 'Structural Weight',
+    xpReward: 35,
+    prompt: 'Choose the backward fronting trajectory that pulls emphasis to the front of the clause bridge, then finish the inverted clause.',
+    ruPrompt: 'Выбери вектор инверсии, переносящий акцент на передний край моста, и заверши фразу.',
+    physicsGoal: 'Fronting arc leaps from right plinth (x=+0.95) to front-left focus (x=-0.98, z=+0.28).',
+    hint: 'Negative fronting ("Seldom...") shifts dramatic weight forward—flipping auxiliary + subject order right behind it.',
+    ruHint: 'Отрицательное вынесение вперёд («Seldom...») перебрасывает вес в начало и меняет порядок глагола.',
+    sentenceBeforeGap: 'Seldom',
+    sentenceAfterGap: 'such a high leap across the bridge.',
+    phraseOptions: [
+      'does the cat make',
+      'the cat makes',
+      'makes the cat',
+      'cat does make',
+    ],
+    correctPhrase: 'does the cat make',
+    baseScene: {
+      sceneId: 'clause-bridge',
+      action: 'linkCauseEffect',
+      mood: 'teaching',
+      clauseLabels: ['SELDOM', 'DOES CAT LEAP', 'FRONTED WEIGHT'],
+      accessibleText: 'Two plinths joined by a clause bridge.',
+      caption: 'Select the inversion trajectory that pulls focus forward.',
+    },
+    targetMarker: { x: -0.98, y: 0.45, z: 0.28, label: 'Fronted Focus Plinth' },
+    vectorOptions: [
+      {
+        id: 'vec-linear',
+        label: 'Standard Left → Right Flow',
+        vectorSummary: 'x: -0.95 → +0.95 normal word order',
+        scene: {
+          sceneId: 'clause-bridge',
+          action: 'linkCauseEffect',
+          mood: 'teaching',
+          clauseLabels: ['SUBJECT FIRST', 'STANDARD FLOW', 'CLAUSE LINK'],
+          accessibleText: 'Cat walks normally from left plinth to right plinth.',
+          caption: 'Standard forward sentence weight.',
+        },
+      },
+      {
+        id: 'vec-invert',
+        label: 'Fronting Arc (Right → Front Left)',
+        vectorSummary: 'High arc pulls weight to front spotlight',
+        scene: {
+          sceneId: 'clause-bridge',
+          action: 'invertClauses',
+          mood: 'teaching',
+          clauseLabels: ['SELDOM (FRONT)', 'DOES CAT LEAP', 'INVERSION'],
+          accessibleText: 'Cat leaps forward onto the front-left spotlight plinth.',
+          caption: 'Inverted jump puts heavy focus at the front edge.',
+        },
+      },
+    ],
+    correctVectorId: 'vec-invert',
+    successPhysicsNote:
+      'Fronting impulse locked! Moving heavy emphasis forward triggers auxiliary inversion right after the fronted marker.',
+  },
+];
+
+export function buildPuzzlePreviewScene(
+  puzzle: PhysicsPuzzleDefinition,
+  attempt: PuzzleAttemptInput
+): SceneSpec {
+  if (puzzle.mechanic === 'vector-choice' && puzzle.vectorOptions && attempt.selectedVectorId) {
+    const match = puzzle.vectorOptions.find((v) => v.id === attempt.selectedVectorId);
+    if (match) return match.scene;
+  }
+  if (
+    puzzle.mechanic === 'boundary-fit' &&
+    puzzle.boundaryOptions &&
+    attempt.selectedBoundaryId
+  ) {
+    const match = puzzle.boundaryOptions.find((b) => b.id === attempt.selectedBoundaryId);
+    if (match) return match.scene;
+  }
+  return puzzle.baseScene;
+}
+
+export function evaluatePhysicsPuzzleAttempt(
+  puzzle: PhysicsPuzzleDefinition,
+  attempt: PuzzleAttemptInput
+): PuzzleEvaluationResult {
+  const phrasePassed = attempt.selectedPhrase === puzzle.correctPhrase;
+  let physicsPassed = false;
+  let physicsFeedback = '';
+
+  switch (puzzle.mechanic) {
+    case 'trajectory-tuner': {
+      const cfg = puzzle.tunerConfig!;
+      const val = attempt.tunerValue ?? cfg.initialValue;
+      if (val >= cfg.validMin && val <= cfg.validMax) {
+        physicsPassed = true;
+        physicsFeedback = `${cfg.label} (${val.toFixed(2)}${cfg.unit}) hits the target zone cleanly!`;
+      } else if (val < cfg.validMin) {
+        physicsPassed = false;
+        physicsFeedback =
+          cfg.paramKind === 'catScale'
+            ? `Too tall/short? Scale ${val.toFixed(2)}× needs <= ${cfg.validMax.toFixed(2)}× to clear underside.`
+            : `${cfg.label} (${val.toFixed(2)}${cfg.unit}) is too low/short — blocked before target (needs >= ${cfg.validMin.toFixed(2)}${cfg.unit}).`;
+      } else {
+        physicsPassed = false;
+        physicsFeedback =
+          cfg.paramKind === 'catScale'
+            ? `Crouch scale ${val.toFixed(2)}× collides with the ${cfg.barrierNote.toLowerCase()} — lower to <= ${cfg.validMax.toFixed(2)}×.`
+            : `${cfg.label} (${val.toFixed(2)}${cfg.unit}) overshoots the landing zone (stay <= ${cfg.validMax.toFixed(2)}${cfg.unit}).`;
+      }
+      break;
+    }
+
+    case 'vector-choice': {
+      const chosenId = attempt.selectedVectorId ?? null;
+      if (!chosenId) {
+        physicsPassed = false;
+        physicsFeedback = 'Select a 3D movement vector first.';
+      } else if (chosenId === puzzle.correctVectorId) {
+        physicsPassed = true;
+        physicsFeedback = 'Vector aligned! The path connects origin to target cleanly.';
+      } else {
+        physicsPassed = false;
+        physicsFeedback =
+          'That vector misses the target path — check arrow direction and endpoint.';
+      }
+      break;
+    }
+
+    case 'boundary-fit': {
+      const chosenId = attempt.selectedBoundaryId ?? null;
+      if (!chosenId) {
+        physicsPassed = false;
+        physicsFeedback = 'Choose a boundary configuration on stage.';
+      } else if (chosenId === puzzle.correctBoundaryId) {
+        physicsPassed = true;
+        physicsFeedback = 'Boundary calibrated! Volume and spotlight match the physical goal.';
+      } else {
+        physicsPassed = false;
+        physicsFeedback =
+          'Boundary mismatch — inspect the wireframe envelope and try the other zone.';
+      }
+      break;
+    }
+
+    case 'slowmo-timing': {
+      const win = puzzle.timingWindow!;
+      const pct = attempt.capturedTimingPercent;
+      if (pct === null || pct === undefined) {
+        physicsPassed = false;
+        physicsFeedback = `Use Slow-Mo to scrub between ${win.minPercent}% and ${win.maxPercent}% (${win.targetBadge}).`;
+      } else if (pct >= win.minPercent && pct <= win.maxPercent) {
+        physicsPassed = true;
+        physicsFeedback = `Frame locked at ${pct}% — right on ${win.targetBadge}!`;
+      } else if (pct < win.minPercent) {
+        physicsPassed = false;
+        physicsFeedback = `Locked at ${pct}% (too early — still approaching before ${win.minPercent}%).`;
+      } else {
+        physicsPassed = false;
+        physicsFeedback = `Locked at ${pct}% (too late — already passed ${win.maxPercent}%).`;
+      }
+      break;
+    }
+  }
+
+  const phraseFeedback = phrasePassed
+    ? `Phrase complete: "${puzzle.sentenceBeforeGap} ${puzzle.correctPhrase} ${puzzle.sentenceAfterGap}"`
+    : attempt.selectedPhrase
+      ? `"${attempt.selectedPhrase}" does not match the 3D spatial physics here.`
+      : 'Pick the word or phrase that describes this 3D physics motion.';
+
+  const passed = physicsPassed && phrasePassed;
+  return {
+    passed,
+    physicsPassed,
+    phrasePassed,
+    physicsFeedback,
+    phraseFeedback,
+    markerStatus: passed ? 'hit' : physicsPassed ? 'target' : 'miss',
+  };
+}

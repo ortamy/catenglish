@@ -1,0 +1,1091 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  Award,
+  Check,
+  CheckCircle2,
+  Languages,
+  Lightbulb,
+  Play,
+  RotateCcw,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  playCelebrateSound,
+  playCorrectSound,
+  playWrongSound,
+} from '../audio/soundEffects';
+import { resolveExerciseContrastPair } from '../engine/contrastSceneResolver';
+import {
+  calculateExerciseXp,
+  checkSentenceOrder,
+  checkTypedAnswer,
+  shuffleDeterministically,
+} from '../engine/progressEngine';
+import { StageWordAssemblyConfig } from '../three/CatStage';
+import {
+  AgeTrack,
+  ExerciseItem,
+  Lesson,
+  SceneSpec,
+} from '../types/learning';
+import { ExerciseWidget } from './ExerciseWidgets';
+import { InteractiveText } from './InteractiveText';
+
+interface LessonPlayerProps {
+  lesson: Lesson;
+  track: AgeTrack;
+  soundEnabled: boolean;
+  showRussian: boolean;
+  onToggleRussian: () => void;
+  onSyncStage: (state: {
+    scene: SceneSpec;
+    reactionNonce?: number;
+    reactionType?: 'happy' | 'oops' | 'pet';
+    replayNonce?: number;
+  }) => void;
+  onSyncWordAssembly?: (config: StageWordAssemblyConfig | undefined) => void;
+  onSpeak: (text: string) => void;
+  onComplete: (result: {
+    earnedXp: number;
+    firstAttemptCorrectCount: number;
+    totalCount: number;
+    missedExercises: ExerciseItem[];
+    resolvedExerciseIds: string[];
+  }) => void;
+  onExit: () => void;
+}
+
+type LessonStage = 'explore' | 'understand' | 'choose' | 'build' | 'apply' | 'review' | 'done';
+
+const ALL_STAGE_LABELS: { id: LessonStage; short: string; title: string }[] = [
+  { id: 'explore', short: 'Explore', title: 'Explore' },
+  { id: 'understand', short: 'Rule', title: 'Rule' },
+  { id: 'choose', short: 'Choose', title: 'Choose' },
+  { id: 'build', short: 'Build', title: 'Build' },
+  { id: 'apply', short: 'Apply', title: 'Apply' },
+  { id: 'review', short: 'Review', title: 'Review Mistakes' },
+];
+
+export const LessonPlayer: React.FC<LessonPlayerProps> = ({
+  lesson,
+  track,
+  soundEnabled,
+  showRussian,
+  onToggleRussian,
+  onSyncStage,
+  onSyncWordAssembly,
+  onSpeak,
+  onComplete,
+  onExit,
+}) => {
+  const [stage, setStage] = useState<LessonStage>('explore');
+  const [exploreIdx, setExploreIdx] = useState(0);
+  const [contrastSide, setContrastSide] = useState<'A' | 'B'>('A');
+  const [exerciseIdx, setExerciseIdx] = useState(0);
+  const [builderSeqNonce, setBuilderSeqNonce] = useState(0);
+
+  // Per-exercise interaction state
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [selectedTokenIndices, setSelectedTokenIndices] = useState<number[]>([]);
+  const [typedAnswer, setTypedAnswer] = useState('');
+  const [previewSceneOverride, setPreviewSceneOverride] = useState<SceneSpec | null>(null);
+  const [showHint, setShowHint] = useState(false);
+
+  const [feedback, setFeedback] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [submittedLabel, setSubmittedLabel] = useState('');
+  const [activeContrastSide, setActiveContrastSide] = useState<'correct' | 'incorrect' | null>(null);
+  const [reactionNonce, setReactionNonce] = useState(0);
+  const [reactionType, setReactionType] = useState<'happy' | 'oops'>('happy');
+  const [replayNonce, setReplayNonce] = useState(0);
+
+  // Scoring & mistake tracking
+  const [earnedXp, setEarnedXp] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [attemptedExerciseIds, setAttemptedExerciseIds] = useState<string[]>([]);
+  const [firstAttemptCorrectIds, setFirstAttemptCorrectIds] = useState<string[]>([]);
+  const [missedIds, setMissedIds] = useState<string[]>([]);
+  const [resolvedIds, setResolvedIds] = useState<string[]>([]);
+
+  const renderPhysicsBreakdown = (
+    item: {
+      physicsCue?: string;
+      ruPhysicsCue?: string;
+      vectorFormula?: string;
+      contrastPair?: string;
+    },
+    tone: 'neutral' | 'emerald' | 'rose' | 'amber' = 'neutral'
+  ) => {
+    if (!item.physicsCue && !item.vectorFormula && !item.contrastPair) return null;
+    const boxTone =
+      tone === 'emerald'
+        ? 'bg-white/90 border-emerald-200 text-emerald-950'
+        : tone === 'rose'
+          ? 'bg-white/90 border-rose-200 text-rose-950'
+          : tone === 'amber'
+            ? 'bg-white/90 border-amber-200 text-amber-950'
+            : 'bg-white border-slate-200 text-slate-800';
+    return (
+      <div className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 mt-2 ${boxTone}`}>
+        {item.physicsCue && (
+          <div>
+            <p className="font-medium text-slate-900 leading-relaxed">
+              <span className="font-bold text-emerald-700 mr-1.5">3D Physics Cue:</span>
+              <InteractiveText as="span" text={item.physicsCue} />
+            </p>
+            {showRussian && item.ruPhysicsCue && (
+              <p className="text-[11px] text-slate-500 italic mt-0.5 leading-relaxed">
+                {item.ruPhysicsCue}
+              </p>
+            )}
+          </div>
+        )}
+        {item.vectorFormula && (
+          <p className="font-mono text-[11px] font-semibold text-slate-900 bg-slate-100 border border-slate-200 rounded-md px-2 py-1 inline-block max-w-full break-words">
+            {item.vectorFormula}
+          </p>
+        )}
+        {item.contrastPair && (
+          <p className="text-[11px] text-slate-700 leading-relaxed">
+            <span className="font-bold text-slate-900">Contrast: </span>
+            <InteractiveText as="span" text={item.contrastPair} />
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const stageExercises = useMemo(() => {
+    if (stage === 'choose' || stage === 'build' || stage === 'apply') {
+      return lesson.exercises.filter((e) => e.stage === stage);
+    }
+    if (stage === 'review') {
+      return lesson.exercises.filter((e) => missedIds.includes(e.id));
+    }
+    return [];
+  }, [lesson.exercises, stage, missedIds]);
+
+  const currentExercise = stageExercises[exerciseIdx];
+
+  const resolvedContrast = useMemo(() => {
+    if (!currentExercise || feedback === 'idle') return null;
+    return resolveExerciseContrastPair(currentExercise, submittedLabel, feedback);
+  }, [currentExercise, submittedLabel, feedback]);
+
+  const handlePlayContrastSide = (side: 'correct' | 'incorrect') => {
+    if (!resolvedContrast) return;
+    const target =
+      side === 'correct' ? resolvedContrast.correctSide : resolvedContrast.incorrectSide;
+    setActiveContrastSide(side);
+    setPreviewSceneOverride(target.scene);
+    setReplayNonce((n) => n + 1);
+  };
+
+  const clearInputState = () => {
+    setSelectedOption(null);
+    setSelectedTokenIndices([]);
+    setTypedAnswer('');
+    setPreviewSceneOverride(null);
+    setShowHint(false);
+    setFeedback('idle');
+    setFeedbackText('');
+    setSubmittedLabel('');
+    setActiveContrastSide(null);
+  };
+
+  // Sync 3D Cat Stage smoothly for every lesson stage
+  useEffect(() => {
+    if (stage === 'explore') {
+      const opt = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
+      if (opt) {
+        onSyncStage({ scene: opt.scene, reactionNonce, reactionType, replayNonce });
+      }
+    } else if (stage === 'understand') {
+      const side = contrastSide === 'A' ? lesson.understand.contrastA : lesson.understand.contrastB;
+      onSyncStage({ scene: side.scene, reactionNonce, reactionType, replayNonce });
+    } else if ((stage === 'choose' || stage === 'build' || stage === 'apply' || stage === 'review') && currentExercise) {
+      const sceneToShow = previewSceneOverride ?? currentExercise.scene;
+      onSyncStage({
+        scene: sceneToShow,
+        reactionNonce,
+        reactionType,
+        replayNonce,
+      });
+    } else if (stage === 'done') {
+      onSyncStage({
+        scene: {
+          sceneId: 'studio-neutral',
+          action: 'smileHappy',
+          mood: 'happy',
+          accessibleText: 'The cat celebrates finishing the lesson.',
+          caption: `${lesson.title} completed!`,
+        },
+        reactionNonce,
+        reactionType: 'happy',
+        replayNonce,
+      });
+    }
+  }, [
+    stage,
+    exploreIdx,
+    contrastSide,
+    exerciseIdx,
+    currentExercise,
+    previewSceneOverride,
+    reactionNonce,
+    reactionType,
+    replayNonce,
+    lesson,
+    onSyncStage,
+  ]);
+
+  const activeBuilderTokens = useMemo(() => {
+    if (
+      (stage === 'choose' || stage === 'build' || stage === 'apply' || stage === 'review') &&
+      currentExercise?.type === 'sentence-builder' &&
+      currentExercise.tokens &&
+      currentExercise.tokens.length > 0 &&
+      !previewSceneOverride
+    ) {
+      return shuffleDeterministically(currentExercise.tokens, currentExercise.id);
+    }
+    return null;
+  }, [currentExercise, previewSceneOverride, stage]);
+
+  // Clear word assembly state when leaving LessonPlayer
+  useEffect(() => {
+    return () => {
+      onSyncWordAssembly?.(undefined);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync scattered 3D word cubes for sentence-builder exercises
+  useEffect(() => {
+    if (!onSyncWordAssembly) return;
+    if (!activeBuilderTokens || !currentExercise) {
+      onSyncWordAssembly(undefined);
+      return;
+    }
+
+    onSyncWordAssembly({
+      seed: `lesson:${lesson.id}:${currentExercise.id}`,
+      mode: 'sentence',
+      blocks: activeBuilderTokens.map((tok, idx) => ({
+        id: `tok-${idx}`,
+        text: tok,
+        kind: 'word',
+      })),
+      collectedIds: selectedTokenIndices.map((idx) => `tok-${idx}`),
+      fullSequenceNonce: builderSeqNonce,
+      onSelectBlock:
+        feedback === 'idle'
+          ? (blockId) => {
+              const idx = Number(blockId.replace('tok-', ''));
+              if (!Number.isInteger(idx) || idx < 0 || idx >= activeBuilderTokens.length) return;
+              setSelectedTokenIndices((prev) =>
+                prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+              );
+            }
+          : undefined,
+      onReset:
+        feedback === 'idle'
+          ? () => {
+              setSelectedTokenIndices([]);
+            }
+          : undefined,
+    });
+  }, [
+    activeBuilderTokens,
+    builderSeqNonce,
+    currentExercise,
+    feedback,
+    lesson.id,
+    onSyncWordAssembly,
+    selectedTokenIndices,
+  ]);
+
+  const resetForNextStep = (nextStage: LessonStage, nextIdx = 0) => {
+    clearInputState();
+    setStage(nextStage);
+    setExerciseIdx(nextIdx);
+  };
+
+  const advanceToNextAvailableStage = (fromStage: LessonStage, nextMissedIds = missedIds) => {
+    const order: LessonStage[] = ['explore', 'understand', 'choose', 'build', 'apply', 'review', 'done'];
+    const startIdx = order.indexOf(fromStage) + 1;
+
+    for (let i = startIdx; i < order.length; i++) {
+      const candidate = order[i];
+      if (candidate === 'choose' || candidate === 'build' || candidate === 'apply') {
+        if (lesson.exercises.some((e) => e.stage === candidate)) {
+          resetForNextStep(candidate, 0);
+          return;
+        }
+      } else if (candidate === 'review') {
+        if (nextMissedIds.length > 0) {
+          resetForNextStep('review', 0);
+          return;
+        }
+      } else if (candidate === 'done') {
+        finishLesson(nextMissedIds, resolvedIds);
+        return;
+      } else {
+        resetForNextStep(candidate, 0);
+        return;
+      }
+    }
+  };
+
+  const finishLesson = (finalMissedIds: string[], finalResolvedIds: string[]) => {
+    setStage('done');
+    setReactionType('happy');
+    setReactionNonce((n) => n + 1);
+    playCelebrateSound(soundEnabled);
+
+    const missedExercises = lesson.exercises.filter((e) =>
+      finalMissedIds.includes(e.id) && !finalResolvedIds.includes(e.id)
+    );
+
+    onComplete({
+      earnedXp,
+      firstAttemptCorrectCount: firstAttemptCorrectIds.length,
+      totalCount: lesson.exercises.length,
+      missedExercises,
+      resolvedExerciseIds: finalResolvedIds,
+    });
+  };
+
+  const evaluateExercise = (): { isCorrect: boolean; selectedLabel: string } => {
+    if (!currentExercise) return { isCorrect: false, selectedLabel: '' };
+
+    if (currentExercise.type === 'sentence-builder') {
+      const shuffled = shuffleDeterministically(
+        currentExercise.tokens ?? [],
+        currentExercise.id
+      );
+      const selectedWords = selectedTokenIndices.map((i) => shuffled[i]);
+      const built = selectedWords.join(' ');
+      return {
+        isCorrect: checkSentenceOrder(selectedWords, currentExercise.correctAnswer),
+        selectedLabel: built,
+      };
+    }
+
+    if (currentExercise.type === 'typed-answer') {
+      return {
+        isCorrect: checkTypedAnswer(
+          typedAnswer,
+          currentExercise.correctAnswer,
+          currentExercise.acceptedAnswers
+        ),
+        selectedLabel: typedAnswer.trim(),
+      };
+    }
+
+    return {
+      isCorrect: selectedOption === currentExercise.correctAnswer,
+      selectedLabel: selectedOption ?? '',
+    };
+  };
+
+  const handleCheckAnswer = () => {
+    if (!currentExercise || feedback !== 'idle') return;
+
+    const { isCorrect, selectedLabel } = evaluateExercise();
+    setSubmittedLabel(selectedLabel);
+    const isFirstAttempt = !attemptedExerciseIds.includes(currentExercise.id);
+    if (isFirstAttempt) {
+      setAttemptedExerciseIds((prev) => [...prev, currentExercise.id]);
+    }
+
+    if (isCorrect) {
+      // Reward XP on first attempt or resolution during Practice/Review
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      if (isFirstAttempt) {
+        const gained = calculateExerciseXp(true, nextCombo, currentExercise.isTransfer ? 2 : 1);
+        setEarnedXp((x) => x + gained);
+        setFirstAttemptCorrectIds((prev) => [...prev, currentExercise.id]);
+      } else if (stage === 'review' && !resolvedIds.includes(currentExercise.id)) {
+        setResolvedIds((prev) => [...prev, currentExercise.id]);
+      }
+
+      const contrastPair = resolveExerciseContrastPair(currentExercise, selectedLabel, 'correct');
+
+      // If choose-scene / drag-position / switch-compare had an override or standard scene, ensure valid scene plays!
+      if (currentExercise.type === 'choose-scene') {
+        const matched = currentExercise.sceneChoices?.find(
+          (c) => c.id === currentExercise.correctAnswer
+        );
+        if (matched) setPreviewSceneOverride(matched.scene);
+      } else if (currentExercise.type === 'drag-position') {
+        const matched = currentExercise.positionTargets?.find(
+          (t) => t.id === currentExercise.correctAnswer
+        );
+        if (matched) setPreviewSceneOverride(matched.scene);
+      } else if (currentExercise.type === 'switch-compare') {
+        const matched = currentExercise.compareOptions?.find(
+          (o) => o.id === currentExercise.correctAnswer
+        );
+        if (matched) setPreviewSceneOverride(matched.scene);
+      } else if (currentExercise.type === 'sentence-builder') {
+        setBuilderSeqNonce((n) => n + 1);
+      } else if (contrastPair) {
+        setPreviewSceneOverride(contrastPair.correctSide.scene);
+        setReplayNonce((n) => n + 1);
+      } else {
+        // Animate the valid scene on fill-gap / choose-sentence
+        setReplayNonce((n) => n + 1);
+      }
+
+      setActiveContrastSide('correct');
+      setFeedback('correct');
+      setFeedbackText(currentExercise.explanation);
+      setReactionType('happy');
+      setReactionNonce((n) => n + 1);
+      playCorrectSound(soundEnabled);
+    } else {
+      // Do NOT animate wrong constrained builds as correct!
+      setCombo(0);
+      if (isFirstAttempt && stage !== 'review') {
+        setMissedIds((prev) =>
+          prev.includes(currentExercise.id) ? prev : [...prev, currentExercise.id]
+        );
+      }
+
+      const contrastPair = resolveExerciseContrastPair(currentExercise, selectedLabel, 'wrong');
+      if (
+        contrastPair &&
+        currentExercise.type !== 'sentence-builder' &&
+        currentExercise.type !== 'choose-scene' &&
+        currentExercise.type !== 'drag-position' &&
+        currentExercise.type !== 'switch-compare'
+      ) {
+        setPreviewSceneOverride(contrastPair.incorrectSide.scene);
+        setReplayNonce((n) => n + 1);
+      }
+      setActiveContrastSide('incorrect');
+
+      const specificContrast =
+        currentExercise.contrastFeedback?.[selectedLabel] ?? currentExercise.explanation;
+      setFeedback('wrong');
+      setFeedbackText(specificContrast);
+      setReactionType('oops');
+      setReactionNonce((n) => n + 1);
+      playWrongSound(soundEnabled);
+    }
+  };
+
+  const handleContinueExercise = () => {
+    if (feedback === 'idle') return;
+    if (exerciseIdx < stageExercises.length - 1) {
+      clearInputState();
+      setExerciseIdx((i) => i + 1);
+    } else {
+      advanceToNextAvailableStage(stage);
+    }
+  };
+
+  const canSubmit = (() => {
+    if (!currentExercise || feedback !== 'idle') return false;
+    if (currentExercise.type === 'sentence-builder') return selectedTokenIndices.length > 0;
+    if (currentExercise.type === 'typed-answer') return typedAnswer.trim().length > 0;
+    return Boolean(selectedOption);
+  })();
+
+  const visibleStages = useMemo(() => {
+    return ALL_STAGE_LABELS.filter((item) => {
+      if (item.id === 'explore' || item.id === 'understand') return true;
+      if (item.id === 'choose' || item.id === 'build' || item.id === 'apply') {
+        return lesson.exercises.some((e) => e.stage === item.id);
+      }
+      if (item.id === 'review') {
+        return missedIds.length > 0 || stage === 'review';
+      }
+      return false;
+    });
+  }, [lesson.exercises, missedIds.length, stage]);
+
+  const activeStageIndex = visibleStages.findIndex((s) => s.id === stage);
+  const overallPercent =
+    stage === 'done'
+      ? 100
+      : Math.round(
+          ((Math.max(0, activeStageIndex) + 0.5) / Math.max(1, visibleStages.length)) * 100
+        );
+  const currentStageMeta = ALL_STAGE_LABELS.find((s) => s.id === stage);
+
+  const currentExplore = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
+  const currentContrast =
+    contrastSide === 'A' ? lesson.understand.contrastA : lesson.understand.contrastB;
+
+  return (
+    <div
+      data-testid="lesson-player"
+      data-lesson-stage={stage}
+      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+    >
+      {/* Top Bar: Back + Stage Progress + EN/RU Toggle + XP */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onExit}
+          aria-label="Exit lesson back to list"
+          className="min-w-[40px] min-h-[40px] -ml-1.5 px-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back
+        </button>
+
+        <div className="flex-1 max-w-[200px]">
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-emerald-500 transition-all duration-300"
+              style={{ width: `${overallPercent}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleRussian}
+            aria-pressed={showRussian}
+            title="Toggle optional Russian explanations"
+            className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+              showRussian
+                ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Languages className="w-3.5 h-3.5" />
+            {showRussian ? 'EN + RU' : 'EN'}
+          </button>
+
+          <span className="text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap pl-1">
+            +{earnedXp} XP
+          </span>
+        </div>
+      </div>
+
+      {/* Dynamic Stage Step Indicator */}
+      <div
+        className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+        aria-label="Lesson progress steps"
+      >
+        {visibleStages.map((item, idx) => {
+          const isCurrent = item.id === stage;
+          const isPast = activeStageIndex > idx || stage === 'done';
+          return (
+            <span
+              key={item.id}
+              className={`flex-1 min-w-[60px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center whitespace-nowrap transition-colors ${
+                isCurrent
+                  ? 'bg-slate-900 text-white'
+                  : isPast
+                    ? 'bg-emerald-50 text-emerald-800'
+                    : 'bg-slate-100 text-slate-400'
+              }`}
+            >
+              {idx + 1}. {item.short}
+            </span>
+          );
+        })}
+      </div>
+
+      {/* ================================================================= */}
+      {/* STAGE 1: EXPLORE — Switch words & watch meaning change live       */}
+      {/* ================================================================= */}
+      {stage === 'explore' && currentExplore && (
+        <div className="space-y-4">
+          <div>
+            <p className="text-xs font-semibold text-emerald-700">
+              {lesson.levelLabel ?? lesson.estimatedLevel} · {lesson.title}
+            </p>
+            <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
+              Tap a word to see the cat act it out
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {lesson.exploreOptions.map((opt, idx) => {
+              const active = idx === exploreIdx;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setExploreIdx(idx);
+                    setReplayNonce((n) => n + 1);
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-base font-bold text-slate-900">
+                  <InteractiveText as="span" text={currentExplore.exampleSentence} />
+                </p>
+                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                  <InteractiveText as="span" text={currentExplore.explanation} />
+                </p>
+                {showRussian && (
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {currentExplore.ruExplanation}
+                  </p>
+                )}
+                {renderPhysicsBreakdown(currentExplore, 'neutral')}
+              </div>
+
+              <div className="flex flex-col gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onSpeak(currentExplore.exampleSentence)}
+                  aria-label={`Listen: ${currentExplore.exampleSentence}`}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReplayNonce((n) => n + 1)}
+                  aria-label="Replay cat demonstration"
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => resetForNextStep('understand')}
+            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+          >
+            Continue to Understand
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* STAGE 2: UNDERSTAND — Side-by-side pattern contrast               */}
+      {/* ================================================================= */}
+      {stage === 'understand' && (
+        <div className="space-y-4">
+          <div>
+            <p className="text-xs font-semibold text-emerald-700">
+              Pattern Contrast · {track} notes
+            </p>
+            <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
+              {lesson.understand.title}
+            </h2>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+            <p className="text-sm text-slate-800 leading-relaxed">
+              <InteractiveText as="span" text={lesson.understand.explanation} />
+            </p>
+            {lesson.trackNotes?.[track] && (
+              <p className="text-xs font-medium text-emerald-800">
+                Tip ({track}): <InteractiveText as="span" text={lesson.trackNotes[track]} />
+              </p>
+            )}
+            {showRussian && (
+              <p className="text-xs text-slate-500 leading-relaxed pt-1 border-t border-slate-200">
+                {lesson.understand.ruExplanation}
+              </p>
+            )}
+            {renderPhysicsBreakdown(lesson.understand, 'neutral')}
+          </div>
+
+          {/* Interactive Contrast Toggle Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {(['A', 'B'] as const).map((side) => {
+              const data =
+                side === 'A' ? lesson.understand.contrastA : lesson.understand.contrastB;
+              const active = contrastSide === side;
+              return (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => {
+                    setContrastSide(side);
+                    setReplayNonce((n) => n + 1);
+                  }}
+                  aria-pressed={active}
+                  className={`text-left rounded-xl border p-3.5 transition-colors ${
+                    active
+                      ? 'bg-emerald-50/70 border-emerald-500'
+                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="text-[11px] font-bold text-emerald-800">{data.label}</p>
+                  <p className="text-sm font-bold text-slate-900 mt-1">{data.example}</p>
+                  <p className="text-xs text-slate-600 mt-1">{data.note}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => onSpeak(currentContrast.example)}
+              className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1.5"
+            >
+              <Volume2 className="w-4 h-4" />
+              Hear contrast example
+            </button>
+
+            <button
+              type="button"
+              onClick={() => advanceToNextAvailableStage('understand')}
+              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+            >
+              Start Practice
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* STAGES 3-6: CHOOSE / BUILD / APPLY / REVIEW EXERCISES             */}
+      {/* ================================================================= */}
+      {(stage === 'choose' || stage === 'build' || stage === 'apply' || stage === 'review') &&
+        currentExercise && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                  {currentStageMeta?.title ?? 'Practice'} · {exerciseIdx + 1} of{' '}
+                  {stageExercises.length}
+                </span>
+                {currentExercise.isTransfer && (
+                  <span className="text-[11px] font-semibold text-emerald-700">
+                    · New context
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-testid="physics-hint-toggle"
+                  aria-expanded={showHint}
+                  onClick={() => setShowHint((h) => !h)}
+                  className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                    showHint
+                      ? 'bg-amber-50 border-amber-300 text-amber-950'
+                      : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+                  Physics Hint / Why?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSpeak(currentExercise.spokenSentence)}
+                  aria-label="Hear English sentence"
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  Listen
+                </button>
+              </div>
+            </div>
+
+            <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+              <InteractiveText as="span" text={currentExercise.prompt} />
+            </h2>
+
+            {showHint && (
+              <div className="text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
+                <p>
+                  <span className="font-bold">Hint: </span>
+                  <InteractiveText as="span" text={currentExercise.hint} />
+                </p>
+                {showRussian && currentExercise.ruHint && (
+                  <p className="text-amber-800">{currentExercise.ruHint}</p>
+                )}
+                {renderPhysicsBreakdown(currentExercise, 'amber')}
+              </div>
+            )}
+
+            <ExerciseWidget
+              exercise={currentExercise}
+              feedback={feedback}
+              showRussian={showRussian}
+              selectedOption={selectedOption}
+              onSelectOption={setSelectedOption}
+              selectedTokenIndices={selectedTokenIndices}
+              onChangeTokenIndices={setSelectedTokenIndices}
+              typedAnswer={typedAnswer}
+              onChangeTypedAnswer={setTypedAnswer}
+              onPreviewScene={(s) => setPreviewSceneOverride(s)}
+              onSubmitEnter={handleCheckAnswer}
+            />
+
+            {/* Feedback Banner */}
+            {feedback !== 'idle' && (
+              <div
+                role="status"
+                className={`rounded-xl p-3.5 border space-y-1.5 ${
+                  feedback === 'correct'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-rose-50 border-rose-200 text-rose-950'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold">
+                    {feedback === 'correct'
+                      ? 'Correct!'
+                      : 'Not quite — check the contrast'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setReplayNonce((n) => n + 1)}
+                    className="text-xs font-semibold underline underline-offset-2 inline-flex items-center gap-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Replay scene
+                  </button>
+                </div>
+                <p className="text-xs leading-relaxed">
+                  <InteractiveText as="span" text={feedbackText} />
+                </p>
+                {showRussian && currentExercise.ruExplanation && (
+                  <p className="text-xs opacity-80 leading-relaxed">
+                    {currentExercise.ruExplanation}
+                  </p>
+                )}
+                {renderPhysicsBreakdown(
+                  currentExercise,
+                  feedback === 'correct' ? 'emerald' : 'rose'
+                )}
+
+                {resolvedContrast && (
+                  <div
+                    data-testid="real-world-contrast-pair"
+                    className={`pt-3 mt-2.5 border-t space-y-2.5 ${
+                      feedback === 'correct' ? 'border-emerald-200/80' : 'border-rose-200/80'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                        <span>Real-World Contrast Pair</span>
+                      </div>
+                      <span className="text-[11px] font-medium text-slate-600">
+                        Tap either choice to play on 3D CatStage
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        data-testid="contrast-play-correct"
+                        aria-pressed={activeContrastSide === 'correct'}
+                        onClick={() => handlePlayContrastSide('correct')}
+                        className={`text-left rounded-xl border p-3 transition-colors flex flex-col justify-between gap-2 ${
+                          activeContrastSide === 'correct'
+                            ? 'bg-white border-emerald-500 ring-1 ring-emerald-400/50 text-emerald-950'
+                            : 'bg-white/95 border-slate-200 text-slate-900 hover:bg-white hover:border-emerald-300'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                            <span>{resolvedContrast.correctSide.badge}</span>
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
+                            {resolvedContrast.correctSide.label}
+                          </p>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            {resolvedContrast.correctSide.explanation}
+                          </p>
+                          {showRussian && resolvedContrast.correctSide.ruExplanation && (
+                            <p className="text-[11px] text-slate-500 italic leading-relaxed">
+                              {resolvedContrast.correctSide.ruExplanation}
+                            </p>
+                          )}
+                          {resolvedContrast.correctSide.vectorFormula && (
+                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 bg-slate-100/90 border border-slate-200 rounded-md px-2 py-1 block w-full break-words">
+                              {resolvedContrast.correctSide.vectorFormula}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 pt-1.5 border-t border-slate-200/70">
+                          <Play className="w-3 h-3 fill-current shrink-0" />
+                          <span>
+                            {activeContrastSide === 'correct'
+                              ? 'Playing on 3D CatStage'
+                              : 'Show correct 3D scene'}
+                          </span>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="contrast-play-incorrect"
+                        aria-pressed={activeContrastSide === 'incorrect'}
+                        onClick={() => handlePlayContrastSide('incorrect')}
+                        className={`text-left rounded-xl border p-3 transition-colors flex flex-col justify-between gap-2 ${
+                          activeContrastSide === 'incorrect'
+                            ? feedback === 'wrong'
+                              ? 'bg-white border-rose-500 ring-1 ring-rose-400/50 text-rose-950'
+                              : 'bg-white border-amber-500 ring-1 ring-amber-400/50 text-amber-950'
+                            : 'bg-white/95 border-slate-200 text-slate-900 hover:bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div
+                            className={`flex items-center gap-1.5 text-[11px] font-bold ${
+                              feedback === 'wrong' ? 'text-rose-800' : 'text-amber-800'
+                            }`}
+                          >
+                            {feedback === 'wrong' ? (
+                              <X className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span>{resolvedContrast.incorrectSide.badge}</span>
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
+                            {resolvedContrast.incorrectSide.label}
+                          </p>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            {resolvedContrast.incorrectSide.explanation}
+                          </p>
+                          {showRussian && resolvedContrast.incorrectSide.ruExplanation && (
+                            <p className="text-[11px] text-slate-500 italic leading-relaxed">
+                              {resolvedContrast.incorrectSide.ruExplanation}
+                            </p>
+                          )}
+                          {resolvedContrast.incorrectSide.vectorFormula && (
+                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 bg-slate-100/90 border border-slate-200 rounded-md px-2 py-1 block w-full break-words">
+                              {resolvedContrast.incorrectSide.vectorFormula}
+                            </p>
+                          )}
+                        </div>
+                        <div
+                          className={`flex items-center gap-1.5 text-[11px] font-semibold pt-1.5 border-t border-slate-200/70 ${
+                            feedback === 'wrong' ? 'text-rose-800' : 'text-amber-800'
+                          }`}
+                        >
+                          <Play className="w-3 h-3 fill-current shrink-0" />
+                          <span>
+                            {activeContrastSide === 'incorrect'
+                              ? 'Playing on 3D CatStage'
+                              : feedback === 'wrong'
+                                ? 'Show my pick in 3D'
+                                : 'Preview contrast in 3D'}
+                          </span>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Action Buttons: Never allow skipping unanswered exercises */}
+            {feedback === 'idle' ? (
+              <button
+                type="button"
+                disabled={!canSubmit}
+                onClick={handleCheckAnswer}
+                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
+              >
+                Check Answer
+              </button>
+            ) : feedback === 'wrong' ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearInputState();
+                  }}
+                  className="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Try Again
+                </button>
+                <button
+                  type="button"
+                  onClick={handleContinueExercise}
+                  className="min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                >
+                  {stage === 'review' ? 'Keep for later' : 'Review later'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleContinueExercise}
+                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+              >
+                {exerciseIdx < stageExercises.length - 1
+                  ? 'Continue'
+                  : stage === 'apply' && missedIds.length > 0
+                    ? `Review ${missedIds.length} Mistake${missedIds.length > 1 ? 's' : ''}`
+                    : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
+                      ? 'Finish Lesson'
+                      : 'Next Stage'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+      {/* ================================================================= */}
+      {/* DONE SUMMARY (behind celebratory LessonCompleteOverlay)           */}
+      {/* ================================================================= */}
+      {stage === 'done' && (
+        <div className="py-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+            {missedIds.length === 0 ? (
+              <CheckCircle2 className="w-7 h-7" />
+            ) : (
+              <Award className="w-7 h-7" />
+            )}
+          </div>
+          <div>
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              {lesson.title} completed
+            </h2>
+            <p className="text-sm text-slate-600 mt-1">
+              First-attempt score: {firstAttemptCorrectIds.length} / {lesson.exercises.length}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
+          >
+            Back to Lessons
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

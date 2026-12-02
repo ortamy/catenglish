@@ -1,0 +1,495 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Box,
+  ChevronDown,
+  Clapperboard,
+  Coins,
+  Compass,
+  Flame,
+  Home,
+  LayoutGrid,
+  MessageCircle,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  User,
+  Zap,
+} from 'lucide-react';
+import { CatBrandMark } from './CatBrandMark';
+
+export type AppTab =
+  | 'dashboard'
+  | 'learn'
+  | 'alphabet'
+  | 'detective'
+  | 'lab'
+  | 'town'
+  | 'talk'
+  | 'cinema'
+  | 'gambit'
+  | 'shop'
+  | 'progress'
+  | 'profile';
+
+interface TopNavProps {
+  activeTab: AppTab;
+  onSelectTab: (tab: AppTab) => void;
+  xp: number;
+  coins: number;
+  streakDays: number;
+  onQuickPractice: () => void;
+  onOpenOutfitShop: () => void;
+}
+
+const PRIMARY_NAV_ITEMS: {
+  id: AppTab;
+  label: string;
+  mobileLabel?: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Home', icon: Home },
+  { id: 'learn', label: 'Lessons', icon: BookOpen },
+  { id: 'town', label: 'Cat Town', mobileLabel: 'Town', icon: Compass },
+  { id: 'talk', label: 'Talk with Cat', mobileLabel: 'Talk', icon: MessageCircle },
+];
+
+const MORE_LAB_ITEMS: {
+  id: AppTab;
+  label: string;
+  description: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  {
+    id: 'lab',
+    label: '3D Lab',
+    description: 'Verb Lab, Arcade & Physics Puzzles',
+    icon: Box,
+  },
+  {
+    id: 'detective',
+    label: 'Word Detective',
+    description: 'Prefixes, roots & context clues',
+    icon: Search,
+  },
+  {
+    id: 'alphabet',
+    label: 'Kids ABC',
+    description: '3D letter cubes & first words',
+    icon: Sparkles,
+  },
+  {
+    id: 'cinema',
+    label: 'Cat Cinema',
+    description: '3D mini-series & interactive subtitles',
+    icon: Clapperboard,
+  },
+  {
+    id: 'gambit',
+    label: 'Cat Gambit',
+    description: 'High-stakes risk/reward rounds & pact scars',
+    icon: Zap,
+  },
+  {
+    id: 'shop',
+    label: 'Outfit Shop',
+    description: '3D costumes, hats & cat personas',
+    icon: ShoppingBag,
+  },
+];
+
+export const TopNav: React.FC<TopNavProps> = ({
+  activeTab,
+  onSelectTab,
+  xp,
+  coins,
+  streakDays,
+  onQuickPractice,
+  onOpenOutfitShop,
+}) => {
+  const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const desktopMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const isMoreTabActive =
+    activeTab === 'lab' ||
+    activeTab === 'detective' ||
+    activeTab === 'alphabet' ||
+    activeTab === 'cinema' ||
+    activeTab === 'gambit' ||
+    activeTab === 'shop';
+
+  useEffect(() => {
+    if (!desktopMoreOpen && !mobileMoreOpen) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (
+        desktopMoreOpen &&
+        desktopMenuRef.current &&
+        !desktopMenuRef.current.contains(target)
+      ) {
+        setDesktopMoreOpen(false);
+      }
+      if (
+        mobileMoreOpen &&
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(target)
+      ) {
+        setMobileMoreOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDesktopMoreOpen(false);
+        setMobileMoreOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [desktopMoreOpen, mobileMoreOpen]);
+
+  const handleNavClick = (tab: AppTab) => {
+    setDesktopMoreOpen(false);
+    setMobileMoreOpen(false);
+    onSelectTab(tab);
+  };
+
+  return (
+    <>
+      {/* Desktop 3-Zone Top Header */}
+      <header className="hidden md:block sticky top-0 z-30 bg-white border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-6 lg:gap-8">
+          {/* Zone 1: Single-line Brand Title */}
+          <button
+            type="button"
+            onClick={() => handleNavClick('dashboard')}
+            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
+          >
+            <CatBrandMark className="w-8 h-8 shrink-0" />
+            <span className="font-display text-xl font-bold tracking-tight text-slate-900">
+              Catenglish
+            </span>
+          </button>
+
+          {/* Zone 2: Focused Primary Links + Compact More / Labs Menu */}
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center gap-4 lg:gap-6 xl:gap-7"
+          >
+            {PRIMARY_NAV_ITEMS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`nav-tab-${item.id}`}
+                  onClick={() => handleNavClick(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`relative py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded ${
+                    isActive
+                      ? 'text-slate-900'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500 rounded-full"
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            <div ref={desktopMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="nav-more-btn"
+                aria-expanded={desktopMoreOpen}
+                aria-haspopup="menu"
+                onClick={() => setDesktopMoreOpen((open) => !open)}
+                className={`relative py-2 text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded ${
+                  isMoreTabActive || desktopMoreOpen
+                    ? 'text-slate-900'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    desktopMoreOpen ? 'rotate-180' : ''
+                  }`}
+                />
+                {isMoreTabActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500 rounded-full"
+                  />
+                )}
+              </button>
+
+              {desktopMoreOpen && (
+                <div
+                  role="menu"
+                  aria-label="Labs and secondary study modes"
+                  data-testid="nav-more-menu"
+                  className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50"
+                >
+                  {MORE_LAB_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`nav-tab-${item.id}`}
+                        onClick={() => handleNavClick(item.id)}
+                        className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition-colors ${
+                          active
+                            ? 'bg-emerald-50 text-emerald-950'
+                            : 'hover:bg-slate-50 text-slate-800'
+                        }`}
+                      >
+                        <div
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                            active
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold leading-tight">{item.label}</p>
+                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                            {item.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </nav>
+
+          {/* Zone 3: Compact Stats, Coin Shop, Profile & Primary CTA */}
+          <div className="flex items-center gap-2 lg:gap-2.5 shrink-0">
+            <div className="hidden xl:block text-xs font-medium text-slate-600 tabular-nums whitespace-nowrap">
+              <span>{streakDays}d streak</span>
+              <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+              <span className="font-semibold text-slate-900">{xp} XP</span>
+            </div>
+            <button
+              type="button"
+              data-testid="topnav-coins-btn"
+              onClick={() => {
+                setDesktopMoreOpen(false);
+                onOpenOutfitShop();
+              }}
+              aria-label={`Open Cat Outfit Shop (${coins} coins)`}
+              title="Open Cat Outfit Shop"
+              className="min-h-[40px] px-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>{coins}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('profile')}
+              aria-label="Learner profile and settings"
+              aria-current={activeTab === 'profile' ? 'page' : undefined}
+              className={`min-w-[40px] min-h-[40px] rounded-xl border flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                activeTab === 'profile'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <User className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDesktopMoreOpen(false);
+                onQuickPractice();
+              }}
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              Daily Lesson
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Compact Top App Bar (48px, single uncrowded row) */}
+      <header className="md:hidden sticky top-0 z-30 h-12 bg-white border-b border-slate-200 px-3.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => handleNavClick('dashboard')}
+          className="flex items-center gap-2 whitespace-nowrap shrink-0"
+        >
+          <CatBrandMark className="w-6 h-6 shrink-0" />
+          <span className="font-display text-base font-bold tracking-tight text-slate-900">
+            Catenglish
+          </span>
+        </button>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNavClick('progress')}
+            aria-label={`View progress: ${streakDays} day streak and ${xp} XP`}
+            className="flex items-center gap-1 min-h-[38px] px-2 text-xs font-semibold text-slate-800 tabular-nums whitespace-nowrap"
+          >
+            <Flame className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>{streakDays}d</span>
+            <span className="text-slate-300" aria-hidden="true">·</span>
+            <span>{xp} XP</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="mobile-topnav-coins-btn"
+            onClick={() => {
+              setMobileMoreOpen(false);
+              onOpenOutfitShop();
+            }}
+            aria-label={`Open Cat Outfit Shop (${coins} coins)`}
+            className="min-h-[36px] px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center gap-1 tabular-nums whitespace-nowrap"
+          >
+            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>{coins}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('profile')}
+            aria-label="Learner profile and settings"
+            aria-current={activeTab === 'profile' ? 'page' : undefined}
+            className={`min-w-[38px] min-h-[38px] rounded-lg flex items-center justify-center transition-colors ${
+              activeTab === 'profile'
+                ? 'text-emerald-700 bg-emerald-50'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <User className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Bottom Thumb-Zone Navigation Bar (5 clean slots + More popover) */}
+      <div ref={mobileMenuRef} className="md:hidden">
+        {mobileMoreOpen && (
+          <div
+            role="menu"
+            aria-label="Labs and secondary study modes"
+            data-testid="mobile-more-menu"
+            className="fixed bottom-16 right-3 left-3 z-50 rounded-2xl border border-slate-200 bg-white shadow-2xl p-2 space-y-1"
+          >
+            {MORE_LAB_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  data-testid={`mobile-nav-tab-${item.id}`}
+                  onClick={() => handleNavClick(item.id)}
+                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left transition-colors ${
+                    active
+                      ? 'bg-emerald-50 text-emerald-950'
+                      : 'hover:bg-slate-50 text-slate-800'
+                  }`}
+                >
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      active
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold leading-tight">{item.label}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{item.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMobileMoreOpen(false);
+                onQuickPractice();
+              }}
+              className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold text-center"
+            >
+              Start Daily Lesson
+            </button>
+          </div>
+        )}
+
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 pb-safe"
+        >
+          <div className="grid grid-cols-5 h-14">
+            {PRIMARY_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`mobile-nav-tab-${item.id}`}
+                  onClick={() => handleNavClick(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
+                    isActive ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="text-[10px] font-semibold tracking-tight mt-0.5 whitespace-nowrap">
+                    {item.mobileLabel ?? item.label}
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              data-testid="mobile-nav-tab-more"
+              aria-expanded={mobileMoreOpen}
+              aria-haspopup="menu"
+              onClick={() => setMobileMoreOpen((open) => !open)}
+              className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
+                isMoreTabActive || mobileMoreOpen
+                  ? 'text-emerald-700'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span className="text-[10px] font-semibold tracking-tight mt-0.5 whitespace-nowrap">
+                More
+              </span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </>
+  );
+};

@@ -1,0 +1,506 @@
+import React, { useMemo, useState } from 'react';
+import { Check, GripHorizontal, RotateCcw, X } from 'lucide-react';
+import { shuffleDeterministically } from '../engine/progressEngine';
+import { ExerciseItem, SceneSpec } from '../types/learning';
+import { InteractiveText } from './InteractiveText';
+
+interface ExerciseWidgetProps {
+  exercise: ExerciseItem;
+  feedback: 'idle' | 'correct' | 'wrong';
+  showRussian: boolean;
+  // State managed by LessonPlayer
+  selectedOption: string | null;
+  onSelectOption: (val: string) => void;
+  selectedTokenIndices: number[];
+  onChangeTokenIndices: (indices: number[]) => void;
+  typedAnswer: string;
+  onChangeTypedAnswer: (val: string) => void;
+  onPreviewScene: (scene: SceneSpec) => void;
+  onSubmitEnter?: () => void;
+}
+
+export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
+  exercise,
+  feedback,
+  showRussian,
+  selectedOption,
+  onSelectOption,
+  selectedTokenIndices,
+  onChangeTokenIndices,
+  typedAnswer,
+  onChangeTypedAnswer,
+  onPreviewScene,
+  onSubmitEnter,
+}) => {
+  const [draggingCat, setDraggingCat] = useState(false);
+
+  const shuffledOptions = useMemo(
+    () => (exercise.options ? shuffleDeterministically(exercise.options, exercise.id) : []),
+    [exercise.id, exercise.options]
+  );
+
+  const shuffledTokens = useMemo(
+    () => (exercise.tokens ? shuffleDeterministically(exercise.tokens, exercise.id) : []),
+    [exercise.id, exercise.tokens]
+  );
+
+  const shuffledScenes = useMemo(
+    () =>
+      exercise.sceneChoices
+        ? shuffleDeterministically(exercise.sceneChoices, exercise.id)
+        : [],
+    [exercise.id, exercise.sceneChoices]
+  );
+
+  const targets = exercise.positionTargets ?? [];
+  const compareOpts = exercise.compareOptions ?? [];
+
+  // Render gap template preview
+  const renderGapSentence = (template: string, selected: string | null) => {
+    const parts = template.split('___');
+    if (parts.length < 2) {
+      return <InteractiveText as="span" text={template} />;
+    }
+    const fullContext = template.replace('___', selected ?? '...');
+    return (
+      <span>
+        <InteractiveText as="span" text={parts[0]} sentenceEn={fullContext} />
+        <span
+          className={`inline-block min-w-[64px] px-2 py-0.5 mx-1 rounded-md border text-center font-bold ${
+            selected
+              ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+              : 'bg-slate-100 border-slate-300 text-slate-400'
+          }`}
+        >
+          {selected ?? '___'}
+        </span>
+        <InteractiveText
+          as="span"
+          text={parts.slice(1).join('___')}
+          sentenceEn={fullContext}
+        />
+      </span>
+    );
+  };
+
+  // ------------------------------------------------------------------
+  // 1. CHOOSE-SENTENCE / FILL-GAP / CORRECT-ERROR
+  // ------------------------------------------------------------------
+  if (
+    exercise.type === 'choose-sentence' ||
+    exercise.type === 'fill-gap' ||
+    exercise.type === 'correct-error'
+  ) {
+    return (
+      <div className="space-y-3">
+        {exercise.type === 'correct-error' && exercise.erroneousSentence && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold text-rose-700">
+              Spot & fix this sentence:
+            </p>
+            <p className="text-sm font-semibold text-slate-900 line-through decoration-rose-500 mt-0.5">
+              <InteractiveText as="span" text={exercise.erroneousSentence} />
+            </p>
+          </div>
+        )}
+
+        {exercise.type === 'fill-gap' && exercise.gapTemplate && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
+            {renderGapSentence(exercise.gapTemplate, selectedOption)}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          {shuffledOptions.map((option) => {
+            const isSelected = selectedOption === option;
+            const isCorrectOpt = option === exercise.correctAnswer;
+
+            let btnStyle =
+              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+            if (feedback !== 'idle') {
+              if (feedback === 'correct' && isCorrectOpt) {
+                btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+              } else if (isSelected && feedback === 'wrong') {
+                btnStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+              }
+            } else if (isSelected) {
+              btnStyle = 'bg-slate-900 border-slate-900 text-white';
+            }
+
+            return (
+              <button
+                key={option}
+                type="button"
+                disabled={feedback !== 'idle'}
+                onClick={() => onSelectOption(option)}
+                aria-pressed={isSelected}
+                className={`w-full min-h-[46px] text-left px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors flex items-center justify-between gap-3 ${btnStyle}`}
+              >
+                <span>{option}</span>
+                {feedback === 'correct' && isCorrectOpt && (
+                  <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                )}
+                {feedback === 'wrong' && isSelected && (
+                  <X className="w-4 h-4 text-rose-700 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 2. CHOOSE-SCENE (select & inspect scene options live)
+  // ------------------------------------------------------------------
+  if (exercise.type === 'choose-scene') {
+    return (
+      <div className="space-y-2.5">
+        <p className="text-xs text-slate-500">
+          Tap each option to preview it in the 3D scene, then check your answer.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {shuffledScenes.map((choice) => {
+            const isSelected = selectedOption === choice.id;
+            const isCorrectOpt = choice.id === exercise.correctAnswer;
+
+            let cardStyle =
+              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+            if (feedback === 'correct' && isCorrectOpt) {
+              cardStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+            } else if (feedback === 'wrong' && isSelected) {
+              cardStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+            } else if (isSelected) {
+              cardStyle = 'bg-slate-900 border-slate-900 text-white';
+            }
+
+            return (
+              <button
+                key={choice.id}
+                type="button"
+                disabled={feedback !== 'idle'}
+                onClick={() => {
+                  onSelectOption(choice.id);
+                  onPreviewScene(choice.scene);
+                }}
+                aria-pressed={isSelected}
+                className={`min-h-[60px] text-left px-3.5 py-3 rounded-xl border transition-colors flex items-center justify-between gap-2 ${cardStyle}`}
+              >
+                <div>
+                  <p className="text-sm font-bold">{choice.label}</p>
+                  <p
+                    className={`text-[11px] mt-0.5 ${
+                      isSelected && feedback === 'idle'
+                        ? 'text-slate-300'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {isSelected ? 'Shown in 3D scene' : 'Tap to preview in 3D'}
+                  </p>
+                </div>
+                {feedback === 'correct' && isCorrectOpt && (
+                  <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                )}
+                {feedback === 'wrong' && isSelected && (
+                  <X className="w-4 h-4 text-rose-700 shrink-0" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 3. SENTENCE-BUILDER (tap word tiles in order)
+  // ------------------------------------------------------------------
+  if (exercise.type === 'sentence-builder') {
+    const selectedWords = selectedTokenIndices.map((idx) => shuffledTokens[idx]);
+
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-1.5 text-[11px] text-slate-700">
+          <span className="font-semibold text-emerald-800">Domino Chain: </span>
+          <span className="font-mono font-medium">
+            Actor / Anchor → Action Vector → Target → Place / Time Frame
+          </span>
+          {showRussian && (
+            <p className="text-[11px] text-slate-500 mt-0.5 italic">
+              Цепочка домино: Актёр / Опора → Вектор действия → Цель → Место / Время
+            </p>
+          )}
+        </div>
+
+        <div
+          aria-label="Assembled sentence tray"
+          className="min-h-[56px] rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center gap-2"
+        >
+          {selectedWords.length === 0 ? (
+            <span className="text-xs text-slate-400">
+              Tap scattered 3D word cubes on stage or tiles below in order...
+            </span>
+          ) : (
+            selectedTokenIndices.map((tokenIdx, posIdx) => (
+              <button
+                key={`tray-${tokenIdx}-${posIdx}`}
+                type="button"
+                disabled={feedback !== 'idle'}
+                aria-label={`Remove ${shuffledTokens[tokenIdx]}`}
+                onClick={() =>
+                  onChangeTokenIndices(
+                    selectedTokenIndices.filter((_, i) => i !== posIdx)
+                  )
+                }
+                className="min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <span>{shuffledTokens[tokenIdx]}</span>
+                {feedback === 'idle' && (
+                  <X className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+            ))
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {shuffledTokens.map((tok, idx) => {
+            const used = selectedTokenIndices.includes(idx);
+            return (
+              <button
+                key={`bank-${idx}-${tok}`}
+                type="button"
+                disabled={used || feedback !== 'idle'}
+                onClick={() =>
+                  onChangeTokenIndices([...selectedTokenIndices, idx])
+                }
+                className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                  used
+                    ? 'bg-slate-100 border-slate-200 text-slate-400'
+                    : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                {tok}
+              </button>
+            );
+          })}
+
+          {selectedTokenIndices.length > 0 && feedback === 'idle' && (
+            <button
+              type="button"
+              onClick={() => onChangeTokenIndices([])}
+              aria-label="Clear selected words"
+              className="min-h-[42px] px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 4. DRAG-POSITION (drag chip OR tap/click OR Left/Right arrow keys)
+  // ------------------------------------------------------------------
+  if (exercise.type === 'drag-position') {
+    const selectTarget = (targetId: string) => {
+      if (feedback !== 'idle') return;
+      const found = targets.find((t) => t.id === targetId);
+      if (!found) return;
+      onSelectOption(found.id);
+      onPreviewScene(found.scene);
+    };
+
+    const handleKeyMove = (e: React.KeyboardEvent) => {
+      if (feedback !== 'idle' || targets.length === 0) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const curIdx = targets.findIndex((t) => t.id === selectedOption);
+        const nextIdx = curIdx < 0 ? 0 : (curIdx + 1) % targets.length;
+        selectTarget(targets[nextIdx].id);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const curIdx = targets.findIndex((t) => t.id === selectedOption);
+        const prevIdx =
+          curIdx <= 0 ? targets.length - 1 : (curIdx - 1 + targets.length) % targets.length;
+        selectTarget(targets[prevIdx].id);
+      }
+    };
+
+    return (
+      <div className="space-y-3">
+        {/* Draggable Cat Token Bar */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+          <div
+            draggable={feedback === 'idle'}
+            onDragStart={() => setDraggingCat(true)}
+            onDragEnd={() => setDraggingCat(false)}
+            tabIndex={0}
+            onKeyDown={handleKeyMove}
+            aria-label="Draggable cat position token. Use Left/Right arrows or tap a target zone below."
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-grab active:cursor-grabbing select-none focus-visible:outline-2 focus-visible:outline-emerald-600 ${
+              draggingCat
+                ? 'bg-emerald-600 text-white border-emerald-700'
+                : 'bg-white text-slate-900 border-slate-300'
+            }`}
+          >
+            <GripHorizontal className="w-3.5 h-3.5 text-emerald-700" />
+            Drag Cat Token
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Drag, tap, or use ← / → keys
+          </span>
+        </div>
+
+        {/* Target Drop Zones */}
+        <div
+          className={`grid gap-2.5 ${
+            targets.length === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'
+          }`}
+        >
+          {targets.map((target) => {
+            const isSelected = selectedOption === target.id;
+            const isCorrectOpt = target.id === exercise.correctAnswer;
+
+            let zoneStyle =
+              'bg-white border-dashed border-slate-300 text-slate-800 hover:border-emerald-500 hover:bg-emerald-50/40';
+            if (feedback === 'correct' && isCorrectOpt) {
+              zoneStyle = 'bg-emerald-50 border-solid border-emerald-500 text-emerald-950';
+            } else if (feedback === 'wrong' && isSelected) {
+              zoneStyle = 'bg-rose-50 border-solid border-rose-400 text-rose-950';
+            } else if (isSelected) {
+              zoneStyle = 'bg-slate-900 border-solid border-slate-900 text-white';
+            }
+
+            return (
+              <button
+                key={target.id}
+                type="button"
+                disabled={feedback !== 'idle'}
+                onClick={() => selectTarget(target.id)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDraggingCat(false);
+                  selectTarget(target.id);
+                }}
+                aria-pressed={isSelected}
+                className={`min-h-[58px] px-3 py-3 rounded-xl border-2 text-center transition-colors flex flex-col items-center justify-center gap-1 ${zoneStyle}`}
+              >
+                <span className="text-xs font-bold">{target.label}</span>
+                {isSelected && (
+                  <span
+                    className={`text-[10px] ${
+                      feedback === 'idle' ? 'text-emerald-300' : 'text-slate-600'
+                    }`}
+                  >
+                    {feedback === 'correct'
+                      ? 'Matched!'
+                      : feedback === 'wrong'
+                        ? 'Try another spot'
+                        : 'Cat placed here'}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 5. SWITCH-COMPARE (switch options to watch scene change, then pick)
+  // ------------------------------------------------------------------
+  if (exercise.type === 'switch-compare') {
+    const activeCompare = compareOpts.find((o) => o.id === selectedOption);
+    return (
+      <div className="space-y-3">
+        <div
+          className={`grid gap-2 ${
+            compareOpts.length <= 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'
+          }`}
+        >
+          {compareOpts.map((opt) => {
+            const isSelected = selectedOption === opt.id;
+            const isCorrectOpt = opt.id === exercise.correctAnswer;
+
+            let btnStyle =
+              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+            if (feedback === 'correct' && isCorrectOpt) {
+              btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+            } else if (feedback === 'wrong' && isSelected) {
+              btnStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+            } else if (isSelected) {
+              btnStyle = 'bg-slate-900 border-slate-900 text-white';
+            }
+
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={feedback !== 'idle'}
+                onClick={() => {
+                  onSelectOption(opt.id);
+                  onPreviewScene(opt.scene);
+                }}
+                aria-pressed={isSelected}
+                className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left transition-colors ${btnStyle}`}
+              >
+                <p className="text-xs font-bold">{opt.label}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeCompare && (
+          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-slate-900">
+              <InteractiveText as="span" text={activeCompare.exampleSentence} />
+            </p>
+            <p className="text-xs text-slate-600 mt-0.5">
+              <InteractiveText as="span" text={activeCompare.explanation} />
+            </p>
+            {showRussian && activeCompare.ruExplanation && (
+              <p className="text-xs text-slate-500 mt-1">{activeCompare.ruExplanation}</p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 6. TYPED-ANSWER (free input with accepted alternatives)
+  // ------------------------------------------------------------------
+  return (
+    <div className="space-y-2.5">
+      <label className="block">
+        <span className="sr-only">Type your English answer</span>
+        <input
+          type="text"
+          value={typedAnswer}
+          disabled={feedback !== 'idle'}
+          onChange={(e) => onChangeTypedAnswer(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && typedAnswer.trim() && feedback === 'idle') {
+              e.preventDefault();
+              onSubmitEnter?.();
+            }
+          }}
+          placeholder="Type your answer here..."
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50"
+        />
+      </label>
+      <p className="text-[11px] text-slate-500">
+        Capitalization and ending period are flexible. Press Enter to check.
+      </p>
+    </div>
+  );
+};

@@ -1,0 +1,1049 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { playCatChirp, playCatMeow, speakEnglish } from './audio/soundEffects';
+import { ArcadeView } from './components/ArcadeView';
+import { CatCinemaView } from './components/CatCinemaView';
+import { CatGambitView } from './components/CatGambitView';
+import { CatLabView } from './components/CatLabView';
+import { CatOutfitShopView } from './components/CatOutfitShopView';
+import { CatTownView } from './components/CatTownView';
+import { DashboardView } from './components/DashboardView';
+import { KidsAlphabetView } from './components/KidsAlphabetView';
+import { CatalogFilter, LearnView } from './components/LearnView';
+import {
+  LessonCompleteOverlay,
+  LessonCompletionSummary,
+} from './components/LessonCompleteOverlay';
+import { LessonPlayer } from './components/LessonPlayer';
+import { PhysicsPuzzlesView } from './components/PhysicsPuzzlesView';
+import { ProfileView } from './components/ProfileView';
+import { ProgressView } from './components/ProgressView';
+import { AppTab, TopNav } from './components/TopNav';
+import { TalkWithCatView } from './components/TalkWithCatView';
+import { VocabDeckView } from './components/VocabDeckView';
+import { WordDetectiveView } from './components/WordDetectiveView';
+import { WordLookupProvider } from './context/WordLookupContext';
+import {
+  BADGE_DEFINITIONS,
+  CURRICULUM_LESSONS,
+  CURRICULUM_ROADMAP,
+} from './data/curriculum';
+import { BadgeActionTarget } from './engine/badgesEngine';
+import {
+  purchaseOutfitInProgress,
+  resolveEffectiveEquippedOutfits,
+  selectCatPersonaInProgress,
+} from './engine/catOutfitShopEngine';
+import {
+  calculateLessonCompletionBonus,
+  completeLessonInProgress,
+  getTodayIso,
+  recordCatGambitRunInProgress,
+  recordKidsAlphabetProgressInProgress,
+  recordSpatialQuizAnswerInProgress,
+  recordTalkMicroTaskInProgress,
+  recordTownChallengeInProgress,
+  recordTownLandmarkVisitInProgress,
+  resolveReviewItemInProgress,
+  solveDetectiveCaseInProgress,
+  solvePhysicsPuzzleInProgress,
+} from './engine/progressEngine';
+import {
+  formatSrsIntervalLabel,
+  isLookupWordSavedInFlashcards,
+  rateVocabCardInProgress,
+  seedStarterVocabDeckInProgress,
+  toggleSaveLookupWordInProgress,
+  toggleSaveVocabCardInProgress,
+} from './engine/vocabDeckEngine';
+import { WordLookupEntry } from './engine/wordLookupEngine';
+import { clearProgress, loadProgress, saveProgress } from './engine/storage';
+import {
+  SlowMoPhysicsTelemetry,
+  SlowMoPlaybackRate,
+  SlowMoSpeedPreset,
+} from './engine/slowMoPhysicsEngine';
+import {
+  CatStage,
+  StagePhysicsOverride,
+  StageWordAssemblyConfig,
+} from './three/CatStage';
+import {
+  AgeTrack,
+  CatOutfitId,
+  CatPersonaId,
+  ExerciseItem,
+  Lesson,
+  SceneSpec,
+  UserProgress,
+  VocabSrsRating,
+} from './types/learning';
+
+const DEFAULT_HOME_SCENE: SceneSpec = {
+  sceneId: 'box-place',
+  action: 'sitInside',
+  mood: 'curious',
+  accessibleText: 'The cat sits inside a mint box. Drag to orbit or tap the cat.',
+  caption: 'The cat is in the box. Tap a scene or start a lesson!',
+};
+
+export default function App() {
+  const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [showVocabDeck, setShowVocabDeck] = useState(false);
+  const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
+  const [lessonSessionKey, setLessonSessionKey] = useState(0);
+  const [requestedLearnFilter, setRequestedLearnFilter] = useState<{
+    filter: CatalogFilter;
+    nonce: number;
+  } | null>(null);
+  const [completionSummary, setCompletionSummary] =
+    useState<LessonCompletionSummary | null>(null);
+
+  const [stageScene, setStageScene] = useState<SceneSpec>(DEFAULT_HOME_SCENE);
+  const [reactionNonce, setReactionNonce] = useState(0);
+  const [reactionType, setReactionType] = useState<'happy' | 'oops' | 'pet'>('happy');
+  const [replayNonce, setReplayNonce] = useState(0);
+  const [slowMoEnabled, setSlowMoEnabled] = useState(false);
+  const [slowMoSpeed, setSlowMoSpeed] = useState<SlowMoSpeedPreset>(0.5);
+  const [labSubMode, setLabSubMode] = useState<'lab' | 'arcade' | 'puzzles'>('lab');
+  const [puzzleOverride, setPuzzleOverride] = useState<StagePhysicsOverride | undefined>(undefined);
+  const [puzzleTelemetry, setPuzzleTelemetry] = useState<SlowMoPhysicsTelemetry | null>(null);
+  const [lessonWordAssembly, setLessonWordAssembly] = useState<StageWordAssemblyConfig | undefined>(
+    undefined
+  );
+  const [detectiveWordAssembly, setDetectiveWordAssembly] = useState<
+    StageWordAssemblyConfig | undefined
+  >(undefined);
+  const [kidsWordAssembly, setKidsWordAssembly] = useState<
+    StageWordAssemblyConfig | undefined
+  >(undefined);
+
+  const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
+  const activeCatPersona = progress.activeCatPersona ?? 'classic';
+  const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
+  const activeWordAssembly = activeLesson
+    ? lessonWordAssembly
+    : !showVocabDeck && activeTab === 'detective'
+      ? detectiveWordAssembly
+      : !showVocabDeck && activeTab === 'alphabet'
+        ? kidsWordAssembly
+        : undefined;
+
+  const handleToggleSlowMo = useCallback(() => {
+    setSlowMoEnabled((prev) => !prev);
+  }, []);
+
+  const handleChangePlaybackRate = useCallback((rate: SlowMoPlaybackRate) => {
+    if (rate === 1) {
+      setSlowMoEnabled(false);
+    } else {
+      setSlowMoEnabled(true);
+      setSlowMoSpeed(rate);
+    }
+  }, []);
+
+  useEffect(() => {
+    saveProgress(progress);
+  }, [progress]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('gambit') === '1') {
+      setActiveTab('gambit');
+    } else if (params.get('autostart') === '1') {
+      const first = CURRICULUM_LESSONS[0];
+      setActiveLesson(first);
+      setStageScene(first.defaultScene);
+    } else if (params.get('alphabet') === '1') {
+      setActiveTab('alphabet');
+    } else if (params.get('arcade') === '1') {
+      setActiveTab('lab');
+      setLabSubMode('arcade');
+    } else if (params.get('puzzles') === '1') {
+      setActiveTab('lab');
+      setLabSubMode('puzzles');
+    } else if (params.get('town') === '1') {
+      setActiveTab('town');
+    } else if (params.get('talk') === '1') {
+      setActiveTab('talk');
+    } else if (params.get('cinema') === '1') {
+      setActiveTab('cinema');
+    }
+  }, []);
+
+  const handlePreviewScene = useCallback((scene: SceneSpec) => {
+    setStageScene(scene);
+    setReplayNonce((n) => n + 1);
+  }, []);
+
+  const handleReplayScene = useCallback(() => {
+    setReplayNonce((n) => n + 1);
+  }, []);
+
+  const handleCatTap = useCallback(() => {
+    playCatMeow(progress.soundEnabled, 'friendly');
+    setReactionType('pet');
+    setReactionNonce((n) => n + 1);
+  }, [progress.soundEnabled]);
+
+  const handleMeow = useCallback(
+    (mood: 'friendly' | 'happy' | 'curious' | 'sleepy' = 'friendly') => {
+      playCatMeow(progress.soundEnabled, mood);
+      playCatChirp(false);
+    },
+    [progress.soundEnabled]
+  );
+
+  const handleSelectPersona = useCallback((persona: CatPersonaId) => {
+    setProgress((prev) => selectCatPersonaInProgress(prev, persona));
+  }, []);
+
+  const handlePurchaseOrToggleOutfit = useCallback(
+    (outfitId: CatOutfitId) => {
+      const outcome = purchaseOutfitInProgress(progress, outfitId);
+      setProgress(outcome.nextProgress);
+      if (outcome.purchased) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return { purchased: outcome.purchased, reason: outcome.reason };
+    },
+    [progress]
+  );
+
+  const handleToggleProfessorSync = useCallback(() => {
+    setProgress((prev) => {
+      const nextVal = !prev.professorAccessories;
+      const ownedSet = new Set<CatOutfitId>(prev.ownedOutfitIds ?? []);
+      const equippedSet = new Set<CatOutfitId>(prev.equippedOutfitIds ?? []);
+      if (nextVal) {
+        ownedSet.add('professor-set');
+        equippedSet.add('professor-set');
+      } else {
+        equippedSet.delete('professor-set');
+      }
+      return {
+        ...prev,
+        professorAccessories: nextVal,
+        ownedOutfitIds: Array.from(ownedSet),
+        equippedOutfitIds: Array.from(equippedSet),
+      };
+    });
+  }, []);
+
+  const handleCompleteTownChallenge = useCallback(
+    (challengeId: string, coinReward = 15) => {
+      const result = recordTownChallengeInProgress(progress, challengeId, coinReward);
+      setProgress(result.nextProgress);
+      if (!result.alreadyCompleted) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return {
+        awardedCoins: result.awardedCoins,
+        awardedXp: result.awardedXp,
+        alreadyCompleted: result.alreadyCompleted,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleVisitLandmark = useCallback((landmarkId: string) => {
+    setProgress((prev) => recordTownLandmarkVisitInProgress(prev, landmarkId));
+  }, []);
+
+  const handleCompleteTalkTask = useCallback(
+    (taskId: string, coinReward = 10, xpReward = 10) => {
+      const result = recordTalkMicroTaskInProgress(progress, taskId, coinReward, xpReward);
+      setProgress(result.nextProgress);
+      if (!result.alreadyCompleted) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return {
+        awardedCoins: result.awardedCoins,
+        awardedXp: result.awardedXp,
+        alreadyCompleted: result.alreadyCompleted,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleRecordGambitRunFinish = useCallback(
+    (payload: {
+      bankedCoins: number;
+      bankedXp: number;
+      scoreValue: number;
+      won: boolean;
+    }) => {
+      const result = recordCatGambitRunInProgress(progress, payload);
+      setProgress(result.nextProgress);
+      if (payload.won) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return {
+        awardedCoins: result.awardedCoins,
+        awardedXp: result.awardedXp,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleSpeak = useCallback(
+    (text: string) => {
+      speakEnglish(text, progress.voiceEnabled);
+    },
+    [progress.voiceEnabled]
+  );
+
+  const handleStartLesson = useCallback((lesson: Lesson) => {
+    setCompletionSummary(null);
+    setShowVocabDeck(false);
+    setLessonWordAssembly(undefined);
+    setActiveLesson(lesson);
+    setLessonSessionKey((k) => k + 1);
+    setActiveTab('learn');
+    setStageScene(lesson.defaultScene);
+    setReplayNonce((n) => n + 1);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleQuickPractice = useCallback(() => {
+    const due = CURRICULUM_LESSONS.find((l) => progress.lessonRecords[l.id]?.needsReview);
+    const next =
+      due ??
+      CURRICULUM_LESSONS.find((l) => !progress.lessonRecords[l.id]) ??
+      CURRICULUM_LESSONS[0];
+    handleStartLesson(next);
+  }, [progress.lessonRecords, handleStartLesson]);
+
+  const handleLessonComplete = useCallback(
+    (result: {
+      earnedXp: number;
+      firstAttemptCorrectCount: number;
+      totalCount: number;
+      missedExercises: ExerciseItem[];
+      resolvedExerciseIds: string[];
+    }) => {
+      if (!activeLesson) return;
+      const { accuracy, completionBonus } = calculateLessonCompletionBonus(
+        result.firstAttemptCorrectCount,
+        result.totalCount
+      );
+
+      const {
+        nextProgress,
+        awardedXp,
+        alreadyAwarded,
+        awardedCoins,
+        dailyGoalCoinsAwarded,
+      } = completeLessonInProgress(progress, {
+        lesson: activeLesson,
+        earnedXp: result.earnedXp,
+        firstAttemptCorrectCount: result.firstAttemptCorrectCount,
+        totalCount: result.totalCount,
+        missedExercises: result.missedExercises,
+        resolvedExerciseIds: result.resolvedExerciseIds,
+      });
+
+      const prevUnlocked = new Set(progress.unlockedBadgeIds);
+      const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
+        (b) => nextProgress.unlockedBadgeIds.includes(b.id) && !prevUnlocked.has(b.id)
+      );
+
+      setProgress(nextProgress);
+      setCompletionSummary({
+        lesson: activeLesson,
+        track: nextProgress.track,
+        exerciseXp: alreadyAwarded ? 0 : result.earnedXp,
+        bonusXp: alreadyAwarded ? 0 : completionBonus,
+        totalXpGained: awardedXp,
+        coinsEarned: awardedCoins,
+        dailyGoalCoinsAwarded,
+        alreadyAwarded,
+        accuracy,
+        correctCount: result.firstAttemptCorrectCount,
+        totalCount: result.totalCount,
+        streakDays: nextProgress.streakDays,
+        totalAccountXp: nextProgress.xp,
+        newlyUnlockedBadges,
+      });
+    },
+    [activeLesson, progress]
+  );
+
+  const handleSyncStage = useCallback(
+    (state: {
+      scene: SceneSpec;
+      reactionNonce?: number;
+      reactionType?: 'happy' | 'oops' | 'pet';
+      replayNonce?: number;
+    }) => {
+      setStageScene(state.scene);
+      if (state.reactionNonce !== undefined && state.reactionNonce > 0) {
+        setReactionType(state.reactionType ?? 'happy');
+        setReactionNonce(state.reactionNonce);
+      }
+      if (state.replayNonce !== undefined && state.replayNonce > 0) {
+        setReplayNonce(state.replayNonce);
+      }
+    },
+    []
+  );
+
+  const handleSelectTrack = useCallback((track: AgeTrack) => {
+    setProgress((prev) => ({ ...prev, track }));
+  }, []);
+
+  const handleTabSelect = useCallback((tab: AppTab) => {
+    setActiveTab(tab);
+    setShowVocabDeck(false);
+    if (tab !== 'learn') {
+      setActiveLesson(null);
+      setLessonWordAssembly(undefined);
+    }
+    if (tab !== 'detective') {
+      setDetectiveWordAssembly(undefined);
+    }
+    if (tab !== 'alphabet') {
+      setKidsWordAssembly(undefined);
+    }
+    if (tab !== 'detective' && tab !== 'alphabet' && tab !== 'talk') {
+      setStageScene(DEFAULT_HOME_SCENE);
+      setReplayNonce((n) => n + 1);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenVocabDeck = useCallback(() => {
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setActiveTab('learn');
+    setShowVocabDeck(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenArcade = useCallback(() => {
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setActiveTab('lab');
+    setLabSubMode('arcade');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenPuzzles = useCallback(() => {
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setActiveTab('lab');
+    setLabSubMode('puzzles');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenLessonsAtLevel = useCallback((filter: CatalogFilter) => {
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setRequestedLearnFilter((prev) => ({
+      filter,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setActiveTab('learn');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenOutfitShop = useCallback(() => {
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setActiveTab('shop');
+    setStageScene(DEFAULT_HOME_SCENE);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleSolveDetectiveCase = useCallback(
+    (caseId: string, xpReward = 15) => {
+      const result = solveDetectiveCaseInProgress(progress, caseId, xpReward);
+      setProgress(result.nextProgress);
+      return {
+        awardedXp: result.awardedXp,
+        alreadySolved: result.alreadySolved,
+        awardedCoins: result.awardedCoins,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleRecordKidsAlphabet = useCallback(
+    (payload: { letter?: string; wordId?: string; xpReward?: number }) => {
+      const result = recordKidsAlphabetProgressInProgress(progress, payload);
+      setProgress(result.nextProgress);
+      return {
+        awardedXp: result.awardedXp,
+        alreadyRecorded: result.alreadyRecorded,
+        awardedCoins: result.awardedCoins,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleSolvePuzzle = useCallback(
+    (puzzleId: string, xpReward = 20) => {
+      const result = solvePhysicsPuzzleInProgress(progress, puzzleId, xpReward);
+      setProgress(result.nextProgress);
+      return {
+        awardedXp: result.awardedXp,
+        alreadySolved: result.alreadySolved,
+        awardedCoins: result.awardedCoins,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
+  );
+
+  const handleSyncPuzzleStage = useCallback(
+    (payload: {
+      scene: SceneSpec;
+      physicsOverride: StagePhysicsOverride;
+      replay?: boolean;
+      reaction?: 'happy' | 'oops';
+      autoEnableSlowMo?: boolean;
+    }) => {
+      setStageScene(payload.scene);
+      setPuzzleOverride(payload.physicsOverride);
+      if (payload.autoEnableSlowMo !== undefined) {
+        setSlowMoEnabled(payload.autoEnableSlowMo);
+      }
+      if (payload.replay) {
+        setReplayNonce((n) => n + 1);
+      }
+      if (payload.reaction) {
+        setReactionType(payload.reaction);
+        setReactionNonce((n) => n + 1);
+      }
+    },
+    []
+  );
+
+  const handleSyncDetectiveScene = useCallback(
+    (scene: SceneSpec, react?: 'happy' | 'oops' | 'pet') => {
+      setStageScene(scene);
+      setReplayNonce((n) => n + 1);
+      if (react) {
+        setReactionType(react);
+        setReactionNonce((n) => n + 1);
+      }
+    },
+    []
+  );
+
+  const handleRateVocabCard = useCallback(
+    (cardId: string, rating: VocabSrsRating) => {
+      const todayIso = getTodayIso();
+      const result = rateVocabCardInProgress(progress, cardId, rating, todayIso);
+      setProgress(result.nextProgress);
+      return {
+        awardedXp: result.awardedXp,
+        nextDueLabel: formatSrsIntervalLabel(
+          result.nextSrs.intervalDays,
+          result.nextSrs.dueDateIso,
+          todayIso
+        ),
+      };
+    },
+    [progress]
+  );
+
+  const handleToggleSaveVocabCard = useCallback((cardId: string) => {
+    setProgress((prev) => toggleSaveVocabCardInProgress(prev, cardId));
+  }, []);
+
+  const handleSeedStarterDeck = useCallback(() => {
+    setProgress((prev) => seedStarterVocabDeckInProgress(prev));
+  }, []);
+
+  const handleRecordSpatialQuizResult = useCallback((isCorrect: boolean) => {
+    setProgress((prev) => recordSpatialQuizAnswerInProgress(prev, isCorrect).nextProgress);
+  }, []);
+
+  const handleBadgeAction = useCallback(
+    (target: BadgeActionTarget) => {
+      if (target === 'vocab') {
+        handleOpenVocabDeck();
+        return;
+      }
+      if (target === 'detective') {
+        handleTabSelect('detective');
+        return;
+      }
+      if (target === 'learn') {
+        handleOpenLessonsAtLevel('all');
+        return;
+      }
+      handleTabSelect('dashboard');
+      if (target === 'spatial-quiz' && typeof document !== 'undefined') {
+        setTimeout(() => {
+          document
+            .querySelector('[data-testid="dashboard-spatial-quiz"]')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      }
+    },
+    [handleOpenLessonsAtLevel, handleOpenVocabDeck, handleTabSelect]
+  );
+
+  const isLookupWordSaved = useCallback(
+    (entry: WordLookupEntry) => isLookupWordSavedInFlashcards(progress, entry),
+    [progress]
+  );
+
+  const handleToggleSaveLookupWord = useCallback(
+    (entry: WordLookupEntry, sentenceEn?: string) => {
+      setProgress((prev) =>
+        toggleSaveLookupWordInProgress(prev, entry, sentenceEn).nextProgress
+      );
+    },
+    []
+  );
+
+  return (
+    <WordLookupProvider
+      track={progress.track}
+      isWordSaved={isLookupWordSaved}
+      onToggleSaveWord={handleToggleSaveLookupWord}
+      onSpeak={handleSpeak}
+      onMeow={() => handleMeow('curious')}
+    >
+      <div
+        className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
+        data-active-tab={showVocabDeck ? 'vocab' : activeTab}
+        data-track={progress.track}
+      >
+      <TopNav
+        activeTab={activeTab}
+        onSelectTab={handleTabSelect}
+        xp={progress.xp}
+        coins={progress.coins ?? 60}
+        streakDays={progress.streakDays}
+        onQuickPractice={handleQuickPractice}
+        onOpenOutfitShop={handleOpenOutfitShop}
+      />
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:py-6">
+        {!activeLesson && !showVocabDeck && activeTab === 'dashboard' ? (
+          <DashboardView
+            progress={progress}
+            onStartLesson={handleStartLesson}
+            onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
+            onSelectTab={handleTabSelect}
+            onOpenVocabDeck={handleOpenVocabDeck}
+            onOpenArcade={handleOpenArcade}
+            onOpenPuzzles={handleOpenPuzzles}
+            onOpenAlphabet={() => handleTabSelect('alphabet')}
+            onOpenTown={() => handleTabSelect('town')}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onSelectTrack={handleSelectTrack}
+            onSetDailyGoal={(dailyGoalXp) =>
+              setProgress((p) => ({ ...p, dailyGoalXp }))
+            }
+            onToggleRussian={() =>
+              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+            }
+            onResolveReviewItem={(reviewId) =>
+              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
+            }
+            onSpeak={handleSpeak}
+            onCatTap={handleCatTap}
+            onRecordSpatialQuizResult={handleRecordSpatialQuizResult}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'progress' ? (
+          <ProgressView
+            progress={progress}
+            onPracticeLesson={handleStartLesson}
+            onResolveReviewItem={(reviewId) =>
+              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
+            }
+            onOpenVocabDeck={handleOpenVocabDeck}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'profile' ? (
+          <ProfileView
+            progress={progress}
+            onSelectTrack={handleSelectTrack}
+            onSetDailyGoal={(dailyGoalXp) =>
+              setProgress((p) => ({ ...p, dailyGoalXp }))
+            }
+            onToggleSound={() =>
+              setProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+            }
+            onToggleVoice={() =>
+              setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+            }
+            onToggleRussian={() =>
+              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+            }
+            onToggleProfessor={handleToggleProfessorSync}
+            onToggleReducedMotion={() =>
+              setProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
+            }
+            onToggleStaticSceneMode={() =>
+              setProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
+            }
+            onResetProgress={() => {
+              setProgress(clearProgress());
+              setStageScene(DEFAULT_HOME_SCENE);
+            }}
+            onBadgeAction={handleBadgeAction}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onSelectPersona={handleSelectPersona}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
+          <CatTownView
+            progress={progress}
+            onSpeak={handleSpeak}
+            onMeow={handleMeow}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onCompleteTownChallenge={handleCompleteTownChallenge}
+            onVisitLandmark={handleVisitLandmark}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
+          <CatOutfitShopView
+            progress={progress}
+            onSelectPersona={handleSelectPersona}
+            onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
+            onMeow={() => handleMeow('happy')}
+            onBack={() => handleTabSelect('dashboard')}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'cinema' ? (
+          <CatCinemaView
+            progress={progress}
+            onSpeak={handleSpeak}
+            onMeow={handleMeow}
+            onToggleRussian={() =>
+              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+            }
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'gambit' ? (
+          <CatGambitView
+            progress={progress}
+            onSpeak={handleSpeak}
+            onMeow={handleMeow}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onRecordRunFinish={handleRecordGambitRunFinish}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'learn' ? (
+          <LearnView
+            lessons={CURRICULUM_LESSONS}
+            roadmap={CURRICULUM_ROADMAP}
+            progress={progress}
+            requestedFilter={requestedLearnFilter}
+            onSelectTrack={handleSelectTrack}
+            onStartLesson={handleStartLesson}
+            onOpenDetective={() => handleTabSelect('detective')}
+            onOpenVocabDeck={handleOpenVocabDeck}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'lab' ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3">
+              <div>
+                <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                  {labSubMode === 'arcade'
+                    ? '3D Spatial Arcade Mode'
+                    : labSubMode === 'puzzles'
+                      ? '3D Spatial Physics Puzzles'
+                      : '3D Verb & Vector Lab'}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {labSubMode === 'arcade'
+                    ? 'Drag and drop 3D props freely to inspect live coordinates, distance from the cat, and prepositions.'
+                    : labSubMode === 'puzzles'
+                      ? 'Tune trajectories, movement vectors, boundaries, and Slow-Mo timing so the cat hits the target.'
+                      : 'Inspect cat verbs, contrast pairs, and spatial physics vectors.'}
+                </p>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="3D workspace mode"
+                className="flex items-center gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto shrink-0"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="lab-mode-explorer"
+                  aria-selected={labSubMode === 'lab'}
+                  onClick={() => setLabSubMode('lab')}
+                  className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                    labSubMode === 'lab'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Verb Lab
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="lab-mode-arcade"
+                  aria-selected={labSubMode === 'arcade'}
+                  onClick={() => setLabSubMode('arcade')}
+                  className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                    labSubMode === 'arcade'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Arcade Mode
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  data-testid="lab-mode-puzzles"
+                  aria-selected={labSubMode === 'puzzles'}
+                  onClick={() => setLabSubMode('puzzles')}
+                  className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                    labSubMode === 'puzzles'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Physics Puzzles
+                </button>
+              </div>
+            </div>
+
+            {labSubMode === 'arcade' ? (
+              <ArcadeView
+                showRussian={progress.showRussian}
+                professorAccessories={progress.professorAccessories}
+                catPersona={activeCatPersona}
+                equippedOutfits={equippedOutfits}
+                reducedMotion={progress.reducedMotion}
+                onSpeak={handleSpeak}
+                onCatTap={handleCatTap}
+              />
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
+                <div className="lg:col-span-6 lg:sticky lg:top-22 h-[265px] sm:h-[310px] lg:h-[540px]">
+                  <CatStage
+                    scene={stageScene}
+                    professorAccessories={progress.professorAccessories}
+                    catPersona={activeCatPersona}
+                    equippedOutfits={equippedOutfits}
+                    reactionNonce={reactionNonce}
+                    reactionType={reactionType}
+                    replayNonce={replayNonce}
+                    slowMoActive={slowMoEnabled}
+                    playbackRate={effectivePlaybackRate}
+                    physicsOverride={labSubMode === 'puzzles' ? puzzleOverride : undefined}
+                    onTelemetrySample={
+                      labSubMode === 'puzzles' ? setPuzzleTelemetry : undefined
+                    }
+                    onToggleSlowMo={handleToggleSlowMo}
+                    onChangePlaybackRate={handleChangePlaybackRate}
+                    reducedMotion={progress.reducedMotion}
+                    staticSceneMode={progress.staticSceneMode}
+                    onReplay={handleReplayScene}
+                    onCatTap={handleCatTap}
+                  />
+                </div>
+
+                <div className="lg:col-span-6 min-w-0">
+                  {labSubMode === 'puzzles' ? (
+                    <PhysicsPuzzlesView
+                      solvedPuzzleIds={progress.solvedPuzzleIds ?? []}
+                      showRussian={progress.showRussian}
+                      slowMoEnabled={slowMoEnabled}
+                      liveTelemetry={puzzleTelemetry}
+                      onSyncPuzzleStage={handleSyncPuzzleStage}
+                      onToggleSlowMo={handleToggleSlowMo}
+                      onSpeak={handleSpeak}
+                      onToggleRussian={() =>
+                        setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                      }
+                      onSolvePuzzle={handleSolvePuzzle}
+                    />
+                  ) : (
+                    <CatLabView
+                      activeScene={stageScene}
+                      track={progress.track}
+                      showRussian={progress.showRussian}
+                      professorAccessories={progress.professorAccessories}
+                      playbackRate={effectivePlaybackRate}
+                      onSelectScene={handlePreviewScene}
+                      onReplayScene={handleReplayScene}
+                      onToggleProfessor={handleToggleProfessorSync}
+                      onTogglePlaybackRate={handleToggleSlowMo}
+                      onChangePlaybackRate={handleChangePlaybackRate}
+                      onSpeak={handleSpeak}
+                      onStartLesson={handleStartLesson}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
+            {/* Interactive Cat Stage: expands comfortably when Slow-Mo HUD or 3D Word Assembly is active */}
+            <div
+              className={`lg:col-span-6 lg:sticky lg:top-22 ${
+                activeWordAssembly
+                  ? 'h-[270px] sm:h-[310px] lg:h-[540px]'
+                  : activeLesson || showVocabDeck
+                    ? slowMoEnabled
+                      ? 'h-[255px] sm:h-[285px] lg:h-[540px]'
+                      : 'h-[200px] sm:h-[250px] lg:h-[540px]'
+                    : 'h-[265px] sm:h-[310px] lg:h-[540px]'
+              }`}
+            >
+              <CatStage
+                scene={stageScene}
+                professorAccessories={progress.professorAccessories}
+                catPersona={activeCatPersona}
+                equippedOutfits={equippedOutfits}
+                reactionNonce={reactionNonce}
+                reactionType={reactionType}
+                replayNonce={replayNonce}
+                slowMoActive={slowMoEnabled}
+                playbackRate={effectivePlaybackRate}
+                wordAssembly={activeWordAssembly}
+                onToggleSlowMo={handleToggleSlowMo}
+                onChangePlaybackRate={handleChangePlaybackRate}
+                reducedMotion={progress.reducedMotion}
+                staticSceneMode={progress.staticSceneMode}
+                onReplay={handleReplayScene}
+                onCatTap={handleCatTap}
+              />
+            </div>
+
+            {/* Interactive 3D Workspace Deck */}
+            <div className="lg:col-span-6 min-w-0">
+              {activeLesson ? (
+                <LessonPlayer
+                  key={`${activeLesson.id}-${lessonSessionKey}`}
+                  lesson={activeLesson}
+                  track={progress.track}
+                  soundEnabled={progress.soundEnabled}
+                  showRussian={progress.showRussian}
+                  onToggleRussian={() =>
+                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                  }
+                  onSyncStage={handleSyncStage}
+                  onSyncWordAssembly={setLessonWordAssembly}
+                  onSpeak={handleSpeak}
+                  onComplete={handleLessonComplete}
+                  onExit={() => {
+                    setCompletionSummary(null);
+                    setActiveLesson(null);
+                    setLessonWordAssembly(undefined);
+                    setStageScene(DEFAULT_HOME_SCENE);
+                  }}
+                />
+              ) : showVocabDeck ? (
+                <VocabDeckView
+                  progress={progress}
+                  onBackToLessons={() => {
+                    setShowVocabDeck(false);
+                    setStageScene(DEFAULT_HOME_SCENE);
+                  }}
+                  onSyncScene={handleSyncDetectiveScene}
+                  onSpeak={handleSpeak}
+                  onToggleRussian={() =>
+                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                  }
+                  onRateCard={handleRateVocabCard}
+                  onToggleSaveCard={handleToggleSaveVocabCard}
+                  onSeedStarterDeck={handleSeedStarterDeck}
+                />
+              ) : activeTab === 'alphabet' ? (
+                <KidsAlphabetView
+                  progress={progress}
+                  onSyncScene={handleSyncDetectiveScene}
+                  onSyncWordAssembly={setKidsWordAssembly}
+                  onReplayStage={handleReplayScene}
+                  onRecordAlphabet={handleRecordKidsAlphabet}
+                />
+              ) : activeTab === 'talk' ? (
+                <TalkWithCatView
+                  progress={progress}
+                  currentScene={stageScene}
+                  onSyncScene={handleSyncDetectiveScene}
+                  onSpeak={handleSpeak}
+                  onMeow={handleMeow}
+                  onOpenOutfitShop={handleOpenOutfitShop}
+                  onCompleteTalkTask={handleCompleteTalkTask}
+                />
+              ) : (
+                <WordDetectiveView
+                  progress={progress}
+                  onSyncScene={handleSyncDetectiveScene}
+                  onSyncWordAssembly={setDetectiveWordAssembly}
+                  onSpeak={handleSpeak}
+                  onToggleRussian={() =>
+                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                  }
+                  onSolveCase={handleSolveDetectiveCase}
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {completionSummary && (
+        <LessonCompleteOverlay
+          summary={completionSummary}
+          onContinue={() => {
+            setCompletionSummary(null);
+            setActiveLesson(null);
+            setLessonWordAssembly(undefined);
+            setStageScene(DEFAULT_HOME_SCENE);
+          }}
+          onReplay={() => {
+            const lesson = completionSummary.lesson;
+            setCompletionSummary(null);
+            setLessonWordAssembly(undefined);
+            setActiveLesson(lesson);
+            setLessonSessionKey((k) => k + 1);
+            setStageScene(lesson.defaultScene);
+            setReplayNonce((n) => n + 1);
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+          }}
+          onViewProgress={() => {
+            setCompletionSummary(null);
+            setActiveLesson(null);
+            setLessonWordAssembly(undefined);
+            setActiveTab('progress');
+            setStageScene(DEFAULT_HOME_SCENE);
+          }}
+          onOpenVocabDeck={handleOpenVocabDeck}
+        />
+      )}
+      </div>
+    </WordLookupProvider>
+  );
+}

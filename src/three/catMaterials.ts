@@ -1,0 +1,1431 @@
+import * as THREE from 'three';
+
+export interface CatMaterialLibrary {
+  furWhite: THREE.MeshStandardMaterial;
+  furNavy: THREE.MeshStandardMaterial;
+  furGinger: THREE.MeshStandardMaterial;
+  furGingerSpot: THREE.MeshStandardMaterial;
+  furSoftGrey: THREE.MeshStandardMaterial;
+  furCharcoal: THREE.MeshStandardMaterial;
+  furPinkCream: THREE.MeshStandardMaterial;
+  furPinkSpot: THREE.MeshStandardMaterial;
+  pinkBlush: THREE.MeshStandardMaterial;
+  pinkBowRibbonMat: THREE.MeshStandardMaterial;
+  mintScarfMat: THREE.MeshStandardMaterial;
+  starGoldMat: THREE.MeshStandardMaterial;
+  rubyGemMat: THREE.MeshStandardMaterial;
+  wizardHatMat: THREE.MeshStandardMaterial;
+  astroDomeMat: THREE.MeshStandardMaterial;
+  astroTrimMat: THREE.MeshStandardMaterial;
+  bunnyOuterMat: THREE.MeshStandardMaterial;
+  bunnyInnerMat: THREE.MeshStandardMaterial;
+  capeCoralMat: THREE.MeshStandardMaterial;
+  jetpackSilverMat: THREE.MeshStandardMaterial;
+  jetpackFlameMat: THREE.MeshStandardMaterial;
+  fairyWingMat: THREE.MeshStandardMaterial;
+  packNavyMat: THREE.MeshStandardMaterial;
+  packStrapMat: THREE.MeshStandardMaterial;
+  goggleLeatherMat: THREE.MeshStandardMaterial;
+  goggleBrassMat: THREE.MeshStandardMaterial;
+  goggleLensMat: THREE.MeshStandardMaterial;
+  dapperBowMat: THREE.MeshStandardMaterial;
+  crimsonCrestMat: THREE.MeshStandardMaterial;
+  neonCyanMat: THREE.MeshStandardMaterial;
+  neonVisorGlassMat: THREE.MeshStandardMaterial;
+  mustacheBrownMat: THREE.MeshStandardMaterial;
+  starShadeFrameMat: THREE.MeshStandardMaterial;
+  starShadeLensMat: THREE.MeshStandardMaterial;
+  pearlWhiteMat: THREE.MeshStandardMaterial;
+  crystalAquaMat: THREE.MeshStandardMaterial;
+  pencilYellowMat: THREE.MeshStandardMaterial;
+  sushiSalmonMat: THREE.MeshStandardMaterial;
+  noriDarkMat: THREE.MeshStandardMaterial;
+  indigoEmblemCapeMat: THREE.MeshStandardMaterial;
+  croissantCrustMat: THREE.MeshStandardMaterial;
+  innerEar: THREE.MeshStandardMaterial;
+  eyeDark: THREE.MeshStandardMaterial;
+  eyeHighlight: THREE.MeshBasicMaterial;
+  glassesMetal: THREE.MeshStandardMaterial;
+  mintPrimary: THREE.MeshStandardMaterial;
+  mintEdge: THREE.MeshStandardMaterial;
+  mintBook: THREE.MeshStandardMaterial;
+  podiumWhite: THREE.MeshStandardMaterial;
+  woodWarm: THREE.MeshStandardMaterial;
+  woodDark: THREE.MeshStandardMaterial;
+  coralToy: THREE.MeshStandardMaterial;
+  birdBlue: THREE.MeshStandardMaterial;
+  birdWing: THREE.MeshStandardMaterial;
+  headphoneDark: THREE.MeshStandardMaterial;
+  highlightRingMat: THREE.MeshBasicMaterial;
+  vectorMintMat: THREE.MeshStandardMaterial;
+  vectorCoralMat: THREE.MeshStandardMaterial;
+  whiteboardMat: THREE.MeshStandardMaterial;
+  busSignMat: THREE.MeshStandardMaterial;
+  timeDisplayMat: THREE.MeshStandardMaterial;
+  wordBlockMat: THREE.MeshStandardMaterial;
+  clauseBridgeMat: THREE.MeshStandardMaterial;
+  contactShadowMat: THREE.MeshBasicMaterial;
+  boundaryLineMat: THREE.LineBasicMaterial;
+  boundaryWarnLineMat: THREE.LineBasicMaterial;
+  boundaryPlaneMat: THREE.MeshBasicMaterial;
+  boundaryWarnPlaneMat: THREE.MeshBasicMaterial;
+  velocityVectorMat: THREE.MeshStandardMaterial;
+  trailBeadMat: THREE.MeshStandardMaterial;
+  creamPorcelain: THREE.MeshStandardMaterial;
+  brassGold: THREE.MeshStandardMaterial;
+  glassSky: THREE.MeshStandardMaterial;
+  warmAmber: THREE.MeshStandardMaterial;
+  plumAccent: THREE.MeshStandardMaterial;
+  ceruleanCoat: THREE.MeshStandardMaterial;
+  lowBatteryMat: THREE.MeshBasicMaterial;
+  lowBatteryBarMat: THREE.MeshBasicMaterial;
+  steamWispMat: THREE.MeshStandardMaterial;
+  mintTunnelArch: THREE.MeshStandardMaterial;
+  loungeWallMat: THREE.MeshStandardMaterial;
+  loungeWainscotMat: THREE.MeshStandardMaterial;
+  loungeRugMat: THREE.MeshStandardMaterial;
+  loungeRugTrimMat: THREE.MeshStandardMaterial;
+  loungeSofaSageMat: THREE.MeshStandardMaterial;
+  loungeSofaCreamMat: THREE.MeshStandardMaterial;
+  loungePillowTerracottaMat: THREE.MeshStandardMaterial;
+  loungePillowCreamMat: THREE.MeshStandardMaterial;
+  loungeOakMat: THREE.MeshStandardMaterial;
+  loungeWalnutMat: THREE.MeshStandardMaterial;
+  loungeLampShadeMat: THREE.MeshStandardMaterial;
+  loungeLeafMat: THREE.MeshStandardMaterial;
+  loungePotMat: THREE.MeshStandardMaterial;
+  loungeBookNavyMat: THREE.MeshStandardMaterial;
+  loungeBookAmberMat: THREE.MeshStandardMaterial;
+  loungeBookTerracottaMat: THREE.MeshStandardMaterial;
+  updateTimeDisplay: (kind: 'month' | 'day' | 'clock', label: string) => void;
+  updateWordBlocks: (labels: string[]) => void;
+  updateClauseBridge: (labels: [string, string, string?]) => void;
+  dispose: () => void;
+}
+
+function createWhiteboardTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 420;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#FAFBFA';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const cols = 7;
+  const rows = 6;
+  const startX = 56;
+  const startY = 58;
+  const stepX = 66;
+  const stepY = 56;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cx = startX + c * stepX;
+      const cy = startY + r * stepY;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fillStyle = '#BDECD4';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#1E293B';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 20, 5.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#E5F7EE';
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createBusSignTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#73D5A8';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.beginPath();
+  ctx.arc(128, 128, 108, 0, Math.PI * 2);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#F8FAFC';
+  ctx.stroke();
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.beginPath();
+  ctx.roundRect(72, 66, 112, 114, 18);
+  ctx.fill();
+
+  ctx.fillStyle = '#73D5A8';
+  ctx.beginPath();
+  ctx.roundRect(84, 82, 88, 46, 8);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(92, 154, 9, 0, Math.PI * 2);
+  ctx.arc(164, 154, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.fillRect(84, 178, 18, 12);
+  ctx.fillRect(154, 178, 18, 12);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function drawTimeCanvas(
+  ctx: CanvasRenderingContext2D,
+  kind: 'month' | 'day' | 'clock',
+  label: string
+) {
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, 256, 256);
+
+  if (kind === 'clock') {
+    // Crisp clock face with 8:00 hands + digital label
+    ctx.beginPath();
+    ctx.arc(128, 116, 82, 0, Math.PI * 2);
+    ctx.fillStyle = '#F0FDF7';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#6ED3A7';
+    ctx.stroke();
+
+    // Hour marks
+    ctx.fillStyle = '#1E293B';
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6;
+      const x = 128 + Math.sin(angle) * 64;
+      const y = 116 - Math.cos(angle) * 64;
+      ctx.beginPath();
+      ctx.arc(x, y, i % 3 === 0 ? 4.5 : 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hour hand (8 o'clock)
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(128, 116);
+    ctx.lineTo(128 - Math.sin(Math.PI / 3) * 38, 116 + Math.cos(Math.PI / 3) * 38);
+    ctx.stroke();
+
+    // Minute hand (12 o'clock)
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#10B981';
+    ctx.beginPath();
+    ctx.moveTo(128, 116);
+    ctx.lineTo(128, 56);
+    ctx.stroke();
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`at ${label}`, 128, 234);
+  } else {
+    // Calendar card (month or day)
+    ctx.fillStyle = kind === 'month' ? '#253248' : '#10B981';
+    ctx.fillRect(0, 0, 256, 72);
+
+    // Calendar binder rings
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(72, 24, 9, 0, Math.PI * 2);
+    ctx.arc(184, 24, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(kind === 'month' ? 'IN · MONTH' : 'ON · DAY', 128, 52);
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 54px system-ui, sans-serif';
+    ctx.fillText(label, 128, 165);
+
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 24px system-ui, sans-serif';
+    ctx.fillText(kind === 'month' ? 'in June' : 'on Monday', 128, 218);
+  }
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+  grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
+  grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createLowBatteryTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 144;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 144);
+
+  // Soft anime rounded speech/status badge with subtle bottom pointer
+  ctx.fillStyle = '#FFFDF9';
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.roundRect(14, 12, 228, 108, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  // Small downward speech-badge pointer
+  ctx.fillStyle = '#FFFDF9';
+  ctx.beginPath();
+  ctx.moveTo(114, 118);
+  ctx.lineTo(128, 136);
+  ctx.lineTo(142, 118);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(113, 119);
+  ctx.lineTo(128, 136);
+  ctx.lineTo(143, 119);
+  ctx.stroke();
+
+  // Anime battery body outline
+  ctx.fillStyle = '#FFF1F2';
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.roundRect(38, 34, 142, 64, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  // Positive terminal nub on right end
+  ctx.fillStyle = '#1E293B';
+  ctx.beginPath();
+  ctx.roundRect(184, 51, 14, 30, 5);
+  ctx.fill();
+
+  // Subtle empty cell slot outlines (bars 2 & 3 drained)
+  ctx.fillStyle = '#FECDD3';
+  ctx.beginPath();
+  ctx.roundRect(96, 46, 32, 40, 5);
+  ctx.roundRect(136, 46, 32, 40, 5);
+  ctx.fill();
+
+  // Expressive anime '!' mark beside terminal
+  ctx.fillStyle = '#E11D48';
+  ctx.font = '900 38px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('!', 215, 66);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createStripedScarfTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const stripes = ['#34D399', '#FEF3C7', '#FB7185', '#059669', '#FEF3C7', '#6EE7B7'];
+  const stripeW = canvas.width / stripes.length;
+  stripes.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(i * stripeW, 0, Math.ceil(stripeW) + 1, canvas.height);
+  });
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2;
+  for (let y = 12; y < canvas.height; y += 16) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createStarryWizardTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#312E81');
+  grad.addColorStop(1, '#4338CA');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const stars = [
+    [42, 46, 12],
+    [138, 38, 9],
+    [206, 74, 13],
+    [76, 122, 11],
+    [172, 148, 10],
+    [36, 198, 12],
+    [122, 208, 14],
+    [222, 204, 9],
+  ];
+  ctx.fillStyle = '#FDE047';
+  for (const [cx, cy, r] of stars) {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r : r * 0.36;
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createFairyWingTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#A7F3D0');
+  grad.addColorStop(0.55, '#DDD6FE');
+  grad.addColorStop(1, '#FBCFE8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+  ctx.lineWidth = 4;
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 128);
+    ctx.quadraticCurveTo(120, i * 48, 256, i * 54);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibrary {
+  const whiteboardTex = createWhiteboardTexture(maxAnisotropy);
+  const busSignTex = createBusSignTexture(maxAnisotropy);
+  const contactShadowTex = createContactShadowTexture();
+  const lowBatteryTex = createLowBatteryTexture(maxAnisotropy);
+  const stripedScarfTex = createStripedScarfTexture(maxAnisotropy);
+  const wizardStarTex = createStarryWizardTexture(maxAnisotropy);
+  const fairyWingTex = createFairyWingTexture(maxAnisotropy);
+
+  const timeCanvas = document.createElement('canvas');
+  timeCanvas.width = 256;
+  timeCanvas.height = 256;
+  const timeCtx = timeCanvas.getContext('2d')!;
+  drawTimeCanvas(timeCtx, 'month', 'JUNE');
+  const timeTex = new THREE.CanvasTexture(timeCanvas);
+  timeTex.colorSpace = THREE.SRGBColorSpace;
+  timeTex.anisotropy = maxAnisotropy;
+
+  let currentTimeKey = 'month:JUNE';
+  const updateTimeDisplay = (kind: 'month' | 'day' | 'clock', label: string) => {
+    const key = `${kind}:${label}`;
+    if (key === currentTimeKey) return;
+    currentTimeKey = key;
+    drawTimeCanvas(timeCtx, kind, label);
+    timeTex.needsUpdate = true;
+  };
+
+  const wordBlockCanvas = document.createElement('canvas');
+  wordBlockCanvas.width = 256;
+  wordBlockCanvas.height = 256;
+  const wordCtx = wordBlockCanvas.getContext('2d')!;
+  const drawWordBlocks = (labels: string[]) => {
+    const items = labels.length > 0 ? labels.slice(0, 3) : ['un-', 'happy'];
+    wordCtx.fillStyle = '#FFFFFF';
+    wordCtx.fillRect(0, 0, 256, 256);
+
+    wordCtx.fillStyle = '#0F172A';
+    wordCtx.font = 'bold 20px system-ui, sans-serif';
+    wordCtx.textAlign = 'center';
+    wordCtx.fillText('WORD CLUES', 128, 34);
+
+    const startY = items.length === 1 ? 105 : items.length === 2 ? 72 : 52;
+    const stepY = 64;
+    items.forEach((lbl, idx) => {
+      const y = startY + idx * stepY;
+      wordCtx.fillStyle = idx === 0 && items.length > 1 ? '#6ED3A7' : '#BDECD4';
+      wordCtx.beginPath();
+      wordCtx.roundRect(28, y, 200, 48, 10);
+      wordCtx.fill();
+      wordCtx.lineWidth = 3;
+      wordCtx.strokeStyle = '#3DA97C';
+      wordCtx.stroke();
+
+      wordCtx.fillStyle = '#0F172A';
+      wordCtx.font = 'bold 28px system-ui, sans-serif';
+      wordCtx.fillText(lbl, 128, y + 34);
+    });
+  };
+  drawWordBlocks(['un-', 'happy']);
+  const wordBlockTex = new THREE.CanvasTexture(wordBlockCanvas);
+  wordBlockTex.colorSpace = THREE.SRGBColorSpace;
+  wordBlockTex.anisotropy = maxAnisotropy;
+
+  let currentWordKey = 'un-|happy';
+  const updateWordBlocks = (labels: string[]) => {
+    const normalized = labels.length > 0 ? labels.slice(0, 3) : ['un-', 'happy'];
+    const key = normalized.join('|');
+    if (key === currentWordKey) return;
+    currentWordKey = key;
+    drawWordBlocks(normalized);
+    wordBlockTex.needsUpdate = true;
+  };
+
+  const clauseCanvas = document.createElement('canvas');
+  clauseCanvas.width = 512;
+  clauseCanvas.height = 192;
+  const clauseCtx = clauseCanvas.getContext('2d')!;
+  const drawClauseBridge = (labels: [string, string, string?]) => {
+    const [left, right, badge = 'CLAUSE LINK'] = labels;
+    clauseCtx.fillStyle = '#FFFFFF';
+    clauseCtx.fillRect(0, 0, 512, 192);
+
+    // Header bar
+    clauseCtx.fillStyle = '#253248';
+    clauseCtx.fillRect(0, 0, 512, 48);
+    clauseCtx.fillStyle = '#FFFFFF';
+    clauseCtx.font = 'bold 21px system-ui, sans-serif';
+    clauseCtx.textAlign = 'center';
+    clauseCtx.fillText(badge.toUpperCase(), 256, 31);
+
+    // Left clause box
+    clauseCtx.fillStyle = '#E5F7EE';
+    clauseCtx.beginPath();
+    clauseCtx.roundRect(18, 68, 214, 102, 12);
+    clauseCtx.fill();
+    clauseCtx.lineWidth = 3;
+    clauseCtx.strokeStyle = '#6ED3A7';
+    clauseCtx.stroke();
+
+    // Right clause box
+    clauseCtx.fillStyle = '#F0FDF7';
+    clauseCtx.beginPath();
+    clauseCtx.roundRect(280, 68, 214, 102, 12);
+    clauseCtx.fill();
+    clauseCtx.lineWidth = 3;
+    clauseCtx.strokeStyle = '#10B981';
+    clauseCtx.stroke();
+
+    // Connector arrow
+    clauseCtx.fillStyle = '#0F172A';
+    clauseCtx.font = 'bold 28px system-ui, sans-serif';
+    clauseCtx.fillText('→', 256, 127);
+
+    clauseCtx.fillStyle = '#0F172A';
+    clauseCtx.font = 'bold 22px system-ui, sans-serif';
+    clauseCtx.fillText(left.slice(0, 20), 125, 126);
+    clauseCtx.fillText(right.slice(0, 20), 387, 126);
+  };
+  drawClauseBridge(['IF CAUSE', 'PRESENT RESULT', 'CLAUSE LINK']);
+  const clauseBridgeTex = new THREE.CanvasTexture(clauseCanvas);
+  clauseBridgeTex.colorSpace = THREE.SRGBColorSpace;
+  clauseBridgeTex.anisotropy = maxAnisotropy;
+
+  let currentClauseKey = 'IF CAUSE|PRESENT RESULT|CLAUSE LINK';
+  const updateClauseBridge = (labels: [string, string, string?]) => {
+    const key = labels.join('|');
+    if (key === currentClauseKey) return;
+    currentClauseKey = key;
+    drawClauseBridge(labels);
+    clauseBridgeTex.needsUpdate = true;
+  };
+
+  const furWhite = new THREE.MeshStandardMaterial({
+    color: 0xf4f5f7,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const furNavy = new THREE.MeshStandardMaterial({
+    color: 0x253248,
+    roughness: 0.72,
+    metalness: 0.04,
+  });
+
+  const furGinger = new THREE.MeshStandardMaterial({
+    color: 0xf6e6d5,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const furGingerSpot = new THREE.MeshStandardMaterial({
+    color: 0xd98a4e,
+    roughness: 0.75,
+    metalness: 0.02,
+  });
+
+  const furSoftGrey = new THREE.MeshStandardMaterial({
+    color: 0xdce2ea,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const furCharcoal = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.75,
+    metalness: 0.03,
+  });
+
+  const furPinkCream = new THREE.MeshStandardMaterial({
+    color: 0xfde8ef,
+    roughness: 0.8,
+    metalness: 0.02,
+  });
+
+  const furPinkSpot = new THREE.MeshStandardMaterial({
+    color: 0xf472b6,
+    roughness: 0.72,
+    metalness: 0.03,
+  });
+
+  const pinkBlush = new THREE.MeshStandardMaterial({
+    color: 0xfb7185,
+    roughness: 0.85,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.55,
+  });
+
+  const pinkBowRibbonMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    roughness: 0.36,
+    metalness: 0.06,
+  });
+
+  const mintScarfMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: stripedScarfTex,
+    roughness: 0.78,
+    metalness: 0.02,
+  });
+
+  const starGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.22,
+    roughness: 0.26,
+    metalness: 0.74,
+  });
+
+  const rubyGemMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    emissive: 0xbe123c,
+    emissiveIntensity: 0.22,
+    roughness: 0.2,
+    metalness: 0.15,
+  });
+
+  const wizardHatMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: wizardStarTex,
+    roughness: 0.68,
+    metalness: 0.06,
+  });
+
+  const astroDomeMat = new THREE.MeshStandardMaterial({
+    color: 0x93c5fd,
+    roughness: 0.1,
+    metalness: 0.16,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+
+  const astroTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.28,
+    metalness: 0.12,
+  });
+
+  const bunnyOuterMat = new THREE.MeshStandardMaterial({
+    color: 0xfef7fa,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+
+  const bunnyInnerMat = new THREE.MeshStandardMaterial({
+    color: 0xf9a8d4,
+    roughness: 0.82,
+    metalness: 0.0,
+  });
+
+  const capeCoralMat = new THREE.MeshStandardMaterial({
+    color: 0xe11d48,
+    roughness: 0.56,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+
+  const jetpackSilverMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    roughness: 0.3,
+    metalness: 0.66,
+  });
+
+  const jetpackFlameMat = new THREE.MeshStandardMaterial({
+    color: 0xfb923c,
+    emissive: 0xea580c,
+    emissiveIntensity: 0.55,
+    roughness: 0.35,
+    metalness: 0.0,
+  });
+
+  const fairyWingMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: fairyWingTex,
+    roughness: 0.28,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.82,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const packNavyMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.68,
+    metalness: 0.06,
+  });
+
+  const packStrapMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    roughness: 0.6,
+    metalness: 0.04,
+  });
+
+  const goggleLeatherMat = new THREE.MeshStandardMaterial({
+    color: 0x78350f,
+    roughness: 0.72,
+    metalness: 0.06,
+  });
+
+  const goggleBrassMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    roughness: 0.28,
+    metalness: 0.78,
+  });
+
+  const goggleLensMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.16,
+    roughness: 0.12,
+    metalness: 0.18,
+    transparent: true,
+    opacity: 0.84,
+  });
+
+  const dapperBowMat = new THREE.MeshStandardMaterial({
+    color: 0xe11d48,
+    roughness: 0.42,
+    metalness: 0.06,
+  });
+
+  const crimsonCrestMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626,
+    roughness: 0.62,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+
+  const neonCyanMat = new THREE.MeshStandardMaterial({
+    color: 0x22d3ee,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 0.78,
+    roughness: 0.24,
+    metalness: 0.14,
+  });
+
+  const neonVisorGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.34,
+    roughness: 0.12,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const mustacheBrownMat = new THREE.MeshStandardMaterial({
+    color: 0x451a03,
+    roughness: 0.66,
+    metalness: 0.02,
+  });
+
+  const starShadeFrameMat = new THREE.MeshStandardMaterial({
+    color: 0xec4899,
+    roughness: 0.26,
+    metalness: 0.14,
+  });
+
+  const starShadeLensMat = new THREE.MeshStandardMaterial({
+    color: 0xa855f7,
+    emissive: 0x7e22ce,
+    emissiveIntensity: 0.18,
+    roughness: 0.14,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.72,
+  });
+
+  const pearlWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xfdf4f7,
+    emissive: 0xfce7f3,
+    emissiveIntensity: 0.12,
+    roughness: 0.18,
+    metalness: 0.16,
+  });
+
+  const crystalAquaMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.42,
+    roughness: 0.14,
+    metalness: 0.22,
+  });
+
+  const pencilYellowMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    roughness: 0.42,
+    metalness: 0.05,
+  });
+
+  const sushiSalmonMat = new THREE.MeshStandardMaterial({
+    color: 0xfb7185,
+    roughness: 0.48,
+    metalness: 0.04,
+  });
+
+  const noriDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.85,
+    metalness: 0.02,
+  });
+
+  const indigoEmblemCapeMat = new THREE.MeshStandardMaterial({
+    color: 0x4338ca,
+    roughness: 0.54,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  });
+
+  const croissantCrustMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    roughness: 0.58,
+    metalness: 0.04,
+  });
+
+  const innerEar = new THREE.MeshStandardMaterial({
+    color: 0xe6c7c8,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+
+  const eyeDark = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.14,
+    metalness: 0.08,
+  });
+
+  const eyeHighlight = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+  });
+
+  const glassesMetal = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.25,
+    metalness: 0.82,
+  });
+
+  const mintPrimary = new THREE.MeshStandardMaterial({
+    color: 0x73d5a8,
+    roughness: 0.64,
+    metalness: 0.02,
+  });
+
+  const mintEdge = new THREE.MeshStandardMaterial({
+    color: 0x5bc294,
+    roughness: 0.68,
+    metalness: 0.02,
+  });
+
+  const mintBook = new THREE.MeshStandardMaterial({
+    color: 0x80dcaf,
+    roughness: 0.74,
+    metalness: 0.02,
+  });
+
+  const podiumWhite = new THREE.MeshStandardMaterial({
+    color: 0xebeeed,
+    roughness: 0.78,
+    metalness: 0.02,
+  });
+
+  const woodWarm = new THREE.MeshStandardMaterial({
+    color: 0xdec29e,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+
+  const woodDark = new THREE.MeshStandardMaterial({
+    color: 0xb1885e,
+    roughness: 0.75,
+    metalness: 0.02,
+  });
+
+  const coralToy = new THREE.MeshStandardMaterial({
+    color: 0xf4726c,
+    roughness: 0.55,
+    metalness: 0.04,
+  });
+
+  const birdBlue = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.55,
+    metalness: 0.04,
+  });
+
+  const birdWing = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    roughness: 0.58,
+    metalness: 0.04,
+  });
+
+  const headphoneDark = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.45,
+    metalness: 0.12,
+  });
+
+  const highlightRingMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981,
+    transparent: true,
+    opacity: 0.85,
+  });
+
+  const vectorMintMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x059669,
+    emissiveIntensity: 0.24,
+    roughness: 0.35,
+    metalness: 0.08,
+  });
+
+  const vectorCoralMat = new THREE.MeshStandardMaterial({
+    color: 0xf4726c,
+    emissive: 0xe11d48,
+    emissiveIntensity: 0.18,
+    roughness: 0.38,
+    metalness: 0.06,
+  });
+
+  const whiteboardMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: whiteboardTex,
+    roughness: 0.55,
+    metalness: 0.0,
+  });
+
+  const busSignMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: busSignTex,
+    roughness: 0.45,
+    metalness: 0.04,
+  });
+
+  const timeDisplayMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: timeTex,
+    roughness: 0.48,
+    metalness: 0.0,
+  });
+
+  const wordBlockMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: wordBlockTex,
+    roughness: 0.45,
+    metalness: 0.0,
+  });
+
+  const clauseBridgeMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: clauseBridgeTex,
+    roughness: 0.45,
+    metalness: 0.0,
+  });
+
+  const contactShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTex,
+    transparent: true,
+    opacity: 0.75,
+    depthWrite: false,
+  });
+
+  const boundaryLineMat = new THREE.LineBasicMaterial({
+    color: 0x059669,
+    transparent: true,
+    opacity: 0.78,
+  });
+
+  const boundaryWarnLineMat = new THREE.LineBasicMaterial({
+    color: 0xe11d48,
+    transparent: true,
+    opacity: 0.74,
+  });
+
+  const boundaryPlaneMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981,
+    transparent: true,
+    opacity: 0.14,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const boundaryWarnPlaneMat = new THREE.MeshBasicMaterial({
+    color: 0xf43f5e,
+    transparent: true,
+    opacity: 0.14,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const velocityVectorMat = new THREE.MeshStandardMaterial({
+    color: 0x0ea5e9,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.34,
+    roughness: 0.32,
+    metalness: 0.08,
+  });
+
+  const trailBeadMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x059669,
+    emissiveIntensity: 0.28,
+    roughness: 0.35,
+    metalness: 0.04,
+  });
+
+  const creamPorcelain = new THREE.MeshStandardMaterial({
+    color: 0xfdfcf8,
+    roughness: 0.34,
+    metalness: 0.03,
+  });
+
+  const brassGold = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    roughness: 0.28,
+    metalness: 0.72,
+  });
+
+  const glassSky = new THREE.MeshStandardMaterial({
+    color: 0xbae6fd,
+    roughness: 0.14,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.62,
+  });
+
+  const warmAmber = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.26,
+    roughness: 0.42,
+    metalness: 0.04,
+  });
+
+  const plumAccent = new THREE.MeshStandardMaterial({
+    color: 0x7c3aed,
+    roughness: 0.54,
+    metalness: 0.04,
+  });
+
+  const ceruleanCoat = new THREE.MeshStandardMaterial({
+    color: 0x3b82f6,
+    roughness: 0.65,
+    metalness: 0.03,
+  });
+
+  const lowBatteryMat = new THREE.MeshBasicMaterial({
+    map: lowBatteryTex,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const lowBatteryBarMat = new THREE.MeshBasicMaterial({
+    color: 0xef4444,
+    transparent: true,
+    opacity: 0.95,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  const steamWispMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    emissive: 0x94a3b8,
+    emissiveIntensity: 0.22,
+    roughness: 0.88,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+  });
+
+  const mintTunnelArch = new THREE.MeshStandardMaterial({
+    color: 0x8ce2be,
+    roughness: 0.42,
+    metalness: 0.02,
+    transparent: true,
+    opacity: 0.44,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+
+  // Cozy Lounge / Therapist Room Materials (warm, tactile & low-glare)
+  const loungeWallMat = new THREE.MeshStandardMaterial({
+    color: 0xf5efe6,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const loungeWainscotMat = new THREE.MeshStandardMaterial({
+    color: 0xe6dac8,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  const loungeRugMat = new THREE.MeshStandardMaterial({
+    color: 0xfaf3e8,
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const loungeRugTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xc8a484,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const loungeSofaSageMat = new THREE.MeshStandardMaterial({
+    color: 0x76a893,
+    roughness: 0.86,
+    metalness: 0.01,
+  });
+  const loungeSofaCreamMat = new THREE.MeshStandardMaterial({
+    color: 0xeadbc8,
+    roughness: 0.86,
+    metalness: 0.01,
+  });
+  const loungePillowTerracottaMat = new THREE.MeshStandardMaterial({
+    color: 0xd97d63,
+    roughness: 0.82,
+    metalness: 0.01,
+  });
+  const loungePillowCreamMat = new THREE.MeshStandardMaterial({
+    color: 0xfcf6ed,
+    roughness: 0.84,
+    metalness: 0.01,
+  });
+  const loungeOakMat = new THREE.MeshStandardMaterial({
+    color: 0xc59a6b,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const loungeWalnutMat = new THREE.MeshStandardMaterial({
+    color: 0x7c5338,
+    roughness: 0.66,
+    metalness: 0.03,
+  });
+  const loungeLampShadeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff5dc,
+    emissive: 0xfcd38d,
+    emissiveIntensity: 0.52,
+    roughness: 0.68,
+    metalness: 0.0,
+  });
+  const loungeLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x4b8f6b,
+    roughness: 0.62,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const loungePotMat = new THREE.MeshStandardMaterial({
+    color: 0xc96c50,
+    roughness: 0.74,
+    metalness: 0.02,
+  });
+  const loungeBookNavyMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4f6e,
+    roughness: 0.72,
+    metalness: 0.03,
+  });
+  const loungeBookAmberMat = new THREE.MeshStandardMaterial({
+    color: 0xdca048,
+    roughness: 0.7,
+    metalness: 0.03,
+  });
+  const loungeBookTerracottaMat = new THREE.MeshStandardMaterial({
+    color: 0xc8644f,
+    roughness: 0.72,
+    metalness: 0.03,
+  });
+
+  const allMaterials = [
+    furWhite,
+    furNavy,
+    furGinger,
+    furGingerSpot,
+    furSoftGrey,
+    furCharcoal,
+    furPinkCream,
+    furPinkSpot,
+    pinkBlush,
+    pinkBowRibbonMat,
+    mintScarfMat,
+    starGoldMat,
+    rubyGemMat,
+    wizardHatMat,
+    astroDomeMat,
+    astroTrimMat,
+    bunnyOuterMat,
+    bunnyInnerMat,
+    capeCoralMat,
+    jetpackSilverMat,
+    jetpackFlameMat,
+    fairyWingMat,
+    packNavyMat,
+    packStrapMat,
+    goggleLeatherMat,
+    goggleBrassMat,
+    goggleLensMat,
+    dapperBowMat,
+    crimsonCrestMat,
+    neonCyanMat,
+    neonVisorGlassMat,
+    mustacheBrownMat,
+    starShadeFrameMat,
+    starShadeLensMat,
+    pearlWhiteMat,
+    crystalAquaMat,
+    pencilYellowMat,
+    sushiSalmonMat,
+    noriDarkMat,
+    indigoEmblemCapeMat,
+    croissantCrustMat,
+    innerEar,
+    eyeDark,
+    eyeHighlight,
+    glassesMetal,
+    mintPrimary,
+    mintEdge,
+    mintBook,
+    podiumWhite,
+    woodWarm,
+    woodDark,
+    coralToy,
+    birdBlue,
+    birdWing,
+    headphoneDark,
+    highlightRingMat,
+    vectorMintMat,
+    vectorCoralMat,
+    whiteboardMat,
+    busSignMat,
+    timeDisplayMat,
+    wordBlockMat,
+    clauseBridgeMat,
+    contactShadowMat,
+    boundaryLineMat,
+    boundaryWarnLineMat,
+    boundaryPlaneMat,
+    boundaryWarnPlaneMat,
+    velocityVectorMat,
+    trailBeadMat,
+    creamPorcelain,
+    brassGold,
+    glassSky,
+    warmAmber,
+    plumAccent,
+    ceruleanCoat,
+    lowBatteryMat,
+    lowBatteryBarMat,
+    steamWispMat,
+    mintTunnelArch,
+    loungeWallMat,
+    loungeWainscotMat,
+    loungeRugMat,
+    loungeRugTrimMat,
+    loungeSofaSageMat,
+    loungeSofaCreamMat,
+    loungePillowTerracottaMat,
+    loungePillowCreamMat,
+    loungeOakMat,
+    loungeWalnutMat,
+    loungeLampShadeMat,
+    loungeLeafMat,
+    loungePotMat,
+    loungeBookNavyMat,
+    loungeBookAmberMat,
+    loungeBookTerracottaMat,
+  ];
+  const allTextures = [
+    whiteboardTex,
+    busSignTex,
+    contactShadowTex,
+    lowBatteryTex,
+    stripedScarfTex,
+    wizardStarTex,
+    fairyWingTex,
+    timeTex,
+    wordBlockTex,
+    clauseBridgeTex,
+  ];
+
+  return {
+    furWhite,
+    furNavy,
+    furGinger,
+    furGingerSpot,
+    furSoftGrey,
+    furCharcoal,
+    furPinkCream,
+    furPinkSpot,
+    pinkBlush,
+    pinkBowRibbonMat,
+    mintScarfMat,
+    starGoldMat,
+    rubyGemMat,
+    wizardHatMat,
+    astroDomeMat,
+    astroTrimMat,
+    bunnyOuterMat,
+    bunnyInnerMat,
+    capeCoralMat,
+    jetpackSilverMat,
+    jetpackFlameMat,
+    fairyWingMat,
+    packNavyMat,
+    packStrapMat,
+    goggleLeatherMat,
+    goggleBrassMat,
+    goggleLensMat,
+    dapperBowMat,
+    crimsonCrestMat,
+    neonCyanMat,
+    neonVisorGlassMat,
+    mustacheBrownMat,
+    starShadeFrameMat,
+    starShadeLensMat,
+    pearlWhiteMat,
+    crystalAquaMat,
+    pencilYellowMat,
+    sushiSalmonMat,
+    noriDarkMat,
+    indigoEmblemCapeMat,
+    croissantCrustMat,
+    innerEar,
+    eyeDark,
+    eyeHighlight,
+    glassesMetal,
+    mintPrimary,
+    mintEdge,
+    mintBook,
+    podiumWhite,
+    woodWarm,
+    woodDark,
+    coralToy,
+    birdBlue,
+    birdWing,
+    headphoneDark,
+    highlightRingMat,
+    vectorMintMat,
+    vectorCoralMat,
+    whiteboardMat,
+    busSignMat,
+    timeDisplayMat,
+    wordBlockMat,
+    clauseBridgeMat,
+    contactShadowMat,
+    boundaryLineMat,
+    boundaryWarnLineMat,
+    boundaryPlaneMat,
+    boundaryWarnPlaneMat,
+    velocityVectorMat,
+    trailBeadMat,
+    creamPorcelain,
+    brassGold,
+    glassSky,
+    warmAmber,
+    plumAccent,
+    ceruleanCoat,
+    lowBatteryMat,
+    lowBatteryBarMat,
+    steamWispMat,
+    mintTunnelArch,
+    loungeWallMat,
+    loungeWainscotMat,
+    loungeRugMat,
+    loungeRugTrimMat,
+    loungeSofaSageMat,
+    loungeSofaCreamMat,
+    loungePillowTerracottaMat,
+    loungePillowCreamMat,
+    loungeOakMat,
+    loungeWalnutMat,
+    loungeLampShadeMat,
+    loungeLeafMat,
+    loungePotMat,
+    loungeBookNavyMat,
+    loungeBookAmberMat,
+    loungeBookTerracottaMat,
+    updateTimeDisplay,
+    updateWordBlocks,
+    updateClauseBridge,
+    dispose: () => {
+      allMaterials.forEach((m) => m.dispose());
+      allTextures.forEach((t) => t.dispose());
+    },
+  };
+}

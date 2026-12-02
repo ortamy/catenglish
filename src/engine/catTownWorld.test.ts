@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clampToLocationBounds,
+  filterLocationsByLevel,
+  findNearestLocationHotspot,
+  getLocationSpec,
+  getLocationSurfaceHeight,
+  resolveLocationObstaclePush,
+  TOWN_HOTSPOTS,
+  TOWN_LOCATIONS,
+  TOWN_PROPS,
+} from './catTownWorld';
+
+test('Cat Town provides 7 standalone CEFR-leveled locations and 15 hotspots', () => {
+  assert.equal(TOWN_LOCATIONS.length, 7);
+  assert.equal(TOWN_HOTSPOTS.length, 15);
+  assert.deepEqual(
+    TOWN_LOCATIONS.map((l) => l.id),
+    ['plaza', 'cafe', 'park', 'post-office', 'bus-stop', 'roman-ruins', 'observatory']
+  );
+
+  // Every location has at least 2 hotspots and distinct suggested commands
+  for (const loc of TOWN_LOCATIONS) {
+    assert.ok(loc.hotspots.length >= 2, `${loc.id} should have >= 2 hotspots`);
+    assert.ok(loc.suggestedCommands.length >= 3);
+  }
+});
+
+test('filterLocationsByLevel filters standalone locations cleanly by CEFR band', () => {
+  assert.equal(filterLocationsByLevel('all').length, 7);
+  assert.deepEqual(
+    filterLocationsByLevel('A1').map((l) => l.id),
+    ['plaza', 'cafe']
+  );
+  assert.deepEqual(
+    filterLocationsByLevel('A2').map((l) => l.id),
+    ['park', 'post-office']
+  );
+  assert.deepEqual(
+    filterLocationsByLevel('B1').map((l) => l.id),
+    ['bus-stop', 'roman-ruins']
+  );
+  assert.deepEqual(
+    filterLocationsByLevel('B2').map((l) => l.id),
+    ['observatory']
+  );
+});
+
+test('clampToLocationBounds keeps cat strictly inside active location margins', () => {
+  const plaza = getLocationSpec('plaza');
+  const clamped = clampToLocationBounds({ x: 99, y: -3, z: -99 }, 'plaza');
+  assert.ok(clamped.x <= plaza.bounds.maxX);
+  assert.ok(clamped.z >= plaza.bounds.minZ);
+  assert.equal(clamped.y, 0);
+});
+
+test('resolveLocationObstaclePush prevents ground clipping while allowing high jump clearance', () => {
+  const fountain = TOWN_PROPS.fountain;
+  const pushed = resolveLocationObstaclePush(
+    {
+      x: fountain.center.x,
+      y: 0,
+      z: fountain.center.z + 0.1,
+    },
+    'plaza'
+  );
+  const distFromCenter = Math.hypot(
+    pushed.x - fountain.center.x,
+    pushed.z - fountain.center.z
+  );
+  assert.ok(distFromCenter >= fountain.halfExtents.hz);
+
+  // High jump clearance passes cleanly over Park bench and Roman plinth
+  const bench = TOWN_PROPS.bench;
+  const highCleared = resolveLocationObstaclePush(
+    { x: bench.center.x, y: 1.1, z: bench.center.z },
+    'park'
+  );
+  assert.equal(highCleared.x, bench.center.x);
+  assert.equal(highCleared.z, bench.center.z);
+});
+
+test('getLocationSurfaceHeight computes ramp slopes and elevated platforms accurately', () => {
+  const ramp = TOWN_PROPS.ramp;
+  const midRampY = getLocationSurfaceHeight(
+    { x: ramp.center.x, y: 0.5, z: ramp.center.z },
+    'post-office'
+  );
+  assert.ok(midRampY > 0.35 && midRampY < 0.65);
+
+  const plinth = TOWN_PROPS.plinth;
+  const plinthY = getLocationSurfaceHeight(
+    { x: plinth.center.x, y: 0.85, z: plinth.center.z },
+    'roman-ruins'
+  );
+  assert.equal(plinthY, plinth.topSurfaceY);
+});
+
+test('findNearestLocationHotspot detects nearby location hotspot within radius', () => {
+  const obs = getLocationSpec('observatory');
+  const telHs = obs.hotspots.find((h) => h.id === 'hs-obs-telescope')!;
+  const found = findNearestLocationHotspot(telHs.markerPos, 'observatory');
+  assert.ok(found);
+  assert.equal(found.hotspot.id, 'hs-obs-telescope');
+
+  const far = findNearestLocationHotspot({ x: -7, y: 0, z: -7 }, 'observatory', 1.1);
+  assert.equal(far, null);
+});

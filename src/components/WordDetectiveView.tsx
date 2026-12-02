@@ -1,0 +1,1033 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Languages,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
+import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
+import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
+import { shuffleDeterministically } from '../engine/progressEngine';
+import { analyzeUnknownWord } from '../engine/wordDetectiveEngine';
+import { StageWordAssemblyConfig } from '../three/CatStage';
+import {
+  SceneSpec,
+  UserProgress,
+  WordDetectiveCase,
+} from '../types/learning';
+import { InteractiveText } from './InteractiveText';
+
+interface WordDetectiveViewProps {
+  progress: UserProgress;
+  onSyncScene: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
+  onSyncWordAssembly?: (config: StageWordAssemblyConfig | undefined) => void;
+  onSpeak: (text: string) => void;
+  onToggleRussian: () => void;
+  onSolveCase: (caseId: string, xpReward?: number) => {
+    awardedXp: number;
+    alreadySolved: boolean;
+    awardedCoins?: number;
+    dailyGoalCoinsAwarded?: number;
+  };
+}
+
+type DetectiveLevelFilter = 'all' | 'A2-B1' | 'B2' | 'C1-C2';
+
+const SCANNER_PRESETS: { word: string; sentence: string }[] = [
+  { word: 'unpredictable', sentence: 'The April weather is very unpredictable.' },
+  { word: 'uncle', sentence: 'My uncle feeds the white cat.' },
+  { word: 'reread', sentence: 'Please reread the short note.' },
+  { word: 'brush', sentence: 'Hand me a brush so I can brush my cat.' },
+  { word: 'run', sentence: 'You do not have to run fast to run a shop.' },
+];
+
+export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
+  progress,
+  onSyncScene,
+  onSyncWordAssembly,
+  onSpeak,
+  onToggleRussian,
+  onSolveCase,
+}) => {
+  const [levelFilter, setLevelFilter] = useState<DetectiveLevelFilter>('all');
+  const [activeCaseId, setActiveCaseId] = useState<string>(WORD_DETECTIVE_CASES[0].id);
+  const [selectedContrast, setSelectedContrast] = useState<'A' | 'B'>('A');
+  const [inspectedBlockIndex, setInspectedBlockIndex] = useState<number | null>(null);
+  const [stageSource, setStageSource] = useState<'case' | 'scanner'>('case');
+  const [blocksStageActive, setBlocksStageActive] = useState<boolean>(
+    () => !WORD_DETECTIVE_CASES[0].contrast && WORD_DETECTIVE_CASES[0].scene.sceneId === 'word-blocks'
+  );
+  const [collectedBlockIds, setCollectedBlockIds] = useState<string[]>([]);
+  const [fullSequenceNonce, setFullSequenceNonce] = useState(0);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [caseFeedback, setCaseFeedback] = useState<{
+    correct: boolean;
+    message: string;
+    awardedXp: number;
+  } | null>(null);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  // Interactive Custom Word Scanner state
+  const [scanWord, setScanWord] = useState('unpredictable');
+  const [scanSentence, setScanSentence] = useState('The April weather is very unpredictable.');
+
+  const filteredCases = useMemo(() => {
+    if (levelFilter === 'A2-B1') {
+      return WORD_DETECTIVE_CASES.filter((c) => c.level === 'A2' || c.level === 'B1');
+    }
+    if (levelFilter === 'B2') {
+      return WORD_DETECTIVE_CASES.filter((c) => c.level === 'B2');
+    }
+    if (levelFilter === 'C1-C2') {
+      return WORD_DETECTIVE_CASES.filter((c) => c.level === 'C1' || c.level === 'C2');
+    }
+    return WORD_DETECTIVE_CASES;
+  }, [levelFilter]);
+
+  const activeCase: WordDetectiveCase = useMemo(
+    () =>
+      filteredCases.find((c) => c.id === activeCaseId) ??
+      filteredCases[0] ??
+      WORD_DETECTIVE_CASES[0],
+    [filteredCases, activeCaseId]
+  );
+
+  const shuffledOptions = useMemo(
+    () => shuffleDeterministically(activeCase.options, activeCase.id),
+    [activeCase.id, activeCase.options]
+  );
+
+  const scannerReport = useMemo(
+    () => analyzeUnknownWord(scanWord, scanSentence),
+    [scanWord, scanSentence]
+  );
+
+  const isCaseSolved = progress.solvedDetectiveIds.includes(activeCase.id);
+
+  const activeAssemblyBlocks = useMemo(() => {
+    if (stageSource === 'scanner' && scannerReport.cleanWord) {
+      const parts =
+        scannerReport.parts.length > 0
+          ? scannerReport.parts
+          : [
+              {
+                text: scannerReport.cleanWord,
+                kind: 'root' as const,
+                meaning: 'base word',
+              },
+            ];
+      return parts.map((p, idx) => ({
+        id: `scan-${scannerReport.cleanWord}-${idx}`,
+        text: p.text,
+        kind: p.kind,
+        meaning: p.meaning,
+      }));
+    }
+    return activeCase.wordBlocks.map((b, idx) => ({
+      id: `case-${activeCase.id}-${idx}`,
+      text: b.text,
+      kind: b.kind,
+      meaning: b.meaning,
+    }));
+  }, [activeCase.id, activeCase.wordBlocks, scannerReport.cleanWord, scannerReport.parts, stageSource]);
+
+  // Sync the 3D scene whenever the active mystery case changes
+  useEffect(() => {
+    const defaultBlocksMode = !activeCase.contrast && activeCase.scene.sceneId === 'word-blocks';
+    setSelectedContrast('A');
+    setInspectedBlockIndex(null);
+    setStageSource('case');
+    setBlocksStageActive(defaultBlocksMode);
+    setCollectedBlockIds([]);
+    setSelectedOption(null);
+    setCaseFeedback(null);
+    setDictionaryOpen(progress.solvedDetectiveIds.includes(activeCase.id));
+
+    if (activeCase.contrast) {
+      onSyncScene(activeCase.contrast.sceneA);
+    } else {
+      onSyncScene(activeCase.scene);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCase.id]);
+
+  // Clear 3D word assembly overlay when leaving Word Detective
+  useEffect(() => {
+    return () => {
+      onSyncWordAssembly?.(undefined);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Push live 3D scattered blocks config to CatStage whenever active
+  useEffect(() => {
+    if (!onSyncWordAssembly) return;
+    if (!blocksStageActive) {
+      onSyncWordAssembly(undefined);
+      return;
+    }
+    const seed =
+      stageSource === 'scanner' && scannerReport.cleanWord
+        ? `scan:${scannerReport.cleanWord}`
+        : `case:${activeCase.id}`;
+
+    onSyncWordAssembly({
+      seed,
+      mode: 'morpheme',
+      blocks: activeAssemblyBlocks,
+      collectedIds: collectedBlockIds,
+      fullSequenceNonce,
+      onSelectBlock: (blockId) => {
+        const blockIdx = activeAssemblyBlocks.findIndex((b) => b.id === blockId);
+        setCollectedBlockIds((prev) => {
+          if (prev.includes(blockId)) {
+            return prev.filter((id) => id !== blockId);
+          }
+          if (stageSource === 'case' && blockIdx >= 0) {
+            setInspectedBlockIndex(blockIdx);
+          }
+          return [...prev, blockId];
+        });
+      },
+      onAssembleAll: () => {
+        setCollectedBlockIds(activeAssemblyBlocks.map((b) => b.id));
+        if (stageSource === 'case' && activeAssemblyBlocks.length > 0) {
+          setInspectedBlockIndex(activeAssemblyBlocks.length - 1);
+        }
+        setFullSequenceNonce((n) => n + 1);
+      },
+      onReset: () => {
+        setCollectedBlockIds([]);
+        setInspectedBlockIndex(null);
+      },
+    });
+  }, [
+    activeAssemblyBlocks,
+    activeCase.id,
+    blocksStageActive,
+    collectedBlockIds,
+    fullSequenceNonce,
+    onSyncWordAssembly,
+    scannerReport.cleanWord,
+    stageSource,
+  ]);
+
+  const handleSelectCase = (caseItem: WordDetectiveCase) => {
+    setActiveCaseId(caseItem.id);
+  };
+
+  const handleSwitchContrast = (side: 'A' | 'B') => {
+    if (!activeCase.contrast) return;
+    setBlocksStageActive(false);
+    setSelectedContrast(side);
+    onSyncScene(side === 'A' ? activeCase.contrast.sceneA : activeCase.contrast.sceneB);
+  };
+
+  const handleCheckGuess = () => {
+    if (!selectedOption) return;
+    const isCorrect = selectedOption === activeCase.correctMeaning;
+    if (isCorrect) {
+      playCorrectSound(progress.soundEnabled);
+      const {
+        awardedXp,
+        alreadySolved,
+        awardedCoins = 0,
+        dailyGoalCoinsAwarded = 0,
+      } = onSolveCase(activeCase.id, 15);
+      const coinsText =
+        awardedCoins > 0
+          ? ` · +${awardedCoins} Coins` +
+            (dailyGoalCoinsAwarded > 0 ? ` (+${dailyGoalCoinsAwarded} Daily Goal Bonus!)` : '')
+          : '';
+      setDictionaryOpen(true);
+      setCaseFeedback({
+        correct: true,
+        awardedXp,
+        message: alreadySolved
+          ? `Spot on!${coinsText} ${activeCase.explanation}`
+          : `Case solved (+${awardedXp} XP${coinsText})! ${activeCase.explanation}`,
+      });
+      if (activeCase.scene.sceneId === 'word-blocks' && !activeCase.contrast) {
+        setStageSource('case');
+        setBlocksStageActive(true);
+        setCollectedBlockIds(activeCase.wordBlocks.map((_, idx) => `case-${activeCase.id}-${idx}`));
+        setFullSequenceNonce((n) => n + 1);
+      }
+      onSyncScene(
+        {
+          ...activeCase.scene,
+          action: 'discover',
+          mood: 'happy',
+        },
+        'happy'
+      );
+    } else {
+      playWrongSound(progress.soundEnabled);
+      setCaseFeedback({
+        correct: false,
+        awardedXp: 0,
+        message: 'Not quite — inspect the word blocks or surrounding context words, then try again.',
+      });
+      onSyncScene(activeCase.scene, 'oops');
+    }
+  };
+
+  const handleInspectWordBlock = (idx: number) => {
+    const targetId = `case-${activeCase.id}-${idx}`;
+    setStageSource('case');
+    setBlocksStageActive(true);
+    setInspectedBlockIndex(idx);
+    setCollectedBlockIds((prev) =>
+      prev.includes(targetId) ? prev.filter((id) => id !== targetId) : [...prev, targetId]
+    );
+    onSyncScene({
+      sceneId: 'word-blocks',
+      action: 'inspectClues',
+      mood: 'curious',
+      wordBlocksLabels: activeCase.wordBlocks.map((b) => b.text),
+      accessibleText: `Cat detective collecting scattered word block ${activeCase.wordBlocks[idx]?.text}.`,
+      caption: `${activeCase.wordBlocks.map((b) => b.text).join(' + ')}`,
+    });
+  };
+
+  const handleAssembleCaseWord = () => {
+    setStageSource('case');
+    setBlocksStageActive(true);
+    setCollectedBlockIds(activeCase.wordBlocks.map((_, idx) => `case-${activeCase.id}-${idx}`));
+    if (activeCase.wordBlocks.length > 0) {
+      setInspectedBlockIndex(activeCase.wordBlocks.length - 1);
+    }
+    setFullSequenceNonce((n) => n + 1);
+    onSyncScene({
+      sceneId: 'word-blocks',
+      action: 'inspectClues',
+      mood: 'happy',
+      wordBlocksLabels: activeCase.wordBlocks.map((b) => b.text),
+      accessibleText: `Cat assembling ${activeCase.word} from scattered 3D blocks.`,
+      caption: `${activeCase.wordBlocks.map((b) => b.text).join(' + ')} → ${activeCase.word}`,
+    });
+  };
+
+  const handleResetCaseBlocks = () => {
+    setStageSource('case');
+    setBlocksStageActive(true);
+    setCollectedBlockIds([]);
+    setInspectedBlockIndex(null);
+  };
+
+  const handlePreviewScannedWord = () => {
+    if (!scannerReport.cleanWord) return;
+    const labels =
+      scannerReport.parts.length > 0
+        ? scannerReport.parts.map((p) => p.text)
+        : [scannerReport.cleanWord];
+    setStageSource('scanner');
+    setBlocksStageActive(true);
+    setCollectedBlockIds([]);
+    onSyncScene({
+      sceneId: 'word-blocks',
+      action: 'inspectClues',
+      mood: 'curious',
+      wordBlocksLabels: labels,
+      accessibleText: `Cat preparing to collect scattered blocks ${labels.join(' and ')}.`,
+      caption: `${scannerReport.cleanWord} -> ${labels.join(' + ')}`,
+    });
+  };
+
+  return (
+    <div className="space-y-5" data-testid="word-detective-view">
+      {/* 1. Compact Header + Collapsible 3-Clue Detective Strategy Guide */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-emerald-700 tabular-nums">
+              {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases solved
+            </p>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+              Word Detective
+            </h1>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Spot word parts, sentence role, and context clues to decode unfamiliar words.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGuideOpen((v) => !v)}
+              aria-expanded={guideOpen}
+              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+            >
+              <span>{guideOpen ? 'Hide guide' : '3-Clue Guide'}</span>
+              {guideOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleRussian}
+              aria-pressed={progress.showRussian}
+              className={`min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                progress.showRussian
+                  ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Languages className="w-3.5 h-3.5" />
+              RU {progress.showRussian ? 'On' : 'Off'}
+            </button>
+          </div>
+        </div>
+
+        {guideOpen && (
+          <div className="space-y-3 pt-2 border-t border-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[11px] font-bold text-emerald-700">1. Word Parts</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">un- + happy · re- + read</p>
+                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                  Prefixes &amp; suffixes narrow down the core idea.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[11px] font-bold text-emerald-700">2. How It’s Used</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">a brush → to brush</p>
+                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                  Object Packaging [a] vs. Launch Vector [to →] in the Domino Chain.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <p className="text-[11px] font-bold text-emerald-700">3. Context</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">run fast ≠ run a shop</p>
+                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                  One spelling can shift meaning completely by topic.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#e8f8f0] border border-emerald-200 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <p className="text-xs font-bold text-slate-900">
+                Spot clues → Guess → Check a dictionary
+              </p>
+              <p className="text-[11px] font-medium text-slate-600">
+                Clues help. They do not explain every word.
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Interactive Mystery Case Lab */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-slate-900">
+            Mystery Cases
+          </h2>
+          <div
+            role="tablist"
+            aria-label="Filter Word Detective cases by level"
+            className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl"
+          >
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'A2-B1', label: 'A2–B1' },
+                { id: 'B2', label: 'B2' },
+                { id: 'C1-C2', label: 'C1–C2' },
+              ] as { id: DetectiveLevelFilter; label: string }[]
+            ).map((tab) => {
+              const active = levelFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setLevelFilter(tab.id);
+                    const nextList =
+                      tab.id === 'A2-B1'
+                        ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'A2' || c.level === 'B1')
+                        : tab.id === 'B2'
+                          ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'B2')
+                          : tab.id === 'C1-C2'
+                            ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'C1' || c.level === 'C2')
+                            : WORD_DETECTIVE_CASES;
+                    if (nextList.length > 0 && !nextList.some((c) => c.id === activeCaseId)) {
+                      setActiveCaseId(nextList[0].id);
+                    }
+                  }}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Case Selection Strip */}
+        <div className="flex flex-wrap gap-1.5">
+          {filteredCases.map((item) => {
+            const active = item.id === activeCase.id;
+            const solved = progress.solvedDetectiveIds.includes(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectCase(item)}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-slate-900 border-slate-900 text-white'
+                    : solved
+                      ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950 hover:bg-emerald-50'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {solved && (
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      active ? 'text-[#6ED3A7]' : 'text-emerald-600'
+                    }`}
+                  />
+                )}
+                <span>{item.word}</span>
+                <span
+                  className={`text-[10px] font-bold ${
+                    active ? 'text-emerald-300' : 'text-slate-400'
+                  }`}
+                >
+                  {item.level}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Case Card */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold text-emerald-700">
+                {activeCase.clueStrategyLabel} · {activeCase.level}
+              </p>
+              <h3 className="font-display text-xl font-bold text-slate-900 mt-0.5">
+                Target: <span className="underline decoration-emerald-400 decoration-2 underline-offset-4">{activeCase.word}</span>
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onSpeak(activeCase.sentence)}
+              className="shrink-0 min-h-[36px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+              Hear sentence
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-1.5">
+            <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
+              <InteractiveText
+                as="span"
+                text={activeCase.sentence}
+                sentenceRu={activeCase.sentenceRu}
+                highlightTerms={[activeCase.word]}
+                track={progress.track}
+                onSpeak={onSpeak}
+              />
+            </p>
+            {progress.showRussian && (
+              <p className="text-xs text-slate-600 pt-1 border-t border-slate-100">
+                {activeCase.sentenceRu}
+              </p>
+            )}
+          </div>
+
+          {/* Clue Step A: Interactive 3D Scattered Word-Part Blocks */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-700">
+                Collect 3D blocks on stage or tap a part:
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="detective-assemble-word"
+                  onClick={handleAssembleCaseWord}
+                  className="min-h-[30px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Assemble in 3D
+                </button>
+                {blocksStageActive && stageSource === 'case' && collectedBlockIds.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="detective-reset-blocks"
+                    onClick={handleResetCaseBlocks}
+                    className="min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Scatter
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeCase.wordBlocks.map((block, idx) => {
+                const blockId = `case-${activeCase.id}-${idx}`;
+                const collected =
+                  blocksStageActive &&
+                  stageSource === 'case' &&
+                  collectedBlockIds.includes(blockId);
+                const selected = inspectedBlockIndex === idx || collected;
+                return (
+                  <React.Fragment key={block.text + idx}>
+                    {idx > 0 && (
+                      <span className="text-xs font-bold text-slate-400" aria-hidden="true">
+                        +
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`detective-block-btn-${idx}`}
+                      onClick={() => handleInspectWordBlock(idx)}
+                      aria-pressed={collected}
+                      className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
+                        collected
+                          ? 'bg-emerald-600 border-emerald-700 text-white'
+                          : selected
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : block.kind === 'prefix'
+                              ? 'bg-[#e8f8f0] border-[#6ED3A7] text-slate-900 hover:bg-[#d5f2e4]'
+                              : block.kind === 'suffix'
+                                ? 'bg-amber-50 border-amber-300 text-slate-900 hover:bg-amber-100'
+                                : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{block.text}</span>
+                      {collected && (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-100" />
+                      )}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+            {inspectedBlockIndex !== null && activeCase.wordBlocks[inspectedBlockIndex] && (
+              <p className="text-xs text-slate-700 bg-white rounded-xl border border-slate-200 px-3 py-2">
+                <span className="font-bold text-emerald-800">
+                  {activeCase.wordBlocks[inspectedBlockIndex].text}
+                </span>{' '}
+                (
+                {activeCase.wordBlocks[inspectedBlockIndex].kind === 'prefix'
+                  ? 'prefix cap'
+                  : activeCase.wordBlocks[inspectedBlockIndex].kind === 'suffix'
+                    ? 'suffix container'
+                    : 'core anchor'}
+                ):{' '}
+                <InteractiveText
+                  as="span"
+                  text={activeCase.wordBlocks[inspectedBlockIndex].meaning}
+                  track={progress.track}
+                  onSpeak={onSpeak}
+                />
+              </p>
+            )}
+          </div>
+
+          {/* Clue Step B: Live 3D Role/Context Contrast Toggle when available */}
+          {activeCase.contrast && (
+            <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800">
+                  Compare Meaning &amp; Scene Live:
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchContrast('A')}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                      selectedContrast === 'A'
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {activeCase.contrast.labelA}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchContrast('B')}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                      selectedContrast === 'B'
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {activeCase.contrast.labelB}
+                  </button>
+                </div>
+              </div>
+              <div className="text-xs text-slate-700 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-slate-900">
+                    “
+                    <InteractiveText
+                      as="span"
+                      text={
+                        selectedContrast === 'A'
+                          ? activeCase.contrast.sentenceA
+                          : activeCase.contrast.sentenceB
+                      }
+                      highlightTerms={[activeCase.word]}
+                      track={progress.track}
+                      onSpeak={onSpeak}
+                    />
+                    ”
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    <InteractiveText
+                      as="span"
+                      text={
+                        selectedContrast === 'A'
+                          ? activeCase.contrast.roleA
+                          : activeCase.contrast.roleB
+                      }
+                      track={progress.track}
+                      onSpeak={onSpeak}
+                    />
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Speak contrast example"
+                  onClick={() =>
+                    onSpeak(
+                      selectedContrast === 'A'
+                        ? activeCase.contrast!.sentenceA
+                        : activeCase.contrast!.sentenceB
+                    )
+                  }
+                  className="shrink-0 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Clue Step C: Guess the Meaning */}
+          <div className="space-y-2.5 pt-1">
+            <p className="text-xs font-bold text-slate-800">
+              Guess: What does “{activeCase.word}” mean in this sentence?
+            </p>
+            <div className="space-y-1.5">
+              {shuffledOptions.map((opt) => {
+                const picked = selectedOption === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      setSelectedOption(opt);
+                      setCaseFeedback(null);
+                    }}
+                    aria-pressed={picked}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium transition-colors ${
+                      picked
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
+                        : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDictionaryOpen((v) => !v)}
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                {dictionaryOpen ? 'Hide Dictionary' : 'Check Dictionary'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCheckGuess}
+                disabled={!selectedOption}
+                className="min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                {isCaseSolved ? 'Check Guess' : 'Check Guess (+15 XP)'}
+              </button>
+            </div>
+
+            {caseFeedback && (
+              <div
+                role="status"
+                className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                  caseFeedback.correct
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}
+              >
+                <p className="font-semibold">
+                  <InteractiveText
+                    as="span"
+                    text={caseFeedback.message}
+                    track={progress.track}
+                    onSpeak={onSpeak}
+                  />
+                </p>
+                {caseFeedback.correct && progress.showRussian && (
+                  <p className="mt-1 text-emerald-900">{activeCase.ruExplanation}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Unlocked Dictionary Verification Card */}
+          {dictionaryOpen && (
+            <div
+              data-testid="detective-dictionary-card"
+              className="rounded-xl bg-white border border-emerald-200 p-4 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-display text-base font-bold text-slate-900">
+                    {activeCase.word}
+                  </span>
+                  <span className="ml-2 text-xs text-slate-500 font-mono">
+                    {activeCase.phonetic}
+                  </span>
+                  <span className="ml-2 text-[11px] font-semibold text-emerald-700">
+                    {activeCase.partOfSpeech}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSpeak(activeCase.word)}
+                  aria-label={`Pronounce ${activeCase.word}`}
+                  className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                  Speak
+                </button>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                <InteractiveText
+                  as="span"
+                  text={activeCase.dictionaryDefinition}
+                  track={progress.track}
+                  onSpeak={onSpeak}
+                />
+              </p>
+              {progress.showRussian && (
+                <p className="text-xs font-semibold text-emerald-800">
+                  RU: {activeCase.ruTranslation}
+                </p>
+              )}
+              {(activeCase.physicsCue || activeCase.vectorFormula || activeCase.contrastPair) && (
+                <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs space-y-1.5">
+                  {activeCase.physicsCue && (
+                    <div>
+                      <p className="text-slate-800 leading-relaxed">
+                        <span className="font-bold text-emerald-700 mr-1.5">3D Physics Cue:</span>
+                        <InteractiveText
+                          as="span"
+                          text={activeCase.physicsCue}
+                          track={progress.track}
+                          onSpeak={onSpeak}
+                        />
+                      </p>
+                      {progress.showRussian && activeCase.ruPhysicsCue && (
+                        <p className="text-[11px] text-slate-500 italic mt-0.5">
+                          {activeCase.ruPhysicsCue}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {activeCase.vectorFormula && (
+                    <p className="font-mono text-[11px] font-semibold text-slate-900 bg-white border border-slate-200 rounded-md px-2 py-0.5 inline-block">
+                      {activeCase.vectorFormula}
+                    </p>
+                  )}
+                  {activeCase.contrastPair && (
+                    <p className="text-[11px] text-slate-600">
+                      <span className="font-semibold text-slate-800">Contrast: </span>
+                      <InteractiveText
+                        as="span"
+                        text={activeCase.contrastPair}
+                        track={progress.track}
+                        onSpeak={onSpeak}
+                      />
+                    </p>
+                  )}
+                </div>
+              )}
+              <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
+                <InteractiveText
+                  as="span"
+                  text={activeCase.cautionNote}
+                  track={progress.track}
+                  onSpeak={onSpeak}
+                />
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Try Your Own Word — Interactive Clue Scanner */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Search className="w-4 h-4 text-emerald-700" />
+              Word Clue Scanner
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Test any word in a short sentence to inspect affixes, word role, and false-clue traps.
+            </p>
+          </div>
+          {scannerReport.cleanWord && (
+            <button
+              type="button"
+              onClick={handlePreviewScannedWord}
+              className="shrink-0 min-h-[34px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors"
+            >
+              Show on 3D Stage
+            </button>
+          )}
+        </div>
+
+        {/* Quick Preset Chips */}
+        <div className="flex flex-wrap gap-1.5">
+          {SCANNER_PRESETS.map((preset) => (
+            <button
+              key={preset.word}
+              type="button"
+              onClick={() => {
+                setScanWord(preset.word);
+                setScanSentence(preset.sentence);
+              }}
+              className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                scanWord.trim().toLowerCase() === preset.word
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {preset.word}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+          <div className="sm:col-span-2">
+            <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+              Target word
+            </label>
+            <input
+              id="scanner-word-input"
+              type="text"
+              value={scanWord}
+              onChange={(e) => setScanWord(e.target.value)}
+              placeholder="e.g. unhappy, uncle, brush"
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+              Context sentence (optional)
+            </label>
+            <input
+              id="scanner-sentence-input"
+              type="text"
+              value={scanSentence}
+              onChange={(e) => setScanSentence(e.target.value)}
+              placeholder="e.g. This is a brush. / I brush my cat."
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {/* Scanner Report Card */}
+        {scannerReport.cleanWord && (
+          <div
+            data-testid="word-scanner-report"
+            className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {scannerReport.parts.map((part, idx) => (
+                <React.Fragment key={part.text + idx}>
+                  {idx > 0 && <span className="text-xs font-bold text-slate-400">+</span>}
+                  <div
+                    className={`px-2.5 py-1 rounded-lg border text-xs ${
+                      part.kind === 'root'
+                        ? 'bg-white border-slate-300 text-slate-900'
+                        : 'bg-[#e8f8f0] border-[#6ED3A7] text-slate-900'
+                    }`}
+                  >
+                    <span className="font-bold">{part.text}</span>
+                    <span className="text-[11px] text-slate-600 ml-1.5">({part.meaning})</span>
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+
+            {scannerReport.falseClueWarning && (
+              <div
+                data-testid="false-clue-warning"
+                className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>{scannerReport.falseClueWarning}</span>
+              </div>
+            )}
+
+            <div className="text-xs text-slate-700 space-y-1">
+              <p>
+                <span className="font-bold text-slate-900">How it is used:</span>{' '}
+                {scannerReport.roleClue}
+              </p>
+              {scannerReport.possiblePos.length > 0 && (
+                <p>
+                  <span className="font-bold text-slate-900">Likely role(s):</span>{' '}
+                  {scannerReport.possiblePos.join(' · ')}
+                </p>
+              )}
+              {scannerReport.polysemyNote && (
+                <p>
+                  <span className="font-bold text-slate-900">Context watch:</span>{' '}
+                  {scannerReport.polysemyNote}
+                </p>
+              )}
+              <p className="text-[11px] text-emerald-800 font-semibold pt-0.5">
+                {scannerReport.strategySummary}
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
