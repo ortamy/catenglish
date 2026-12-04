@@ -1,67 +1,56 @@
-# 🐾 Catenglish
+<div align="center">
 
-> **Учи английский внутри живых 3D-миров с котами — через исследование локаций, диалоги, физику, кооперативные комнаты и азартный выбор, а не через зубрежку списков.**
+# Catenglish
 
-[![Status](https://img.shields.io/badge/status-active%20dev-ff6b6b?style=for-the-badge)]()
-[![3D & Web](https://img.shields.io/badge/stack-React%20%7C%20TypeScript%20%7C%20Vite%20%7C%20Three.js-4ecdc4?style=for-the-badge)]()
-[![Deploy](https://img.shields.io/badge/deploy-GitHub%20%2B%20Vercel-111827?style=for-the-badge)]()
+**Learn English inside living 3D cat worlds — through spatial exploration, real-time AI chat, physics puzzles, and playable mini-games instead of rote word lists.**
 
----
+[![Stack](https://img.shields.io/badge/stack-React%20%7C%20TypeScript%20%7C%20Vite%20%7C%20Three.js-111827?style=flat-square)](#tech-stack)
+[![Deploy](https://img.shields.io/badge/deploy-Vercel%20%7C%20Cloud%20Run-0ea5e9?style=flat-square)](#live-demo)
+[![Status](https://img.shields.io/badge/status-active%20development-10b981?style=flat-square)](#roadmap)
 
-## 🎯 О чём игра
+</div>
 
-**Catenglish** — это интерактивная игра и образовательный проект по изучению английского языка в 3D-мирах с котами, где практика вплетена в исследование сцен, живые диалоги, физические механики, общие комнаты и азартные забеги.
+<!-- INSERT YOUR HERO IMAGE HERE -->
+<!-- Example:
+<p align="center">
+  <img src="./docs/hero-preview.png" alt="Catenglish 3D scene and interactive English learning interface" width="100%" />
+</p>
+-->
 
----
+## Why Catenglish
 
-## 💡 В чём идея игры
-
-Главная идея — убрать барьер между «игрой» и «уроком». Вместо скучных карточек и механических тестов английский встречается там, где уже происходит действие: в трёхмерных локациях, интерактивных предметах, разговорах с персонажами, физических режимах и раундах с выбором риска. Игрок сразу видит реакцию мира, получает быстрый отклик и запоминает язык через контекст и движение.
-
----
-
-## 🎮 Что делает игрок
-
-* **Исследует 3D-миры и локации:** гуляет по объёмным пространствам (**Cat Town**, **Sunny Plaza Lobby**, **Cozy Café Lounge**, **Mint Park Playfield**, **Starlight Observatory** и другим сценам), выполняет активности и открывает новые миры.
-* **Практикует язык в реальном действии:** разбирает слова и фразы прямо на ходу через интерактивные сцены, подсказки, быстрый разбор по клику (`click-to-lookup`), мини-игры и общение с персонажами (**Talk with Cat**, **Pink Teacher Cat**).
-* **Переключается между режимами:** чередует учебные сцены, **Cat Town**, физические режимы, **Multiplayer Plaza** и режим высокого риска **Cat Gambit**.
-* **Принимает решения с ценой в Cat Gambit:** играет короткие динамичные раунды, собирает синергии модификаторов и решает — зафиксировать накопленный результат или рискнуть ради большего множителя, принимая необратимые сдвиги билда («шрамы» до конца забега).
-* **Кастомизирует кота и следит за прогрессом:** подбирает образ и аутфиты коту, смотрит статистику, графики и динамику прохождения.
+Most language apps trap you in static flashcards and multiple-choice repetition. **Catenglish** turns grammar, prepositions, vocabulary, and conversation into physical, visual, and interactive moments inside 3D cat environments—complete with slow-motion physics, character personas, word popovers, and a conversational lounge.
 
 ---
 
-## ✨ Чем игра выделяется
+## Core Features
 
-* **Объёмные 3D-сцены вместо плоских экранов:** выразительные локации, анимации, звуки и визуальные подсказки делают каждую сцену запоминающейся и не дают превратиться в сухую методичку.
-* **Контраст азарта и спокойных окон:** в **Cat Gambit** быстрые раунды и риск чередуются с короткими паузами, где можно спокойно разобраться в правиле или посмотреть значение слова.
-* **Кинотеатральная рассадка котиков в лобби:** карточки комнат сочетают 3D-превью пространства и наглядную шкалу заполненности в виде рядов мест с котами, чтобы сразу видеть, кто уже внутри и есть ли свободные места.
-* **Несколько разных игровых циклов в одной вселенной:** исследование миров, физика, общие комнаты и риск-награда собраны вокруг единых персонажей и системы прогресса.
-
----
-
-## 🔥 Почему в неё интересно играть
-
-* **Мгновенный отклик на каждое действие:** визуальные, звуковые и числовые реакции срабатывают сразу — темп остаётся живым.
-* **Настоящий выбор без душноты:** механика «забрать сейчас или рискнуть ради большего» и необратимые «шрамы» билда в **Cat Gambit** добавляют азарт и интригу каждому забегу.
-* **Свободный темп под настроение:** можно залететь на пару быстрых раундов и проверить удачу, а можно спокойно исследовать 3D-сцены, заглянуть в общую комнату или поразбирать слова.
-* **Ощутимое движение вперёд:** новые локации, образы кота, графики прогресса и разные режимы постоянно дают понятную цель для следующего захода.
+* **3D Grammar & Spatial Scenes:** Learn prepositions, tenses, sentence structure, and word nuances inside interactive 3D dioramas with `Slow-Mo` playback, replay controls, and collision-aware movement.
+* **Talk with Cat (Cozy Lounge & Writing Practice):** Chat face-to-face with companion cats, track live thinking/typing indicators, get inline writing feedback and natural phrasing upgrades, take quick level-adapted checks, and switch between free, paid, or local AI model setups.
+* **Kids ABC & First Words:** Playful early-learning scenes, phonics/audio cues, interactive word assembly, and expressive visual gags.
+* **Physics Puzzles, Arcade Mode & Cat Town:** Hands-on spatial challenges, physics-driven interactions, 3D exploration, and minigames that reinforce meaning through action.
+* **Click-to-Lookup Popovers & Audio:** Tap words in context for definitions, translations, speech playback, meow audio, and flashcard saving.
+* **Outfit Shop & TRON Storefront:** Customize cats and scenes with outfits, trails, auras, and drops—including a crypto storefront flow on `TRON` (`USDT TRC-20` / `TRX`).
 
 ---
 
-## 🛠 Стек и архитектура
+## Tech Stack
 
-* **Клиент:** React, TypeScript, Vite
-* **3D и графики:** Three.js / WebGL-сцены, `d3` (единая точка входа `src/lib/d3.ts` с подключённым `d3-transition`, чтобы продакшен-сборка не вырезала патчи переходов)
-* **Надёжность:** `ErrorBoundary` вокруг приложения и отдельных 3D-сцен, модульные тесты и проверки сборки
-* **Инфраструктура:** GitHub + Vercel
+* **Frontend & UI:** React, TypeScript, Vite, Tailwind CSS
+* **3D & Visualization:** Three.js, D3.js
+* **Quality & Testing:** Automated unit and collision test suites + TypeScript strict checking + production Vite builds
 
 ---
 
-## 🚀 Локальный запуск и проверка
+## Getting Started
 
 ```bash
+# 1. Clone the repository
+git clone [https://github.com/ortamy/catenglish.git](https://github.com/ortamy/catenglish.git)
+cd catenglish
+
+# 2. Install dependencies
 npm install
-npm run lint
-npm test
-npm run build
-npm run preview
+
+# 3. Run the development server
+npm run dev
