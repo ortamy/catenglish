@@ -1,4 +1,5 @@
 import { isValidCatOutfitId } from './catOutfitShopEngine';
+import { isValidCryptoItemId } from './cryptoStoreEngine';
 import { createInitialProgress } from './progressEngine';
 import { UserProgress } from '../types/learning';
 
@@ -118,6 +119,37 @@ export function loadProgress(): UserProgress {
         : parsed.professorAccessories
           ? ['professor-set']
           : [],
+      ownedCryptoItemIds: Array.isArray(parsed.ownedCryptoItemIds)
+        ? parsed.ownedCryptoItemIds.filter(
+            (id): id is NonNullable<UserProgress['ownedCryptoItemIds']>[number] =>
+              typeof id === 'string' && isValidCryptoItemId(id)
+          )
+        : [],
+      equippedCryptoLoadout:
+        parsed.equippedCryptoLoadout && typeof parsed.equippedCryptoLoadout === 'object'
+          ? {
+              locationId:
+                typeof parsed.equippedCryptoLoadout.locationId === 'string' &&
+                isValidCryptoItemId(parsed.equippedCryptoLoadout.locationId)
+                  ? parsed.equippedCryptoLoadout.locationId
+                  : null,
+              trailId:
+                typeof parsed.equippedCryptoLoadout.trailId === 'string' &&
+                isValidCryptoItemId(parsed.equippedCryptoLoadout.trailId)
+                  ? parsed.equippedCryptoLoadout.trailId
+                  : null,
+              auraId:
+                typeof parsed.equippedCryptoLoadout.auraId === 'string' &&
+                isValidCryptoItemId(parsed.equippedCryptoLoadout.auraId)
+                  ? parsed.equippedCryptoLoadout.auraId
+                  : null,
+              gambitFlairId:
+                typeof parsed.equippedCryptoLoadout.gambitFlairId === 'string' &&
+                isValidCryptoItemId(parsed.equippedCryptoLoadout.gambitFlairId)
+                  ? parsed.equippedCryptoLoadout.gambitFlairId
+                  : null,
+            }
+          : base.equippedCryptoLoadout,
       townCompletedChallengeIds: Array.isArray(parsed.townCompletedChallengeIds)
         ? parsed.townCompletedChallengeIds
         : [],

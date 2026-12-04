@@ -1,14 +1,21 @@
 import 'dotenv/config';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
+import { ServerAccountStore } from './src/engine/serverAccountStore.ts';
+import type { UserProgress } from './src/types/learning.ts';
+import type { ClientToServerEvent, ServerToClientEvent } from './src/types/multiplayer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
 
 const VALID_VERBS = [
   'walk',
@@ -94,12 +101,118 @@ function getGeminiClient(): GoogleGenAI | null {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '512kb' }));
+
+  const roomManager = new MultiplayerRoomManager();
+  let accountStore: ServerAccountStore;
+  try {
+    accountStore = new ServerAccountStore(path.resolve(__dirname, '.catenglish-data'));
+  } catch {
+    accountStore = new ServerAccountStore(path.join(os.tmpdir(), 'catenglish-data'));
+  }
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, port: PORT });
+  });
 
   app.get('/api/cat-town/status', (_req, res) => {
     res.json({
       geminiEnabled: Boolean(process.env.GEMINI_API_KEY?.trim()),
     });
+  });
+
+  app.get('/api/multiplayer/rooms', (_req, res) => {
+    res.json({
+      rooms: roomManager.getRoomSummaries(),
+    });
+  });
+
+  app.post('/api/account/link', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (!accountStore.checkAuthRateLimit(`link:${clientIp}`)) {
+      res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+      return;
+    }
+
+    const email = typeof req.body?.email === 'string' ? req.body.email : '';
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const playerId = typeof req.body?.playerId === 'string' ? req.body.playerId : '';
+    const nickname = typeof req.body?.nickname === 'string' ? req.body.nickname : 'CatLearner';
+    const progress = req.body?.progress as UserProgress | undefined;
+
+    if (!progress || typeof progress !== 'object') {
+      res.status(400).json({ error: 'Progress snapshot is required.' });
+      return;
+    }
+
+    const result = accountStore.linkAccount({
+      email,
+      passcode,
+      playerId,
+      nickname,
+      progress,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({
+      account: result.account,
+      token: result.token,
+    });
+  });
+
+  app.post('/api/account/login', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (!accountStore.checkAuthRateLimit(`login:${clientIp}`)) {
+      res.status(429).json({ error: 'Too many sign-in attempts. Please wait a minute.' });
+      return;
+    }
+
+    const email = typeof req.body?.email === 'string' ? req.body.email : '';
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const result = accountStore.loginAccount({ email, passcode });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({
+      account: result.account,
+      token: result.token,
+      progress: result.progress,
+    });
+  });
+
+  app.post('/api/account/sync', (req, res) => {
+    const authHeader = req.headers.authorization;
+    const token =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+    const progress = req.body?.progress as UserProgress | undefined;
+    const nickname = typeof req.body?.nickname === 'string' ? req.body.nickname : undefined;
+
+    if (!progress || typeof progress !== 'object') {
+      res.status(400).json({ error: 'Valid progress payload is required.' });
+      return;
+    }
+
+    const result = accountStore.syncProgress(token, progress, nickname);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ account: result.account });
+  });
+
+  app.post('/api/account/logout', (req, res) => {
+    const authHeader = req.headers.authorization;
+    const token =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+    accountStore.revokeToken(token);
+    res.json({ ok: true });
   });
 
   app.post('/api/cat-town/interpret', async (req, res) => {
@@ -353,7 +466,204 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = http.createServer(app);
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: '/ws/multiplayer',
+    maxPayload: 32 * 1024,
+  });
+
+  interface SocketSessionMeta {
+    ws: WebSocket;
+    roomId: string | null;
+    playerId: string | null;
+  }
+
+  const socketsByRoom = new Map<string, Set<SocketSessionMeta>>();
+
+  const sendToSocket = (ws: WebSocket, event: ServerToClientEvent) => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(event));
+    }
+  };
+
+  const broadcastToRoom = (
+    roomId: string,
+    event: ServerToClientEvent,
+    excludeWs?: WebSocket
+  ) => {
+    const peers = socketsByRoom.get(roomId);
+    if (!peers) return;
+    const payload = JSON.stringify(event);
+    for (const peer of peers) {
+      if (excludeWs && peer.ws === excludeWs) continue;
+      if (peer.ws.readyState === WebSocket.OPEN) {
+        peer.ws.send(payload);
+      }
+    }
+  };
+
+  const detachFromCurrentRoom = (meta: SocketSessionMeta) => {
+    if (!meta.roomId || !meta.playerId) return;
+    const prevRoomId = meta.roomId;
+    const prevPlayerId = meta.playerId;
+
+    const roomSockets = socketsByRoom.get(prevRoomId);
+    if (roomSockets) {
+      roomSockets.delete(meta);
+      if (roomSockets.size === 0) {
+        socketsByRoom.delete(prevRoomId);
+      }
+    }
+
+    // Only leave room in manager if no other active socket holds this playerId in the room
+    const stillConnected = Array.from(socketsByRoom.get(prevRoomId) ?? []).some(
+      (s) => s.playerId === prevPlayerId
+    );
+    if (!stillConnected) {
+      const left = roomManager.leaveRoom(prevRoomId, prevPlayerId);
+      if (left) {
+        broadcastToRoom(prevRoomId, left.broadcastLeft);
+        broadcastToRoom(prevRoomId, left.systemMessage);
+      }
+    }
+
+    meta.roomId = null;
+    meta.playerId = null;
+  };
+
+  wss.on('connection', (ws) => {
+    const meta: SocketSessionMeta = { ws, roomId: null, playerId: null };
+
+    ws.on('message', (rawData) => {
+      let msg: ClientToServerEvent | null = null;
+      try {
+        const text = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+        msg = JSON.parse(text) as ClientToServerEvent;
+      } catch {
+        sendToSocket(ws, {
+          type: 'room:error',
+          code: 'INVALID_PAYLOAD',
+          message: 'Malformed multiplayer message.',
+        });
+        return;
+      }
+
+      if (!msg || typeof msg.type !== 'string') return;
+
+      if (msg.type === 'room:join') {
+        if (meta.roomId && meta.roomId !== msg.roomId) {
+          detachFromCurrentRoom(meta);
+        }
+        const joined = roomManager.joinRoom(msg);
+        if (!joined.ok) {
+          sendToSocket(ws, joined.error);
+          return;
+        }
+
+        meta.roomId = joined.roomId;
+        meta.playerId = joined.welcome.selfPlayerId;
+        let peers = socketsByRoom.get(joined.roomId);
+        if (!peers) {
+          peers = new Set();
+          socketsByRoom.set(joined.roomId, peers);
+        }
+        peers.add(meta);
+
+        sendToSocket(ws, joined.welcome);
+        broadcastToRoom(joined.roomId, joined.broadcastJoin, ws);
+        broadcastToRoom(joined.roomId, joined.systemMessage, ws);
+        return;
+      }
+
+      if (msg.type === 'room:leave') {
+        detachFromCurrentRoom(meta);
+        return;
+      }
+
+      if (!meta.roomId || !meta.playerId) return;
+
+      switch (msg.type) {
+        case 'player:move': {
+          const moved = roomManager.handleMove(meta.roomId, meta.playerId, msg);
+          if (moved) {
+            broadcastToRoom(meta.roomId, moved, ws);
+          }
+          break;
+        }
+        case 'player:appearance': {
+          const updated = roomManager.handleUpdateAppearance(meta.roomId, meta.playerId, msg);
+          if (updated) {
+            broadcastToRoom(meta.roomId, updated);
+          }
+          break;
+        }
+        case 'player:emote': {
+          const emoted = roomManager.handleEmote(meta.roomId, meta.playerId, msg);
+          if (emoted) {
+            broadcastToRoom(meta.roomId, emoted.emoteEvent);
+            if (emoted.chatEvent) {
+              broadcastToRoom(meta.roomId, emoted.chatEvent);
+            }
+          }
+          break;
+        }
+        case 'chat:send': {
+          const chatRes = roomManager.handleChat(meta.roomId, meta.playerId, msg.text ?? '');
+          if (!chatRes) break;
+          if (!chatRes.ok) {
+            sendToSocket(ws, chatRes.error);
+          } else {
+            broadcastToRoom(meta.roomId, chatRes.broadcast);
+          }
+          break;
+        }
+        case 'chat:report': {
+          const reportRes = roomManager.handleReport(meta.roomId, meta.playerId, msg);
+          if (reportRes) {
+            sendToSocket(ws, reportRes);
+          }
+          break;
+        }
+        case 'mode:start': {
+          const actRes = roomManager.startMode(meta.roomId, msg.mode);
+          if (actRes) {
+            broadcastToRoom(meta.roomId, actRes);
+          }
+          break;
+        }
+        case 'mode:answer': {
+          const ansRes = roomManager.submitQuizAnswer(
+            meta.roomId,
+            meta.playerId,
+            msg.roundId,
+            msg.option
+          );
+          if (ansRes) {
+            broadcastToRoom(meta.roomId, ansRes.event);
+          }
+          break;
+        }
+        case 'mode:reach_target': {
+          const gatherRes = roomManager.checkGatherTarget(
+            meta.roomId,
+            meta.playerId,
+            msg.roundId
+          );
+          if (gatherRes) {
+            broadcastToRoom(meta.roomId, gatherRes.event);
+          }
+          break;
+        }
+      }
+    });
+
+    ws.on('close', () => {
+      detachFromCurrentRoom(meta);
+    });
+  });
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Catenglish server running at http://localhost:${PORT}`);
   });
 }

@@ -21,6 +21,7 @@ import {
   ShoppingBag,
   Shuffle,
   Sparkles,
+  Users,
   Volume2,
 } from 'lucide-react';
 import {
@@ -675,7 +676,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <button
+            type="button"
+            data-testid="dashboard-open-multiplayer"
+            onClick={() => onSelectTab('multiplayer')}
+            className="group text-left rounded-2xl border border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 p-4 flex flex-col justify-between gap-3 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-slate-900">Multiplayer Plaza</p>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Shared 3D rooms · Chat &amp; co-op play
+              </p>
+            </div>
+          </button>
           <button
             type="button"
             data-testid="dashboard-open-town"

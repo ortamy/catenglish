@@ -47,6 +47,13 @@ export function createInitialProgress(
     activeCatPersona: 'classic',
     ownedOutfitIds: [],
     equippedOutfitIds: [],
+    ownedCryptoItemIds: [],
+    equippedCryptoLoadout: {
+      locationId: null,
+      trailId: null,
+      auraId: null,
+      gambitFlairId: null,
+    },
     townCompletedChallengeIds: [],
     townVisitedLandmarks: [],
     talkCompletedTaskIds: [],

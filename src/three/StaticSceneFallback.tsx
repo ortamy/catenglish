@@ -14,13 +14,21 @@ export const StaticSceneFallback: React.FC<StaticSceneFallbackProps> = ({
   hideCaption = false,
 }) => {
   const count = scene.characterCount ?? 1;
+  const themeBg =
+    scene.sceneId === 'cozy-lounge' || scene.stageTheme === 'cafe' || scene.stageTheme === 'kitchen'
+      ? 'bg-[#f6efe4]'
+      : scene.stageTheme === 'rainy'
+        ? 'bg-[#eef3f8]'
+        : scene.stageTheme === 'space'
+          ? 'bg-[#eef0fb]'
+          : scene.stageTheme === 'garden'
+            ? 'bg-[#eef7ef]'
+            : 'bg-[#f4f7f5]';
 
   return (
     <div
       data-testid="static-scene-fallback"
-      className={`w-full h-full flex flex-col items-center justify-center p-4 text-center ${
-        scene.sceneId === 'cozy-lounge' ? 'bg-[#f6efe4]' : 'bg-[#f4f7f5]'
-      }`}
+      className={`w-full h-full flex flex-col items-center justify-center p-4 text-center ${themeBg}`}
     >
       {/* Clean geometric SVG representation of the current scene */}
       <svg
@@ -37,19 +45,32 @@ export const StaticSceneFallback: React.FC<StaticSceneFallbackProps> = ({
           fill={scene.sceneId === 'cozy-lounge' ? '#E4CEB2' : '#E2E8F0'}
         />
 
-        {/* Contextual Prop Backdrop */}
         {(scene.sceneId === 'box-place' || scene.sceneId === 'tiny-vs-fit-box') && (
           <g>
-            <rect
-              x={scene.boxSize === 'tiny' ? 115 : 88}
-              y={scene.boxSize === 'tiny' ? 92 : 74}
-              width={scene.boxSize === 'tiny' ? 50 : 104}
-              height={scene.boxSize === 'tiny' ? 40 : 58}
-              rx="6"
-              fill="#73D5A8"
-              stroke="#5BC294"
-              strokeWidth="3"
-            />
+            {Array.from({ length: Math.min(3, scene.propCount ?? 1) }).map((_, idx, arr) => {
+              const w = arr.length > 1 ? 46 : scene.boxSize === 'tiny' ? 50 : 104;
+              const h = arr.length > 1 ? 36 : scene.boxSize === 'tiny' ? 40 : 58;
+              const x =
+                arr.length === 1
+                  ? scene.boxSize === 'tiny'
+                    ? 115
+                    : 88
+                  : 76 + idx * 54;
+              const y = 132 - h;
+              return (
+                <rect
+                  key={idx}
+                  x={x}
+                  y={y}
+                  width={w}
+                  height={h}
+                  rx="6"
+                  fill="#73D5A8"
+                  stroke="#5BC294"
+                  strokeWidth="3"
+                />
+              );
+            })}
           </g>
         )}
 

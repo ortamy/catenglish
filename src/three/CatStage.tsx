@@ -253,7 +253,11 @@ export const CatStage: React.FC<CatStageProps> = ({
       showBird: sceneSpec.showBird,
       showFallenBowl: sceneSpec.showFallenBowl,
       propItem: sceneSpec.propItem,
+      propCount: sceneSpec.propCount,
       secondaryProp: sceneSpec.secondaryProp,
+      secondaryPropCount: sceneSpec.secondaryPropCount,
+      stageTheme: sceneSpec.stageTheme,
+      gagEffect: sceneSpec.gagEffect,
     });
     const overrideKey = JSON.stringify(physicsOverride ?? null);
     const nextCollectedKey = collectedIds.join('|');
@@ -967,6 +971,7 @@ export const CatStage: React.FC<CatStageProps> = ({
         wordAssemblyStage.root.visible = false;
         diorama.root.visible = true;
         diorama.applySceneSpec(spec);
+        diorama.tickAnimation(elapsed, reduced, spec);
       }
 
       const catPose = motion.catAtProgress(p, _targetCatPos);
@@ -1385,6 +1390,10 @@ export const CatStage: React.FC<CatStageProps> = ({
               : spec.mood === 'curious'
                 ? -0.05
                 : listenBob)) + eatBob;
+      const doubleTakeRoll =
+        !reduced && (spec.gagEffect === 'doubleTake' || (spec.mood === 'surprised' && spec.propItem === 'mouse'))
+          ? Math.sin(elapsed * 5.6) * 0.16
+          : 0;
       const targetHeadRoll =
         tiredPose.factor > 0.25 && spec.action === 'calmDown'
           ? (catPose.roll ?? 0) + tiredPose.headRollZ
@@ -1395,7 +1404,9 @@ export const CatStage: React.FC<CatStageProps> = ({
                 ? 0.15
                 : spec.mood === 'sleepy' || spec.mood === 'bored'
                   ? -0.08
-                  : headShakeZ || (spec.action === 'listenTo' && !reduced ? Math.sin(elapsed * 2.2) * 0.08 : 0));
+                  : headShakeZ ||
+                    doubleTakeRoll ||
+                    (spec.action === 'listenTo' && !reduced ? Math.sin(elapsed * 2.2) * 0.08 : 0));
 
       primaryCat.headGroup.rotation.x = reduced
         ? targetHeadPitch
@@ -1485,9 +1496,18 @@ export const CatStage: React.FC<CatStageProps> = ({
         targetRightArmX = -0.78 + plead;
         targetRightArmZ = 0.18;
       } else if (spec.action === 'makeBuild' || spec.action === 'doTask') {
-        const work = reduced ? 0.2 : Math.sin(elapsed * 5.0) * 0.26;
-        targetLeftArmX = -0.52 + work;
-        targetRightArmX = -0.52 - work;
+        const isDishScrub = spec.propItem === 'dish' || spec.secondaryProp === 'soap';
+        if (isDishScrub) {
+          const scrub = reduced ? 0.22 : Math.sin(elapsed * 7.2) * 0.28;
+          targetLeftArmX = -0.78 + scrub;
+          targetRightArmX = -0.78 - scrub;
+          targetLeftArmZ = -0.18 - (reduced ? 0 : Math.cos(elapsed * 7.2) * 0.12);
+          targetRightArmZ = 0.18 + (reduced ? 0 : Math.cos(elapsed * 7.2) * 0.12);
+        } else {
+          const work = reduced ? 0.2 : Math.sin(elapsed * 5.0) * 0.26;
+          targetLeftArmX = -0.52 + work;
+          targetRightArmX = -0.52 - work;
+        }
       } else if (spec.action === 'tellListener') {
         targetRightArmZ = 0.55;
         targetRightArmX = -0.75;
@@ -1609,6 +1629,7 @@ export const CatStage: React.FC<CatStageProps> = ({
         wordAssemblyStage.root.visible = false;
         diorama.root.visible = true;
         diorama.applySceneSpec(spec);
+        diorama.tickAnimation(elapsed, s.reducedMotion, spec);
       }
       const p = s.reducedMotion
         ? 1

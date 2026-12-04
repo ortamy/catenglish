@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import 'd3-transition';
 import { ArrowRight } from 'lucide-react';
 import { GrammarRadarAxis } from '../engine/radarMetrics';
 import { Lesson } from '../types/learning';
@@ -157,12 +158,16 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
       .attr('stroke-linejoin', 'round');
 
     if (!reducedMotion) {
-      areaPath
-        .datum(scoreData)
-        .transition()
-        .duration(420)
-        .ease(d3.easeCubicOut)
-        .attr('d', radialLine);
+      const targetPath = areaPath.datum(scoreData);
+      if (typeof targetPath.transition === 'function') {
+        targetPath
+          .transition()
+          .duration(420)
+          .ease(d3.easeCubicOut)
+          .attr('d', radialLine);
+      } else {
+        targetPath.attr('d', radialLine);
+      }
     }
 
     // 5. Interactive data nodes along each axis

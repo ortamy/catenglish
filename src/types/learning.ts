@@ -1,3 +1,5 @@
+import type { CryptoItemId, CryptoLoadout } from './cryptoStore.ts';
+
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 export type AgeTrack = 'kids' | 'teens' | 'adults';
@@ -123,7 +125,38 @@ export type ScenePropItem =
   | 'fish'
   | 'camera'
   | 'ticket'
-  | 'piano';
+  | 'piano'
+  | 'apple'
+  | 'mouse'
+  | 'dish'
+  | 'star'
+  | 'sun'
+  | 'flower'
+  | 'cake'
+  | 'trophy'
+  | 'bag';
+
+export type SceneStageTheme =
+  | 'studio'
+  | 'kitchen'
+  | 'garden'
+  | 'library'
+  | 'detective'
+  | 'cafe'
+  | 'market'
+  | 'space'
+  | 'arena'
+  | 'classroom'
+  | 'rainy';
+
+export type SceneGagEffect =
+  | 'bubbles'
+  | 'steam'
+  | 'sparkle'
+  | 'scurry'
+  | 'rain'
+  | 'doubleTake'
+  | 'confetti';
 
 export type CatMood = 'idle' | 'happy' | 'curious' | 'sleepy' | 'teaching' | 'bored' | 'surprised';
 
@@ -157,7 +190,11 @@ export interface SceneSpec {
   showHeadphones?: boolean;
   showFallenBowl?: boolean;
   propItem?: ScenePropItem;
-  secondaryProp?: 'bowl' | 'window' | 'brush';
+  propCount?: 1 | 2 | 3 | 4;
+  secondaryProp?: 'bowl' | 'window' | 'brush' | 'fish' | 'soap' | 'door' | 'flowers';
+  secondaryPropCount?: 1 | 2 | 3;
+  stageTheme?: SceneStageTheme;
+  gagEffect?: SceneGagEffect;
 }
 
 export type ExerciseType =
@@ -170,6 +207,18 @@ export type ExerciseType =
   | 'correct-error'
   | 'typed-answer';
 
+export type PossessionPronounKey = 'I' | 'you' | 'he-she-it' | 'we' | 'they';
+
+export interface ExploreRoleCue {
+  pronounKey: PossessionPronounKey;
+  shortLabel: string;
+  roleBadge: string;
+  personRole: string;
+  verbForm: string;
+  cueSummary: string;
+  ruCueSummary?: string;
+}
+
 export interface ExploreOption {
   id: string;
   label: string;
@@ -180,7 +229,27 @@ export interface ExploreOption {
   ruPhysicsCue?: string;
   vectorFormula?: string;
   contrastPair?: string;
+  roleCue?: ExploreRoleCue;
   scene: SceneSpec;
+}
+
+export interface OriginLoreSection {
+  heading: string;
+  ruHeading?: string;
+  body: string;
+  ruBody?: string;
+}
+
+export interface OriginLoreBlock {
+  triggerLabel?: string;
+  ruTriggerLabel?: string;
+  title: string;
+  ruTitle?: string;
+  subtitle?: string;
+  ruSubtitle?: string;
+  sections: OriginLoreSection[];
+  takeaway: string;
+  ruTakeaway?: string;
 }
 
 export interface UnderstandBlock {
@@ -190,6 +259,7 @@ export interface UnderstandBlock {
   physicsCue?: string;
   ruPhysicsCue?: string;
   vectorFormula?: string;
+  originLore?: OriginLoreBlock;
   contrastA: {
     label: string;
     example: string;
@@ -500,6 +570,8 @@ export interface UserProgress {
   activeCatPersona: CatPersonaId;
   ownedOutfitIds: CatOutfitId[];
   equippedOutfitIds: CatOutfitId[];
+  ownedCryptoItemIds?: CryptoItemId[];
+  equippedCryptoLoadout?: CryptoLoadout;
   showRussian: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;

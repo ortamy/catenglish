@@ -1,4 +1,4 @@
-import { CatAction, CatOutfitId } from '../types/learning';
+import type { CatAction, CatOutfitId } from '../types/learning.ts';
 
 export type TownLocationId =
   | 'plaza'

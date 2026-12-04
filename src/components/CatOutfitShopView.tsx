@@ -2,10 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Cloud,
   Coins,
   Eye,
   RotateCw,
   Sparkles,
+  Wallet,
 } from 'lucide-react';
 import {
   CAT_OUTFIT_CATALOG,
@@ -14,9 +16,13 @@ import {
   previewOutfitWithEquipped,
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
+import { CRYPTO_DROP_CATALOG } from '../engine/cryptoStoreEngine';
 import { CatStage } from '../three/CatStage';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
+import type { CryptoItemId, CryptoTrackingHooks } from '../types/cryptoStore';
 import { CatOutfitId, CatPersonaId, SceneSpec, UserProgress } from '../types/learning';
+import { LinkedAccountSummary } from '../types/multiplayer';
+import { CryptoStorefrontView } from './CryptoStorefrontView';
 
 type ShopSlotFilter = 'all' | CatOutfitSlot;
 type ShopPreviewPose = 'wave' | 'celebrate';
@@ -49,22 +55,36 @@ const SHOP_PREVIEW_SCENES: Record<ShopPreviewPose, SceneSpec> = {
 
 interface CatOutfitShopViewProps {
   progress: UserProgress;
+  linkedAccount?: LinkedAccountSummary | null;
   onSelectPersona: (persona: CatPersonaId) => void;
   onPurchaseOrToggleOutfit: (outfitId: CatOutfitId) => {
     purchased: boolean;
     reason?: string;
   };
+  onUnlockCryptoItem?: (
+    itemId: CryptoItemId,
+    meta: { txid?: string; simulated: boolean }
+  ) => { newlyUnlocked: boolean };
+  onToggleEquipCryptoItem?: (itemId: CryptoItemId) => void;
+  cryptoTrackingHooks?: CryptoTrackingHooks;
   onMeow?: () => void;
   onBack?: () => void;
+  onOpenAccountSync?: () => void;
 }
 
 export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   progress,
+  linkedAccount,
   onSelectPersona,
   onPurchaseOrToggleOutfit,
+  onUnlockCryptoItem,
+  onToggleEquipCryptoItem,
+  cryptoTrackingHooks,
   onMeow,
   onBack,
+  onOpenAccountSync,
 }) => {
+  const [shopSection, setShopSection] = useState<'wardrobe' | 'crypto'>('wardrobe');
   const [feedback, setFeedback] = useState<{
     message: string;
     tone: 'success' | 'warning';
@@ -131,7 +151,44 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Segmented Storefront Switch: Free Coin Wardrobe vs TRON Crypto Only Drops */}
+          <div
+            role="tablist"
+            aria-label="Storefront section"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shopSection === 'wardrobe'}
+              data-testid="shop-tab-wardrobe"
+              onClick={() => setShopSection('wardrobe')}
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                shopSection === 'wardrobe'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Coin Wardrobe ({CAT_OUTFIT_CATALOG.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shopSection === 'crypto'}
+              data-testid="shop-tab-crypto-vault"
+              onClick={() => setShopSection('crypto')}
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                shopSection === 'crypto'
+                  ? 'bg-slate-950 text-emerald-300 shadow-xs'
+                  : 'text-slate-700 hover:text-slate-950'
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              Crypto Only ({CRYPTO_DROP_CATALOG.length})
+            </button>
+          </div>
+
           <span
             data-testid="shop-coin-balance"
             className="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
@@ -139,6 +196,21 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <Coins className="w-4 h-4 text-amber-600 shrink-0" />
             {coins} Coins
           </span>
+          {onOpenAccountSync && (
+            <button
+              type="button"
+              data-testid="shop-save-account-btn"
+              onClick={onOpenAccountSync}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                linkedAccount
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+              }`}
+            >
+              <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+              {linkedAccount ? 'Purchases Synced' : 'Save Purchases'}
+            </button>
+          )}
           {onBack && (
             <button
               type="button"
@@ -152,8 +224,20 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split Showcase & 3D Catalog */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {shopSection === 'crypto' ? (
+        <CryptoStorefrontView
+          progress={progress}
+          onUnlockCryptoItem={(itemId, meta) =>
+            onUnlockCryptoItem
+              ? onUnlockCryptoItem(itemId, meta)
+              : { newlyUnlocked: false }
+          }
+          onToggleEquipCryptoItem={(itemId) => onToggleEquipCryptoItem?.(itemId)}
+          onMeow={onMeow}
+          trackingHooks={cryptoTrackingHooks}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Showcase: Live Interactive 3D Cat + Persona Switcher */}
         <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
           <div
@@ -512,7 +596,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      )}
     </div>
   );
 };

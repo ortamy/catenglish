@@ -34,12 +34,16 @@ import {
 } from '../types/learning';
 import { ExerciseWidget } from './ExerciseWidgets';
 import { InteractiveText } from './InteractiveText';
+import { OriginLoreAccordion } from './OriginLoreAccordion';
+import { PossessionRoleExplorer } from './PossessionRoleExplorer';
 
 interface LessonPlayerProps {
   lesson: Lesson;
   track: AgeTrack;
   soundEnabled: boolean;
   showRussian: boolean;
+  slowMoEnabled?: boolean;
+  onToggleSlowMo?: () => void;
   onToggleRussian: () => void;
   onSyncStage: (state: {
     scene: SceneSpec;
@@ -75,6 +79,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   track,
   soundEnabled,
   showRussian,
+  slowMoEnabled = false,
+  onToggleSlowMo,
   onToggleRussian,
   onSyncStage,
   onSyncWordAssembly,
@@ -608,78 +614,98 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {lesson.levelLabel ?? lesson.estimatedLevel} · {lesson.title}
             </p>
             <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
-              Tap a word to see the cat act it out
+              {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue))
+                ? 'Switch scene roles to see when have becomes has'
+                : 'Tap a word to see the cat act it out'}
             </h2>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {lesson.exploreOptions.map((opt, idx) => {
-              const active = idx === exploreIdx;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setExploreIdx(idx);
-                    setReplayNonce((n) => n + 1);
-                  }}
-                  aria-pressed={active}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
-                    active
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-base font-bold text-slate-900">
-                  <InteractiveText as="span" text={currentExplore.exampleSentence} />
-                </p>
-                <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                  <InteractiveText as="span" text={currentExplore.explanation} />
-                </p>
-                {showRussian && (
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    {currentExplore.ruExplanation}
-                  </p>
-                )}
-                {renderPhysicsBreakdown(currentExplore, 'neutral')}
+          {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue)) ? (
+            <PossessionRoleExplorer
+              options={lesson.exploreOptions}
+              selectedIdx={exploreIdx}
+              onSelectIdx={(idx) => {
+                setExploreIdx(idx);
+                setReplayNonce((n) => n + 1);
+              }}
+              onReplay={() => setReplayNonce((n) => n + 1)}
+              onSpeak={onSpeak}
+              showRussian={showRussian}
+              slowMoEnabled={slowMoEnabled}
+              onToggleSlowMo={onToggleSlowMo}
+            />
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {lesson.exploreOptions.map((opt, idx) => {
+                  const active = idx === exploreIdx;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setExploreIdx(idx);
+                        setReplayNonce((n) => n + 1);
+                      }}
+                      aria-pressed={active}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              <div className="flex flex-col gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onSpeak(currentExplore.exampleSentence)}
-                  aria-label={`Listen: ${currentExplore.exampleSentence}`}
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReplayNonce((n) => n + 1)}
-                  aria-label="Replay cat demonstration"
-                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                </button>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-base font-bold text-slate-900">
+                      <InteractiveText as="span" text={currentExplore.exampleSentence} />
+                    </p>
+                    <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                      <InteractiveText as="span" text={currentExplore.explanation} />
+                    </p>
+                    {showRussian && (
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        {currentExplore.ruExplanation}
+                      </p>
+                    )}
+                    {renderPhysicsBreakdown(currentExplore, 'neutral')}
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSpeak(currentExplore.exampleSentence)}
+                      aria-label={`Listen: ${currentExplore.exampleSentence}`}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReplayNonce((n) => n + 1)}
+                      aria-label="Replay cat demonstration"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            </>
+          )}
 
           <button
             type="button"
             onClick={() => resetForNextStep('understand')}
             className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
           >
-            Continue to Understand
+            Continue to Rule
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -744,6 +770,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               );
             })}
           </div>
+
+          {lesson.understand.originLore && (
+            <OriginLoreAccordion
+              lore={lesson.understand.originLore}
+              showRussian={showRussian}
+            />
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <button

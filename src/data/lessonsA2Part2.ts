@@ -45,12 +45,13 @@ export const LESSONS_A2_PART_2: Lesson[] = [
         vectorFormula: '[Switch Gap] ──(TURN ON)──▶ [Active Flow]',
         contrastPair: 'turn on the music (start flow) vs. turn off the music (cut flow)',
         scene: {
-          sceneId: 'headphones-music',
-          action: 'listenTo',
+          sceneId: 'table-counter',
+          action: 'waitBeside',
           mood: 'happy',
-          showHeadphones: true,
-          accessibleText: 'Cat happily listening as audio circuit turns on.',
-          caption: 'TURN ON · Circuit closed & flowing',
+          propItem: 'lamp',
+          gagEffect: 'sparkle',
+          accessibleText: 'Kitten happily standing beside a glowing lamp turned on.',
+          caption: 'TURN ON · Lamp switched on',
         },
       },
       {
@@ -167,7 +168,8 @@ export const LESSONS_A2_PART_2: Lesson[] = [
           sceneId: 'doorway',
           action: 'waitBeside',
           mood: 'curious',
-          accessibleText: 'Cat standing beside empty doorway.',
+          stageTheme: 'kitchen',
+          accessibleText: 'Cat standing beside empty kitchen doorway.',
           caption: 'Clamp "it" before OFF',
         },
         options: [

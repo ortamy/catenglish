@@ -134,6 +134,36 @@ export function getSolidPropBoxes(spec: SceneSpec): SolidPropBox[] {
   switch (spec.sceneId) {
     case 'box-place':
     case 'tiny-vs-fit-box': {
+      const boxCount = spec.propCount ?? 1;
+      if (boxCount >= 2) {
+        const centers =
+          boxCount >= 3
+            ? [
+                { cx: -0.25, cz: 0.06, sc: 0.54 },
+                { cx: 0.64, cz: 0.06, sc: 0.54 },
+                { cx: 1.53, cz: 0.06, sc: 0.54 },
+              ]
+            : [
+                { cx: -0.14, cz: 0.05, sc: 0.66 },
+                { cx: 0.98, cz: 0.05, sc: 0.66 },
+              ];
+        centers.forEach(({ cx, cz, sc }, idx) => {
+          const hw = (1.52 * sc) / 2;
+          const hd = (1.38 * sc) / 2;
+          boxes.push({
+            id: `plural-box-${idx}`,
+            minX: cx - hw,
+            maxX: cx + hw,
+            minY: 0,
+            maxY: 0.78 * sc,
+            minZ: cz - hd,
+            maxZ: cz + hd,
+            kind: 'wall',
+          });
+        });
+        break;
+      }
+
       const { sx, sy, sz } = getBoxDimensions(spec.boxSize);
       const halfW = (1.52 * sx) / 2;
       const halfD = (1.38 * sz) / 2;

@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Sparkles,
   User,
+  Users,
   Zap,
 } from 'lucide-react';
 import { CatBrandMark } from './CatBrandMark';
@@ -28,6 +29,7 @@ export type AppTab =
   | 'talk'
   | 'cinema'
   | 'gambit'
+  | 'multiplayer'
   | 'shop'
   | 'progress'
   | 'profile';
@@ -50,8 +52,7 @@ const PRIMARY_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Home', icon: Home },
   { id: 'learn', label: 'Lessons', icon: BookOpen },
-  { id: 'town', label: 'Cat Town', mobileLabel: 'Town', icon: Compass },
-  { id: 'talk', label: 'Talk with Cat', mobileLabel: 'Talk', icon: MessageCircle },
+  { id: 'shop', label: 'Outfit Shop', mobileLabel: 'Outfits', icon: ShoppingBag },
 ];
 
 const MORE_LAB_ITEMS: {
@@ -60,6 +61,24 @@ const MORE_LAB_ITEMS: {
   description: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
+  {
+    id: 'town',
+    label: 'Cat Town',
+    description: 'Explore 3D zones, physics & spatial quests',
+    icon: Compass,
+  },
+  {
+    id: 'talk',
+    label: 'Talk with Cat',
+    description: 'Live English chat & 3D cat reactions',
+    icon: MessageCircle,
+  },
+  {
+    id: 'multiplayer',
+    label: 'Multiplayer Plaza',
+    description: 'Shared 3D rooms, chat & co-op modes',
+    icon: Users,
+  },
   {
     id: 'lab',
     label: '3D Lab',
@@ -90,12 +109,6 @@ const MORE_LAB_ITEMS: {
     description: 'High-stakes risk/reward rounds & pact scars',
     icon: Zap,
   },
-  {
-    id: 'shop',
-    label: 'Outfit Shop',
-    description: '3D costumes, hats & cat personas',
-    icon: ShoppingBag,
-  },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -110,15 +123,11 @@ export const TopNav: React.FC<TopNavProps> = ({
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const desktopMenuRef = useRef<HTMLDivElement | null>(null);
+  const desktopMoreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const desktopItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const isMoreTabActive =
-    activeTab === 'lab' ||
-    activeTab === 'detective' ||
-    activeTab === 'alphabet' ||
-    activeTab === 'cinema' ||
-    activeTab === 'gambit' ||
-    activeTab === 'shop';
+  const isMoreTabActive = MORE_LAB_ITEMS.some((item) => item.id === activeTab);
 
   useEffect(() => {
     if (!desktopMoreOpen && !mobileMoreOpen) return;
@@ -144,8 +153,12 @@ export const TopNav: React.FC<TopNavProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const hadDesktopOpen = desktopMoreOpen;
         setDesktopMoreOpen(false);
         setMobileMoreOpen(false);
+        if (hadDesktopOpen) {
+          desktopMoreBtnRef.current?.focus();
+        }
       }
     };
 
@@ -161,6 +174,36 @@ export const TopNav: React.FC<TopNavProps> = ({
     setDesktopMoreOpen(false);
     setMobileMoreOpen(false);
     onSelectTab(tab);
+  };
+
+  const handleDesktopTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDesktopMoreOpen(true);
+      requestAnimationFrame(() => {
+        desktopItemRefs.current[0]?.focus();
+      });
+    }
+  };
+
+  const handleDesktopMenuKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    const count = MORE_LAB_ITEMS.length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      desktopItemRefs.current[(index + 1) % count]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      desktopItemRefs.current[(index - 1 + count) % count]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      desktopItemRefs.current[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      desktopItemRefs.current[count - 1]?.focus();
+    }
   };
 
   return (
@@ -180,10 +223,10 @@ export const TopNav: React.FC<TopNavProps> = ({
             </span>
           </button>
 
-          {/* Zone 2: Focused Primary Links + Compact More / Labs Menu */}
+          {/* Zone 2: Focused Primary Links (Home, Lessons, Outfit Shop) + More Dropdown */}
           <nav
             aria-label="Primary navigation"
-            className="flex items-center gap-4 lg:gap-6 xl:gap-7"
+            className="flex items-center gap-5 lg:gap-7"
           >
             {PRIMARY_NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
@@ -213,11 +256,13 @@ export const TopNav: React.FC<TopNavProps> = ({
 
             <div ref={desktopMenuRef} className="relative">
               <button
+                ref={desktopMoreBtnRef}
                 type="button"
                 data-testid="nav-more-btn"
                 aria-expanded={desktopMoreOpen}
                 aria-haspopup="menu"
                 onClick={() => setDesktopMoreOpen((open) => !open)}
+                onKeyDown={handleDesktopTriggerKeyDown}
                 className={`relative py-2 text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded ${
                   isMoreTabActive || desktopMoreOpen
                     ? 'text-slate-900'
@@ -241,21 +286,25 @@ export const TopNav: React.FC<TopNavProps> = ({
               {desktopMoreOpen && (
                 <div
                   role="menu"
-                  aria-label="Labs and secondary study modes"
+                  aria-label="Worlds, chat, and study labs"
                   data-testid="nav-more-menu"
-                  className="absolute left-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50"
+                  className="absolute left-0 top-full mt-2 w-76 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50"
                 >
-                  {MORE_LAB_ITEMS.map((item) => {
+                  {MORE_LAB_ITEMS.map((item, idx) => {
                     const Icon = item.icon;
                     const active = activeTab === item.id;
                     return (
                       <button
                         key={item.id}
+                        ref={(el) => {
+                          desktopItemRefs.current[idx] = el;
+                        }}
                         type="button"
                         role="menuitem"
                         data-testid={`nav-tab-${item.id}`}
                         onClick={() => handleNavClick(item.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition-colors ${
+                        onKeyDown={(e) => handleDesktopMenuKeyDown(e, idx)}
+                        className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600 ${
                           active
                             ? 'bg-emerald-50 text-emerald-950'
                             : 'hover:bg-slate-50 text-slate-800'
@@ -272,7 +321,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-bold leading-tight">{item.label}</p>
-                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5 truncate">
                             {item.description}
                           </p>
                         </div>
@@ -388,14 +437,14 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </header>
 
-      {/* Mobile Bottom Thumb-Zone Navigation Bar (5 clean slots + More popover) */}
+      {/* Mobile Bottom Thumb-Zone Navigation Bar (4 clean slots: 3 primary + More popover) */}
       <div ref={mobileMenuRef} className="md:hidden">
         {mobileMoreOpen && (
           <div
             role="menu"
-            aria-label="Labs and secondary study modes"
+            aria-label="Worlds, chat, and study labs"
             data-testid="mobile-more-menu"
-            className="fixed bottom-16 right-3 left-3 z-50 rounded-2xl border border-slate-200 bg-white shadow-2xl p-2 space-y-1"
+            className="fixed bottom-16 right-3 left-3 z-50 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-2 space-y-1"
           >
             {MORE_LAB_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -447,7 +496,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           aria-label="Mobile bottom navigation"
           className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 pb-safe"
         >
-          <div className="grid grid-cols-5 h-14">
+          <div className="grid grid-cols-4 h-14">
             {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;

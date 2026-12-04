@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { SceneSpec } from '../types/learning';
 import { TUNNEL_DIMENSIONS } from './catEnergyState';
 import { CatMaterialLibrary } from './catMaterials';
+import { buildDioramaBackdrops, DioramaBackdropsHandle } from './dioramaBackdrops';
 import { buildDioramaPropItems, DioramaPropItemsHandle } from './dioramaPropItems';
 
 export interface DioramaProps {
   root: THREE.Group;
+  backdrops: DioramaBackdropsHandle;
   boxGroup: THREE.Group;
   tableGroup: THREE.Group;
   doorwayGroup: THREE.Group;
@@ -36,6 +38,7 @@ export interface DioramaProps {
   slowMoBoundaryGroup: THREE.Group;
   contactShadow: THREE.Mesh;
   applySceneSpec: (spec: SceneSpec) => void;
+  tickAnimation: (elapsed: number, reduced: boolean, spec: SceneSpec) => void;
   setSlowMoInspection: (enabled: boolean, spec: SceneSpec) => void;
   dispose: () => void;
 }
@@ -1697,12 +1700,28 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     }
   };
 
+  const extraBoxA = boxGroup.clone();
+  extraBoxA.visible = false;
+  const extraBoxB = boxGroup.clone();
+  extraBoxB.visible = false;
+  root.add(extraBoxA, extraBoxB);
+
+  const extraFishBowlA = fishMealGroup.clone();
+  extraFishBowlA.visible = false;
+  const extraFishBowlB = fishMealGroup.clone();
+  extraFishBowlB.visible = false;
+  root.add(extraFishBowlA, extraFishBowlB);
+
   const allSceneGroups = [
     boxGroup,
+    extraBoxA,
+    extraBoxB,
     tableGroup,
     doorwayGroup,
     calendarClockGroup,
     fishMealGroup,
+    extraFishBowlA,
+    extraFishBowlB,
     tunnelGroup,
     stairsGroup,
     fenceGroup,
@@ -1720,6 +1739,9 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     cozyLoungeGroup,
   ];
 
+  const backdrops = buildDioramaBackdrops(mats, trackGeo);
+  root.add(backdrops.root);
+
   const propItems = buildDioramaPropItems(mats, trackGeo);
   root.add(propItems.group);
 
@@ -1727,21 +1749,45 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     allSceneGroups.forEach((g) => {
       g.visible = false;
     });
+    backdrops.applySceneSpec(spec);
     propItems.placeForScene(spec);
-    const isEmptyMilk = /\b(empty|finished|run out)\b/i.test(`${spec.accessibleText} ${spec.caption}`);
+    const sceneText = `${spec.accessibleText} ${spec.caption}`;
+    const isEmptyMilk = /\b(empty|finished|run out)\b/i.test(sceneText);
     milkSurface.visible = spec.sceneId === 'fish-meal' && spec.propItem === 'milk' && !isEmptyMilk;
     spillDisc.material = spec.propItem === 'milk' ? mats.creamPorcelain : mats.mintBook;
+    const toyFishMat = /\b(green|mint)\b/i.test(sceneText) ? mats.mintPrimary : mats.coralToy;
+    fishBody.material = toyFishMat;
+    fishTail.material = toyFishMat;
 
     switch (spec.sceneId) {
       case 'box-place':
       case 'tiny-vs-fit-box': {
         boxGroup.visible = true;
-        if (spec.boxSize === 'tiny') {
-          boxGroup.scale.set(0.56, 0.62, 0.56);
-        } else if (spec.boxSize === 'adequate') {
-          boxGroup.scale.set(1.22, 1.0, 1.18);
+        const boxCount = spec.propCount ?? 1;
+        if (boxCount >= 3) {
+          boxGroup.scale.setScalar(0.54);
+          boxGroup.position.set(-0.25, 0, 0.06);
+          extraBoxA.visible = true;
+          extraBoxA.scale.setScalar(0.54);
+          extraBoxA.position.set(0.64, 0, 0.06);
+          extraBoxB.visible = true;
+          extraBoxB.scale.setScalar(0.54);
+          extraBoxB.position.set(1.53, 0, 0.06);
+        } else if (boxCount === 2) {
+          boxGroup.scale.setScalar(0.66);
+          boxGroup.position.set(-0.14, 0, 0.05);
+          extraBoxA.visible = true;
+          extraBoxA.scale.setScalar(0.66);
+          extraBoxA.position.set(0.98, 0, 0.05);
         } else {
-          boxGroup.scale.set(1.0, 1.0, 1.0);
+          boxGroup.position.set(0, 0, 0);
+          if (spec.boxSize === 'tiny') {
+            boxGroup.scale.set(0.56, 0.62, 0.56);
+          } else if (spec.boxSize === 'adequate') {
+            boxGroup.scale.set(1.22, 1.0, 1.18);
+          } else {
+            boxGroup.scale.set(1.0, 1.0, 1.0);
+          }
         }
         break;
       }
@@ -1757,9 +1803,30 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
           mats.updateTimeDisplay(spec.timeDisplay.kind, spec.timeDisplay.label);
         }
         break;
-      case 'fish-meal':
+      case 'fish-meal': {
         fishMealGroup.visible = true;
+        const bowlCount = spec.propCount ?? 1;
+        if (bowlCount >= 3) {
+          fishMealGroup.position.set(0.46, 0, 0.45);
+          fishMealGroup.scale.setScalar(0.72);
+          extraFishBowlA.visible = true;
+          extraFishBowlA.position.set(1.04, 0, 0.45);
+          extraFishBowlA.scale.setScalar(0.72);
+          extraFishBowlB.visible = true;
+          extraFishBowlB.position.set(1.62, 0, 0.45);
+          extraFishBowlB.scale.setScalar(0.72);
+        } else if (bowlCount === 2) {
+          fishMealGroup.position.set(0.54, 0, 0.45);
+          fishMealGroup.scale.setScalar(0.8);
+          extraFishBowlA.visible = true;
+          extraFishBowlA.position.set(1.24, 0, 0.45);
+          extraFishBowlA.scale.setScalar(0.8);
+        } else {
+          fishMealGroup.position.set(0.68, 0, 0.45);
+          fishMealGroup.scale.setScalar(1);
+        }
         break;
+      }
       case 'tunnel-path':
         tunnelGroup.visible = true;
         break;
@@ -2137,8 +2204,14 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     }
   };
 
+  const tickAnimation = (elapsed: number, reduced: boolean, spec: SceneSpec) => {
+    backdrops.tickAnimation(elapsed, reduced, spec);
+    propItems.tickPropAnimation(elapsed, reduced, spec);
+  };
+
   return {
     root,
+    backdrops,
     boxGroup,
     tableGroup,
     doorwayGroup,
@@ -2169,8 +2242,11 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     slowMoBoundaryGroup,
     contactShadow,
     applySceneSpec,
+    tickAnimation,
     setSlowMoInspection,
     dispose: () => {
+      backdrops.dispose();
+      propItems.dispose();
       geometries.forEach((g) => g.dispose());
     },
   };

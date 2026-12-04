@@ -1,4 +1,4 @@
-import { CatOutfitId, CatPersonaId, UserProgress } from '../types/learning';
+import type { CatOutfitId, CatPersonaId, UserProgress } from '../types/learning.ts';
 
 export interface CatPersonaOption {
   id: CatPersonaId;

@@ -8,12 +8,42 @@ export interface DioramaPropItemsHandle {
   tableBowlGroup: THREE.Group;
   windowFrameGroup: THREE.Group;
   placeForScene: (spec: SceneSpec) => void;
+  tickPropAnimation: (elapsed: number, reduced: boolean, spec: SceneSpec) => void;
+  dispose: () => void;
 }
 
 export function buildDioramaPropItems(
   mats: CatMaterialLibrary,
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T
 ): DioramaPropItemsHandle {
+  const localMaterials: THREE.Material[] = [];
+  const makeMat = (color: number, roughness = 0.65, metalness = 0.04, emissive = 0, emissiveIntensity = 0) => {
+    const m = new THREE.MeshStandardMaterial({
+      color,
+      roughness,
+      metalness,
+      emissive,
+      emissiveIntensity,
+    });
+    localMaterials.push(m);
+    return m;
+  };
+
+  const matAppleRed = makeMat(0xef4444, 0.34, 0.06);
+  const matLeafGreen = makeMat(0x22c55e, 0.56, 0.02);
+  const matWormMint = makeMat(0x6ee7b7, 0.45, 0.02);
+  const matMouseGrey = makeMat(0xcbd5e1, 0.72, 0.02);
+  const matMouseEar = makeMat(0xfda4af, 0.68, 0.02);
+  const matDishWhite = makeMat(0xffffff, 0.28, 0.06);
+  const matDishRim = makeMat(0x6ed3a7, 0.38, 0.05);
+  const matStarGold = makeMat(0xfacc15, 0.32, 0.25, 0xfbbf24, 0.24);
+  const matSunGold = makeMat(0xf59e0b, 0.38, 0.12, 0xfbbf24, 0.28);
+  const matCakeFrosting = makeMat(0xfbcfe8, 0.56, 0.02);
+  const matCakeSponge = makeMat(0xfde68a, 0.78, 0.0);
+  const matSatchelTan = makeMat(0xc88a55, 0.68, 0.04);
+  const matSoapPink = makeMat(0xfb7185, 0.48, 0.04);
+  const matSoapFoam = makeMat(0xf0fdf9, 0.35, 0.02);
+
   const group = new THREE.Group();
   group.name = 'DioramaPropItems';
 
@@ -44,7 +74,7 @@ export function buildDioramaPropItems(
   group.add(tableBowlGroup);
 
   // ------------------------------------------------------------------
-  // 1. GREEN GROOMING BRUSH ('brush') — handle + ferrule + pad + bristles
+  // 1. GREEN GROOMING BRUSH ('brush')
   // ------------------------------------------------------------------
   const brushGroup = new THREE.Group();
   const brushHandle = new THREE.Mesh(
@@ -89,7 +119,7 @@ export function buildDioramaPropItems(
   });
 
   // ------------------------------------------------------------------
-  // 2. MILK BOTTLE ('milk') — bottle + cream milk body + neck + cap
+  // 2. MILK BOTTLE ('milk')
   // ------------------------------------------------------------------
   const milkGroup = new THREE.Group();
   const milkCore = new THREE.Mesh(
@@ -495,7 +525,7 @@ export function buildDioramaPropItems(
   coatGroup.add(rackBase, rackPole, coatTorso, coatCollar);
 
   // ------------------------------------------------------------------
-  // 15. STUDIO WINDOW FRAME ('windowFrameGroup' — separate so it stacks cleanly with bird-perch or room scenes)
+  // 15. STUDIO WINDOW FRAME ('windowFrameGroup')
   // ------------------------------------------------------------------
   const windowFrameGroup = new THREE.Group();
   windowFrameGroup.visible = false;
@@ -591,6 +621,211 @@ export function buildDioramaPropItems(
   pTrim.position.y = 0.68;
   pianoGroup.add(pBody, pKeysBed, pTrim);
 
+  // ------------------------------------------------------------------
+  // 19. SHINY RED APPLE WITH CHEEKY PEEKING WORM ('apple')
+  // ------------------------------------------------------------------
+  const appleGroup = new THREE.Group();
+  const appleBodyL = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.18, 16, 14)),
+    matAppleRed
+  );
+  appleBodyL.scale.set(0.95, 1.02, 0.96);
+  appleBodyL.position.set(-0.045, 0.19, 0);
+  appleBodyL.castShadow = true;
+  const appleBodyR = appleBodyL.clone();
+  appleBodyR.position.set(0.045, 0.19, 0);
+  const appleStem = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.018, 0.024, 0.12, 8)),
+    mats.woodDark
+  );
+  appleStem.position.set(0, 0.39, 0);
+  appleStem.rotation.z = -0.18;
+  const appleLeaf = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.065, 10, 8)),
+    matLeafGreen
+  );
+  appleLeaf.scale.set(1.35, 0.32, 0.72);
+  appleLeaf.position.set(0.08, 0.4, 0.02);
+  appleLeaf.rotation.z = 0.38;
+
+  // Silly tiny mint worm peeking out the right cheek of the apple!
+  const wormPivot = new THREE.Group();
+  wormPivot.position.set(0.16, 0.22, 0.11);
+  const wSeg1 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.036, 10, 8)), matWormMint);
+  const wSeg2 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.042, 10, 8)), matWormMint);
+  wSeg2.position.set(0.04, 0.035, 0.02);
+  const wEye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.01, 6, 6)), mats.eyeDark);
+  wEye.position.set(0.055, 0.055, 0.048);
+  wormPivot.add(wSeg1, wSeg2, wEye);
+  appleGroup.add(appleBodyL, appleBodyR, appleStem, appleLeaf, wormPivot);
+
+  // ------------------------------------------------------------------
+  // 20. CHUNKY PLUSH / WIND-UP MOUSE ('mouse')
+  // ------------------------------------------------------------------
+  const makeMouseMeshGroup = () => {
+    const mg = new THREE.Group();
+    const body = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.11, 14, 12)),
+      matMouseGrey
+    );
+    body.scale.set(1.35, 0.85, 0.92);
+    body.position.set(0, 0.095, 0);
+    body.castShadow = true;
+    const earL = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.052, 0.052, 0.016, 12)), matMouseEar);
+    earL.rotation.x = Math.PI / 2;
+    earL.position.set(0.075, 0.175, 0.058);
+    const earR = earL.clone();
+    earR.position.z = -0.058;
+    const nose = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.024, 8, 8)), matMouseEar);
+    nose.position.set(0.155, 0.095, 0);
+    const eyeL = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.016, 8, 8)), mats.eyeDark);
+    eyeL.position.set(0.1, 0.13, 0.055);
+    const eyeR = eyeL.clone();
+    eyeR.position.z = -0.055;
+    const tail = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.01, 0.014, 0.2, 8)),
+      matMouseEar
+    );
+    tail.rotation.z = Math.PI / 2.4;
+    tail.position.set(-0.18, 0.09, 0);
+    mg.add(body, earL, earR, nose, eyeL, eyeR, tail);
+    return mg;
+  };
+  const mouseGroup = makeMouseMeshGroup();
+
+  // ------------------------------------------------------------------
+  // 21. CERAMIC WASHABLE DISH / PLATE ('dish')
+  // ------------------------------------------------------------------
+  const dishGroup = new THREE.Group();
+  const dishBase = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.18, 0.09, 22)),
+    matDishWhite
+  );
+  dishBase.position.y = 0.045;
+  dishBase.castShadow = true;
+  const dishRim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.23, 0.022, 10, 24)),
+    matDishRim
+  );
+  dishRim.rotation.x = Math.PI / 2;
+  dishRim.position.y = 0.088;
+  const dishWell = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.014, 18)),
+    mats.mintBook
+  );
+  dishWell.position.y = 0.088;
+  dishGroup.add(dishBase, dishRim, dishWell);
+
+  // ------------------------------------------------------------------
+  // 22. GOLDEN 5-POINT STAR ('star')
+  // ------------------------------------------------------------------
+  const starGroup = new THREE.Group();
+  const starPedestal = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 0.06, 16)),
+    mats.podiumWhite
+  );
+  starPedestal.position.y = 0.03;
+  const starCore = new THREE.Group();
+  starCore.position.y = 0.32;
+  const starHub = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.12, 12, 10)), matStarGold);
+  starHub.scale.set(1, 1, 0.45);
+  starCore.add(starHub);
+  const starPointGeo = trackGeo(new THREE.ConeGeometry(0.072, 0.2, 8));
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5;
+    const pt = new THREE.Mesh(starPointGeo, matStarGold);
+    pt.position.set(Math.sin(a) * 0.14, Math.cos(a) * 0.14, 0);
+    pt.rotation.z = -a;
+    pt.castShadow = true;
+    starCore.add(pt);
+  }
+  starGroup.add(starPedestal, starCore);
+
+  // ------------------------------------------------------------------
+  // 23. SMILING GOLDEN SUN ('sun')
+  // ------------------------------------------------------------------
+  const sunGroup = new THREE.Group();
+  const sunDisc = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.2, 18, 14)), matSunGold);
+  sunDisc.scale.set(1, 1, 0.55);
+  sunDisc.position.y = 0.34;
+  sunDisc.castShadow = true;
+  sunGroup.add(sunDisc);
+  const rayGeo = trackGeo(new THREE.ConeGeometry(0.042, 0.12, 8));
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI * 2) / 8;
+    const ray = new THREE.Mesh(rayGeo, matStarGold);
+    ray.position.set(Math.sin(a) * 0.27, 0.34 + Math.cos(a) * 0.27, 0);
+    ray.rotation.z = -a;
+    sunGroup.add(ray);
+  }
+
+  // ------------------------------------------------------------------
+  // 24. BLOOMING FLOWER POT ('flower')
+  // ------------------------------------------------------------------
+  const flowerGroup = new THREE.Group();
+  const fPot = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.15, 0.11, 0.2, 16)), mats.coralToy);
+  fPot.position.y = 0.1;
+  fPot.castShadow = true;
+  const fStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.018, 0.02, 0.28, 8)), matLeafGreen);
+  fStem.position.y = 0.32;
+  const fCenter = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.065, 12, 10)), matStarGold);
+  fCenter.position.y = 0.48;
+  flowerGroup.add(fPot, fStem, fCenter);
+  const fPetalGeo = trackGeo(new THREE.SphereGeometry(0.055, 10, 8));
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    const petal = new THREE.Mesh(fPetalGeo, mats.pinkBowRibbonMat);
+    petal.scale.set(1.2, 0.45, 0.85);
+    petal.position.set(Math.cos(a) * 0.1, 0.48, Math.sin(a) * 0.1);
+    flowerGroup.add(petal);
+  }
+
+  // ------------------------------------------------------------------
+  // 25. LAYERED CELEBRATION CAKE ('cake')
+  // ------------------------------------------------------------------
+  const cakeGroup = new THREE.Group();
+  const cakePlate = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.22, 0.03, 20)), mats.creamPorcelain);
+  cakePlate.position.y = 0.015;
+  const cakeBottom = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.21, 0.21, 0.14, 20)), matCakeSponge);
+  cakeBottom.position.y = 0.1;
+  cakeBottom.castShadow = true;
+  const cakeTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 20)), matCakeFrosting);
+  cakeTop.position.y = 0.19;
+  const cakeCherry = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.048, 12, 10)), matAppleRed);
+  cakeCherry.position.y = 0.26;
+  cakeGroup.add(cakePlate, cakeBottom, cakeTop, cakeCherry);
+
+  // ------------------------------------------------------------------
+  // 26. GOLDEN TROPHY CUP ('trophy')
+  // ------------------------------------------------------------------
+  const trophyGroup = new THREE.Group();
+  const trBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.26, 0.08, 0.26)), mats.woodDark);
+  trBase.position.y = 0.04;
+  trBase.castShadow = true;
+  const trStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.04, 0.07, 0.14, 14)), matStarGold);
+  trStem.position.y = 0.14;
+  const trCup = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.08, 0.24, 18)), matStarGold);
+  trCup.position.y = 0.32;
+  trCup.castShadow = true;
+  const trEarL = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.07, 0.018, 8, 14)), matStarGold);
+  trEarL.position.set(-0.16, 0.34, 0);
+  const trEarR = trEarL.clone();
+  trEarR.position.x = 0.16;
+  trophyGroup.add(trBase, trStem, trCup, trEarL, trEarR);
+
+  // ------------------------------------------------------------------
+  // 27. SCHOOL SATCHEL / BAG ('bag')
+  // ------------------------------------------------------------------
+  const bagGroup = new THREE.Group();
+  const bagBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.28, 0.18)), matSatchelTan);
+  bagBody.position.y = 0.14;
+  bagBody.castShadow = true;
+  const bagFlap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.37, 0.12, 0.2)), mats.ceruleanCoat);
+  bagFlap.position.set(0, 0.24, 0.01);
+  const bagBuckle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 0.05, 0.03)), mats.brassGold);
+  bagBuckle.position.set(0, 0.18, 0.11);
+  bagGroup.add(bagBody, bagFlap, bagBuckle);
+
   const items: Partial<Record<ScenePropItem, THREE.Group>> = {
     brush: brushGroup,
     milk: milkGroup,
@@ -609,6 +844,15 @@ export function buildDioramaPropItems(
     camera: cameraGroup,
     ticket: ticketGroup,
     piano: pianoGroup,
+    apple: appleGroup,
+    mouse: mouseGroup,
+    dish: dishGroup,
+    star: starGroup,
+    sun: sunGroup,
+    flower: flowerGroup,
+    cake: cakeGroup,
+    trophy: trophyGroup,
+    bag: bagGroup,
   };
 
   Object.values(items).forEach((prop) => {
@@ -618,12 +862,184 @@ export function buildDioramaPropItems(
     }
   });
 
+  // ------------------------------------------------------------------
+  // PLURAL & SECONDARY COMPACT PROP POOLS (up to 4 items total, 0 allocations at runtime)
+  // ------------------------------------------------------------------
+  const extraPropPool: THREE.Group[] = [];
+  const createCloneableItem = (key: ScenePropItem): THREE.Group => {
+    const src = items[key];
+    return src ? src.clone() : new THREE.Group();
+  };
+  const extraPoolsByKind: Partial<Record<ScenePropItem, THREE.Group[]>> = {};
+  const countableKinds: ScenePropItem[] = [
+    'dish',
+    'mouse',
+    'apple',
+    'cup',
+    'book',
+    'key',
+    'ball',
+    'gift',
+    'flower',
+    'star',
+    'bag',
+  ];
+  countableKinds.forEach((kind) => {
+    const arr: THREE.Group[] = [];
+    for (let i = 0; i < 3; i++) {
+      const clone = createCloneableItem(kind);
+      clone.visible = false;
+      group.add(clone);
+      arr.push(clone);
+      extraPropPool.push(clone);
+    }
+    extraPoolsByKind[kind] = arr;
+  });
+
+  // Secondary coral fish pool (up to 3 fish for "past three fish", "four toy mice hide behind the fish")
+  const secondaryFishPool: THREE.Group[] = [];
+  for (let i = 0; i < 3; i++) {
+    const fg = new THREE.Group();
+    const fBody = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.13, 14, 10)), mats.coralToy);
+    fBody.scale.set(1.4, 0.85, 0.65);
+    fBody.castShadow = true;
+    const fTail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.09, 0.16, 10)), mats.coralToy);
+    fTail.rotation.z = -Math.PI / 2;
+    fTail.position.set(0.2, 0, 0);
+    const fEye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.02, 6, 6)), mats.eyeDark);
+    fEye.position.set(-0.1, 0.03, 0.08);
+    fg.add(fBody, fTail, fEye);
+    fg.visible = false;
+    group.add(fg);
+    secondaryFishPool.push(fg);
+  }
+
+  // Secondary Soap & Sponge prop (for dishwashing scenes!)
+  const soapSpongeGroup = new THREE.Group();
+  const spongeBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.075, 0.14)), mats.warmAmber);
+  spongeBody.position.set(0, 0.038, 0);
+  spongeBody.castShadow = true;
+  const soapBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.055, 0.11)), matSoapPink);
+  soapBar.position.set(0.18, 0.028, 0.06);
+  soapBar.rotation.y = 0.25;
+  const foamA = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 10, 8)), matSoapFoam);
+  foamA.position.set(-0.04, 0.09, 0.02);
+  const foamB = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.045, 10, 8)), matSoapFoam);
+  foamB.position.set(0.05, 0.085, -0.02);
+  soapSpongeGroup.add(spongeBody, soapBar, foamA, foamB);
+  soapSpongeGroup.visible = false;
+  group.add(soapSpongeGroup);
+
+  // Secondary doorway companion frame (for "Three mint boxes stand beside the doorway")
+  const companionDoorGroup = new THREE.Group();
+  const cDoorJambL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 2.05, 0.14)), mats.podiumWhite);
+  cDoorJambL.position.set(-0.52, 1.025, 0);
+  const cDoorJambR = cDoorJambL.clone();
+  cDoorJambR.position.x = 0.52;
+  const cDoorTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.16, 0.14, 0.16)), mats.podiumWhite);
+  cDoorTop.position.set(0, 2.02, 0);
+  const cDoorPanel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.92, 1.92, 0.07)), mats.mintPrimary);
+  cDoorPanel.position.set(0, 0.96, -0.02);
+  const cDoorKnob = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.05, 10, 8)), mats.brassGold);
+  cDoorKnob.position.set(-0.32, 0.92, 0.04);
+  companionDoorGroup.add(cDoorJambL, cDoorJambR, cDoorTop, cDoorPanel, cDoorKnob);
+  companionDoorGroup.visible = false;
+  group.add(companionDoorGroup);
+
+  let activeExtrasForAnim: THREE.Group[] = [];
+  let activePrimaryForAnim: THREE.Group | null = null;
+  let activePropKind: ScenePropItem | undefined;
+
+  const getBasePos = (spec: SceneSpec, propKey: ScenePropItem, out: { x: number; y: number; z: number; ry: number }) => {
+    out.ry = 0;
+    if (spec.sceneId === 'table-counter') {
+      const hasBowl = spec.secondaryProp === 'bowl' || spec.propItem === 'brush';
+      out.x = hasBowl ? -0.34 : 0.0;
+      out.y = 1.05;
+      out.z = 0.14;
+      out.ry = propKey === 'brush' ? 0.28 : 0.18;
+    } else if (spec.sceneId === 'shop-counter') {
+      out.x = -0.38;
+      out.y = 0.87;
+      out.z = 0.35;
+      out.ry = 0.22;
+    } else if (spec.sceneId === 'sofa') {
+      out.x = 0.55;
+      out.y = 0.88;
+      out.z = 0.08;
+      out.ry = -0.25;
+    } else if (spec.sceneId === 'cushion-stool') {
+      out.x = 0.95;
+      out.y = 0.74;
+      out.z = -0.08;
+    } else if (spec.sceneId === 'fish-meal') {
+      out.x = propKey === 'mouse' ? 0.05 : propKey === 'milk' ? 1.12 : 1.08;
+      out.y = 0;
+      out.z = propKey === 'mouse' ? 0.52 : 0.24;
+    } else if (spec.sceneId === 'fallen-bowl') {
+      out.x = 1.22;
+      out.y = 0;
+      out.z = 0.16;
+    } else if (spec.sceneId === 'doorway') {
+      out.x = propKey === 'coat' ? -0.55 : -0.18;
+      out.y = 0.03;
+      out.z = 0.38;
+      out.ry = 0.24;
+    } else if (spec.sceneId === 'calendar-clock') {
+      out.x = 0.08;
+      out.y = 0;
+      out.z = 0.56;
+    } else if (spec.sceneId === 'box-place' || spec.sceneId === 'tiny-vs-fit-box') {
+      out.x = 1.05;
+      out.y = 0;
+      out.z = 0.38;
+    } else if (spec.sceneId === 'classroom-lecture') {
+      out.x = propKey === 'piano' ? 0.85 : -0.34;
+      out.y = propKey === 'piano' ? 0 : 0.22;
+      out.z = 0.42;
+      out.ry = propKey === 'piano' ? -0.35 : 0;
+    } else if (spec.sceneId === 'two-cats-exchange') {
+      out.x = 0.0;
+      out.y = 0.0;
+      out.z = propKey === 'mirror' ? -0.52 : 0.38;
+    } else if (spec.sceneId === 'studio-neutral' && propKey === 'mirror') {
+      if ((spec.characterCount ?? 1) >= 2) {
+        out.x = 0.05;
+        out.y = 0;
+        out.z = -0.58;
+      } else {
+        out.x = 0.78;
+        out.y = 0;
+        out.z = 0.05;
+        out.ry = -0.78;
+      }
+    } else {
+      out.x = 0.78;
+      out.y = 0;
+      out.z = 0.45;
+    }
+  };
+
+  const _basePos = { x: 0, y: 0, z: 0, ry: 0 };
+
   const placeForScene = (spec: SceneSpec) => {
     Object.values(items).forEach((prop) => {
       if (prop) prop.visible = false;
     });
+    extraPropPool.forEach((p) => {
+      p.visible = false;
+    });
+    secondaryFishPool.forEach((f) => {
+      f.visible = false;
+    });
     tableBowlGroup.visible = false;
     windowFrameGroup.visible = false;
+    soapSpongeGroup.visible = false;
+    companionDoorGroup.visible = false;
+
+    activeExtrasForAnim = [];
+    activePrimaryForAnim = null;
+    activePropKind = spec.propItem;
 
     const showCounterBowl =
       spec.sceneId === 'table-counter' &&
@@ -645,12 +1061,51 @@ export function buildDioramaPropItems(
       );
     }
 
+    if (spec.secondaryProp === 'soap') {
+      soapSpongeGroup.visible = true;
+      if (spec.sceneId === 'table-counter') {
+        soapSpongeGroup.position.set(0.56, 1.05, 0.22);
+      } else {
+        soapSpongeGroup.position.set(0.28, 0, 0.62);
+      }
+    }
+
+    if (spec.secondaryProp === 'door') {
+      companionDoorGroup.visible = true;
+      companionDoorGroup.position.set(-1.35, 0, -1.25);
+      companionDoorGroup.rotation.y = 0.28;
+    }
+
+    if (spec.secondaryProp === 'fish') {
+      const fishCount = Math.min(3, Math.max(1, spec.secondaryPropCount ?? 1));
+      const baseFishX = spec.sceneId === 'fish-meal' ? 0.72 : 0.85;
+      const baseFishZ = spec.sceneId === 'fish-meal' ? 0.36 : 0.42;
+      for (let i = 0; i < fishCount; i++) {
+        const f = secondaryFishPool[i];
+        f.visible = true;
+        const col = i - (fishCount - 1) / 2;
+        f.position.set(baseFishX + col * 0.36, 0.14, baseFishZ + (i % 2) * 0.14);
+        f.rotation.set(0, 0.35 - i * 0.25, 0);
+      }
+    }
+
+    if (spec.secondaryProp === 'flowers') {
+      const flowerCount = Math.min(3, Math.max(1, spec.secondaryPropCount ?? 2));
+      const fPool = extraPoolsByKind['flower'] ?? [];
+      for (let i = 0; i < flowerCount; i++) {
+        const fl = i === 0 ? items['flower'] : fPool[i - 1];
+        if (!fl) continue;
+        fl.visible = true;
+        fl.scale.setScalar(0.85);
+        fl.position.set(-1.35 + i * 0.42, 0, 0.55);
+      }
+    }
+
     const propKey = spec.propItem;
     if (!propKey || propKey === 'hat' || propKey === 'fish' || propKey === 'window') {
       return;
     }
 
-    // Active brushing in two-cats-exchange uses CatRig's pawBrushGroup; resting brush stays hidden unless static!
     if (
       propKey === 'brush' &&
       spec.sceneId === 'two-cats-exchange' &&
@@ -664,64 +1119,98 @@ export function buildDioramaPropItems(
     target.visible = true;
     target.rotation.set(0, 0, 0);
     target.scale.setScalar(1);
+    activePrimaryForAnim = target;
+
+    if (propKey === 'ball') {
+      const ballText = `${spec.accessibleText} ${spec.caption}`;
+      const ballMat = /\bred\b/i.test(ballText)
+        ? matAppleRed
+        : /\bblue\b/i.test(ballText)
+          ? mats.ceruleanCoat
+          : /\b(green|mint)\b/i.test(ballText)
+            ? mats.mintPrimary
+            : mats.plumAccent;
+      ballCore.material = ballMat;
+      yarnTail.material = ballMat;
+    }
 
     if (propKey === 'umbrella') {
       target.rotation.z = -0.24;
     }
 
-    if (spec.sceneId === 'table-counter') {
-      const hasBowl = showCounterBowl;
-      target.position.set(hasBowl ? -0.34 : 0.0, 1.05, 0.14);
-      target.rotation.y = propKey === 'brush' ? 0.28 : 0.18;
-    } else if (spec.sceneId === 'shop-counter') {
-      target.position.set(-0.38, 0.87, 0.35);
-      target.rotation.y = 0.22;
-    } else if (spec.sceneId === 'sofa') {
-      target.position.set(0.55, 0.88, 0.08);
-      target.rotation.y = -0.25;
-    } else if (spec.sceneId === 'cushion-stool') {
-      target.position.set(0.95, 0.74, -0.08);
-    } else if (spec.sceneId === 'fish-meal') {
-      if (propKey === 'milk') {
-        target.position.set(1.12, 0, 0.26);
-      } else {
-        target.position.set(1.08, 0, 0.24);
-      }
-    } else if (spec.sceneId === 'fallen-bowl') {
-      target.position.set(1.22, 0, 0.16);
-      if (propKey === 'milk') {
-        // Tipped empty milk bottle beside fallen bowl!
-        target.position.set(1.18, 0.14, 0.38);
-        target.rotation.z = Math.PI * 0.48;
-      }
-    } else if (spec.sceneId === 'doorway') {
-      target.position.set(propKey === 'coat' ? -0.55 : -0.18, 0.03, 0.38);
-      target.rotation.y = 0.24;
-    } else if (spec.sceneId === 'calendar-clock') {
-      target.position.set(0.08, 0, 0.56);
-    } else if (spec.sceneId === 'box-place' || spec.sceneId === 'tiny-vs-fit-box') {
-      target.position.set(1.05, 0, 0.38);
-    } else if (spec.sceneId === 'classroom-lecture') {
-      target.position.set(-0.34, 0.22, 0.42);
-      if (propKey === 'piano') {
-        target.position.set(0.85, 0, 0.42);
-        target.rotation.y = -0.35;
-      }
-    } else if (spec.sceneId === 'two-cats-exchange') {
-      target.position.set(0.0, 0.0, 0.38);
-      if (propKey === 'mirror') {
-        target.position.set(0.05, 0, -0.52);
-      }
-    } else if (spec.sceneId === 'studio-neutral' && propKey === 'mirror') {
-      if ((spec.characterCount ?? 1) >= 2) {
-        target.position.set(0.05, 0, -0.58);
-        target.rotation.y = 0;
-      } else {
-        target.position.set(0.78, 0, 0.05);
-        target.rotation.y = -0.78;
-      }
+    getBasePos(spec, propKey, _basePos);
+
+    if (spec.sceneId === 'fallen-bowl' && propKey === 'milk') {
+      target.position.set(1.18, 0.14, 0.38);
+      target.rotation.z = Math.PI * 0.48;
+      return;
+    }
+
+    const count = Math.min(4, Math.max(1, spec.propCount ?? 1));
+    const pool = extraPoolsByKind[propKey] ?? [];
+    const spacing =
+      propKey === 'dish' ? 0.52 : propKey === 'mouse' ? 0.36 : propKey === 'apple' ? 0.38 : 0.44;
+
+    if (count === 1 || pool.length === 0) {
+      target.position.set(_basePos.x, _basePos.y, _basePos.z);
+      target.rotation.y = _basePos.ry;
+      target.userData.baseX = target.position.x;
+      target.userData.baseY = target.position.y;
+      target.userData.baseZ = target.position.z;
     } else {
-      target.position.set(0.78, 0, 0.45);
+      const startOffset = -((count - 1) * spacing) / 2;
+      target.position.set(_basePos.x + startOffset, _basePos.y, _basePos.z);
+      target.rotation.y = _basePos.ry;
+      for (let i = 1; i < count; i++) {
+        const clone = pool[i - 1];
+        if (!clone) continue;
+        clone.visible = true;
+        clone.rotation.set(0, _basePos.ry + ((i % 2 === 0 ? 1 : -1) * 0.14), 0);
+        clone.position.set(
+          _basePos.x + startOffset + i * spacing,
+          _basePos.y,
+          _basePos.z + (i % 2 === 0 ? 0.08 : -0.06)
+        );
+        clone.userData.baseX = clone.position.x;
+        clone.userData.baseY = clone.position.y;
+        clone.userData.baseZ = clone.position.z;
+        activeExtrasForAnim.push(clone);
+      }
+      target.userData.baseX = target.position.x;
+      target.userData.baseY = target.position.y;
+      target.userData.baseZ = target.position.z;
+    }
+  };
+
+  const tickPropAnimation = (elapsed: number, reduced: boolean, spec: SceneSpec) => {
+    if (reduced || !activePrimaryForAnim || !activePrimaryForAnim.visible) return;
+
+    if (activePropKind === 'mouse') {
+      const bx = (activePrimaryForAnim.userData.baseX as number | undefined) ?? activePrimaryForAnim.position.x;
+      const bz = (activePrimaryForAnim.userData.baseZ as number | undefined) ?? activePrimaryForAnim.position.z;
+      const scurryAmt = spec.gagEffect === 'scurry' || spec.gagEffect === 'doubleTake' ? 0.14 : 0.06;
+      activePrimaryForAnim.position.x = bx + Math.sin(elapsed * 5.2) * scurryAmt;
+      activePrimaryForAnim.position.z = bz + Math.cos(elapsed * 4.4) * (scurryAmt * 0.6);
+      activePrimaryForAnim.rotation.y = Math.sin(elapsed * 5.2) * 0.32;
+      for (let i = 0; i < activeExtrasForAnim.length; i++) {
+        const c = activeExtrasForAnim[i];
+        if (!c.visible) continue;
+        const cbx = (c.userData.baseX as number | undefined) ?? c.position.x;
+        const cbz = (c.userData.baseZ as number | undefined) ?? c.position.z;
+        c.position.x = cbx + Math.sin(elapsed * 5.4 + (i + 1) * 1.3) * scurryAmt;
+        c.position.z = cbz + Math.cos(elapsed * 4.6 + (i + 1) * 1.1) * (scurryAmt * 0.6);
+        c.rotation.y = Math.sin(elapsed * 5.4 + i) * 0.35;
+      }
+    } else if (activePropKind === 'star' || activePropKind === 'sun') {
+      activePrimaryForAnim.rotation.y = Math.sin(elapsed * 1.4) * 0.25;
+      const by = (activePrimaryForAnim.userData.baseY as number | undefined) ?? 0;
+      activePrimaryForAnim.position.y = by + Math.sin(elapsed * 2.6) * 0.04;
+    } else if (activePropKind === 'apple') {
+      wormPivot.rotation.z = Math.sin(elapsed * 4.8) * 0.18;
+    } else if (activePropKind === 'cup') {
+      steamWisp1.position.y = 0.31 + ((elapsed * 0.16) % 0.12);
+      steamWisp2.position.y = 0.42 + (((elapsed + 0.3) * 0.16) % 0.12);
+      steamWisp3.position.y = 0.54 + (((elapsed + 0.6) * 0.16) % 0.12);
     }
   };
 
@@ -731,5 +1220,9 @@ export function buildDioramaPropItems(
     tableBowlGroup,
     windowFrameGroup,
     placeForScene,
+    tickPropAnimation,
+    dispose: () => {
+      localMaterials.forEach((m) => m.dispose());
+    },
   };
 }

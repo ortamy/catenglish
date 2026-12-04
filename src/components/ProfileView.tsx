@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Cloud,
   Coins,
   Eye,
   Glasses,
@@ -19,10 +20,12 @@ import {
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
 import { AgeTrack, CatPersonaId, UserProgress } from '../types/learning';
+import { LinkedAccountSummary } from '../types/multiplayer';
 import { BadgesGallery } from './BadgesGallery';
 
 interface ProfileViewProps {
   progress: UserProgress;
+  linkedAccount?: LinkedAccountSummary | null;
   onSelectTrack: (track: AgeTrack) => void;
   onSetDailyGoal: (xp: number) => void;
   onToggleSound: () => void;
@@ -35,6 +38,7 @@ interface ProfileViewProps {
   onBadgeAction?: (target: BadgeActionTarget) => void;
   onOpenOutfitShop?: () => void;
   onSelectPersona?: (persona: CatPersonaId) => void;
+  onOpenAccountSync?: () => void;
 }
 
 const TRACK_DETAILS: { id: AgeTrack; title: string; subtitle: string }[] = [
@@ -59,6 +63,7 @@ const DAILY_GOALS = [30, 60, 100];
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   progress,
+  linkedAccount,
   onSelectTrack,
   onSetDailyGoal,
   onToggleSound,
@@ -71,6 +76,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onBadgeAction,
   onOpenOutfitShop,
   onSelectPersona,
+  onOpenAccountSync,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const coins = progress.coins ?? INITIAL_COINS;
@@ -232,8 +238,32 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             )}
           </section>
 
-          {/* Local Storage Notice & Reset */}
+          {/* Optional Cloud Save & Reset */}
           <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            {onOpenAccountSync && (
+              <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+                    {linkedAccount ? `Synced: ${linkedAccount.email}` : 'Save Across Devices (Optional)'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {linkedAccount
+                      ? 'Progress & shop outfits sync automatically.'
+                      : 'Link an email anytime to back up progress & purchases.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="profile-account-sync-btn"
+                  onClick={onOpenAccountSync}
+                  className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 shrink-0"
+                >
+                  {linkedAccount ? 'Manage' : 'Link Email'}
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <HardDrive className="w-4 h-4 text-slate-400 shrink-0" />
               <span>Progress is saved on this device in local browser storage.</span>

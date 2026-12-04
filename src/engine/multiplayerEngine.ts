@@ -1,0 +1,408 @@
+import type {
+  MultiplayerActionState,
+  MultiplayerGatherSpot,
+  MultiplayerPlayerState,
+  MultiplayerQuizQuestion,
+  MultiplayerRoomSummary,
+} from '../types/multiplayer.ts';
+import type { TownLocationId, Vec3Town } from './catTownWorld.ts';
+
+export const MAX_ROOM_CAPACITY = 12;
+export const MAX_NICKNAME_LENGTH = 18;
+export const MIN_NICKNAME_LENGTH = 2;
+export const MAX_CHAT_LENGTH = 160;
+export const CHAT_MIN_INTERVAL_MS = 700;
+export const CHAT_BURST_WINDOW_MS = 6000;
+export const CHAT_BURST_MAX_MESSAGES = 4;
+export const MOVE_MIN_INTERVAL_MS = 32;
+
+const GUEST_PREFIXES = [
+  'Mint',
+  'Mochi',
+  'Pixel',
+  'Sunny',
+  'Luna',
+  'Cosmo',
+  'Velvet',
+  'Biscuit',
+  'Ginger',
+  'Clover',
+  'Nova',
+  'Honey',
+];
+
+const GUEST_NOUNS = [
+  'Paw',
+  'Whisker',
+  'Tail',
+  'Purr',
+  'Cat',
+  'Hop',
+  'Spark',
+  'Kit',
+  'Dash',
+  'Bean',
+  'Cloud',
+  'Star',
+];
+
+export const PRESET_MULTIPLAYER_ROOMS: Omit<
+  MultiplayerRoomSummary,
+  'playerCount' | 'activeMode'
+>[] = [
+  {
+    roomId: 'plaza-lobby',
+    title: 'Sunny Plaza Lobby',
+    description: 'Open town square with Central Fountain, benches, and co-op relays.',
+    locationId: 'plaza',
+    maxCapacity: MAX_ROOM_CAPACITY,
+  },
+  {
+    roomId: 'cafe-lounge',
+    title: 'Cozy Café Lounge',
+    description: 'Relaxed indoor tables and mint sofas for chatting and grammar games.',
+    locationId: 'cafe',
+    maxCapacity: MAX_ROOM_CAPACITY,
+  },
+  {
+    roomId: 'park-playfield',
+    title: 'Mint Park Playfield',
+    description: 'Open green yard with tunnel, bench jumps, and spatial gather races.',
+    locationId: 'park',
+    maxCapacity: MAX_ROOM_CAPACITY,
+  },
+  {
+    roomId: 'star-observatory',
+    title: 'Starlight Observatory',
+    description: 'Rooftop terrace under twilight skies for group meetups and emotes.',
+    locationId: 'observatory',
+    maxCapacity: MAX_ROOM_CAPACITY,
+  },
+];
+
+export const MULTIPLAYER_QUIZ_POOL: MultiplayerQuizQuestion[] = [
+  {
+    id: 'mq-1',
+    level: 'A1',
+    prompt: 'The cat sits ___ the cozy mint sofa.',
+    options: ['on', 'between', 'through', 'into'],
+    correctAnswer: 'on',
+    explanation: '"On" places the cat directly atop the flat sofa cushion.',
+  },
+  {
+    id: 'mq-2',
+    level: 'A1',
+    prompt: 'Please put the coral ball ___ the box.',
+    options: ['in', 'above', 'past', 'under'],
+    correctAnswer: 'in',
+    explanation: '"In" places the ball inside the four walls of the container.',
+  },
+  {
+    id: 'mq-3',
+    level: 'A2',
+    prompt: 'We dashed ___ the hollow mint tunnel to reach the park.',
+    options: ['through', 'onto', 'beside', 'behind'],
+    correctAnswer: 'through',
+    explanation: '"Through" enters one opening of a passage and exits the other side.',
+  },
+  {
+    id: 'mq-4',
+    level: 'A2',
+    prompt: 'I can ___ my friend calling from beside the fountain.',
+    options: ['hear', 'listen', 'watch', 'look'],
+    correctAnswer: 'hear',
+    explanation: '"Hear" is passive sound perception reaching your ears automatically.',
+  },
+  {
+    id: 'mq-5',
+    level: 'A2',
+    prompt: 'Could you ___ me your umbrella for five minutes?',
+    options: ['lend', 'borrow', 'take', 'listen'],
+    correctAnswer: 'lend',
+    explanation: '"Lend" pushes an item outward from the owner to someone else.',
+  },
+  {
+    id: 'mq-6',
+    level: 'B1',
+    prompt: 'The glowing lantern was ___ by the plaza keeper at dusk.',
+    options: ['lit', 'lighting', 'lighted up to', 'lending'],
+    correctAnswer: 'lit',
+    explanation: 'Passive voice uses "was + past participle" ("was lit").',
+  },
+  {
+    id: 'mq-7',
+    level: 'B1',
+    prompt: 'We stayed calm ___ the sudden rain started.',
+    options: ['when', 'during', 'despite', 'until to'],
+    correctAnswer: 'when',
+    explanation: '"When" connects two clauses cleanly; "during" only takes a noun phrase.',
+  },
+  {
+    id: 'mq-8',
+    level: 'B2',
+    prompt: 'Look at the empty bowl — the kitten ___ eaten all the fish!',
+    options: ['must have', 'mustn’t have', 'can’t had', 'needn’t to'],
+    correctAnswer: 'must have',
+    explanation: 'Present evidence supports a strong past deduction using "must have + V3".',
+  },
+];
+
+export const MULTIPLAYER_GATHER_SPOTS: Record<TownLocationId, MultiplayerGatherSpot[]> = {
+  plaza: [
+    {
+      id: 'gather-plaza-fountain',
+      locationId: 'plaza',
+      title: 'Fountain Rim',
+      prompt: 'Gather beside the Central Fountain!',
+      targetPos: { x: 0, y: 0, z: 2.0 },
+      radius: 1.9,
+    },
+    {
+      id: 'gather-plaza-bench',
+      locationId: 'plaza',
+      title: 'East Plaza Bench',
+      prompt: 'Meet near the East Plaza Bench!',
+      targetPos: { x: 3.4, y: 0, z: 1.3 },
+      radius: 1.85,
+    },
+    {
+      id: 'gather-plaza-lantern',
+      locationId: 'plaza',
+      title: 'North Lantern Corner',
+      prompt: 'Walk under the North Lantern!',
+      targetPos: { x: -3.6, y: 0, z: -2.8 },
+      radius: 1.9,
+    },
+  ],
+  cafe: [
+    {
+      id: 'gather-cafe-table',
+      locationId: 'cafe',
+      title: 'Café Tea Table',
+      prompt: 'Meet around the Cozy Café Table!',
+      targetPos: { x: 0, y: 0, z: 1.5 },
+      radius: 1.85,
+    },
+    {
+      id: 'gather-cafe-sofa',
+      locationId: 'cafe',
+      title: 'Mint Sofa Corner',
+      prompt: 'Gather by the Mint Sofa!',
+      targetPos: { x: -2.8, y: 0, z: -0.9 },
+      radius: 1.85,
+    },
+  ],
+  park: [
+    {
+      id: 'gather-park-tunnel',
+      locationId: 'park',
+      title: 'Mint Tunnel Exit',
+      prompt: 'Run through and gather at the Mint Tunnel!',
+      targetPos: { x: -2.3, y: 0, z: 1.9 },
+      radius: 1.9,
+    },
+    {
+      id: 'gather-park-bench',
+      locationId: 'park',
+      title: 'Park Bench Spot',
+      prompt: 'Race to the Sunny Park Bench!',
+      targetPos: { x: 2.5, y: 0, z: 0.7 },
+      radius: 1.9,
+    },
+  ],
+  'post-office': [
+    {
+      id: 'gather-post-box',
+      locationId: 'post-office',
+      title: 'Postbox Corner',
+      prompt: 'Gather beside the Postbox!',
+      targetPos: { x: -2.4, y: 0, z: 1.6 },
+      radius: 1.9,
+    },
+  ],
+  'bus-stop': [
+    {
+      id: 'gather-bus-canopy',
+      locationId: 'bus-stop',
+      title: 'Bus Stop Shelter',
+      prompt: 'Wait together under the Bus Stop Canopy!',
+      targetPos: { x: 0, y: 0, z: -0.8 },
+      radius: 1.9,
+    },
+  ],
+  'roman-ruins': [
+    {
+      id: 'gather-ruins-arch',
+      locationId: 'roman-ruins',
+      title: 'Roman Arch',
+      prompt: 'Meet beneath the Stone Arch!',
+      targetPos: { x: 0, y: 0, z: 0.5 },
+      radius: 2.0,
+    },
+  ],
+  observatory: [
+    {
+      id: 'gather-obs-telescope',
+      locationId: 'observatory',
+      title: 'Brass Telescope',
+      prompt: 'Gather beside the Brass Telescope!',
+      targetPos: { x: 0.2, y: 0, z: 1.4 },
+      radius: 1.9,
+    },
+    {
+      id: 'gather-obs-lantern',
+      locationId: 'observatory',
+      title: 'Star Lantern Terrace',
+      prompt: 'Meet near the Star Lantern!',
+      targetPos: { x: -2.6, y: 0, z: 1.2 },
+      radius: 1.9,
+    },
+  ],
+};
+
+export function generateRandomGuestNickname(): string {
+  const prefix = GUEST_PREFIXES[Math.floor(Math.random() * GUEST_PREFIXES.length)];
+  const noun = GUEST_NOUNS[Math.floor(Math.random() * GUEST_NOUNS.length)];
+  const num = Math.floor(10 + Math.random() * 89);
+  return `${prefix}${noun}${num}`.slice(0, MAX_NICKNAME_LENGTH);
+}
+
+export function generateUniquePlayerId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return `plyr_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  return `plyr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function computeTagSuffix(playerId: string): string {
+  const clean = playerId.replace(/[^a-zA-Z0-9]/g, '');
+  if (clean.length >= 4) {
+    return clean.slice(-4).toUpperCase();
+  }
+  return clean.padEnd(4, '0').toUpperCase();
+}
+
+export function sanitizeNickname(raw: string): string {
+  const cleaned = raw
+    .replace(/[\u0000-\u001F\u007F<>`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NICKNAME_LENGTH);
+  if (cleaned.length < MIN_NICKNAME_LENGTH) {
+    return generateRandomGuestNickname();
+  }
+  return cleaned;
+}
+
+export function sanitizeRoomId(raw: string): string | null {
+  const clean = raw
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24);
+  if (clean.length < 2) return null;
+  return clean;
+}
+
+export function sanitizeRoomTitle(raw: string, fallback = 'Custom Cat Room'): string {
+  const cleaned = raw
+    .replace(/[\u0000-\u001F\u007F<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 36);
+  return cleaned.length >= 2 ? cleaned : fallback;
+}
+
+export function sanitizeChatMessage(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CHAT_LENGTH);
+}
+
+export function sanitizeActionState(raw: unknown): MultiplayerActionState {
+  switch (raw) {
+    case 'walk':
+    case 'jump':
+    case 'wave':
+    case 'sit':
+    case 'dance':
+    case 'meow':
+      return raw;
+    default:
+      return 'idle';
+  }
+}
+
+export function formatPlayerDisplayName(
+  player: Pick<MultiplayerPlayerState, 'nickname' | 'tagSuffix'>,
+  allPlayers: Pick<MultiplayerPlayerState, 'playerId' | 'nickname'>[]
+): string {
+  const lower = player.nickname.toLowerCase();
+  const duplicates = allPlayers.filter((p) => p.nickname.toLowerCase() === lower).length;
+  return duplicates > 1 ? `${player.nickname} #${player.tagSuffix}` : player.nickname;
+}
+
+export function isPlayerWithinGatherRadius(
+  pos: Vec3Town,
+  targetPos: Vec3Town,
+  radius: number
+): boolean {
+  const dx = pos.x - targetPos.x;
+  const dz = pos.z - targetPos.z;
+  return Math.hypot(dx, dz) <= radius;
+}
+
+export class ChatSpamLimiter {
+  private timestampsByPlayer = new Map<string, number[]>();
+
+  check(
+    playerId: string,
+    nowMs = Date.now()
+  ): { allowed: true } | { allowed: false; retryAfterMs: number; reason: string } {
+    const prev = this.timestampsByPlayer.get(playerId) ?? [];
+    const recent = prev.filter((ts) => nowMs - ts < CHAT_BURST_WINDOW_MS);
+
+    const lastTs = recent[recent.length - 1];
+    if (lastTs !== undefined && nowMs - lastTs < CHAT_MIN_INTERVAL_MS) {
+      const retryAfterMs = CHAT_MIN_INTERVAL_MS - (nowMs - lastTs);
+      this.timestampsByPlayer.set(playerId, recent);
+      return {
+        allowed: false,
+        retryAfterMs,
+        reason: 'Slow down a tiny bit before sending another message.',
+      };
+    }
+
+    if (recent.length >= CHAT_BURST_MAX_MESSAGES) {
+      const oldest = recent[0];
+      const retryAfterMs = Math.max(500, CHAT_BURST_WINDOW_MS - (nowMs - oldest));
+      this.timestampsByPlayer.set(playerId, recent);
+      return {
+        allowed: false,
+        retryAfterMs,
+        reason: 'Chat burst limit reached — take a quick breath.',
+      };
+    }
+
+    recent.push(nowMs);
+    this.timestampsByPlayer.set(playerId, recent);
+    return { allowed: true };
+  }
+
+  clearPlayer(playerId: string): void {
+    this.timestampsByPlayer.delete(playerId);
+  }
+}
+
+export function generateRoomCode(): string {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let out = 'cat-';
+  for (let i = 0; i < 4; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
+import 'd3-transition';
 import { ArrowRight, Flame, TrendingUp } from 'lucide-react';
 import {
   buildStreakHistorySummary,
@@ -197,12 +198,14 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
         .attr('stroke-dasharray', (d) => (d.isFuture ? '2,2' : 'none'))
         .attr('opacity', (d) => (d.isFuture ? 0.65 : reducedMotion ? 1 : 0));
 
-      if (!reducedMotion) {
+      if (!reducedMotion && typeof rects.transition === 'function') {
         rects
           .transition()
           .duration(220)
           .delay((d) => d.weekIndex * 30 + d.weekdayIndex * 10)
           .attr('opacity', (d) => (d.isFuture ? 0.65 : 1));
+      } else {
+        rects.attr('opacity', (d) => (d.isFuture ? 0.65 : 1));
       }
 
       // Day-of-month numeral inside tile for quick orientation + non-hue signal
@@ -357,7 +360,7 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
           w.weekIndex === selectedWeek.weekIndex ? 1.75 : 0
         );
 
-      if (!reducedMotion) {
+      if (!reducedMotion && typeof bars.transition === 'function') {
         bars
           .transition()
           .duration(280)

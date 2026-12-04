@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { playCatChirp, playCatMeow, speakEnglish } from './audio/soundEffects';
+import { AccountSyncModal } from './components/AccountSyncModal';
 import { ArcadeView } from './components/ArcadeView';
 import { CatCinemaView } from './components/CatCinemaView';
 import { CatGambitView } from './components/CatGambitView';
@@ -14,6 +15,7 @@ import {
   LessonCompletionSummary,
 } from './components/LessonCompleteOverlay';
 import { LessonPlayer } from './components/LessonPlayer';
+import { MultiplayerView } from './components/MultiplayerView';
 import { PhysicsPuzzlesView } from './components/PhysicsPuzzlesView';
 import { ProfileView } from './components/ProfileView';
 import { ProgressView } from './components/ProgressView';
@@ -29,10 +31,20 @@ import {
 } from './data/curriculum';
 import { BadgeActionTarget } from './engine/badgesEngine';
 import {
+  awardCoinsInProgress,
   purchaseOutfitInProgress,
   resolveEffectiveEquippedOutfits,
   selectCatPersonaInProgress,
 } from './engine/catOutfitShopEngine';
+import {
+  toggleEquipCryptoItemInProgress,
+  unlockCryptoItemInProgress,
+} from './engine/cryptoStoreEngine';
+import {
+  generateRandomGuestNickname,
+  generateUniquePlayerId,
+  sanitizeNickname,
+} from './engine/multiplayerEngine';
 import {
   calculateLessonCompletionBonus,
   completeLessonInProgress,
@@ -77,6 +89,51 @@ import {
   UserProgress,
   VocabSrsRating,
 } from './types/learning';
+import { CryptoItemId } from './types/cryptoStore';
+import { LinkedAccountSummary } from './types/multiplayer';
+
+const GUEST_PROFILE_STORAGE_KEY = 'catenglish_guest_profile_v1';
+
+interface GuestProfile {
+  playerId: string;
+  nickname: string;
+}
+
+function loadGuestProfile(): GuestProfile {
+  const fallback: GuestProfile = {
+    playerId: generateUniquePlayerId(),
+    nickname: generateRandomGuestNickname(),
+  };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(GUEST_PROFILE_STORAGE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(GUEST_PROFILE_STORAGE_KEY, JSON.stringify(fallback));
+      return fallback;
+    }
+    const parsed = JSON.parse(raw) as Partial<GuestProfile>;
+    const playerId =
+      typeof parsed.playerId === 'string' && parsed.playerId.trim().length >= 6
+        ? parsed.playerId.trim().slice(0, 48)
+        : fallback.playerId;
+    const nickname =
+      typeof parsed.nickname === 'string' && parsed.nickname.trim().length >= 2
+        ? sanitizeNickname(parsed.nickname)
+        : fallback.nickname;
+    return { playerId, nickname };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveGuestProfile(profile: GuestProfile): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(GUEST_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const DEFAULT_HOME_SCENE: SceneSpec = {
   sceneId: 'box-place',
@@ -118,6 +175,13 @@ export default function App() {
     StageWordAssemblyConfig | undefined
   >(undefined);
 
+  // Instant frictionless guest profile (no email/password needed to play multiplayer)
+  const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
+  // Optional linked account & in-memory Bearer session token (never stored in localStorage)
+  const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
+
   const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
   const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
@@ -147,8 +211,47 @@ export default function App() {
   }, [progress]);
 
   useEffect(() => {
+    saveGuestProfile(guestProfile);
+  }, [guestProfile]);
+
+  const syncLinkedAccountNow = useCallback(async () => {
+    if (!authToken || !linkedAccount) return false;
+    try {
+      const res = await fetch('/api/account/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          progress,
+          nickname: guestProfile.nickname,
+        }),
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { account?: LinkedAccountSummary };
+      if (data.account) {
+        setLinkedAccount(data.account);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [authToken, linkedAccount, progress, guestProfile.nickname]);
+
+  useEffect(() => {
+    if (!authToken || !linkedAccount) return;
+    const timer = window.setTimeout(() => {
+      syncLinkedAccountNow();
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [authToken, linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('gambit') === '1') {
+    if (params.get('multiplayer') === '1') {
+      setActiveTab('multiplayer');
+    } else if (params.get('gambit') === '1') {
       setActiveTab('gambit');
     } else if (params.get('autostart') === '1') {
       const first = CURRICULUM_LESSONS[0];
@@ -288,6 +391,41 @@ export default function App() {
     },
     [progress]
   );
+
+  const handleAwardMultiplayerReward = useCallback((xp: number, coins: number) => {
+    setProgress((prev) => {
+      const withCoins = coins > 0 ? awardCoinsInProgress(prev, coins) : prev;
+      if (xp <= 0) return withCoins;
+      return {
+        ...withCoins,
+        xp: withCoins.xp + xp,
+        todayXp: withCoins.todayXp + xp,
+      };
+    });
+  }, []);
+
+  const handleUnlockCryptoItem = useCallback(
+    (itemId: CryptoItemId) => {
+      let newlyUnlocked = false;
+      setProgress((prev) => {
+        const res = unlockCryptoItemInProgress(prev, itemId, true);
+        newlyUnlocked = res.newlyUnlocked;
+        return res.nextProgress;
+      });
+      playCatMeow(progress.soundEnabled, 'happy');
+      return { newlyUnlocked };
+    },
+    [progress.soundEnabled]
+  );
+
+  const handleToggleEquipCryptoItem = useCallback((itemId: CryptoItemId) => {
+    setProgress((prev) => toggleEquipCryptoItemInProgress(prev, itemId));
+  }, []);
+
+  const handleChangeGuestNickname = useCallback((nextName: string) => {
+    const clean = sanitizeNickname(nextName);
+    setGuestProfile((prev) => ({ ...prev, nickname: clean }));
+  }, []);
 
   const handleSpeak = useCallback(
     (text: string) => {
@@ -690,6 +828,7 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'profile' ? (
           <ProfileView
             progress={progress}
+            linkedAccount={linkedAccount}
             onSelectTrack={handleSelectTrack}
             onSetDailyGoal={(dailyGoalXp) =>
               setProgress((p) => ({ ...p, dailyGoalXp }))
@@ -717,6 +856,7 @@ export default function App() {
             onBadgeAction={handleBadgeAction}
             onOpenOutfitShop={handleOpenOutfitShop}
             onSelectPersona={handleSelectPersona}
+            onOpenAccountSync={() => setShowAccountSyncModal(true)}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
           <CatTownView
@@ -730,10 +870,14 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
           <CatOutfitShopView
             progress={progress}
+            linkedAccount={linkedAccount}
             onSelectPersona={handleSelectPersona}
             onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
+            onUnlockCryptoItem={handleUnlockCryptoItem}
+            onToggleEquipCryptoItem={handleToggleEquipCryptoItem}
             onMeow={() => handleMeow('happy')}
             onBack={() => handleTabSelect('dashboard')}
+            onOpenAccountSync={() => setShowAccountSyncModal(true)}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'cinema' ? (
           <CatCinemaView
@@ -751,6 +895,19 @@ export default function App() {
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
             onRecordRunFinish={handleRecordGambitRunFinish}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'multiplayer' ? (
+          <MultiplayerView
+            progress={progress}
+            guestPlayerId={guestProfile.playerId}
+            guestNickname={guestProfile.nickname}
+            linkedAccount={linkedAccount}
+            onChangeGuestNickname={handleChangeGuestNickname}
+            onOpenAccountSync={() => setShowAccountSyncModal(true)}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onAwardMultiplayerReward={handleAwardMultiplayerReward}
+            onSpeak={handleSpeak}
+            onMeow={() => handleMeow('happy')}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'learn' ? (
           <LearnView
@@ -947,6 +1104,8 @@ export default function App() {
                   track={progress.track}
                   soundEnabled={progress.soundEnabled}
                   showRussian={progress.showRussian}
+                  slowMoEnabled={slowMoEnabled}
+                  onToggleSlowMo={handleToggleSlowMo}
                   onToggleRussian={() =>
                     setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                   }
@@ -1043,6 +1202,41 @@ export default function App() {
           onOpenVocabDeck={handleOpenVocabDeck}
         />
       )}
+
+      <AccountSyncModal
+        isOpen={showAccountSyncModal}
+        onClose={() => setShowAccountSyncModal(false)}
+        playerId={guestProfile.playerId}
+        nickname={guestProfile.nickname}
+        progress={progress}
+        linkedAccount={linkedAccount}
+        authToken={authToken}
+        onAccountLinked={(account, token) => {
+          setLinkedAccount(account);
+          setAuthToken(token);
+        }}
+        onAccountLoaded={(account, token, loadedProgress) => {
+          setLinkedAccount(account);
+          setAuthToken(token);
+          saveProgress(loadedProgress);
+          setProgress(loadProgress());
+          setGuestProfile({
+            playerId: account.playerId,
+            nickname: sanitizeNickname(account.nickname),
+          });
+        }}
+        onSyncNow={syncLinkedAccountNow}
+        onSignOut={() => {
+          if (authToken) {
+            fetch('/api/account/logout', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${authToken}` },
+            }).catch(() => {});
+          }
+          setLinkedAccount(null);
+          setAuthToken(null);
+        }}
+      />
       </div>
     </WordLookupProvider>
   );

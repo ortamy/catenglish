@@ -1,8 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CURRICULUM_LESSONS } from '../data/curriculum';
+import { KIDS_ALPHABET_LETTERS, KIDS_FIRST_WORDS } from '../data/kidsAlphabet';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
-import type { CatAction, CatMood, SceneId, ScenePropItem, SceneSpec } from '../types/learning';
+import { SPATIAL_QUIZ_BANK } from '../engine/spatialQuizEngine';
+import { PHYSICS_PUZZLES } from '../engine/physicsPuzzlesEngine';
+import { inferStageTheme } from './dioramaBackdrops';
+import type {
+  CatAction,
+  CatMood,
+  SceneGagEffect,
+  SceneId,
+  ScenePropItem,
+  SceneSpec,
+  SceneStageTheme,
+} from '../types/learning';
 
 const VALID_SCENE_IDS = new Set<SceneId>([
   'studio-neutral',
@@ -127,9 +139,40 @@ const VALID_PROP_ITEMS = new Set<ScenePropItem>([
   'camera',
   'ticket',
   'piano',
+  'apple',
+  'mouse',
+  'dish',
+  'star',
+  'sun',
+  'flower',
+  'cake',
+  'trophy',
+  'bag',
 ]);
 
-const VALID_SECONDARY_PROPS = new Set(['bowl', 'window', 'brush']);
+const VALID_SECONDARY_PROPS = new Set(['bowl', 'window', 'brush', 'fish', 'soap', 'door', 'flowers']);
+const VALID_STAGE_THEMES = new Set<SceneStageTheme>([
+  'studio',
+  'kitchen',
+  'garden',
+  'rainy',
+  'library',
+  'detective',
+  'cafe',
+  'market',
+  'space',
+  'arena',
+  'classroom',
+]);
+const VALID_GAG_EFFECTS = new Set<SceneGagEffect>([
+  'bubbles',
+  'steam',
+  'sparkle',
+  'scurry',
+  'rain',
+  'doubleTake',
+  'confetti',
+]);
 const VALID_BOX_SIZES = new Set(['normal', 'tiny', 'adequate']);
 const VALID_TIME_KINDS = new Set(['month', 'day', 'clock']);
 
@@ -213,6 +256,20 @@ function collectAllScenes(): TaggedScene[] {
       });
     }
   }
+  for (const letter of KIDS_ALPHABET_LETTERS) {
+    out.push({
+      label: `KidsABC (${letter.letter}) scene`,
+      scene: letter.actionScene,
+      isTopLevelOrContrast: true,
+    });
+  }
+  for (const word of KIDS_FIRST_WORDS) {
+    out.push({
+      label: `KidsFirstWord (${word.word}) scene`,
+      scene: word.rewardScene,
+      isTopLevelOrContrast: true,
+    });
+  }
   return out;
 }
 
@@ -235,6 +292,30 @@ test('every SceneSpec across all 311 lessons and Word Detective cases has valid 
       assert.ok(
         VALID_SECONDARY_PROPS.has(scene.secondaryProp),
         `${label}: invalid secondaryProp "${scene.secondaryProp}"`
+      );
+    }
+    if (scene.propCount !== undefined) {
+      assert.ok(
+        scene.propCount === 1 || scene.propCount === 2 || scene.propCount === 3 || scene.propCount === 4,
+        `${label}: invalid propCount "${scene.propCount}"`
+      );
+    }
+    if (scene.secondaryPropCount !== undefined) {
+      assert.ok(
+        scene.secondaryPropCount === 1 || scene.secondaryPropCount === 2 || scene.secondaryPropCount === 3,
+        `${label}: invalid secondaryPropCount "${scene.secondaryPropCount}"`
+      );
+    }
+    if (scene.stageTheme !== undefined) {
+      assert.ok(
+        VALID_STAGE_THEMES.has(scene.stageTheme),
+        `${label}: invalid stageTheme "${scene.stageTheme}"`
+      );
+    }
+    if (scene.gagEffect !== undefined) {
+      assert.ok(
+        VALID_GAG_EFFECTS.has(scene.gagEffect),
+        `${label}: invalid gagEffect "${scene.gagEffect}"`
       );
     }
     if (scene.boxSize !== undefined) {
@@ -368,4 +449,209 @@ test('prop-to-sentence and New context scenes match exact subject props and pres
   assert.ok(rvr3);
   assert.equal(rvr3.scene.propItem, 'mirror');
 });
+
+test('Kids ABC and plural/themed curriculum scenes strictly match text props, counts, and backdrops', () => {
+  const letterA = KIDS_ALPHABET_LETTERS.find((l) => l.letter === 'A');
+  assert.ok(letterA);
+  assert.equal(letterA.actionScene.propItem, 'apple');
+  assert.equal(letterA.actionScene.stageTheme, 'kitchen');
+
+  const sunWord = KIDS_FIRST_WORDS.find((w) => w.word === 'SUN');
+  assert.ok(sunWord);
+  assert.equal(sunWord.rewardScene.propItem, 'sun');
+  assert.equal(sunWord.rewardScene.stageTheme, 'garden');
+
+  const starWord = KIDS_FIRST_WORDS.find((w) => w.word === 'STAR');
+  assert.ok(starWord);
+  assert.equal(starWord.rewardScene.propItem, 'star');
+  assert.equal(starWord.rewardScene.stageTheme, 'space');
+
+  const pluralLesson = CURRICULUM_LESSONS.find((l) => l.id === 'plural-nouns');
+  assert.ok(pluralLesson);
+  const pnBoxes = pluralLesson.exploreOptions.find((o) => o.id === 'pn-es');
+  assert.ok(pnBoxes);
+  assert.equal(pnBoxes.scene.sceneId, 'box-place');
+  assert.equal(pnBoxes.scene.propCount, 3);
+  assert.equal(pnBoxes.scene.secondaryProp, 'door');
+
+  const pnMice = pluralLesson.exploreOptions.find((o) => o.id === 'pn-irregular');
+  assert.ok(pnMice);
+  assert.equal(pnMice.scene.propItem, 'mouse');
+  assert.equal(pnMice.scene.propCount, 4);
+
+  assert.equal(pluralLesson.understand.contrastA?.scene.propItem, 'dish');
+  assert.equal(pluralLesson.understand.contrastA?.scene.propCount, 2);
+  assert.equal(pluralLesson.understand.contrastA?.scene.secondaryProp, 'soap');
+  assert.equal(pluralLesson.understand.contrastA?.scene.stageTheme, 'kitchen');
+  assert.equal(pluralLesson.understand.contrastA?.scene.gagEffect, 'bubbles');
+
+  assert.equal(pluralLesson.understand.contrastB?.scene.propItem, 'mouse');
+  assert.equal(pluralLesson.understand.contrastB?.scene.propCount, 2);
+  assert.equal(pluralLesson.understand.contrastB?.scene.secondaryProp, 'fish');
+  assert.equal(pluralLesson.understand.contrastB?.scene.secondaryPropCount, 3);
+
+  const thereIsAre = CURRICULUM_LESSONS.find((l) => l.id === 'there-is-are');
+  const tiaEx2 = thereIsAre?.exercises.find((e) => e.id === 'tia-ex-2');
+  assert.ok(tiaEx2);
+  assert.equal(tiaEx2.scene.propItem, 'dish');
+  assert.equal(tiaEx2.scene.propCount, 2);
+
+  const winBeat = CURRICULUM_LESSONS.find((l) => l.id === 'win-beat');
+  const wbEx4 = winBeat?.exercises.find((e) => e.id === 'wb-ex-4');
+  assert.ok(wbEx4);
+  assert.equal(wbEx4.scene.propItem, 'trophy');
+  assert.equal(wbEx4.scene.gagEffect, 'confetti');
+
+  const modalPerfects = CURRICULUM_LESSONS.find((l) => l.id === 'b2-modal-perfects-blueprint');
+  const b2mpBuild3 = modalPerfects?.exercises.find((e) => e.id === 'b2mp-build-3');
+  assert.ok(b2mpBuild3);
+  assert.equal(b2mpBuild3.scene.propItem, 'dish');
+  assert.equal(b2mpBuild3.scene.propCount, 2);
+});
+
+test('inferStageTheme prevents false space and market matches and Kids ABC / Spatial / Physics scenes stay themed', () => {
+  const falseSpaceSamples: SceneSpec[] = [
+    {
+      sceneId: 'table-counter',
+      action: 'hideUnder',
+      mood: 'curious',
+      accessibleText: 'The cat hides in the space under the table.',
+      caption: 'Inspect space below ceiling',
+    },
+    {
+      sceneId: 'rug-chair',
+      action: 'idle',
+      mood: 'idle',
+      accessibleText: 'Chair and rug placed inside the living room space.',
+      caption: 'Open room space',
+    },
+    {
+      sceneId: 'studio-neutral',
+      action: 'idle',
+      mood: 'idle',
+      accessibleText: 'Wide-angle view of the full orbit viewed as a whole.',
+      caption: 'SIMPLE · Full orbit viewed as a whole.',
+    },
+    {
+      sceneId: 'toy-back',
+      action: 'searchFor',
+      mood: 'curious',
+      showToyItem: true,
+      accessibleText: 'Cat peering around while searching.',
+      caption: 'Scanning space...',
+    },
+  ];
+  for (const s of falseSpaceSamples) {
+    assert.notEqual(inferStageTheme(s), 'space', `Unexpected space theme for "${s.caption}"`);
+  }
+
+  assert.equal(
+    inferStageTheme({
+      sceneId: 'studio-neutral',
+      action: 'waveHello',
+      mood: 'happy',
+      accessibleText: 'Cat floating in outer space past a ringed planet.',
+      caption: 'Outer space rocket adventure',
+    }),
+    'space'
+  );
+
+  // Generic cardboard box scenes must not auto-infer market awning
+  assert.notEqual(
+    inferStageTheme({
+      sceneId: 'box-place',
+      action: 'jumpInto',
+      mood: 'happy',
+      accessibleText: 'The cat jumps cleanly inside the mint box.',
+      caption: 'Inside the mint box',
+    }),
+    'market'
+  );
+  assert.equal(
+    inferStageTheme({
+      sceneId: 'shop-counter',
+      action: 'runShop',
+      mood: 'happy',
+      accessibleText: 'Cashier cat at the market checkout.',
+      caption: 'Market checkout',
+    }),
+    'market'
+  );
+
+  for (const letter of KIDS_ALPHABET_LETTERS) {
+    const theme = inferStageTheme(letter.actionScene);
+    assert.notEqual(theme, 'studio', `KidsABC (${letter.letter}) should use a rich themed mini-location`);
+    assert.notEqual(theme, 'market', `KidsABC (${letter.letter}) should not accidentally infer market`);
+  }
+  for (const word of KIDS_FIRST_WORDS) {
+    const theme = inferStageTheme(word.rewardScene);
+    assert.notEqual(theme, 'studio', `KidsFirstWord (${word.word}) should use a rich themed mini-location`);
+    assert.notEqual(theme, 'market', `KidsFirstWord (${word.word}) should not accidentally infer market`);
+  }
+
+  for (const sq of SPATIAL_QUIZ_BANK) {
+    const theme = inferStageTheme(sq.scene);
+    assert.notEqual(theme, 'space', `SpatialQuiz (${sq.id}) must not trigger space`);
+    assert.notEqual(theme, 'market', `SpatialQuiz (${sq.id}) must not trigger market`);
+  }
+  const sqUnderTable = SPATIAL_QUIZ_BANK.find((q) => q.id === 'sq-under-table');
+  assert.ok(sqUnderTable);
+  assert.equal(inferStageTheme(sqUnderTable.scene), 'kitchen');
+
+  const sofaPuzzle = PHYSICS_PUZZLES.find((p) => p.id === 'puzzle-sofa-clearance');
+  assert.ok(sofaPuzzle);
+  assert.equal(inferStageTheme(sofaPuzzle.baseScene), 'library');
+});
+
+test('Step 2 foundational curriculum count, prop, and action mismatches are resolved', () => {
+  const l1 = CURRICULUM_LESSONS.find((l) => l.id === 'build-a-sentence');
+  assert.equal(l1?.exploreOptions.find((o) => o.id === 'cat-jumps')?.scene.action, 'pounceSpring');
+
+  const l2 = CURRICULUM_LESSONS.find((l) => l.id === 'subject-pronouns');
+  assert.equal(l2?.exploreOptions.find((o) => o.id === 'pron-he-she')?.scene.propItem, 'piano');
+  const spApplyError = l2?.exercises.find((e) => e.id === 'sp-apply-error');
+  assert.equal(spApplyError?.scene.propItem, 'cake');
+  assert.equal(spApplyError?.scene.stageTheme, 'cafe');
+
+  const l3 = CURRICULUM_LESSONS.find((l) => l.id === 'am-is-are');
+  const beTransfer = l3?.exercises.find((e) => e.id === 'be-apply-transfer');
+  assert.equal(beTransfer?.scene.propItem, 'bag');
+  assert.ok(beTransfer?.prompt.toLowerCase().includes('bag'));
+
+  const l6 = CURRICULUM_LESSONS.find((l) => l.id === 'look-for-find');
+  const lfErr = l6?.exercises.find((e) => e.id === 'lf-apply-error');
+  assert.equal(lfErr?.scene.professorMode, true);
+  assert.equal(lfErr?.scene.stageTheme, 'detective');
+  assert.equal(lfErr?.scene.gagEffect, 'doubleTake');
+
+  const l45 = CURRICULUM_LESSONS.find((l) => l.id === 'plural-nouns');
+  const pnS = l45?.exploreOptions.find((o) => o.id === 'pn-s');
+  assert.equal(pnS?.scene.propCount, 2);
+  assert.equal(pnS?.scene.action, 'waitBeside');
+
+  const l64 = CURRICULUM_LESSONS.find((l) => l.id === 'past-simple-was-were');
+  assert.equal(l64?.understand.contrastB?.scene.propCount, 2);
+  assert.equal(l64?.understand.contrastB?.scene.gagEffect, 'doubleTake');
+  const ww2 = l64?.exercises.find((e) => e.id === 'ww-ex-2');
+  assert.equal(ww2?.scene.propItem, 'ball');
+  assert.equal(ww2?.scene.propCount, 2);
+
+  const l116 = CURRICULUM_LESSONS.find((l) => l.id === 'belong-to-depend-on-consist-of');
+  const bdcBelong = l116?.exploreOptions.find((o) => o.id === 'bdc-belong');
+  assert.equal(bdcBelong?.scene.propItem, 'ball');
+  assert.equal(bdcBelong?.scene.showToyItem, false);
+
+  const l165 = CURRICULUM_LESSONS.find((l) => l.id === 'b1-countable-uncountable-traps');
+  assert.equal(l165?.exploreOptions.find((o) => o.id === 'cut-piece-slicer')?.scene.propItem, 'bag');
+  assert.equal(l165?.exploreOptions.find((o) => o.id === 'cut-piece-slicer')?.scene.propCount, 2);
+  assert.equal(l165?.understand.contrastA?.scene.propItem, 'bag');
+  assert.equal(l165?.understand.contrastA?.scene.propCount, 2);
+
+  const l170 = CURRICULUM_LESSONS.find((l) => l.id === 'b1-enough-placement');
+  assert.equal(l170?.understand.contrastB?.scene.sceneId, 'table-counter');
+  assert.equal(l170?.understand.contrastB?.scene.propItem, 'dish');
+  assert.equal(l170?.understand.contrastB?.scene.propCount, 2);
+  assert.equal(l170?.understand.contrastB?.scene.stageTheme, 'kitchen');
+});
+
 
