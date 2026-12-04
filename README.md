@@ -8,6 +8,10 @@
 [![Deploy](https://img.shields.io/badge/deploy-Vercel%20%7C%20Cloud%20Run-0ea5e9?style=flat-square)](#live-demo)
 [![Status](https://img.shields.io/badge/status-active%20development-10b981?style=flat-square)](#roadmap)
 
+<p align="center">
+  <img src="./preview.png" alt="Catenglish 3D scene and interface preview" width="100%" />
+</p>
+
 </div>
 
 <!-- INSERT YOUR HERO IMAGE HERE -->
