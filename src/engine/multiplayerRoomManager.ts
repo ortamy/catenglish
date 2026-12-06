@@ -16,8 +16,23 @@ import {
   sanitizeRoomId,
   sanitizeRoomTitle,
 } from './multiplayerEngine.ts';
-import type { CatOutfitId, CatPersonaId } from '../types/learning.ts';
+import {
+  advanceTopicQuestion,
+  buildAiCoHostChatMessage,
+  buildDeterministicCoHostTurn,
+  clampToBreakoutBounds,
+  computeLiveTimerRemaining,
+  createInitialTopicState,
+  getActiveTopicQuestion,
+  getSpeakingClubRoomById,
+  getSpeakingClubRoomByTheme,
+  shuffleTopicQuestion,
+  SPEAKING_CLUB_ROOMS,
+  SPEAKING_TIMER_DURATION_SEC,
+} from './speakingClubCatalog.ts';
+import type { CatOutfitId, CatPersonaId, CefrLevel } from '../types/learning.ts';
 import type {
+  AiCoHostPersona,
   ClientToServerEvent,
   MultiplayerActivityState,
   MultiplayerChatMessage,
@@ -25,6 +40,9 @@ import type {
   MultiplayerPlayerState,
   MultiplayerRoomSummary,
   ServerToClientEvent,
+  SpeakingClubQuestion,
+  SpeakingClubThemeId,
+  SpeakingClubTopicState,
 } from '../types/multiplayer.ts';
 
 export interface RoomModerationReport {
@@ -42,6 +60,11 @@ interface InternalRoom {
   title: string;
   description: string;
   locationId: TownLocationId;
+  themeId?: SpeakingClubThemeId;
+  topicTitle?: string;
+  level?: CefrLevel;
+  keywords?: string[];
+  topic?: SpeakingClubTopicState;
   maxCapacity: number;
   isCustom: boolean;
   players: Map<string, MultiplayerPlayerState>;
@@ -62,11 +85,22 @@ const VALID_LOCATIONS: TownLocationId[] = [
   'observatory',
 ];
 
+const VALID_THEMES = new Set<SpeakingClubThemeId>(
+  SPEAKING_CLUB_ROOMS.map((r) => r.themeId)
+);
+
 function sanitizeLocationId(raw: unknown): TownLocationId {
   if (typeof raw === 'string' && VALID_LOCATIONS.includes(raw as TownLocationId)) {
     return raw as TownLocationId;
   }
   return 'plaza';
+}
+
+function sanitizeThemeId(raw: unknown): SpeakingClubThemeId | undefined {
+  if (typeof raw === 'string' && VALID_THEMES.has(raw as SpeakingClubThemeId)) {
+    return raw as SpeakingClubThemeId;
+  }
+  return undefined;
 }
 
 function sanitizeOutfits(raw: unknown): CatOutfitId[] {
@@ -96,6 +130,17 @@ function makeFreeRoamActivity(now = Date.now()): MultiplayerActivityState {
   };
 }
 
+function makeSpeakingClubActivity(now = Date.now()): MultiplayerActivityState {
+  return {
+    mode: 'speaking-club',
+    roundId: `club_${now.toString(36)}`,
+    startedAt: now,
+    endsAt: 0,
+    roundIndex: 1,
+    totalRounds: 3,
+  };
+}
+
 export class MultiplayerRoomManager {
   private rooms = new Map<string, InternalRoom>();
   private chatLimiter = new ChatSpamLimiter();
@@ -103,16 +148,22 @@ export class MultiplayerRoomManager {
 
   constructor() {
     for (const preset of PRESET_MULTIPLAYER_ROOMS) {
+      const themeSpec = preset.themeId ? getSpeakingClubRoomByTheme(preset.themeId) : null;
       this.rooms.set(preset.roomId, {
         roomId: preset.roomId,
         title: preset.title,
         description: preset.description,
         locationId: preset.locationId,
+        themeId: preset.themeId,
+        topicTitle: preset.topicTitle,
+        level: preset.level,
+        keywords: preset.keywords ? [...preset.keywords] : undefined,
+        topic: themeSpec ? createInitialTopicState(themeSpec.themeId) : undefined,
         maxCapacity: preset.maxCapacity,
         isCustom: false,
         players: new Map(),
         chatHistory: [],
-        activity: makeFreeRoamActivity(),
+        activity: themeSpec ? makeSpeakingClubActivity() : makeFreeRoamActivity(),
         quizDeckCursor: 0,
         gatherCursor: 0,
         lastMoveAtByPlayer: new Map(),
@@ -123,7 +174,6 @@ export class MultiplayerRoomManager {
   getRoomSummaries(): MultiplayerRoomSummary[] {
     const out: MultiplayerRoomSummary[] = [];
     for (const room of this.rooms.values()) {
-      // Prune empty custom rooms when listing
       if (room.isCustom && room.players.size === 0) continue;
       out.push(this.toSummary(room));
     }
@@ -144,13 +194,17 @@ export class MultiplayerRoomManager {
       maxCapacity: room.maxCapacity,
       activeMode: room.activity.mode,
       isCustom: room.isCustom,
+      themeId: room.themeId,
+      topicTitle: room.topicTitle,
+      level: room.level,
+      keywords: room.keywords,
     };
   }
 
   private appendChat(room: InternalRoom, msg: MultiplayerChatMessage): void {
     room.chatHistory.push(msg);
-    if (room.chatHistory.length > 40) {
-      room.chatHistory.splice(0, room.chatHistory.length - 40);
+    if (room.chatHistory.length > 50) {
+      room.chatHistory.splice(0, room.chatHistory.length - 50);
     }
   }
 
@@ -183,18 +237,42 @@ export class MultiplayerRoomManager {
 
     let room = this.rooms.get(cleanRoomId);
     if (!room) {
-      const locId = sanitizeLocationId(payload.locationId);
+      const requestedTheme = sanitizeThemeId(payload.themeId);
+      const matchedSpec =
+        (requestedTheme ? getSpeakingClubRoomByTheme(requestedTheme) : null) ??
+        getSpeakingClubRoomById(cleanRoomId);
+
+      const locId = matchedSpec ? matchedSpec.locationId : sanitizeLocationId(payload.locationId);
       const locSpec = getLocationSpec(locId);
+      const effectiveTheme = matchedSpec?.themeId ?? 'cozy-cat-cafe';
+      const clubSpec = getSpeakingClubRoomByTheme(effectiveTheme);
+
       room = {
         roomId: cleanRoomId,
-        title: sanitizeRoomTitle(payload.roomTitle ?? '', `${locSpec.shortName} Room`),
-        description: `Custom shared room in ${locSpec.title}.`,
+        title: sanitizeRoomTitle(
+          payload.roomTitle ?? '',
+          matchedSpec ? matchedSpec.title : `${locSpec.shortName} Club`
+        ),
+        description: matchedSpec
+          ? matchedSpec.subtitle
+          : `Custom Speaking Club room in ${clubSpec.title}.`,
         locationId: locId,
+        themeId: requestedTheme ?? matchedSpec?.themeId,
+        topicTitle: (requestedTheme ?? matchedSpec?.themeId) ? clubSpec.topicTitle : undefined,
+        level: (requestedTheme ?? matchedSpec?.themeId) ? clubSpec.level : undefined,
+        keywords: (requestedTheme ?? matchedSpec?.themeId) ? [...clubSpec.keywords] : undefined,
+        topic:
+          requestedTheme || matchedSpec
+            ? createInitialTopicState(requestedTheme ?? matchedSpec!.themeId, now)
+            : undefined,
         maxCapacity: MAX_ROOM_CAPACITY,
         isCustom: true,
         players: new Map(),
         chatHistory: [],
-        activity: makeFreeRoamActivity(now),
+        activity:
+          requestedTheme || matchedSpec
+            ? makeSpeakingClubActivity(now)
+            : makeFreeRoamActivity(now),
         quizDeckCursor: 0,
         gatherCursor: 0,
         lastMoveAtByPlayer: new Map(),
@@ -219,18 +297,20 @@ export class MultiplayerRoomManager {
       };
     }
 
+    const clubSpec = room.themeId ? getSpeakingClubRoomByTheme(room.themeId) : null;
     const locSpec = getLocationSpec(room.locationId);
-    // Slight deterministic offset around spawn so joining cats don't stack on exact coordinates
+    const spawnBase = clubSpec ? clubSpec.spawn : locSpec.spawn;
+
     const slotAngle = (room.players.size % 8) * (Math.PI / 4);
     const offsetR = room.players.size === 0 ? 0 : 1.05;
-    const initialPos = clampToLocationBounds(
-      {
-        x: Number((locSpec.spawn.position.x + Math.cos(slotAngle) * offsetR).toFixed(2)),
-        y: locSpec.spawn.position.y,
-        z: Number((locSpec.spawn.position.z + Math.sin(slotAngle) * offsetR).toFixed(2)),
-      },
-      room.locationId
-    );
+    const rawSpawn = {
+      x: Number((spawnBase.position.x + Math.cos(slotAngle) * offsetR).toFixed(2)),
+      y: spawnBase.position.y,
+      z: Number((spawnBase.position.z + Math.sin(slotAngle) * offsetR).toFixed(2)),
+    };
+    const initialPos = room.themeId
+      ? clampToBreakoutBounds(rawSpawn, room.themeId)
+      : clampToLocationBounds(rawSpawn, room.locationId);
 
     const existingPlayer = room.players.get(rawPlayerId);
     const player: MultiplayerPlayerState = {
@@ -241,7 +321,7 @@ export class MultiplayerRoomManager {
       equippedOutfits: sanitizeOutfits(payload.equippedOutfits),
       professorAccessories: Boolean(payload.professorAccessories),
       pos: existingPlayer?.pos ?? initialPos,
-      yaw: existingPlayer?.yaw ?? locSpec.spawn.yaw,
+      yaw: existingPlayer?.yaw ?? spawnBase.yaw,
       action: 'idle',
       emoteUntilMs: 0,
       score: existingPlayer?.score ?? 0,
@@ -251,11 +331,30 @@ export class MultiplayerRoomManager {
 
     room.players.set(rawPlayerId, player);
 
+    // Seed an opening AI Co-Host spark when the room has no discussion messages yet
+    if (clubSpec && room.topic && room.chatHistory.length === 0) {
+      const openingHost = clubSpec.coHosts[0];
+      const activeQ = getActiveTopicQuestion(room.topic);
+      const qIdx = clubSpec.questions.findIndex((q) => q.id === activeQ.question.id);
+      const openingText =
+        openingHost.openingByQuestionIndex[Math.max(0, qIdx)] ?? activeQ.question.starter;
+      this.appendChat(
+        room,
+        buildAiCoHostChatMessage({
+          roomId: room.roomId,
+          host: openingHost,
+          reply: `Welcome to ${clubSpec.title}! ${openingText} What do you think?`,
+          createdAt: now - 10,
+          suffix: 'seed',
+        })
+      );
+    }
+
     const joinChatMsg: MultiplayerChatMessage = {
       id: `sys_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
       roomId: room.roomId,
       playerId: 'system',
-      nickname: 'Plaza Host',
+      nickname: 'Meowhub Host',
       tagSuffix: 'HOST',
       catPersona: 'pink-teacher',
       text: `${player.nickname} joined ${room.title}!`,
@@ -265,6 +364,13 @@ export class MultiplayerRoomManager {
     if (!alreadyInside) {
       this.appendChat(room, joinChatMsg);
     }
+
+    const liveTopic = room.topic
+      ? {
+          ...room.topic,
+          timerSecondsRemaining: computeLiveTimerRemaining(room.topic, now),
+        }
+      : undefined;
 
     const summary = this.toSummary(room);
     return {
@@ -277,6 +383,7 @@ export class MultiplayerRoomManager {
         players: Array.from(room.players.values()),
         chatHistory: [...room.chatHistory],
         activity: room.activity,
+        topic: liveTopic,
       },
       broadcastJoin: {
         type: 'player:joined',
@@ -312,7 +419,7 @@ export class MultiplayerRoomManager {
       id: `sys_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
       roomId: room.roomId,
       playerId: 'system',
-      nickname: 'Plaza Host',
+      nickname: 'Meowhub Host',
       tagSuffix: 'HOST',
       catPersona: 'pink-teacher',
       text: `${player.nickname} left the room.`,
@@ -367,14 +474,14 @@ export class MultiplayerRoomManager {
       return null;
     }
 
-    const clamped = clampToLocationBounds(
-      {
-        x: Number(rawPos.x.toFixed(3)),
-        y: Math.max(0, Math.min(4.5, Number(rawPos.y.toFixed(3)))),
-        z: Number(rawPos.z.toFixed(3)),
-      },
-      room.locationId
-    );
+    const rounded = {
+      x: Number(rawPos.x.toFixed(3)),
+      y: Math.max(0, Math.min(4.5, Number(rawPos.y.toFixed(3)))),
+      z: Number(rawPos.z.toFixed(3)),
+    };
+    const clamped = room.themeId
+      ? clampToBreakoutBounds(rounded, room.themeId)
+      : clampToLocationBounds(rounded, room.locationId);
     const yaw = Number.isFinite(payload.yaw) ? Number(payload.yaw.toFixed(3)) : player.yaw;
     const action = sanitizeActionState(payload.action);
 
@@ -468,7 +575,12 @@ export class MultiplayerRoomManager {
     textRaw: string,
     now = Date.now()
   ):
-    | { ok: true; broadcast: Extract<ServerToClientEvent, { type: 'chat:message' }> }
+    | {
+        ok: true;
+        broadcast: Extract<ServerToClientEvent, { type: 'chat:message' }>;
+        speakerNickname: string;
+        shouldTriggerAi: boolean;
+      }
     | { ok: false; error: Extract<ServerToClientEvent, { type: 'chat:rate_limited' }> }
     | null {
     const room = this.rooms.get(roomId);
@@ -503,9 +615,16 @@ export class MultiplayerRoomManager {
       createdAt: now,
     };
     this.appendChat(room, msg);
+
+    const shouldTriggerAi = Boolean(
+      room.topic && now - room.topic.lastAiTurnAt >= 1200
+    );
+
     return {
       ok: true,
       broadcast: { type: 'chat:message', message: msg },
+      speakerNickname: player.nickname,
+      shouldTriggerAi,
     };
   }
 
@@ -551,7 +670,9 @@ export class MultiplayerRoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return null;
 
-    if (mode === 'free-roam') {
+    if (mode === 'speaking-club') {
+      room.activity = makeSpeakingClubActivity(now);
+    } else if (mode === 'free-roam') {
       room.activity = makeFreeRoamActivity(now);
     } else if (mode === 'quiz-relay') {
       const q = MULTIPLAYER_QUIZ_POOL[room.quizDeckCursor % MULTIPLAYER_QUIZ_POOL.length];
@@ -680,5 +801,224 @@ export class MultiplayerRoomManager {
         players: Array.from(room.players.values()),
       },
     };
+  }
+
+  advanceTopic(
+    roomId: string,
+    now = Date.now()
+  ): {
+    topicEvent: Extract<ServerToClientEvent, { type: 'topic:state' }>;
+    systemEvent?: Extract<ServerToClientEvent, { type: 'chat:message' }>;
+    newlyCompletedRound: boolean;
+  } | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.topic) return null;
+
+    const { nextTopic, newlyCompletedRound } = advanceTopicQuestion(room.topic, true, now);
+    room.topic = nextTopic;
+
+    const rewardedPlayerIds: string[] = [];
+    let systemEvent: Extract<ServerToClientEvent, { type: 'chat:message' }> | undefined;
+
+    if (newlyCompletedRound) {
+      for (const p of room.players.values()) {
+        p.score += 15;
+        rewardedPlayerIds.push(p.playerId);
+      }
+      const celebration: MultiplayerChatMessage = {
+        id: `sys_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+        roomId: room.roomId,
+        playerId: 'system',
+        nickname: 'Speaking Club',
+        tagSuffix: 'CLUB',
+        catPersona: 'pink-teacher',
+        text: `3-question speaking round complete! Everyone earned +25 XP & +15 Coins.`,
+        kind: 'system',
+        createdAt: now,
+      };
+      this.appendChat(room, celebration);
+      systemEvent = { type: 'chat:message', message: celebration };
+    }
+
+    return {
+      newlyCompletedRound,
+      topicEvent: {
+        type: 'topic:state',
+        topic: nextTopic,
+        newlyCompletedRound,
+        rewardedPlayerIds: newlyCompletedRound ? rewardedPlayerIds : undefined,
+      },
+      systemEvent,
+    };
+  }
+
+  shuffleTopic(
+    roomId: string,
+    now = Date.now()
+  ): Extract<ServerToClientEvent, { type: 'topic:state' }> | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.topic) return null;
+
+    const nextTopic = shuffleTopicQuestion(room.topic, now, now);
+    room.topic = nextTopic;
+    return {
+      type: 'topic:state',
+      topic: nextTopic,
+    };
+  }
+
+  toggleTopicTimer(
+    roomId: string,
+    action: 'start' | 'pause' | 'reset',
+    now = Date.now()
+  ): Extract<ServerToClientEvent, { type: 'topic:state' }> | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.topic) return null;
+
+    const remaining = computeLiveTimerRemaining(room.topic, now);
+    if (action === 'reset') {
+      room.topic = {
+        ...room.topic,
+        timerRunning: false,
+        timerSecondsRemaining: SPEAKING_TIMER_DURATION_SEC,
+        timerUpdatedAt: now,
+      };
+    } else if (action === 'pause') {
+      room.topic = {
+        ...room.topic,
+        timerRunning: false,
+        timerSecondsRemaining: remaining,
+        timerUpdatedAt: now,
+      };
+    } else {
+      room.topic = {
+        ...room.topic,
+        timerRunning: true,
+        timerSecondsRemaining: remaining <= 0 ? SPEAKING_TIMER_DURATION_SEC : remaining,
+        timerUpdatedAt: now,
+      };
+    }
+
+    return {
+      type: 'topic:state',
+      topic: room.topic,
+    };
+  }
+
+  getRoomAiContext(roomId: string): {
+    themeId: SpeakingClubThemeId;
+    roomTitle: string;
+    topicTitle: string;
+    level: CefrLevel;
+    question: SpeakingClubQuestion;
+    questionIndex: number;
+    turnCount: number;
+    coHosts: [AiCoHostPersona, AiCoHostPersona];
+    recentChat: { speaker: string; text: string; isAi: boolean }[];
+    quietParticipants: string[];
+  } | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.topic) return null;
+    const spec = getSpeakingClubRoomByTheme(room.topic.themeId);
+    const activeQ = getActiveTopicQuestion(room.topic);
+
+    const recentSpeakerIds = new Set(
+      room.chatHistory
+        .filter((m) => m.kind === 'chat')
+        .slice(-6)
+        .map((m) => m.playerId)
+    );
+    const quietParticipants = Array.from(room.players.values())
+      .filter((p) => !recentSpeakerIds.has(p.playerId))
+      .map((p) => p.nickname);
+
+    const recentChat = room.chatHistory
+      .filter((m) => m.kind === 'chat' || m.kind === 'ai-cohost')
+      .slice(-6)
+      .map((m) => ({
+        speaker: m.nickname,
+        text: m.text,
+        isAi: m.kind === 'ai-cohost',
+      }));
+
+    return {
+      themeId: room.topic.themeId,
+      roomTitle: spec.title,
+      topicTitle: spec.topicTitle,
+      level: spec.level,
+      question: activeQ.question,
+      questionIndex: room.topic.questionIndex,
+      turnCount: room.topic.turnCount,
+      coHosts: spec.coHosts,
+      recentChat,
+      quietParticipants,
+    };
+  }
+
+  recordAiCoHostMessage(
+    roomId: string,
+    host: AiCoHostPersona,
+    reply: string,
+    coachHint?: string,
+    now = Date.now()
+  ): {
+    chatEvent: Extract<ServerToClientEvent, { type: 'chat:message' }>;
+    topicEvent: Extract<ServerToClientEvent, { type: 'topic:state' }>;
+  } | null {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.topic) return null;
+
+    const cleanReply = reply.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 320);
+    if (!cleanReply) return null;
+
+    const msg = buildAiCoHostChatMessage({
+      roomId: room.roomId,
+      host,
+      reply: cleanReply,
+      coachHint: coachHint ? coachHint.trim().slice(0, 200) : undefined,
+      createdAt: now,
+      suffix: crypto.randomBytes(3).toString('hex'),
+    });
+    this.appendChat(room, msg);
+
+    room.topic = {
+      ...room.topic,
+      lastAiTurnAt: now,
+      turnCount: room.topic.turnCount + 1,
+    };
+
+    return {
+      chatEvent: { type: 'chat:message', message: msg },
+      topicEvent: {
+        type: 'topic:state',
+        topic: {
+          ...room.topic,
+          timerSecondsRemaining: computeLiveTimerRemaining(room.topic, now),
+        },
+      },
+    };
+  }
+
+  triggerDeterministicAiTurn(
+    roomId: string,
+    opts: { mode: 'reply' | 'nudge'; userText?: string; speakerName?: string },
+    now = Date.now()
+  ): {
+    chatEvent: Extract<ServerToClientEvent, { type: 'chat:message' }>;
+    topicEvent: Extract<ServerToClientEvent, { type: 'topic:state' }>;
+  } | null {
+    const ctx = this.getRoomAiContext(roomId);
+    if (!ctx) return null;
+
+    const turn = buildDeterministicCoHostTurn({
+      themeId: ctx.themeId,
+      questionIndex: ctx.questionIndex,
+      turnIndex: ctx.turnCount,
+      userText: opts.userText,
+      speakerName: opts.speakerName,
+      quietParticipants: ctx.quietParticipants,
+      mode: opts.mode,
+    });
+    return this.recordAiCoHostMessage(roomId, turn.host, turn.reply, turn.coachHint, now);
   }
 }

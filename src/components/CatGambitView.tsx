@@ -341,8 +341,8 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
         sceneId: 'studio-neutral' as const,
         action: 'waveHello' as const,
         mood: 'happy' as const,
-        accessibleText: 'Your cat stands ready in the Cat Gambit arena.',
-        caption: 'Ready for Cat Gambit!',
+        accessibleText: 'Your cat stands ready in the Meowclawy arena.',
+        caption: 'Ready for Meowclawy!',
       };
     }
     return run.currentChallenge.scene;
@@ -355,7 +355,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-              Cat Gambit
+              Meowclawy
             </h1>
             <span className="text-xs font-semibold text-slate-500 tabular-nums">
               {run.phase === 'title'
@@ -593,7 +593,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     className="min-h-[44px] px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
                   >
                     <Zap className="w-4 h-4 text-amber-300" />
-                    <span>Start Cat Gambit</span>
+                    <span>Start Meowclawy</span>
                   </button>
                 </div>
               </div>

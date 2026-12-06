@@ -158,7 +158,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCase.id]);
 
-  // Clear 3D word assembly overlay when leaving Word Detective
+  // Clear 3D word assembly overlay when leaving Sleuthpawy
   useEffect(() => {
     return () => {
       onSyncWordAssembly?.(undefined);
@@ -351,7 +351,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases solved
             </p>
             <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
-              Word Detective
+              Sleuthpawy
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
               Spot word parts, sentence role, and context clues to decode unfamiliar words.
@@ -435,7 +435,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           </h2>
           <div
             role="tablist"
-            aria-label="Filter Word Detective cases by level"
+            aria-label="Filter Sleuthpawy cases by level"
             className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl"
           >
             {(

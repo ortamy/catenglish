@@ -244,7 +244,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Cat Cinema · Mini-Series &amp; Short Films
+                Meowscreeny · Mini-Series &amp; Short Films
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
                 Watch animated 3D cat stories by level. Tap any word inside live subtitles to pause, check its Russian context meaning, and save it to flashcards.
@@ -261,7 +261,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
           <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1 min-w-0 max-w-md">
               <label htmlFor="cinema-search" className="sr-only">
-                Search Cat Cinema titles or vocabulary
+                Search Meowscreeny titles or vocabulary
               </label>
               <Search
                 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -353,7 +353,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         {filteredShows.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
             <p className="font-display text-base font-bold text-slate-900">
-              No Cat Cinema shows match your filters
+              No Meowscreeny shows match your filters
             </p>
             <button
               type="button"
@@ -444,7 +444,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Cat Cinema
+            Back to Meowscreeny
           </button>
         </div>
 

@@ -1,7 +1,7 @@
 import { isValidCatOutfitId } from './catOutfitShopEngine';
 import { isValidCryptoItemId } from './cryptoStoreEngine';
-import { createInitialProgress } from './progressEngine';
-import { UserProgress } from '../types/learning';
+import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG } from './progressEngine';
+import { AiProviderConfig, TalkDifficultyPreference, UserProgress } from '../types/learning';
 
 const STORAGE_KEY = 'catenglish_progress_v2';
 const LEGACY_KEY = 'catenglish_progress_v1';
@@ -175,10 +175,53 @@ export function loadProgress(): UserProgress {
         typeof parsed.lastDailyGoalCoinDateIso === 'string'
           ? parsed.lastDailyGoalCoinDateIso
           : null,
+      aiProviderConfig: sanitizeAiProviderConfig(parsed.aiProviderConfig),
+      talkDifficultyPreference: sanitizeTalkDifficultyPreference(
+        parsed.talkDifficultyPreference
+      ),
     };
   } catch {
     return createInitialProgress('teens');
   }
+}
+
+function sanitizeTalkDifficultyPreference(raw: unknown): TalkDifficultyPreference {
+  if (raw === 'kids' || raw === 'easy-a2' || raw === 'natural-b1' || raw === 'auto') {
+    return raw;
+  }
+  return 'auto';
+}
+
+function sanitizeAiProviderConfig(raw: unknown): AiProviderConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_AI_PROVIDER_CONFIG };
+  }
+  const obj = raw as Partial<AiProviderConfig>;
+  const mode =
+    obj.mode === 'paid' || obj.mode === 'local' || obj.mode === 'free'
+      ? obj.mode
+      : 'free';
+  return {
+    mode,
+    paidEndpoint:
+      typeof obj.paidEndpoint === 'string' && obj.paidEndpoint.trim()
+        ? obj.paidEndpoint.trim().slice(0, 300)
+        : DEFAULT_AI_PROVIDER_CONFIG.paidEndpoint,
+    paidApiKey:
+      typeof obj.paidApiKey === 'string' ? obj.paidApiKey.trim().slice(0, 300) : '',
+    paidModel:
+      typeof obj.paidModel === 'string' && obj.paidModel.trim()
+        ? obj.paidModel.trim().slice(0, 120)
+        : DEFAULT_AI_PROVIDER_CONFIG.paidModel,
+    localBaseUrl:
+      typeof obj.localBaseUrl === 'string' && obj.localBaseUrl.trim()
+        ? obj.localBaseUrl.trim().slice(0, 240)
+        : DEFAULT_AI_PROVIDER_CONFIG.localBaseUrl,
+    localModel:
+      typeof obj.localModel === 'string' && obj.localModel.trim()
+        ? obj.localModel.trim().slice(0, 120)
+        : DEFAULT_AI_PROVIDER_CONFIG.localModel,
+  };
 }
 
 export function saveProgress(progress: UserProgress): void {

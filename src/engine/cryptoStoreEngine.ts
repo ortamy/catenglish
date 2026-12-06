@@ -231,7 +231,7 @@ export const CRYPTO_DROP_CATALOG: CryptoDropItem[] = [
     priceUsdt: 11.0,
     tagline: 'Crimson-gold pact aura & obsidian pedestal skin for Gambit runs.',
     description:
-      'Dresses Cat Gambit risk-reward moments in deep crimson tension pulses, brushed brass trim, and obsidian card aura effects.',
+      'Dresses Meowclawy risk-reward moments in deep crimson tension pulses, brushed brass trim, and obsidian card aura effects.',
     accentHex: '#EF4444',
     secondaryHex: '#FBBF24',
     noPayToWinNote: 'Atmospheric tension flair only — Gambit odds stay 100% fair.',

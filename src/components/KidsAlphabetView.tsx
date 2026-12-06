@@ -456,7 +456,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
-              Kids Alphabet Cubes
+              Meowbloxy
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
               Tap 3D letter cubes so the cat leaps, pushes, and builds your first words!
@@ -479,7 +479,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
         {/* Big Playful Mode Tabs */}
         <div
           role="tablist"
-          aria-label="Kids Alphabet activity mode"
+          aria-label="Meowbloxy activity mode"
           className="grid grid-cols-3 gap-2"
         >
           <button

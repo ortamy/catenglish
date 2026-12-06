@@ -1,20 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_TOWN_HOTSPOTS,
   clampToLocationBounds,
   filterLocationsByLevel,
   findNearestLocationHotspot,
   getLocationSpec,
   getLocationSurfaceHeight,
+  GRAND_WORLD_SPEC,
   resolveLocationObstaclePush,
   TOWN_HOTSPOTS,
   TOWN_LOCATIONS,
   TOWN_PROPS,
 } from './catTownWorld';
 
-test('Cat Town provides 7 standalone CEFR-leveled locations and 15 hotspots', () => {
+test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 21 total hotspots', () => {
+  assert.equal(GRAND_WORLD_SPEC.id, 'grand-world');
+  assert.equal(GRAND_WORLD_SPEC.title, 'Meowland · Grand Open World');
+  assert.equal(GRAND_WORLD_SPEC.hotspots.length, 6);
+  assert.deepEqual(GRAND_WORLD_SPEC.bounds, { minX: -16, maxX: 16, minZ: -13, maxZ: 13 });
   assert.equal(TOWN_LOCATIONS.length, 7);
   assert.equal(TOWN_HOTSPOTS.length, 15);
+  assert.equal(ALL_TOWN_HOTSPOTS.length, 21);
   assert.deepEqual(
     TOWN_LOCATIONS.map((l) => l.id),
     ['plaza', 'cafe', 'park', 'post-office', 'bus-stop', 'roman-ruins', 'observatory']

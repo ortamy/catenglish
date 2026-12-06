@@ -461,3 +461,98 @@ export function toggleSaveLookupWordInProgress(
   };
 }
 
+export function getTalkPhraseCardId(phrase: string): string {
+  const slug = phrase
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return `phrase-${slug || 'lounge-note'}`;
+}
+
+export function isPhraseSavedInVocabDeck(
+  progress: UserProgress,
+  phrase: string
+): boolean {
+  const trimmed = phrase.trim();
+  if (!trimmed) return false;
+  const cardId = getTalkPhraseCardId(trimmed);
+  return Boolean(progress.vocabSrs[cardId]?.savedManually);
+}
+
+export function savePhraseToVocabDeckInProgress(
+  prev: UserProgress,
+  payload: {
+    phrase: string;
+    meaning: string;
+    example: string;
+    level?: CefrLevel;
+    tip?: string;
+  },
+  todayIso = getTodayIso()
+): { nextProgress: UserProgress; cardId: string; saved: boolean } {
+  const cleanPhrase = payload.phrase.trim();
+  const cardId = getTalkPhraseCardId(cleanPhrase);
+  if (!cleanPhrase) {
+    return { nextProgress: prev, cardId, saved: false };
+  }
+
+  const existingSrs = prev.vocabSrs[cardId];
+  const nextSrs: VocabCardProgress = existingSrs
+    ? { ...existingSrs, savedManually: true }
+    : {
+        cardId,
+        savedManually: true,
+        intervalDays: 0,
+        easeFactor: 2.5,
+        repetitions: 0,
+        lapses: 0,
+        dueDateIso: todayIso,
+        lastReviewedAt: null,
+      };
+
+  const existingCustom = prev.customVocabCards ?? [];
+  const alreadyPresent = existingCustom.some((c) => c.id === cardId);
+
+  const newCard: VocabCardEntry = {
+    id: cardId,
+    word: cleanPhrase,
+    phonetic: 'Cozy Lounge Phrase',
+    partOfSpeech: 'Natural Expression',
+    level: payload.level ?? 'A2',
+    sourceLessonId: 'talk-with-cat',
+    sourceLessonTitle: 'Cozy Lounge Studio',
+    meaning: payload.meaning.trim() || 'Natural conversational phrase saved from PurrChat.',
+    ruMeaning: 'Естественное разговорное выражение из Cozy Lounge.',
+    example: payload.example.trim() || cleanPhrase,
+    memoryNote:
+      payload.tip?.trim() ||
+      'Saved from your Cozy Lounge Writing Upgrade notes.',
+    reviewTags: ['talk-with-cat', 'saved-phrase'],
+    scene: {
+      sceneId: 'cozy-lounge',
+      action: 'speakTo',
+      mood: 'happy',
+      characterCount: 2,
+      highlight: 'speaker',
+      accessibleText: 'Two cats practice saved conversational phrases in the cozy lounge.',
+      caption: `${cleanPhrase}`,
+    },
+  };
+
+  return {
+    nextProgress: {
+      ...prev,
+      vocabSrs: {
+        ...prev.vocabSrs,
+        [cardId]: nextSrs,
+      },
+      customVocabCards: alreadyPresent ? existingCustom : [newCard, ...existingCustom],
+    },
+    cardId,
+    saved: true,
+  };
+}
+
+

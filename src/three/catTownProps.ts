@@ -1073,6 +1073,527 @@ export function buildCatTownEnvironment(
   }
 
   // =========================================================================
+  // 8. CAT TOWN · GRAND OPEN WORLD (UNIFIED NEIGHBORHOOD)
+  // =========================================================================
+  if (locationId === 'grand-world') {
+    addLowBorderCurbs(mats.podiumWhite);
+
+    const plazaDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(4.1, 40)), stoneTileMat);
+    plazaDisc.rotation.x = -Math.PI / 2;
+    plazaDisc.position.set(0, 0.008, -0.4);
+    plazaDisc.receiveShadow = true;
+    root.add(plazaDisc);
+
+    // Connecting stone boulevards linking Plaza <-> Café, Park/Ruins, Post Promenade & South Crosswalk
+    const avenueEW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(25.5, 2.1)), stoneTileMat);
+    avenueEW.rotation.x = -Math.PI / 2;
+    avenueEW.position.set(0, 0.006, -0.4);
+    avenueEW.receiveShadow = true;
+    const avenueNS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.3, 22.8)), stoneTileMat);
+    avenueNS.rotation.x = -Math.PI / 2;
+    avenueNS.position.set(0, 0.006, 0.2);
+    avenueNS.receiveShadow = true;
+    root.add(avenueEW, avenueNS);
+
+    // Cozy Cat Café District Deck (West Wing)
+    const cafeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.2, 0.05, 9.6)), mats.woodWarm);
+    cafeDeck.position.set(-10.2, 0.025, -2.5);
+    cafeDeck.receiveShadow = true;
+    root.add(cafeDeck);
+
+    // Sunny Park Lawn Zone (Southeast Wing)
+    const parkLawn = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(9.2, 8.6)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0xbbe8cd, roughness: 0.92, metalness: 0.01 }))
+    );
+    parkLawn.rotation.x = -Math.PI / 2;
+    parkLawn.position.set(9.8, 0.007, 5.2);
+    parkLawn.receiveShadow = true;
+    root.add(parkLawn);
+
+    // Roman Ruins Mosaic Terrace (Northeast Wing)
+    const ruinsTerraceMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xede2cf, roughness: 0.88, metalness: 0.02 })
+    );
+    const ruinsTerrace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(4.6, 36)), ruinsTerraceMat);
+    ruinsTerrace.rotation.x = -Math.PI / 2;
+    ruinsTerrace.position.set(9.8, 0.009, -5.2);
+    ruinsTerrace.receiveShadow = true;
+    root.add(ruinsTerrace);
+
+    // Post Promenade Paving Pad (North Center)
+    const postPad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.6, 3.8)), stoneTileMat);
+    postPad.rotation.x = -Math.PI / 2;
+    postPad.position.set(-0.4, 0.009, -8.2);
+    postPad.receiveShadow = true;
+    root.add(postPad);
+
+    // South Boulevard Roadway & Crosswalk
+    const roadMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.03 })
+    );
+    const roadStrip = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(9.2, 2.9)), roadMat);
+    roadStrip.rotation.x = -Math.PI / 2;
+    roadStrip.position.set(0, 0.008, 9.4);
+    roadStrip.receiveShadow = true;
+    root.add(roadStrip);
+
+    const cwSpec = propById.crosswalk!;
+    const cwGroup = new THREE.Group();
+    cwGroup.position.set(cwSpec.center.x, 0.015, cwSpec.center.z);
+    for (let i = -3; i <= 3; i++) {
+      const stripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 2.2)), mats.podiumWhite);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(i * 0.78, 0, 0);
+      cwGroup.add(stripe);
+    }
+    registerClickableProp(cwGroup, 'crosswalk');
+    root.add(cwGroup);
+
+    // South Boulevard Streetlamps
+    [
+      [propById.streetlamp!.center.x, propById.streetlamp!.center.z, true],
+      [3.8, 8.8, false],
+    ].forEach(([lx, lz, interactive]) => {
+      const sg = new THREE.Group();
+      sg.position.set(lx as number, 0, lz as number);
+      const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.25, 0.45, 12)), mats.glassesMetal);
+      base.position.y = 0.225;
+      const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.09, 2.75, 12)), mats.glassesMetal);
+      pole.position.y = 1.6;
+      pole.castShadow = true;
+      const arm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, 0.07, 0.07)), mats.glassesMetal);
+      arm.position.set(0.24, 2.9, 0);
+      const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 16, 12)), warmLampGlowMat);
+      bulb.position.set(0.45, 2.78, 0);
+      lanternGlows.push(bulb);
+      sg.add(base, pole, arm, bulb);
+      if (interactive) registerClickableProp(sg, 'streetlamp');
+      root.add(sg);
+    });
+
+    // --- Central Fountain ---
+    const fSpec = propById.fountain!;
+    const fGroup = new THREE.Group();
+    fGroup.position.set(fSpec.center.x, 0, fSpec.center.z);
+    const fRim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.78, 1.92, 0.44, 28)), mats.podiumWhite);
+    fRim.position.y = 0.22;
+    fRim.castShadow = true;
+    fRim.receiveShadow = true;
+    const fRimCap = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.76, 0.11, 10, 28)), mats.creamPorcelain);
+    fRimCap.rotation.x = Math.PI / 2;
+    fRimCap.position.y = 0.44;
+    const fWater = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.56, 1.56, 0.32, 28)), fountainWaterMat);
+    fWater.position.y = 0.29;
+    fountainWaterRing = new THREE.Mesh(
+      trackGeo(new THREE.RingGeometry(0.55, 0.66, 28)),
+      trackMat(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide, transparent: true, opacity: 0.75 }))
+    );
+    fountainWaterRing.rotation.x = -Math.PI / 2;
+    fountainWaterRing.position.y = 0.465;
+    const fPillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.46, 1.15, 20)), mats.podiumWhite);
+    fPillar.position.y = 0.75;
+    fPillar.castShadow = true;
+    const fUpperBowl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.84, 0.36, 0.3, 24)), mats.mintPrimary);
+    fUpperBowl.position.y = 1.24;
+    fUpperBowl.castShadow = true;
+    const fJet = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.24, 0.54, 16)), fountainWaterMat);
+    fJet.position.y = 1.62;
+    fJet.rotation.x = Math.PI;
+    fGroup.add(fRim, fRimCap, fWater, fountainWaterRing, fPillar, fUpperBowl, fJet);
+    registerClickableProp(fGroup, 'fountain');
+    root.add(fGroup);
+
+    // Plaza Bench & Lantern
+    const pbSpec = propById['plaza-bench']!;
+    const pbGroup = new THREE.Group();
+    pbGroup.position.set(pbSpec.center.x, 0, pbSpec.center.z);
+    pbGroup.rotation.y = Math.PI / 2;
+    const pbSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 0.12, 0.66)), mats.woodWarm);
+    pbSeat.position.y = 0.48;
+    pbSeat.castShadow = true;
+    const pbBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 0.44, 0.12)), mats.woodDark);
+    pbBack.position.set(0, 0.76, -0.26);
+    pbBack.castShadow = true;
+    [-0.78, 0.78].forEach((lx) => {
+      const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.48, 0.6)), mats.glassesMetal);
+      leg.position.set(lx, 0.24, 0);
+      pbGroup.add(leg);
+    });
+    pbGroup.add(pbSeat, pbBack);
+    registerClickableProp(pbGroup, 'plaza-bench');
+    root.add(pbGroup);
+
+    const lanSpec = propById.lantern!;
+    const lanGroup = new THREE.Group();
+    lanGroup.position.set(lanSpec.center.x, 0, lanSpec.center.z);
+    const lBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.34, 0.45, 14)), mats.glassesMetal);
+    lBase.position.y = 0.225;
+    const lPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.11, 1.75, 12)), mats.glassesMetal);
+    lPole.position.y = 1.25;
+    lPole.castShadow = true;
+    const lGlobe = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.26, 16, 14)), warmLampGlowMat);
+    lGlobe.position.y = 2.25;
+    const lCap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.32, 0.22, 14)), mats.mintEdge);
+    lCap.position.y = 2.5;
+    lanternGlows.push(lGlobe);
+    lanGroup.add(lBase, lPole, lGlobe, lCap);
+    registerClickableProp(lanGroup, 'lantern');
+    root.add(lanGroup);
+
+    // --- Cozy Cat Café Props (West Wing) ---
+    const kioskSpec = propById.cafe!;
+    const cafeBuilding = new THREE.Group();
+    cafeBuilding.position.set(kioskSpec.center.x, 0, kioskSpec.center.z);
+    const kioskBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 2.4, 1.4)), mats.creamPorcelain);
+    kioskBody.position.y = 1.2;
+    kioskBody.castShadow = true;
+    const kioskWindow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 0.95, 0.08)), mats.glassSky);
+    kioskWindow.position.set(0, 1.45, 0.71);
+    const counterLedge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.12, 0.44)), mats.woodDark);
+    counterLedge.position.set(0, 0.96, 0.8);
+    for (let i = 0; i < 6; i++) {
+      const stripe = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.58, 0.12, 1.38)),
+        i % 2 === 0 ? awningCoralMat : mats.creamPorcelain
+      );
+      stripe.position.set(-1.45 + i * 0.58, 2.3, 1.08);
+      stripe.rotation.x = 0.28;
+      stripe.castShadow = true;
+      cafeBuilding.add(stripe);
+    }
+    cafeBuilding.add(kioskBody, kioskWindow, counterLedge);
+    registerClickableProp(cafeBuilding, 'cafe');
+    root.add(cafeBuilding);
+
+    const tSpec = propById['cafe-table']!;
+    const tableGroup = new THREE.Group();
+    tableGroup.position.set(tSpec.center.x, 0, tSpec.center.z);
+    const tTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.72, 0.12, 1.32)), mats.mintPrimary);
+    tTop.position.y = tSpec.topSurfaceY - 0.06;
+    tTop.castShadow = true;
+    tableGroup.add(tTop);
+    const tLegGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.055, tSpec.topSurfaceY - 0.1, 12));
+    [
+      [-0.7, -0.5],
+      [0.7, -0.5],
+      [-0.7, 0.5],
+      [0.7, 0.5],
+    ].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(tLegGeo, mats.mintEdge);
+      leg.position.set(lx, (tSpec.topSurfaceY - 0.1) / 2, lz);
+      tableGroup.add(leg);
+    });
+    [
+      { x: 0.28, z: 0.18, mat: mats.coralToy },
+      { x: 0.45, z: -0.22, mat: mats.creamPorcelain },
+    ].forEach((m) => {
+      const mug = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.095, 0.08, 0.17, 14)), m.mat);
+      mug.position.set(m.x, tSpec.topSurfaceY + 0.085, m.z);
+      const wisp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.048, 10, 8)), mats.steamWispMat);
+      wisp.position.set(m.x, tSpec.topSurfaceY + 0.26, m.z);
+      wisp.userData.baseY = tSpec.topSurfaceY + 0.26;
+      steamWisps.push(wisp);
+      tableGroup.add(mug, wisp);
+    });
+    [-1.12, 1.12].forEach((cx) => {
+      const stool = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.26, 0.22, 0.48, 14)), mats.woodDark);
+      stool.position.set(cx, 0.24, 0.05);
+      tableGroup.add(stool);
+    });
+    registerClickableProp(tableGroup, 'cafe-table');
+    root.add(tableGroup);
+
+    const sSpec = propById.sofa!;
+    const sofaGroup = new THREE.Group();
+    sofaGroup.position.set(sSpec.center.x, 0, sSpec.center.z);
+    const sofaBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.15, 0.44, 0.96)), mats.mintPrimary);
+    sofaBase.position.y = 0.28;
+    sofaBase.castShadow = true;
+    const sofaBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.15, 0.88, 0.26)), mats.mintEdge);
+    sofaBack.position.set(0, 0.62, -0.35);
+    sofaBack.castShadow = true;
+    const sofaSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.88, 0.16, 0.72)), mats.loungeSofaSageMat);
+    sofaSeat.position.set(0, 0.52, 0.08);
+    [-0.96, 0.96].forEach((ax) => {
+      const arm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.66, 0.96)), mats.mintEdge);
+      arm.position.set(ax, 0.38, 0);
+      sofaGroup.add(arm);
+    });
+    sofaGroup.add(sofaBase, sofaBack, sofaSeat);
+    registerClickableProp(sofaGroup, 'sofa');
+    root.add(sofaGroup);
+
+    const uSpec = propById.umbrella!;
+    const umbGroup = new THREE.Group();
+    umbGroup.position.set(uSpec.center.x, 0, uSpec.center.z);
+    const uBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.48, 0.14, 18)), mats.podiumWhite);
+    uBase.position.y = 0.07;
+    const uPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 2.35, 12)), mats.woodDark);
+    uPole.position.y = 1.2;
+    const uCanopy = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.55, 0.62, 10)), awningCoralMat);
+    uCanopy.position.y = 2.38;
+    uCanopy.castShadow = true;
+    const uFinial = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 12, 10)), mats.brassGold);
+    uFinial.position.y = 2.72;
+    umbGroup.add(uBase, uPole, uCanopy, uFinial);
+    registerClickableProp(umbGroup, 'umbrella');
+    root.add(umbGroup);
+
+    // --- Sunny Park Props (Southeast Wing) ---
+    const bSpec = propById.bench!;
+    const benchGroup = new THREE.Group();
+    benchGroup.position.set(bSpec.center.x, 0, bSpec.center.z);
+    const benchSeat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.92, 0.12, 0.68)), mats.woodWarm);
+    benchSeat.position.y = 0.5;
+    benchSeat.castShadow = true;
+    const benchBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.92, 0.46, 0.12)), mats.woodDark);
+    benchBack.position.set(0, 0.78, -0.28);
+    [-0.78, 0.78].forEach((bx) => {
+      const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.5, 0.6)), mats.woodDark);
+      leg.position.set(bx, 0.25, 0);
+      benchGroup.add(leg);
+    });
+    benchGroup.add(benchSeat, benchBack);
+    registerClickableProp(benchGroup, 'bench');
+    root.add(benchGroup);
+
+    const tunSpec = propById.tunnel!;
+    const tunnelGroup = new THREE.Group();
+    tunnelGroup.position.set(tunSpec.center.x, 0, tunSpec.center.z);
+    const tr = TUNNEL_DIMENSIONS.archRadius;
+    const twH = TUNNEL_DIMENSIONS.wallHeight;
+    const tlen = TUNNEL_DIMENSIONS.length + 0.35;
+    const tArch = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(tr, tr, tlen, 28, 1, true, 0, Math.PI)),
+      mats.mintTunnelArch
+    );
+    tArch.rotation.z = Math.PI / 2;
+    tArch.rotation.y = Math.PI / 2;
+    tArch.position.y = twH;
+    const tWallGeo = trackGeo(new THREE.BoxGeometry(tlen, twH, 0.1));
+    const tWallN = new THREE.Mesh(tWallGeo, mats.mintPrimary);
+    tWallN.position.set(0, twH / 2, -tr);
+    tWallN.castShadow = true;
+    const tWallS = tWallN.clone();
+    tWallS.position.z = tr;
+    const tCollarGeo = trackGeo(new THREE.TorusGeometry(tr, 0.08, 12, 28, Math.PI));
+    [-tlen / 2, tlen / 2].forEach((rx) => {
+      const collar = new THREE.Mesh(tCollarGeo, mats.mintEdge);
+      collar.rotation.y = Math.PI / 2;
+      collar.position.set(rx, twH, 0);
+      tunnelGroup.add(collar);
+    });
+    tunnelGroup.add(tArch, tWallN, tWallS);
+    registerClickableProp(tunnelGroup, 'tunnel');
+    root.add(tunnelGroup);
+
+    const boxSpec = propById.box!;
+    const boxGroup = new THREE.Group();
+    boxGroup.position.set(boxSpec.center.x, 0, boxSpec.center.z);
+    const bxW = 1.48;
+    const bxH = 0.74;
+    const bxD = 1.34;
+    const wT = 0.06;
+    const bFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bxW, wT, bxD)), mats.mintPrimary);
+    bFloor.position.y = wT / 2;
+    const bFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bxW, bxH, wT)), mats.mintPrimary);
+    bFront.position.set(0, bxH / 2, bxD / 2 - wT / 2);
+    bFront.castShadow = true;
+    const bBack = bFront.clone();
+    bBack.position.z = -bxD / 2 + wT / 2;
+    const bLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(wT, bxH, bxD - wT * 2)), mats.mintEdge);
+    bLeft.position.set(-bxW / 2 + wT / 2, bxH / 2, 0);
+    const bRight = bLeft.clone();
+    bRight.position.x = bxW / 2 - wT / 2;
+    boxGroup.add(bFloor, bFront, bBack, bLeft, bRight);
+    registerClickableProp(boxGroup, 'box');
+    root.add(boxGroup);
+
+    const ballSpec = propById.ball!;
+    coralBallMesh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 20, 16)), mats.coralToy);
+    coralBallMesh.position.set(ballSpec.center.x, 0.28, ballSpec.center.z);
+    coralBallMesh.castShadow = true;
+    registerClickableProp(coralBallMesh, 'ball');
+    root.add(coralBallMesh);
+
+    // --- Roman Ruins Props (Northeast Wing) ---
+    const archSpec = propById.arch!;
+    const archGroup = new THREE.Group();
+    archGroup.position.set(archSpec.center.x, 0, archSpec.center.z);
+    [-1.45, 1.45].forEach((ax) => {
+      const pier = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 2.2, 0.95)), stoneMarbleMat);
+      pier.position.set(ax, 1.1, 0);
+      pier.castShadow = true;
+      const plinthBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.84, 0.24, 1.1)), stoneTileMat);
+      plinthBase.position.set(ax, 0.12, 0);
+      archGroup.add(pier, plinthBase);
+    });
+    const archSpan = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(1.45, 0.34, 12, 24, Math.PI)),
+      stoneMarbleMat
+    );
+    archSpan.position.set(0, 2.05, 0);
+    archSpan.castShadow = true;
+    const lintel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.85, 0.32, 1.05)), stoneTileMat);
+    lintel.position.set(0, 3.45, 0);
+    lintel.castShadow = true;
+    archGroup.add(archSpan, lintel);
+    registerClickableProp(archGroup, 'arch');
+    root.add(archGroup);
+
+    const colSpec = propById.column!;
+    [colSpec.center.x, colSpec.center.x + 6.0].forEach((cx, idx) => {
+      const cg = new THREE.Group();
+      cg.position.set(cx, 0, colSpec.center.z);
+      const base = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.9, 0.24, 0.9)), stoneMarbleMat);
+      base.position.y = 0.12;
+      const shaft = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.32, 0.38, idx === 0 ? 2.5 : 1.75, 16)),
+        stoneMarbleMat
+      );
+      shaft.position.y = idx === 0 ? 1.45 : 1.1;
+      shaft.castShadow = true;
+      const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.86, 0.22, 0.86)), stoneTileMat);
+      cap.position.y = idx === 0 ? 2.75 : 2.02;
+      cg.add(base, shaft, cap);
+      registerClickableProp(cg, 'column');
+      root.add(cg);
+    });
+
+    const pSpec = propById.plinth!;
+    const plinthGroup = new THREE.Group();
+    plinthGroup.position.set(pSpec.center.x, 0, pSpec.center.z);
+    const step1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.45, 0.38, 2.45)), stoneTileMat);
+    step1.position.y = 0.19;
+    step1.castShadow = true;
+    step1.receiveShadow = true;
+    const step2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.95, 0.4, 1.95)), stoneMarbleMat);
+    step2.position.y = 0.58;
+    step2.castShadow = true;
+    step2.receiveShadow = true;
+    plinthGroup.add(step1, step2);
+    registerClickableProp(plinthGroup, 'plinth');
+    root.add(plinthGroup);
+
+    const urnSpec = propById.urn!;
+    const urnGroup = new THREE.Group();
+    urnGroup.position.set(urnSpec.center.x, 0, urnSpec.center.z);
+    const lathePts = [
+      new THREE.Vector2(0.01, 0),
+      new THREE.Vector2(0.24, 0.02),
+      new THREE.Vector2(0.42, 0.45),
+      new THREE.Vector2(0.2, 0.82),
+      new THREE.Vector2(0.28, 1.02),
+      new THREE.Vector2(0.22, 1.02),
+    ];
+    const urnMesh = new THREE.Mesh(trackGeo(new THREE.LatheGeometry(lathePts, 20)), terracottaMat);
+    urnMesh.castShadow = true;
+    urnGroup.add(urnMesh);
+    registerClickableProp(urnGroup, 'urn');
+    root.add(urnGroup);
+
+    // --- North Post Promenade Props (Postbox, Crate, Ramp) ---
+    const poBoxSpec = propById.postbox!;
+    const postbox = new THREE.Group();
+    postbox.position.set(poBoxSpec.center.x, 0, poBoxSpec.center.z);
+    const pbStand = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.34, 1.18, 16)), postRedMat);
+    pbStand.position.y = 0.59;
+    pbStand.castShadow = true;
+    const pbCap = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2)),
+      postRedMat
+    );
+    pbCap.position.y = 1.18;
+    const pbSlot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.34, 0.08, 0.08)), mats.eyeDark);
+    pbSlot.position.set(0, 0.95, 0.3);
+    const pbPlaque = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 0.18, 0.05)), mats.brassGold);
+    pbPlaque.position.set(0, 0.65, 0.31);
+    postbox.add(pbStand, pbCap, pbSlot, pbPlaque);
+    registerClickableProp(postbox, 'postbox');
+    root.add(postbox);
+
+    const cSpec = propById.crate!;
+    const crateGroup = new THREE.Group();
+    crateGroup.position.set(cSpec.center.x, 0, cSpec.center.z);
+    const mainCrate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.65, 0.95, 1.65)), mats.woodWarm);
+    mainCrate.position.y = 0.475;
+    mainCrate.castShadow = true;
+    mainCrate.receiveShadow = true;
+    const crateRim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.72, 0.12, 1.72)), mats.woodDark);
+    crateRim.position.y = 0.9;
+    crateGroup.add(mainCrate, crateRim);
+    registerClickableProp(crateGroup, 'crate');
+    root.add(crateGroup);
+
+    const rSpec = propById.ramp!;
+    const rampGroup = new THREE.Group();
+    rampGroup.position.set(rSpec.center.x, 0, rSpec.center.z);
+    const rampBoard = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.75, 0.12, 1.22)), mats.mintPrimary);
+    rampBoard.position.set(0, 0.47, 0);
+    rampBoard.rotation.z = -0.355;
+    rampBoard.castShadow = true;
+    [-0.56, 0.56].forEach((rz) => {
+      const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.75, 0.16, 0.08)), mats.mintEdge);
+      rail.position.set(0, 0.54, rz);
+      rail.rotation.z = -0.355;
+      rampGroup.add(rail);
+    });
+    rampGroup.add(rampBoard);
+    registerClickableProp(rampGroup, 'ramp');
+    root.add(rampGroup);
+
+    // --- Instanced Perimeter & District Trees (shared buffer geometry, clean disposal) ---
+    const parkTrees: [number, number][] = [
+      [-5.0, 5.6],
+      [5.0, 5.6],
+      [-4.8, -5.8],
+      [4.8, -5.8],
+      [-14.6, -7.8],
+      [-14.6, 3.6],
+      [14.5, 8.6],
+    ];
+    const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.15, 0.22, 1.1, 12));
+    const crown1Geo = trackGeo(new THREE.SphereGeometry(0.72, 14, 12));
+    const crown2Geo = trackGeo(new THREE.SphereGeometry(0.52, 14, 12));
+    const instTrunks = new THREE.InstancedMesh(trunkGeo, mats.woodDark, parkTrees.length);
+    const instCrown1 = new THREE.InstancedMesh(crown1Geo, treeFoliageMat, parkTrees.length);
+    const instCrown2 = new THREE.InstancedMesh(crown2Geo, mats.mintPrimary, parkTrees.length);
+    instTrunks.castShadow = true;
+    instCrown1.castShadow = true;
+    instCrown2.castShadow = true;
+
+    const dummy = new THREE.Object3D();
+    parkTrees.forEach(([tx, tz], idx) => {
+      const s = 0.96;
+      dummy.position.set(tx, 0.55 * s, tz);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      instTrunks.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(tx, 1.42 * s, tz);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      instCrown1.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(tx + 0.24 * s, 1.9 * s, tz + 0.1 * s);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      instCrown2.setMatrixAt(idx, dummy.matrix);
+    });
+    instTrunks.instanceMatrix.needsUpdate = true;
+    instCrown1.instanceMatrix.needsUpdate = true;
+    instCrown2.instanceMatrix.needsUpdate = true;
+    instTrunks.computeBoundingSphere();
+    instCrown1.computeBoundingSphere();
+    instCrown2.computeBoundingSphere();
+    root.add(instTrunks, instCrown1, instCrown2);
+
+    addVinylTree(14.5, -8.8, 1.0, true);
+    addVinylTree(6.4, -10.8, 1.0, true);
+  }
+
+  // =========================================================================
   // GLOWING HOTSPOT MARKERS (Scoped strictly to this standalone location)
   // =========================================================================
   const hotspotVisuals: TownHotspotVisual[] = [];

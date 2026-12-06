@@ -1,17 +1,25 @@
 import React, { useState } from 'react';
 import {
+  Bot,
+  CheckCircle2,
   Cloud,
   Coins,
+  Cpu,
   Eye,
+  EyeOff,
   Glasses,
   HardDrive,
+  KeyRound,
   Languages,
+  Loader2,
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
+  Wifi,
+  AlertCircle,
 } from 'lucide-react';
 import { BadgeActionTarget } from '../engine/badgesEngine';
 import {
@@ -19,7 +27,19 @@ import {
   INITIAL_COINS,
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
-import { AgeTrack, CatPersonaId, UserProgress } from '../types/learning';
+import { DEFAULT_AI_PROVIDER_CONFIG } from '../engine/progressEngine';
+import {
+  AiConnectionTestResult,
+  testAiProviderConnection,
+} from '../engine/talkAiService';
+import {
+  AgeTrack,
+  AiProviderConfig,
+  AiProviderMode,
+  CatPersonaId,
+  TalkDifficultyPreference,
+  UserProgress,
+} from '../types/learning';
 import { LinkedAccountSummary } from '../types/multiplayer';
 import { BadgesGallery } from './BadgesGallery';
 
@@ -39,6 +59,8 @@ interface ProfileViewProps {
   onOpenOutfitShop?: () => void;
   onSelectPersona?: (persona: CatPersonaId) => void;
   onOpenAccountSync?: () => void;
+  onUpdateAiConfig?: (config: AiProviderConfig) => void;
+  onSelectTalkDifficulty?: (pref: TalkDifficultyPreference) => void;
 }
 
 const TRACK_DETAILS: { id: AgeTrack; title: string; subtitle: string }[] = [
@@ -77,11 +99,39 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenOutfitShop,
   onSelectPersona,
   onOpenAccountSync,
+  onUpdateAiConfig,
+  onSelectTalkDifficulty,
 }) => {
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [showPaidApiKey, setShowPaidApiKey] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionResult, setConnectionResult] = useState<AiConnectionTestResult | null>(null);
+
   const coins = progress.coins ?? INITIAL_COINS;
   const activePersona = progress.activeCatPersona ?? 'classic';
   const equippedCount = resolveEffectiveEquippedOutfits(progress).length;
+  const aiConfig: AiProviderConfig = progress.aiProviderConfig ?? DEFAULT_AI_PROVIDER_CONFIG;
+  const talkLevelPref: TalkDifficultyPreference = progress.talkDifficultyPreference ?? 'auto';
+
+  const handleAiModeChange = (mode: AiProviderMode) => {
+    setConnectionResult(null);
+    onUpdateAiConfig?.({ ...aiConfig, mode });
+  };
+
+  const handleAiFieldChange = (patch: Partial<AiProviderConfig>) => {
+    setConnectionResult(null);
+    onUpdateAiConfig?.({ ...aiConfig, ...patch });
+  };
+
+  const handleRunConnectionTest = async () => {
+    setTestingConnection(true);
+    try {
+      const res = await testAiProviderConnection(aiConfig);
+      setConnectionResult(res);
+    } finally {
+      setTestingConnection(false);
+    }
+  };
 
   return (
     <div className="space-y-6" data-testid="profile-view">
@@ -167,7 +217,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   Teacher Mascot &amp; Outfit Shop
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Switch mascot across all 311 lessons, Kids ABC, 3D Lab, Arcade, and Cat Town.
+                  Switch mascot across all 311 lessons, Meowbloxy, Tinkerdeny, Arcade, and Meowland.
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1 shrink-0">
@@ -472,6 +522,252 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               {progress.professorAccessories ? 'On' : 'Off'}
             </span>
           </button>
+
+          {/* PurrChat: Conversation Level & AI Model Provider */}
+          <div className="p-5 space-y-4 bg-white" data-testid="profile-ai-settings">
+            <div>
+              <h3 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">
+                <Bot className="w-4 h-4 text-emerald-600 shrink-0" />
+                Cozy Lounge AI &amp; Conversation Level
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Choose the English level and AI backend used in PurrChat. Automatic local fallback keeps chat working offline.
+              </p>
+            </div>
+
+            {/* Conversation Difficulty Setting */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 block">
+                Conversation Level (used by PurrChat)
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { id: 'auto', label: 'Match Track' },
+                    { id: 'kids', label: 'Kids (A1)' },
+                    { id: 'easy-a2', label: 'Easy (A2)' },
+                    { id: 'natural-b1', label: 'Natural (B1)' },
+                  ] as const
+                ).map((opt) => {
+                  const selected = talkLevelPref === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`profile-talk-level-${opt.id}`}
+                      onClick={() => onSelectTalkDifficulty?.(opt.id)}
+                      aria-pressed={selected}
+                      className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-semibold transition-colors ${
+                        selected
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* AI Provider Tier Selector */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-700 block">
+                AI Model Provider
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      id: 'free',
+                      title: 'Free / Default',
+                      desc: 'Cloud free tier or built-in studio',
+                      icon: Sparkles,
+                    },
+                    {
+                      id: 'paid',
+                      title: 'Paid API',
+                      desc: 'OpenAI-compatible endpoint + key',
+                      icon: KeyRound,
+                    },
+                    {
+                      id: 'local',
+                      title: 'Local Model',
+                      desc: 'Ollama or local server URL',
+                      icon: Cpu,
+                    },
+                  ] as const
+                ).map((tier) => {
+                  const Icon = tier.icon;
+                  const active = aiConfig.mode === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      data-testid={`profile-ai-mode-${tier.id}`}
+                      onClick={() => handleAiModeChange(tier.id)}
+                      aria-pressed={active}
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        active
+                          ? 'border-emerald-500 bg-emerald-50/70'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                        <Icon className={`w-3.5 h-3.5 ${active ? 'text-emerald-700' : 'text-slate-500'}`} />
+                        {tier.title}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        {tier.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {aiConfig.mode === 'paid' && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="ai-paid-endpoint"
+                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                    >
+                      API Endpoint URL
+                    </label>
+                    <input
+                      id="ai-paid-endpoint"
+                      type="url"
+                      data-testid="profile-paid-endpoint"
+                      value={aiConfig.paidEndpoint}
+                      onChange={(e) => handleAiFieldChange({ paidEndpoint: e.target.value })}
+                      placeholder="https://api.openai.com/v1/chat/completions"
+                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="ai-paid-model"
+                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                    >
+                      Model ID
+                    </label>
+                    <input
+                      id="ai-paid-model"
+                      type="text"
+                      data-testid="profile-paid-model"
+                      value={aiConfig.paidModel}
+                      onChange={(e) => handleAiFieldChange({ paidModel: e.target.value })}
+                      placeholder="gpt-4o-mini"
+                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="ai-paid-key"
+                    className="text-[11px] font-semibold text-slate-700 block mb-1"
+                  >
+                    API Key (stored locally on this device only)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="ai-paid-key"
+                      type={showPaidApiKey ? 'text' : 'password'}
+                      data-testid="profile-paid-key"
+                      value={aiConfig.paidApiKey}
+                      onChange={(e) => handleAiFieldChange({ paidApiKey: e.target.value })}
+                      placeholder="sk-..."
+                      autoComplete="off"
+                      className="flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPaidApiKey((v) => !v)}
+                      aria-label={showPaidApiKey ? 'Hide API key' : 'Show API key'}
+                      className="min-w-[38px] min-h-[38px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                    >
+                      {showPaidApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {aiConfig.mode === 'local' && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="ai-local-url"
+                    className="text-[11px] font-semibold text-slate-700 block mb-1"
+                  >
+                    Local Base URL
+                  </label>
+                  <input
+                    id="ai-local-url"
+                    type="url"
+                    data-testid="profile-local-url"
+                    value={aiConfig.localBaseUrl}
+                    onChange={(e) => handleAiFieldChange({ localBaseUrl: e.target.value })}
+                    placeholder="http://localhost:11434"
+                    className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="ai-local-model"
+                    className="text-[11px] font-semibold text-slate-700 block mb-1"
+                  >
+                    Local Model ID
+                  </label>
+                  <input
+                    id="ai-local-model"
+                    type="text"
+                    data-testid="profile-local-model"
+                    value={aiConfig.localModel}
+                    onChange={(e) => handleAiFieldChange({ localModel: e.target.value })}
+                    placeholder="llama3.2"
+                    className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="profile-test-ai-btn"
+                onClick={handleRunConnectionTest}
+                disabled={testingConnection}
+                className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {testingConnection ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                ) : (
+                  <Wifi className="w-3.5 h-3.5 text-emerald-700" />
+                )}
+                {testingConnection ? 'Checking...' : 'Test Connection'}
+              </button>
+
+              {connectionResult && (
+                <div
+                  data-testid="profile-ai-status-result"
+                  className={`flex items-center gap-1.5 text-xs ${
+                    connectionResult.ok ? 'text-emerald-800' : 'text-amber-800'
+                  }`}
+                >
+                  {connectionResult.ok ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  )}
+                  <span className="font-semibold">{connectionResult.statusLabel}:</span>
+                  <span className="text-slate-600">{connectionResult.detail}</span>
+                </div>
+              )}
+            </div>
+          </div>
         </section>
       </div>
 

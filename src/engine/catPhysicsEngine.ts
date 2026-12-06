@@ -1,0 +1,622 @@
+import type { SlowMoPlaybackRate } from './slowMoPhysicsEngine.ts';
+
+export interface PhysicsVec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface CylinderCollider {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  radius: number;
+  minY: number;
+  maxY: number;
+  topSurfaceY?: number;
+  stepUpTolerance?: number;
+  kind?: 'tree' | 'column' | 'fountain' | 'lamp' | 'urn' | 'dome' | 'prop';
+}
+
+export interface BoxCollider {
+  id: string;
+  label: string;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+  topSurfaceY?: number;
+  stepUpTolerance?: number;
+  kind?: 'plinth' | 'pier' | 'wall' | 'furniture' | 'crate' | 'prop';
+}
+
+export interface RampCollider {
+  id: string;
+  label: string;
+  highX: number;
+  lowX: number;
+  highY: number;
+  lowY: number;
+  centerZ: number;
+  halfZ: number;
+}
+
+export interface PortalVolume {
+  id: string;
+  label: string;
+  targetId: string;
+  axis: 'z' | 'x';
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  minY: number;
+  maxY: number;
+}
+
+export interface CatActorCollider {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  height: number;
+}
+
+export interface WorldPhysicsBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  margin: number;
+}
+
+export interface WorldPhysicsLayout {
+  locationId: string;
+  bounds: WorldPhysicsBounds;
+  cylinders: CylinderCollider[];
+  boxes: BoxCollider[];
+  ramps: RampCollider[];
+  portals: PortalVolume[];
+}
+
+export interface CatPhysicsBody {
+  pos: PhysicsVec3;
+  velY: number;
+  grounded: boolean;
+  standingOnSurfaceId: string | null;
+  standingOnLabel: string | null;
+  activePortalId: string | null;
+  portalEntrySign: number;
+  crossedPortalCounts: Record<string, number>;
+  accumulator: number;
+  jumpBuffered: boolean;
+}
+
+export interface CatPhysicsEvents {
+  grounded: boolean;
+  airborne: boolean;
+  standingOnSurfaceId: string | null;
+  standingOnLabel: string | null;
+  justLanded: boolean;
+  passedThroughPortalId: string | null;
+  passedThroughPortalLabel: string | null;
+  blockedByColliderId: string | null;
+  blockedByLabel: string | null;
+  blockedByCatId: string | null;
+  hitBounds: boolean;
+}
+
+export interface StepCatPhysicsInput {
+  rawDt: number;
+  playbackRate?: SlowMoPlaybackRate;
+  moveDir: { x: number; z: number };
+  moveSpeed?: number;
+  jumpRequested?: boolean;
+  otherCats?: CatActorCollider[];
+  catRadius?: number;
+  catHeight?: number;
+  reducedMotion?: boolean;
+}
+
+export const CAT_PHYSICS_FIXED_DT = 1 / 60;
+export const CAT_PHYSICS_MAX_FRAME_DT = 0.1;
+export const CAT_PHYSICS_MAX_SUBSTEPS = 8;
+export const CAT_PHYSICS_GRAVITY = 18.0;
+export const CAT_PHYSICS_JUMP_VELOCITY = 6.9;
+export const DEFAULT_CAT_RADIUS = 0.4;
+export const DEFAULT_CAT_HEIGHT = 1.65;
+
+export function createCatPhysicsBody(spawnPos: PhysicsVec3): CatPhysicsBody {
+  return {
+    pos: { x: spawnPos.x, y: Math.max(0, spawnPos.y), z: spawnPos.z },
+    velY: 0,
+    grounded: true,
+    standingOnSurfaceId: null,
+    standingOnLabel: null,
+    activePortalId: null,
+    portalEntrySign: 0,
+    crossedPortalCounts: {},
+    accumulator: 0,
+    jumpBuffered: false,
+  };
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+/**
+ * Resolves circle-vs-AABB penetration using closest-point projection.
+ * Rounding the corners naturally preserves tangential slide velocity instead of
+ * snagging on box corners.
+ */
+export function resolveCircleVsBox(
+  x: number,
+  z: number,
+  radius: number,
+  box: BoxCollider
+): { x: number; z: number; collided: boolean } {
+  const closestX = clamp(x, box.minX, box.maxX);
+  const closestZ = clamp(z, box.minZ, box.maxZ);
+  const dx = x - closestX;
+  const dz = z - closestZ;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq >= radius * radius) {
+    return { x, z, collided: false };
+  }
+
+  if (distSq > 1e-8) {
+    const dist = Math.sqrt(distSq);
+    const push = radius - dist;
+    return {
+      x: x + (dx / dist) * push,
+      z: z + (dz / dist) * push,
+      collided: true,
+    };
+  }
+
+  // Circle center is inside the AABB: push out along the shallowest face + radius.
+  const dLeft = Math.abs(x - box.minX);
+  const dRight = Math.abs(box.maxX - x);
+  const dBack = Math.abs(z - box.minZ);
+  const dFront = Math.abs(box.maxZ - z);
+  const minPen = Math.min(dLeft, dRight, dBack, dFront);
+
+  if (minPen === dLeft) return { x: box.minX - radius, z, collided: true };
+  if (minPen === dRight) return { x: box.maxX + radius, z, collided: true };
+  if (minPen === dBack) return { x, z: box.minZ - radius, collided: true };
+  return { x, z: box.maxZ + radius, collided: true };
+}
+
+/**
+ * Resolves circle-vs-cylinder penetration radially for smooth curved sliding
+ * around tree trunks, columns, fountains, urns, domes, and other cats.
+ */
+export function resolveCircleVsCylinder(
+  x: number,
+  z: number,
+  radius: number,
+  cx: number,
+  cz: number,
+  cylRadius: number
+): { x: number; z: number; collided: boolean } {
+  const minDist = radius + cylRadius;
+  const dx = x - cx;
+  const dz = z - cz;
+  const distSq = dx * dx + dz * dz;
+
+  if (distSq >= minDist * minDist) {
+    return { x, z, collided: false };
+  }
+
+  if (distSq > 1e-8) {
+    const dist = Math.sqrt(distSq);
+    return {
+      x: cx + (dx / dist) * minDist,
+      z: cz + (dz / dist) * minDist,
+      collided: true,
+    };
+  }
+
+  // Exact center coincidence fallback: push smoothly toward +Z
+  return {
+    x: cx,
+    z: cz + minDist,
+    collided: true,
+  };
+}
+
+export function resolveSupportSurface(
+  pos: PhysicsVec3,
+  layout: WorldPhysicsLayout,
+  footAllowance = 0.22
+): { y: number; surfaceId: string | null; surfaceLabel: string | null } {
+  let bestY = 0;
+  let surfaceId: string | null = null;
+  let surfaceLabel: string | null = null;
+
+  for (const ramp of layout.ramps) {
+    const minX = Math.min(ramp.highX, ramp.lowX);
+    const maxX = Math.max(ramp.highX, ramp.lowX);
+    if (
+      pos.x >= minX - footAllowance &&
+      pos.x <= maxX + footAllowance &&
+      Math.abs(pos.z - ramp.centerZ) <= ramp.halfZ + footAllowance
+    ) {
+      const denom = ramp.lowX - ramp.highX || 1;
+      const t = clamp((pos.x - ramp.highX) / denom, 0, 1);
+      const rampY = ramp.highY + t * (ramp.lowY - ramp.highY);
+      if (pos.y >= rampY - 0.35 && rampY > bestY) {
+        bestY = rampY;
+        surfaceId = ramp.id;
+        surfaceLabel = ramp.label;
+      }
+    }
+  }
+
+  for (const box of layout.boxes) {
+    const topY = box.topSurfaceY ?? 0;
+    if (topY <= 0) continue;
+    const withinX = pos.x >= box.minX - footAllowance && pos.x <= box.maxX + footAllowance;
+    const withinZ = pos.z >= box.minZ - footAllowance && pos.z <= box.maxZ + footAllowance;
+    const stepTolerance = box.stepUpTolerance ?? 0.22;
+    if (withinX && withinZ && pos.y >= topY - stepTolerance && topY >= bestY) {
+      bestY = topY;
+      surfaceId = box.id;
+      surfaceLabel = box.label;
+    }
+  }
+
+  for (const cyl of layout.cylinders) {
+    const topY = cyl.topSurfaceY ?? 0;
+    if (topY <= 0) continue;
+    const dx = pos.x - cyl.x;
+    const dz = pos.z - cyl.z;
+    const reach = cyl.radius + footAllowance;
+    const stepTolerance = cyl.stepUpTolerance ?? 0.22;
+    if (dx * dx + dz * dz <= reach * reach && pos.y >= topY - stepTolerance && topY >= bestY) {
+      bestY = topY;
+      surfaceId = cyl.id;
+      surfaceLabel = cyl.label;
+    }
+  }
+
+  return { y: bestY, surfaceId, surfaceLabel };
+}
+
+export interface WorldCollisionResult {
+  x: number;
+  y: number;
+  z: number;
+  blockedByColliderId: string | null;
+  blockedByLabel: string | null;
+  blockedByCatId: string | null;
+  hitBounds: boolean;
+}
+
+export function resolveCatWorldCollisions(
+  pos: PhysicsVec3,
+  layout: WorldPhysicsLayout,
+  options: {
+    catRadius?: number;
+    catHeight?: number;
+    otherCats?: CatActorCollider[];
+  } = {}
+): WorldCollisionResult {
+  const catRadius = options.catRadius ?? DEFAULT_CAT_RADIUS;
+  const catHeight = options.catHeight ?? DEFAULT_CAT_HEIGHT;
+  const otherCats = options.otherCats ?? [];
+
+  let x = pos.x;
+  let z = pos.z;
+  const catMinY = pos.y;
+  const catMaxY = pos.y + catHeight;
+
+  let blockedByColliderId: string | null = null;
+  let blockedByLabel: string | null = null;
+  let blockedByCatId: string | null = null;
+  let hitBounds = false;
+
+  // 3 iterative projection passes eliminate corner snags when two colliders meet.
+  for (let pass = 0; pass < 3; pass++) {
+    for (const box of layout.boxes) {
+      // Allow stepping/landing onto walkable top surface without horizontal ejection.
+      if (box.topSurfaceY !== undefined && box.topSurfaceY > 0) {
+        const stepAllowance = box.stepUpTolerance ?? 0.14;
+        if (catMinY >= box.topSurfaceY - stepAllowance) {
+          continue;
+        }
+      }
+      // Vertical capsule clearance check (allows walking under overhead lintels/roofs or jumping over low obstacles).
+      if (catMaxY <= box.minY + 0.04 || catMinY >= box.maxY - 0.06) {
+        continue;
+      }
+
+      const res = resolveCircleVsBox(x, z, catRadius, box);
+      if (res.collided) {
+        x = res.x;
+        z = res.z;
+        if (!blockedByColliderId) {
+          blockedByColliderId = box.id;
+          blockedByLabel = box.label;
+        }
+      }
+    }
+
+    for (const cyl of layout.cylinders) {
+      if (cyl.topSurfaceY !== undefined && cyl.topSurfaceY > 0) {
+        const stepAllowance = cyl.stepUpTolerance ?? 0.14;
+        if (catMinY >= cyl.topSurfaceY - stepAllowance) {
+          continue;
+        }
+      }
+      if (catMaxY <= cyl.minY + 0.04 || catMinY >= cyl.maxY - 0.06) {
+        continue;
+      }
+
+      const res = resolveCircleVsCylinder(x, z, catRadius, cyl.x, cyl.z, cyl.radius);
+      if (res.collided) {
+        x = res.x;
+        z = res.z;
+        if (!blockedByColliderId) {
+          blockedByColliderId = cyl.id;
+          blockedByLabel = cyl.label;
+        }
+      }
+    }
+
+    for (const actor of otherCats) {
+      const actorMinY = actor.y;
+      const actorMaxY = actor.y + actor.height;
+      // Allow jumping cleanly over another cat if feet clear its torso.
+      if (catMaxY <= actorMinY + 0.06 || catMinY >= actorMaxY - 0.25) {
+        continue;
+      }
+      const res = resolveCircleVsCylinder(x, z, catRadius, actor.x, actor.z, actor.radius);
+      if (res.collided) {
+        x = res.x;
+        z = res.z;
+        blockedByCatId = actor.id;
+        if (!blockedByColliderId) {
+          blockedByColliderId = actor.id;
+          blockedByLabel = actor.label;
+        }
+      }
+    }
+
+    const { bounds } = layout;
+    const minX = bounds.minX + bounds.margin;
+    const maxX = bounds.maxX - bounds.margin;
+    const minZ = bounds.minZ + bounds.margin;
+    const maxZ = bounds.maxZ - bounds.margin;
+
+    if (x < minX) {
+      x = minX;
+      hitBounds = true;
+    } else if (x > maxX) {
+      x = maxX;
+      hitBounds = true;
+    }
+
+    if (z < minZ) {
+      z = minZ;
+      hitBounds = true;
+    } else if (z > maxZ) {
+      z = maxZ;
+      hitBounds = true;
+    }
+  }
+
+  return {
+    x,
+    y: Math.max(0, pos.y),
+    z,
+    blockedByColliderId,
+    blockedByLabel,
+    blockedByCatId,
+    hitBounds,
+  };
+}
+
+function updatePortalTraversal(
+  body: CatPhysicsBody,
+  prevPos: PhysicsVec3,
+  layout: WorldPhysicsLayout
+): { passedId: string | null; passedLabel: string | null } {
+  let passedId: string | null = null;
+  let passedLabel: string | null = null;
+
+  for (const portal of layout.portals) {
+    const insideNow =
+      body.pos.x >= portal.minX &&
+      body.pos.x <= portal.maxX &&
+      body.pos.z >= portal.minZ &&
+      body.pos.z <= portal.maxZ &&
+      body.pos.y >= portal.minY &&
+      body.pos.y <= portal.maxY;
+
+    const midX = (portal.minX + portal.maxX) * 0.5;
+    const midZ = (portal.minZ + portal.maxZ) * 0.5;
+    const coordNow = portal.axis === 'z' ? body.pos.z - midZ : body.pos.x - midX;
+    const coordPrev = portal.axis === 'z' ? prevPos.z - midZ : prevPos.x - midX;
+
+    if (insideNow) {
+      if (body.activePortalId !== portal.id) {
+        body.activePortalId = portal.id;
+        const entryDelta = coordPrev !== 0 ? coordPrev : coordNow;
+        body.portalEntrySign = entryDelta >= 0 ? 1 : -1;
+      }
+    } else if (body.activePortalId === portal.id) {
+      const exitSign = coordNow >= 0 ? 1 : -1;
+      if (body.portalEntrySign !== 0 && exitSign !== body.portalEntrySign) {
+        body.crossedPortalCounts[portal.id] = (body.crossedPortalCounts[portal.id] ?? 0) + 1;
+        passedId = portal.id;
+        passedLabel = portal.label;
+      }
+      body.activePortalId = null;
+      body.portalEntrySign = 0;
+    }
+  }
+
+  return { passedId, passedLabel };
+}
+
+/**
+ * Advances a cat body using clamped delta-time and a deterministic fixed-timestep
+ * accumulator (`1/60s`), supporting Slow-Mo playback speed scaling (`1x | 0.5x | 0.25x`),
+ * smooth slide-along-obstacle collision, stepped surface landing, and portal crossings.
+ */
+export function stepCatPhysics(
+  body: CatPhysicsBody,
+  layout: WorldPhysicsLayout,
+  input: StepCatPhysicsInput
+): CatPhysicsEvents {
+  const playbackRate = input.playbackRate ?? 1;
+  const clampedFrameDt = clamp(input.rawDt, 0, CAT_PHYSICS_MAX_FRAME_DT);
+  const scaledDt = input.reducedMotion ? 0 : clampedFrameDt * playbackRate;
+
+  const moveSpeed = input.moveSpeed ?? 4.6;
+  const catRadius = input.catRadius ?? DEFAULT_CAT_RADIUS;
+  const catHeight = input.catHeight ?? DEFAULT_CAT_HEIGHT;
+  const otherCats = input.otherCats ?? [];
+
+  const moveLen = Math.hypot(input.moveDir.x, input.moveDir.z);
+  const dirX = moveLen > 0.05 ? input.moveDir.x / moveLen : 0;
+  const dirZ = moveLen > 0.05 ? input.moveDir.z / moveLen : 0;
+
+  if (input.jumpRequested && !input.reducedMotion) {
+    body.jumpBuffered = true;
+  }
+
+  let justLanded = false;
+  let passedThroughPortalId: string | null = null;
+  let passedThroughPortalLabel: string | null = null;
+  let blockedByColliderId: string | null = null;
+  let blockedByLabel: string | null = null;
+  let blockedByCatId: string | null = null;
+  let hitBounds = false;
+
+  const integrateSubstep = (subDt: number) => {
+    const prevPos = { ...body.pos };
+
+    if (body.jumpBuffered && body.grounded && !input.reducedMotion) {
+      body.velY = CAT_PHYSICS_JUMP_VELOCITY;
+      body.grounded = false;
+      body.jumpBuffered = false;
+    }
+
+    // Horizontal motion candidate
+    const candidateX = body.pos.x + dirX * moveSpeed * subDt;
+    const candidateZ = body.pos.z + dirZ * moveSpeed * subDt;
+
+    const collision = resolveCatWorldCollisions(
+      { x: candidateX, y: body.pos.y, z: candidateZ },
+      layout,
+      { catRadius, catHeight, otherCats }
+    );
+
+    body.pos.x = collision.x;
+    body.pos.z = collision.z;
+    if (collision.blockedByColliderId) {
+      blockedByColliderId = collision.blockedByColliderId;
+      blockedByLabel = collision.blockedByLabel;
+    }
+    if (collision.blockedByCatId) {
+      blockedByCatId = collision.blockedByCatId;
+    }
+    if (collision.hitBounds) {
+      hitBounds = true;
+    }
+
+    // Vertical gravity & stepped surface / ramp support
+    const support = resolveSupportSurface(body.pos, layout);
+    const wasGrounded = body.grounded;
+
+    if (!body.grounded || body.pos.y > support.y + 0.02) {
+      body.velY -= CAT_PHYSICS_GRAVITY * subDt;
+      const nextY = body.pos.y + body.velY * subDt;
+
+      // Re-check support at nextY when descending so we never tunnel past a stepped plinth tier.
+      const landingSupport = resolveSupportSurface(
+        { x: body.pos.x, y: Math.max(0, nextY), z: body.pos.z },
+        layout
+      );
+
+      if (nextY <= landingSupport.y && body.velY <= 0) {
+        body.pos.y = landingSupport.y;
+        body.velY = 0;
+        body.grounded = true;
+        body.standingOnSurfaceId = landingSupport.surfaceId;
+        body.standingOnLabel = landingSupport.surfaceLabel;
+        if (!wasGrounded) {
+          justLanded = true;
+        }
+      } else if (nextY <= 0) {
+        body.pos.y = 0;
+        body.velY = 0;
+        body.grounded = true;
+        body.standingOnSurfaceId = null;
+        body.standingOnLabel = null;
+        if (!wasGrounded) {
+          justLanded = true;
+        }
+      } else {
+        body.pos.y = nextY;
+        body.grounded = false;
+        body.standingOnSurfaceId = null;
+        body.standingOnLabel = null;
+      }
+    } else {
+      body.pos.y = support.y;
+      body.velY = 0;
+      body.grounded = true;
+      body.standingOnSurfaceId = support.surfaceId;
+      body.standingOnLabel = support.surfaceLabel;
+    }
+
+    const portalRes = updatePortalTraversal(body, prevPos, layout);
+    if (portalRes.passedId) {
+      passedThroughPortalId = portalRes.passedId;
+      passedThroughPortalLabel = portalRes.passedLabel;
+    }
+  };
+
+  if (scaledDt > 0) {
+    body.accumulator += scaledDt;
+    let substeps = 0;
+    while (
+      body.accumulator + 1e-7 >= CAT_PHYSICS_FIXED_DT &&
+      substeps < CAT_PHYSICS_MAX_SUBSTEPS
+    ) {
+      integrateSubstep(CAT_PHYSICS_FIXED_DT);
+      body.accumulator = Math.max(0, body.accumulator - CAT_PHYSICS_FIXED_DT);
+      substeps += 1;
+    }
+    if (substeps === CAT_PHYSICS_MAX_SUBSTEPS) {
+      body.accumulator = 0;
+    }
+  } else {
+    // Reduced-motion or paused single-frame resolve (still updates collisions cleanly)
+    integrateSubstep(0);
+  }
+
+  return {
+    grounded: body.grounded,
+    airborne: !body.grounded,
+    standingOnSurfaceId: body.standingOnSurfaceId,
+    standingOnLabel: body.standingOnLabel,
+    justLanded,
+    passedThroughPortalId,
+    passedThroughPortalLabel,
+    blockedByColliderId,
+    blockedByLabel,
+    blockedByCatId,
+    hitBounds,
+  };
+}

@@ -871,7 +871,7 @@ export const CAT_CINEMA_SHOWS: CinemaShow[] = [
           {
             id: 'ppf-2-2',
             speaker: 'Cat',
-            textEn: 'That wraps up tonight’s broadcast from Cat Cinema—see you next episode!',
+            textEn: 'That wraps up tonight’s broadcast from Meowscreeny—see you next episode!',
             textRu: 'На этом завершается сегодняшний выпуск «КотоКино» — до встречи в следующей серии!',
             durationMs: 4500,
             reaction: 'happy',

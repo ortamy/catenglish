@@ -1,4 +1,4 @@
-import type { CatOutfitId, CatPersonaId, UserProgress } from './learning.ts';
+import type { CatOutfitId, CatPersonaId, CefrLevel, UserProgress } from './learning.ts';
 import type { TownLocationId, Vec3Town } from '../engine/catTownWorld.ts';
 
 export type MultiplayerActionState =
@@ -10,7 +10,57 @@ export type MultiplayerActionState =
   | 'dance'
   | 'meow';
 
-export type MultiplayerCoopMode = 'free-roam' | 'quiz-relay' | 'spatial-gather';
+export type MultiplayerCoopMode =
+  | 'speaking-club'
+  | 'free-roam'
+  | 'quiz-relay'
+  | 'spatial-gather';
+
+export type SpeakingClubThemeId =
+  | 'cozy-real-estate-lounge'
+  | 'starlight-observatory'
+  | 'cozy-cat-cafe'
+  | 'sunset-departure-gate'
+  | 'midnight-jazz-rooftop'
+  | 'emerald-botanical-deck'
+  | 'lantern-night-market'
+  | 'startup-loft';
+
+export type SpeakingClubLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2';
+
+export interface SpeakingClubQuestion {
+  id: string;
+  prompt: string;
+  starter: string;
+  focusTip: string;
+}
+
+export interface AiCoHostPersona {
+  id: string;
+  name: string;
+  roleLabel: string;
+  stanceLabel: string;
+  voiceStyle: string;
+  catPersona: CatPersonaId;
+  variant: 'companionA' | 'companionB';
+  equippedOutfits: CatOutfitId[];
+  anchorPos: Vec3Town;
+  anchorYaw: number;
+  openingByQuestionIndex: string[];
+}
+
+export interface SpeakingClubTopicState {
+  themeId: SpeakingClubThemeId;
+  questionIndex: number;
+  questionOrder: number[];
+  discussedIndices: number[];
+  roundCompletedCount: number;
+  timerRunning: boolean;
+  timerSecondsRemaining: number;
+  timerUpdatedAt: number;
+  lastAiTurnAt: number;
+  turnCount: number;
+}
 
 export interface MultiplayerPlayerState {
   playerId: string;
@@ -36,8 +86,11 @@ export interface MultiplayerChatMessage {
   tagSuffix: string;
   catPersona: CatPersonaId;
   text: string;
-  kind: 'chat' | 'system' | 'emote';
+  kind: 'chat' | 'system' | 'emote' | 'ai-cohost';
   createdAt: number;
+  coachHint?: string;
+  hostRoleLabel?: string;
+  isAiCoHost?: boolean;
 }
 
 export interface MultiplayerQuizQuestion {
@@ -46,7 +99,7 @@ export interface MultiplayerQuizQuestion {
   options: string[];
   correctAnswer: string;
   explanation: string;
-  level: 'A1' | 'A2' | 'B1' | 'B2';
+  level: CefrLevel;
 }
 
 export interface MultiplayerGatherSpot {
@@ -87,6 +140,10 @@ export interface MultiplayerRoomSummary {
   maxCapacity: number;
   activeMode: MultiplayerCoopMode;
   isCustom?: boolean;
+  themeId?: SpeakingClubThemeId;
+  topicTitle?: string;
+  level?: CefrLevel;
+  keywords?: string[];
 }
 
 export interface LinkedAccountSummary {
@@ -111,6 +168,7 @@ export type ServerToClientEvent =
       players: MultiplayerPlayerState[];
       chatHistory: MultiplayerChatMessage[];
       activity: MultiplayerActivityState;
+      topic?: SpeakingClubTopicState;
     }
   | {
       type: 'player:joined';
@@ -160,6 +218,12 @@ export type ServerToClientEvent =
       players: MultiplayerPlayerState[];
     }
   | {
+      type: 'topic:state';
+      topic: SpeakingClubTopicState;
+      newlyCompletedRound?: boolean;
+      rewardedPlayerIds?: string[];
+    }
+  | {
       type: 'room:error';
       code: 'ROOM_FULL' | 'INVALID_ROOM' | 'INVALID_PAYLOAD' | 'RATE_LIMITED';
       message: string;
@@ -170,6 +234,7 @@ export type ClientToServerEvent =
       type: 'room:join';
       roomId: string;
       locationId?: TownLocationId;
+      themeId?: SpeakingClubThemeId;
       roomTitle?: string;
       playerId: string;
       nickname: string;
@@ -222,4 +287,17 @@ export type ClientToServerEvent =
       type: 'mode:reach_target';
       roundId: string;
       pos: Vec3Town;
+    }
+  | {
+      type: 'topic:next';
+    }
+  | {
+      type: 'topic:shuffle';
+    }
+  | {
+      type: 'topic:timer_toggle';
+      action: 'start' | 'pause' | 'reset';
+    }
+  | {
+      type: 'topic:nudge_ai';
     };

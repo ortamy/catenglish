@@ -1,6 +1,7 @@
 import { BADGE_DEFINITIONS } from '../data/curriculum';
 import {
   AgeTrack,
+  AiProviderConfig,
   BadgeDefinition,
   ExerciseItem,
   Lesson,
@@ -13,6 +14,15 @@ import {
   createMoodDiaryEntryForLesson,
   mergeMoodDiaryEntries,
 } from './catMoodDiaryEngine';
+
+export const DEFAULT_AI_PROVIDER_CONFIG: AiProviderConfig = {
+  mode: 'free',
+  paidEndpoint: 'https://api.openai.com/v1/chat/completions',
+  paidApiKey: '',
+  paidModel: 'gpt-4o-mini',
+  localBaseUrl: 'http://localhost:11434',
+  localModel: 'llama3.2',
+};
 
 export const LEVEL_THRESHOLDS: { level: number; minXp: number; title: string }[] = [
   { level: 1, minXp: 0, title: 'Curious Kitten' },
@@ -43,6 +53,8 @@ export function createInitialProgress(
     showRussian: false,
     reducedMotion: false,
     staticSceneMode: false,
+    aiProviderConfig: { ...DEFAULT_AI_PROVIDER_CONFIG },
+    talkDifficultyPreference: 'auto',
     coins: 60,
     activeCatPersona: 'classic',
     ownedOutfitIds: [],
@@ -919,6 +931,64 @@ export function recordTalkMicroTaskInProgress(
     awardedCoins,
     awardedXp,
     alreadyCompleted,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function awardTalkStudioXpAndCoinsInProgress(
+  prev: UserProgress,
+  payload: { xpReward: number; coinReward?: number },
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const awardedXp = Math.max(0, Math.round(payload.xpReward));
+  const baseCoins = Math.max(0, Math.round(payload.coinReward ?? 0));
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    categoryXp: {
+      ...prev.categoryXp,
+      fluency: (prev.categoryXp.fluency ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    awardedCoins,
     dailyGoalCoinsAwarded,
   };
 }

@@ -155,9 +155,9 @@ export function computeBadgeProgress(
     case 'word-detective':
       currentValue = Math.min(3, progress.solvedDetectiveIds.length);
       progressText = `${currentValue} / 3 mysteries`;
-      unlockRequirement = 'Solve 3 prefix, root, or context mysteries in Word Detective.';
+      unlockRequirement = 'Solve 3 prefix, root, or context mysteries in Sleuthpawy.';
       catStory = 'Traced every prefix, root, and suffix brick back to its real meaning.';
-      ctaLabel = 'Open Word Detective';
+      ctaLabel = 'Open Sleuthpawy';
       ctaTarget = 'detective';
       break;
     case 'vocab-collector':

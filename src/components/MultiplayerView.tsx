@@ -5,24 +5,33 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Cloud,
   Dices,
   Flag,
   Gamepad2,
   Hand,
+  Lightbulb,
   LogOut,
   MapPin,
   MessageSquare,
   Music,
+  Pause,
+  Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Send,
   ShoppingBag,
+  Shuffle,
   Sparkles,
   Trophy,
   Users,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { CAT_OUTFIT_CATALOG, resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { getLocationSpec, TOWN_LOCATIONS, TownLocationId, Vec3Town } from '../engine/catTownWorld';
@@ -31,14 +40,30 @@ import {
   formatPlayerDisplayName,
   generateRandomGuestNickname,
   generateRoomCode,
+  MAX_CHAT_LENGTH,
   MAX_NICKNAME_LENGTH,
   PRESET_MULTIPLAYER_ROOMS,
   sanitizeNickname,
   sanitizeRoomId,
 } from '../engine/multiplayerEngine';
+import {
+  computeLiveTimerRemaining,
+  createInitialTopicState,
+  filterSpeakingRoomsByLevel,
+  getActiveTopicQuestion,
+  getSpeakingClubRoomByTheme,
+  selectQuickJoinRoom,
+  SPEAKING_CLUB_LEVEL_FILTERS,
+  SPEAKING_CLUB_ROOMS,
+  SPEAKING_ROUND_COIN_REWARD,
+  SPEAKING_ROUND_XP_REWARD,
+} from '../engine/speakingClubCatalog';
 import { CatMultiplayerStage } from '../three/CatMultiplayerStage';
-import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
-import { UserProgress } from '../types/learning';
+import {
+  getCatTownThumbnailSet,
+  getSpeakingClubThumbnailSet,
+} from '../three/catTownThumbnailRenderer';
+import { CefrLevel, UserProgress } from '../types/learning';
 import {
   ClientToServerEvent,
   LinkedAccountSummary,
@@ -49,6 +74,9 @@ import {
   MultiplayerPlayerState,
   MultiplayerRoomSummary,
   ServerToClientEvent,
+  SpeakingClubLevelFilter,
+  SpeakingClubThemeId,
+  SpeakingClubTopicState,
 } from '../types/multiplayer';
 import { InteractiveText } from './InteractiveText';
 
@@ -220,18 +248,27 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     PRESET_MULTIPLAYER_ROOMS.map((r) => ({
       ...r,
       playerCount: 0,
-      activeMode: 'free-roam',
+      activeMode: 'speaking-club',
     }))
   );
   const [loadingRooms, setLoadingRooms] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<SpeakingClubLevelFilter>('all');
   const [thumbnails, setThumbnails] = useState<Partial<Record<TownLocationId, string>>>({});
+  const [clubThumbnails, setClubThumbnails] = useState<Partial<Record<SpeakingClubThemeId, string>>>({});
 
   // Custom room creation
   const [customRoomCode, setCustomRoomCode] = useState(() => generateRoomCode());
-  const [customLocation, setCustomLocation] = useState<TownLocationId>('plaza');
+  const [customThemeId, setCustomThemeId] = useState<SpeakingClubThemeId>(
+    SPEAKING_CLUB_ROOMS[0].themeId
+  );
 
   // Active room session
   const [activeRoom, setActiveRoom] = useState<MultiplayerRoomSummary | null>(null);
+  const [topicState, setTopicState] = useState<SpeakingClubTopicState | null>(null);
+  const [timerTickMs, setTimerTickMs] = useState<number>(() => Date.now());
+  const [showVocabHints, setShowVocabHints] = useState(true);
+  const [showCoachHints, setShowCoachHints] = useState(true);
+  const [speakingRoundToast, setSpeakingRoundToast] = useState<string | null>(null);
   const [selfPlayerId, setSelfPlayerId] = useState<string>(guestPlayerId);
   const [players, setPlayers] = useState<MultiplayerPlayerState[]>([]);
   const [chatHistory, setChatHistory] = useState<MultiplayerChatMessage[]>([]);
@@ -263,6 +300,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   // Co-op rewards tracking (avoid double rewarding same round)
   const [rewardedQuizRounds, setRewardedQuizRounds] = useState<string[]>([]);
   const [rewardedGatherRounds, setRewardedGatherRounds] = useState<string[]>([]);
+  const rewardedSpeakingRoundsRef = useRef<Set<number>>(new Set());
   const [selectedQuizOption, setSelectedQuizOption] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -270,9 +308,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const pendingRoomTargetRef = useRef<{
     roomId: string;
     locationId?: TownLocationId;
+    themeId?: SpeakingClubThemeId;
     roomTitle?: string;
   } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
 
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
@@ -280,6 +320,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   );
   const catPersona = progress.activeCatPersona ?? 'classic';
   const professorAccessories = Boolean(progress.professorAccessories);
+  const preferredCefrLevel: CefrLevel =
+    progress.track === 'kids' ? 'A1' : progress.track === 'teens' ? 'A2' : 'B1';
 
   const fetchRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -300,12 +342,23 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   useEffect(() => {
     if (!activeRoom) {
+      setClubThumbnails(getSpeakingClubThumbnailSet(SPEAKING_CLUB_ROOMS));
       setThumbnails(getCatTownThumbnailSet(TOWN_LOCATIONS));
       fetchRooms();
       const timer = window.setInterval(fetchRooms, 6000);
       return () => window.clearInterval(timer);
     }
   }, [activeRoom, fetchRooms]);
+
+  // 1-second live tick for active 3:00 speaking timer
+  useEffect(() => {
+    if (!activeRoom || !topicState?.timerRunning) return;
+    setTimerTickMs(Date.now());
+    const id = window.setInterval(() => {
+      setTimerTickMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeRoom, topicState?.timerRunning]);
 
   // Keep local nickname synced if changed externally
   useEffect(() => {
@@ -379,6 +432,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           setPlayers(event.players);
           setChatHistory(event.chatHistory);
           setActivity(event.activity);
+          const resolvedTheme =
+            event.topic?.themeId ?? event.room.themeId ?? SPEAKING_CLUB_ROOMS[0].themeId;
+          setTopicState(event.topic ?? createInitialTopicState(resolvedTheme));
+          setTimerTickMs(Date.now());
+          rewardedSpeakingRoundsRef.current.clear();
+          setSpeakingRoundToast(null);
           setSelectedQuizOption(null);
           break;
         }
@@ -431,12 +490,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             if (prev.some((m) => m.id === event.message.id)) return prev;
             return [...prev, event.message].slice(-60);
           });
-          if (event.message.kind === 'chat') {
+          if (event.message.kind === 'chat' || event.message.kind === 'ai-cohost') {
+            const bubbleDuration = event.message.kind === 'ai-cohost' ? 6000 : 4200;
             setChatBubblesByPlayer((prev) => ({
               ...prev,
               [event.message.playerId]: {
                 text: event.message.text,
-                expiresAt: Date.now() + 4200,
+                expiresAt: Date.now() + bubbleDuration,
               },
             }));
           }
@@ -465,6 +525,24 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           }
           break;
         }
+        case 'topic:state': {
+          setTopicState(event.topic);
+          setTimerTickMs(Date.now());
+          if (
+            event.newlyCompletedRound &&
+            event.topic.roundCompletedCount > 0 &&
+            !rewardedSpeakingRoundsRef.current.has(event.topic.roundCompletedCount) &&
+            (!event.rewardedPlayerIds || event.rewardedPlayerIds.includes(guestPlayerId))
+          ) {
+            rewardedSpeakingRoundsRef.current.add(event.topic.roundCompletedCount);
+            onAwardMultiplayerReward(SPEAKING_ROUND_XP_REWARD, SPEAKING_ROUND_COIN_REWARD);
+            setSpeakingRoundToast(
+              `Speaking Round Complete! +${SPEAKING_ROUND_XP_REWARD} XP · +${SPEAKING_ROUND_COIN_REWARD} Coins`
+            );
+            window.setTimeout(() => setSpeakingRoundToast(null), 4600);
+          }
+          break;
+        }
         case 'room:error': {
           setRoomError(event.message);
           setConnectionState('idle');
@@ -472,11 +550,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         }
       }
     },
-    [guestPlayerId]
+    [guestPlayerId, onAwardMultiplayerReward]
   );
 
   const connectAndJoin = useCallback(
-    (target: { roomId: string; locationId?: TownLocationId; roomTitle?: string }) => {
+    (target: {
+      roomId: string;
+      locationId?: TownLocationId;
+      themeId?: SpeakingClubThemeId;
+      roomTitle?: string;
+    }) => {
       const cleanName = sanitizeNickname(nicknameInput);
       onChangeGuestNickname(cleanName);
       setNicknameInput(cleanName);
@@ -502,6 +585,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             type: 'room:join',
             roomId: target.roomId,
             locationId: target.locationId,
+            themeId: target.themeId,
             roomTitle: target.roomTitle,
             playerId: guestPlayerId,
             nickname: cleanName,
@@ -556,6 +640,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       wsRef.current = null;
     }
     setActiveRoom(null);
+    setTopicState(null);
+    setSpeakingRoundToast(null);
     setPlayers([]);
     setChatHistory([]);
     setActivity(null);
@@ -661,6 +747,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     const guestTag = computeTagSuffix(guestPlayerId);
     const totalSeated = rooms.reduce((sum, r) => sum + r.playerCount, 0);
     const totalCapacity = rooms.reduce((sum, r) => sum + r.maxCapacity, 0);
+    const filteredRooms = filterSpeakingRoomsByLevel(rooms, levelFilter);
+    const quickJoinTarget = selectQuickJoinRoom(rooms, preferredCefrLevel, levelFilter);
 
     return (
       <div className="space-y-6" data-testid="multiplayer-lobby">
@@ -668,21 +756,40 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-start justify-between gap-4 sm:gap-8">
           <div className="flex-1 max-w-3xl space-y-2">
             <p className="text-xs font-semibold text-emerald-700">
-              Shared 3D Cat Rooms · Instant Guest Play
+              3D Speaking Club & Topic Breakout Rooms · A1–B2
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Catenglish Multiplayer Plaza
+              Meowhub
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
-              Jump straight into a shared 3D room with just a nickname — walk around together, show off your{' '}
+              Step into 8 themed 3D breakout rooms to practice real English conversation with friends and 2 lively AI co-host cats — bringing your{' '}
               <strong className="text-slate-800">
                 {catPersona === 'pink-teacher' ? 'Pink Teacher Cat' : 'Classic Cat'}
               </strong>{' '}
-              and equipped style, chat, and play co-op English challenges.
+              style, vocab hints, and speaking timers.
             </p>
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-testid="meowhub-quick-join-btn"
+              disabled={!quickJoinTarget || connectionState === 'connecting'}
+              onClick={() => {
+                if (!quickJoinTarget) return;
+                connectAndJoin({
+                  roomId: quickJoinTarget.roomId,
+                  locationId: quickJoinTarget.locationId,
+                  themeId: quickJoinTarget.themeId,
+                  roomTitle: quickJoinTarget.title,
+                });
+              }}
+              className="min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-colors shadow-sm"
+            >
+              <Zap className="w-4 h-4" />
+              Quick Join Room
+            </button>
+
             <button
               type="button"
               data-testid="multiplayer-link-account-btn"
@@ -777,41 +884,68 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           )}
         </section>
 
-        {/* Public Shared Rooms Grid */}
+        {/* Public Speaking Club Breakout Rooms Grid */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                2. Join a Shared Room
+                2. Choose a Speaking Club Room
               </h2>
               <p className="text-xs text-slate-500 tabular-nums">
-                {totalSeated}/{totalCapacity} cinema seats filled across {rooms.length} live rooms
+                {totalSeated}/{totalCapacity} seats filled across {rooms.length} live rooms · Click any keyword for instant help
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={fetchRooms}
-              disabled={loadingRooms}
-              className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
-              Refresh
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+                role="group"
+                aria-label="Filter rooms by English level"
+              >
+                {SPEAKING_CLUB_LEVEL_FILTERS.map((flt) => {
+                  const active = levelFilter === flt.id;
+                  return (
+                    <button
+                      key={flt.id}
+                      type="button"
+                      data-testid={`meowhub-level-filter-${flt.id}`}
+                      onClick={() => setLevelFilter(flt.id)}
+                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      {flt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={fetchRooms}
+                disabled={loadingRooms}
+                className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {rooms.map((room) => {
+            {filteredRooms.map((room) => {
+              const clubSpec = room.themeId ? getSpeakingClubRoomByTheme(room.themeId) : null;
               const loc = getLocationSpec(room.locationId);
               const isFull = room.playerCount >= room.maxCapacity;
-              const thumb = thumbnails[room.locationId];
-              const isDarkScene = loc.atmosphere !== 'day';
-              const modeLabel =
-                room.activeMode === 'quiz-relay'
-                  ? 'Grammar Relay'
-                  : room.activeMode === 'spatial-gather'
-                    ? 'Gather Race'
-                    : 'Free Roam';
+              const thumb =
+                (room.themeId && clubThumbnails[room.themeId]) || thumbnails[room.locationId];
+              const isDarkScene = (clubSpec?.atmosphere ?? loc.atmosphere) !== 'day';
+              const accentHex = clubSpec?.accentHex ?? loc.accentHex;
+              const roomLevel = room.level ?? clubSpec?.level ?? loc.level;
+              const topicTitle = room.topicTitle ?? clubSpec?.topicTitle ?? loc.shortName;
+              const keywords = room.keywords ?? clubSpec?.keywords ?? [];
               const seatsLeft = Math.max(0, room.maxCapacity - room.playerCount);
 
               return (
@@ -829,7 +963,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     {thumb ? (
                       <img
                         src={thumb}
-                        alt={`${room.title} 3D room diorama preview`}
+                        alt={`${room.title} 3D breakout room preview`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                       />
@@ -846,50 +980,92 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             isDarkScene ? 'text-amber-300' : 'text-emerald-600'
                           }`}
                         />
-                        <span className="font-display text-sm font-bold">
-                          {loc.title}
-                        </span>
+                        <span className="font-display text-sm font-bold">{room.title}</span>
                         <span className="text-[11px] opacity-75 mt-0.5">
-                          3D {loc.shortName} · {loc.level}
+                          {topicTitle} · {roomLevel}
                         </span>
                       </div>
                     )}
 
+                    {/* Top Level Tag */}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-bold tracking-wide">
+                        {roomLevel}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg bg-white/95 text-slate-900 text-[11px] font-bold shadow-sm">
+                        {topicTitle}
+                      </span>
+                    </div>
+
                     {/* Bottom Scrim & Clean Overlay Metadata */}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent px-4 pt-8 pb-3 flex items-center justify-between gap-2">
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent px-4 pt-8 pb-3 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-xs font-bold text-white whitespace-nowrap">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/40"
-                          style={{ backgroundColor: loc.accentHex }}
+                          style={{ backgroundColor: accentHex }}
                           aria-hidden="true"
                         />
-                        {loc.shortName} · {loc.level}
+                        {clubSpec?.envLabel ?? loc.shortName}
                       </span>
                       <span className="text-[11px] font-semibold text-white/95 whitespace-nowrap">
-                        {modeLabel}
+                        Speaking Club
                       </span>
                     </div>
                   </div>
 
-                  {/* Card Body + Cinema Seating + Footer Action */}
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <h3 className="font-display text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                        {room.title}
-                      </h3>
-                      <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                        {room.description}
-                      </p>
+                  {/* Card Body + Co-Hosts + Keywords + Cinema Seating */}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="font-display text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
+                          {room.title}
+                        </h3>
+                        <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed mt-0.5">
+                          {room.description}
+                        </p>
+                      </div>
+
+                      {clubSpec && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {clubSpec.coHosts.map((host) => (
+                            <span
+                              key={host.id}
+                              className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-900"
+                              title={host.stanceLabel}
+                            >
+                              {host.name} · {host.roleLabel}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {keywords.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {keywords.map((kw) => (
+                            <span
+                              key={kw}
+                              className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700"
+                            >
+                              <InteractiveText
+                                text={kw}
+                                track={progress.track}
+                                onSpeak={onSpeak}
+                                onMeow={onMeow}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <CatCinemaSeating
                       capacity={room.maxCapacity}
                       occupied={room.playerCount}
                       roomTitle={room.title}
-                      accentHex={loc.accentHex}
+                      accentHex={accentHex}
                     />
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
                       <span className="text-xs text-slate-500 tabular-nums">
                         {isFull
                           ? 'Lobby full'
@@ -905,6 +1081,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           connectAndJoin({
                             roomId: room.roomId,
                             locationId: room.locationId,
+                            themeId: room.themeId,
                             roomTitle: room.title,
                           })
                         }
@@ -920,11 +1097,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </div>
         </section>
 
-        {/* Create or Join Custom Room Code */}
+        {/* Create or Join Custom Speaking Room Code */}
         <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
           <h2 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-600" />
-            Create or Join by Room Code
+            Create or Join Custom Speaking Room
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <input
@@ -937,14 +1114,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               className="sm:col-span-5 min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:border-emerald-500"
             />
             <select
-              aria-label="Room world setting"
-              value={customLocation}
-              onChange={(e) => setCustomLocation(e.target.value as TownLocationId)}
+              aria-label="Speaking room theme"
+              value={customThemeId}
+              onChange={(e) => setCustomThemeId(e.target.value as SpeakingClubThemeId)}
               className="sm:col-span-4 min-h-[42px] px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-emerald-500"
             >
-              {TOWN_LOCATIONS.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.title} ({loc.level})
+              {SPEAKING_CLUB_ROOMS.map((spec) => (
+                <option key={spec.themeId} value={spec.themeId}>
+                  {spec.title} · {spec.topicTitle} ({spec.level})
                 </option>
               ))}
             </select>
@@ -953,10 +1130,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               data-testid="join-custom-room-btn"
               onClick={() => {
                 const cleanCode = sanitizeRoomId(customRoomCode) ?? generateRoomCode();
+                const spec = getSpeakingClubRoomByTheme(customThemeId);
                 connectAndJoin({
                   roomId: cleanCode,
-                  locationId: customLocation,
-                  roomTitle: `${getLocationSpec(customLocation).shortName} (${cleanCode})`,
+                  locationId: spec.locationId,
+                  themeId: spec.themeId,
+                  roomTitle: `${spec.title} (${cleanCode})`,
                 });
               }}
               className="sm:col-span-3 min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
@@ -970,16 +1149,25 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   }
 
   // =========================================================================
-  // VIEW 2: ACTIVE SHARED 3D ROOM (STAGE + CO-OP MODES + CHAT & ROSTER)
+  // VIEW 2: ACTIVE BREAKOUT SPEAKING CLUB ROOM (TOPIC BOARD + 3D STAGE + CHAT)
   // =========================================================================
   const mutedSet = new Set(mutedPlayerIds);
   const visibleChat = chatHistory.filter(
-    (m) => m.kind === 'system' || !mutedSet.has(m.playerId)
+    (m) => m.kind === 'system' || m.kind === 'ai-cohost' || !mutedSet.has(m.playerId)
   );
   const quiz = activity?.mode === 'quiz-relay' ? activity.quiz : undefined;
   const gather = activity?.mode === 'spatial-gather' ? activity.gather : undefined;
   const selfAnsweredQuiz = Boolean(quiz?.answeredPlayerIds.includes(selfPlayerId));
   const selfArrivedGather = Boolean(gather?.arrivedPlayerIds.includes(selfPlayerId));
+
+  const activeThemeId: SpeakingClubThemeId =
+    topicState?.themeId ?? activeRoom.themeId ?? SPEAKING_CLUB_ROOMS[0].themeId;
+  const clubSpec = getSpeakingClubRoomByTheme(activeThemeId);
+  const resolvedTopic = topicState ?? createInitialTopicState(activeThemeId);
+  const activeQ = getActiveTopicQuestion(resolvedTopic);
+  const liveTimerSec = computeLiveTimerRemaining(resolvedTopic, timerTickMs);
+  const timerMins = String(Math.floor(liveTimerSec / 60)).padStart(2, '0');
+  const timerSecs = String(liveTimerSec % 60).padStart(2, '0');
 
   const setTouchVector = (x: number, z: number) => {
     touchVectorRef.current = { x, z };
@@ -995,16 +1183,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
                 {activeRoom.title}
               </h1>
+              <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold">
+                {clubSpec.level}
+              </span>
               <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 tabular-nums">
-                {players.length}/{activeRoom.maxCapacity} online
+                {players.length}/{activeRoom.maxCapacity} learners · 2 AI Co-Hosts
               </span>
               <span className="text-[11px] font-mono text-slate-500">
                 #{activeRoom.roomId}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Move: WASD / Arrows / Click ground · Space to jump · Playing as{' '}
-              <strong className="text-slate-800">{guestNickname}</strong>
+              Move: WASD / Arrows / Click ground · Space to jump · Click AI co-hosts in 3D or ask below
             </p>
           </div>
         </div>
@@ -1078,10 +1268,224 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </div>
       </div>
 
-      {/* Main Split Grid: Left 3D World & Co-op Mode (7 cols) + Right Chat/Roster (5 cols) */}
+      {/* Round Complete Reward Toast */}
+      {speakingRoundToast && (
+        <div
+          data-testid="meowhub-round-reward-toast"
+          className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-emerald-900"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-emerald-600" />
+            {speakingRoundToast}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSpeakingRoundToast(null)}
+            className="text-emerald-700 hover:text-emerald-950 font-semibold"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Split Grid: Left Topic Board + 3D World (7 cols) + Right Chat/Roster (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className="lg:col-span-7 space-y-3">
-          {/* Co-op Activity Switcher + Live Challenge Card */}
+          {/* Interactive Topic Board & Speaking Timer HUD */}
+          <div
+            data-testid="meowhub-topic-board"
+            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold">
+                  {clubSpec.topicTitle}
+                </span>
+                <span className="text-[11px] font-bold text-slate-600 tabular-nums">
+                  Question {activeQ.displayNumber}/{activeQ.totalQuestions}
+                </span>
+                <span
+                  className="text-[11px] font-semibold text-slate-500 tabular-nums"
+                  title="Discuss 3 questions to earn +25 XP & +15 Coins"
+                >
+                  Round {activeQ.roundProgress}/{activeQ.roundTarget} (+{SPEAKING_ROUND_XP_REWARD} XP)
+                </span>
+              </div>
+
+              {/* Synced 3:00 Timer */}
+              <div className="flex items-center gap-1.5">
+                <span
+                  data-testid="meowhub-timer-display"
+                  className={`min-h-[30px] px-2.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 tabular-nums ${
+                    resolvedTopic.timerRunning
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  {timerMins}:{timerSecs}
+                </span>
+                <button
+                  type="button"
+                  data-testid="meowhub-timer-toggle-btn"
+                  onClick={() =>
+                    sendWs({
+                      type: 'topic:timer_toggle',
+                      action: resolvedTopic.timerRunning ? 'pause' : 'start',
+                    })
+                  }
+                  className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1"
+                >
+                  {resolvedTopic.timerRunning ? (
+                    <>
+                      <Pause className="w-3 h-3" />
+                      Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3 h-3 text-emerald-600" />
+                      3:00 Timer
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reset 3:00 speaking timer"
+                  onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
+                  className="min-h-[30px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Active Conversation Prompt */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                  <InteractiveText
+                    text={activeQ.question.prompt}
+                    track={progress.track}
+                    onSpeak={onSpeak}
+                    onMeow={onMeow}
+                  />
+                </p>
+                <button
+                  type="button"
+                  aria-label="Read speaking prompt aloud"
+                  onClick={() => onSpeak(activeQ.question.prompt)}
+                  className="shrink-0 min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-1 text-[11px] font-semibold"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Listen
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  data-testid="meowhub-use-starter-btn"
+                  onClick={() => {
+                    setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
+                    chatInputRef.current?.focus();
+                  }}
+                  className="text-left px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-medium transition-colors"
+                >
+                  <span className="font-bold text-emerald-700 mr-1">Starter:</span>
+                  {activeQ.question.starter}
+                </button>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="meowhub-topic-shuffle-btn"
+                    onClick={() => sendWs({ type: 'topic:shuffle' })}
+                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                    Shuffle
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="meowhub-topic-next-btn"
+                    onClick={() => sendWs({ type: 'topic:next' })}
+                    className="min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1"
+                  >
+                    Next Prompt
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500">
+                <strong className="text-slate-700">Focus:</strong> {activeQ.question.focusTip}
+              </p>
+            </div>
+
+            {/* AI Co-Hosts Strip + Collapsible Vocab Hints */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {clubSpec.coHosts.map((host) => (
+                  <span
+                    key={host.id}
+                    title={host.stanceLabel}
+                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950"
+                  >
+                    {host.name} · {host.roleLabel}
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  data-testid="meowhub-ask-cohost-btn"
+                  onClick={() => sendWs({ type: 'topic:nudge_ai' })}
+                  className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Ask Co-Host
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-testid="meowhub-vocab-toggle-btn"
+                onClick={() => setShowVocabHints((v) => !v)}
+                className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
+              >
+                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                Vocab Hints
+                {showVocabHints ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+
+            {showVocabHints && (
+              <div
+                data-testid="meowhub-vocab-hints"
+                className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
+              >
+                <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                  Tap any word:
+                </span>
+                {clubSpec.keywords.map((kw) => (
+                  <span
+                    key={kw}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
+                  >
+                    <InteractiveText
+                      text={kw}
+                      track={progress.track}
+                      onSpeak={onSpeak}
+                      onMeow={onMeow}
+                    />
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Co-op Activity Switcher + Mini-Games */}
           <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
@@ -1091,12 +1495,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
+                    { id: 'speaking-club', label: 'Speaking Club' },
                     { id: 'free-roam', label: 'Free Roam' },
                     { id: 'quiz-relay', label: 'Grammar Relay' },
                     { id: 'spatial-gather', label: 'Gather Race' },
                   ] as { id: MultiplayerCoopMode; label: string }[]
                 ).map((m) => {
-                  const isCurrent = (activity?.mode ?? 'free-roam') === m.id;
+                  const isCurrent = (activity?.mode ?? 'speaking-club') === m.id;
                   return (
                     <button
                       key={m.id}
@@ -1220,9 +1625,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </div>
 
           {/* 3D Shared World Viewport */}
-          <div className="relative h-[330px] sm:h-[420px] lg:h-[490px]">
+          <div className="relative h-[330px] sm:h-[400px] lg:h-[450px]">
             <CatMultiplayerStage
               locationId={activeRoom.locationId}
+              themeId={activeThemeId}
               selfPlayerId={selfPlayerId}
               selfPersona={catPersona}
               selfOutfits={equippedOutfits}
@@ -1238,6 +1644,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               onEmitMove={handleEmitMove}
               onReachGatherSpot={handleReachGatherSpot}
               onCatTap={onMeow}
+              onCoHostTap={(_host) => {
+                onMeow();
+                sendWs({ type: 'topic:nudge_ai' });
+              }}
             />
 
             {connectionState === 'reconnecting' && (
@@ -1350,8 +1760,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Room Chat & Online Players Roster */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-[500px] lg:h-[640px]">
+        {/* Right Column: Speaking Club Chat & Roster */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-[540px] lg:h-[760px]">
           {/* Tabs */}
           <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50/80">
             <button
@@ -1365,7 +1775,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               }`}
             >
               <MessageSquare className="w-4 h-4" />
-              Room Chat
+              Club Chat
             </button>
             <button
               type="button"
@@ -1378,12 +1788,31 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               }`}
             >
               <Users className="w-4 h-4" />
-              Cats Here ({players.length})
+              Cats Here ({players.length + clubSpec.coHosts.length})
             </button>
           </div>
 
           {sideTab === 'chat' ? (
             <>
+              {/* Subtle Coach Hints Toggle Bar */}
+              <div className="px-3.5 py-2 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-500">
+                  Click any English word in chat to inspect it
+                </span>
+                <button
+                  type="button"
+                  data-testid="meowhub-coach-hints-toggle"
+                  onClick={() => setShowCoachHints((v) => !v)}
+                  className={`px-2 py-0.5 rounded-md font-bold border transition-colors ${
+                    showCoachHints
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-white border-slate-200 text-slate-500'
+                  }`}
+                >
+                  Coach Hints: {showCoachHints ? 'On' : 'Off'}
+                </button>
+              </div>
+
               <div
                 ref={chatScrollRef}
                 data-testid="multiplayer-chat-feed"
@@ -1391,12 +1820,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               >
                 {visibleChat.length === 0 && (
                   <p className="text-xs text-slate-400 text-center py-6">
-                    Say hi! Click any English word in chat to inspect its meaning.
+                    Share your answer above or tap Ask Co-Host to kick off the discussion!
                   </p>
                 )}
 
                 {visibleChat.map((msg) => {
                   const isSelf = msg.playerId === selfPlayerId;
+                  const isAi = msg.kind === 'ai-cohost' || Boolean(msg.isAiCoHost);
+
                   if (msg.kind === 'system' || msg.kind === 'emote') {
                     return (
                       <div
@@ -1409,6 +1840,49 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           </span>
                         ) : (
                           msg.text
+                        )}
+                      </div>
+                    );
+                  }
+
+                  if (isAi) {
+                    return (
+                      <div
+                        key={msg.id}
+                        data-testid="meowhub-ai-cohost-msg"
+                        className="rounded-xl p-3 border border-amber-200 bg-amber-50/75 mr-2 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-amber-950">
+                              {msg.nickname}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 text-[10px] font-bold text-amber-950">
+                              {msg.hostRoleLabel ?? 'AI Co-Host'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Read ${msg.nickname}'s reply aloud`}
+                            onClick={() => onSpeak(msg.text)}
+                            className="p-1 rounded text-amber-800 hover:bg-amber-100"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <p className="text-xs text-slate-900 leading-relaxed break-words">
+                          <InteractiveText
+                            text={msg.text}
+                            track={progress.track}
+                            onSpeak={onSpeak}
+                            onMeow={onMeow}
+                          />
+                        </p>
+                        {showCoachHints && msg.coachHint && (
+                          <div className="rounded-lg bg-white/85 border border-amber-200/80 px-2.5 py-1.5 text-[11px] text-amber-950">
+                            <strong className="font-bold mr-1">Coach Hint:</strong>
+                            {msg.coachHint}
+                          </div>
                         )}
                       </div>
                     );
@@ -1482,13 +1956,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 className="p-3 border-t border-slate-200 flex items-center gap-2 bg-slate-50"
               >
                 <input
+                  ref={chatInputRef}
                   type="text"
                   data-testid="multiplayer-chat-input"
                   aria-label="Send room chat message"
-                  maxLength={160}
+                  maxLength={MAX_CHAT_LENGTH}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Say hello in English..."
+                  placeholder="Share your opinion in English..."
                   className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                 />
                 <button
@@ -1507,6 +1982,28 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               data-testid="multiplayer-players-list"
               className="flex-1 overflow-y-auto p-3.5 space-y-2.5"
             >
+              {/* 2 Active AI Co-Hosts */}
+              {clubSpec.coHosts.map((host) => (
+                <div
+                  key={host.id}
+                  className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex items-start justify-between gap-2"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-900">{host.name}</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-950">
+                        AI Co-Host
+                      </span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-900">
+                        {host.roleLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">{host.stanceLabel}</p>
+                  </div>
+                </div>
+              ))}
+
+              {/* Connected Learners */}
               {players.map((p) => {
                 const isSelf = p.playerId === selfPlayerId;
                 const isMuted = mutedSet.has(p.playerId);

@@ -1,0 +1,321 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CAT_PHYSICS_FIXED_DT,
+  createCatPhysicsBody,
+  DEFAULT_CAT_RADIUS,
+  resolveCatWorldCollisions,
+  stepCatPhysics,
+} from './catPhysicsEngine.ts';
+import { getLocationPhysicsLayout, TOWN_LOCATIONS, TOWN_PROPS } from './catTownWorld.ts';
+
+test('Every Cat Town location with trees, twin columns, or arches exposes explicit colliders', () => {
+  const plaza = getLocationPhysicsLayout('plaza');
+  const plazaTrees = plaza.cylinders.filter((c) => c.kind === 'tree');
+  assert.equal(plazaTrees.length, 4);
+
+  const ruins = getLocationPhysicsLayout('roman-ruins');
+  const ruinTrees = ruins.cylinders.filter((c) => c.kind === 'tree');
+  const ruinColumns = ruins.cylinders.filter((c) => c.kind === 'column');
+  assert.equal(ruinTrees.length, 4);
+  assert.equal(ruinColumns.length, 2, 'Roman ruins must include both west and east marble columns');
+  assert.ok(ruins.boxes.some((b) => b.id === 'arch-pier-left'));
+  assert.ok(ruins.boxes.some((b) => b.id === 'arch-pier-right'));
+  assert.ok(ruins.boxes.some((b) => b.id === 'plinth-step-1' && b.topSurfaceY === 0.38));
+  assert.ok(ruins.boxes.some((b) => b.id === 'plinth' && b.topSurfaceY === 0.78));
+  assert.ok(ruins.portals.some((p) => p.id === 'arch'));
+
+  const park = getLocationPhysicsLayout('park');
+  assert.ok(park.boxes.some((b) => b.id === 'tunnel-wall-north'));
+  assert.ok(park.boxes.some((b) => b.id === 'tunnel-wall-south'));
+  assert.ok(park.portals.some((p) => p.id === 'tunnel'));
+
+  const busStop = getLocationPhysicsLayout('bus-stop');
+  const lamps = busStop.cylinders.filter((c) => c.id.startsWith('streetlamp'));
+  assert.equal(lamps.length, 2, 'Bus stop must include both streetlamp colliders');
+
+  for (const loc of TOWN_LOCATIONS) {
+    const layout = getLocationPhysicsLayout(loc.id);
+    assert.ok(
+      layout.cylinders.length + layout.boxes.length > 0,
+      `${loc.id} must define solid colliders`
+    );
+  }
+});
+
+test('Diagonal movement into tree trunk or fountain slides smoothly without clipping', () => {
+  const plaza = getLocationPhysicsLayout('plaza');
+  const tree = plaza.cylinders.find((c) => c.kind === 'tree')!;
+  const body = createCatPhysicsBody({ x: tree.x - 1.2, y: 0, z: tree.z + 0.35 });
+
+  let blockedCount = 0;
+  for (let i = 0; i < 60; i++) {
+    const ev = stepCatPhysics(body, plaza, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 4.6,
+    });
+    if (ev.blockedByColliderId === tree.id) blockedCount += 1;
+    const dist = Math.hypot(body.pos.x - tree.x, body.pos.z - tree.z);
+    assert.ok(
+      dist >= DEFAULT_CAT_RADIUS + tree.radius - 1e-4,
+      `Cat clipped into tree trunk (${dist} < ${DEFAULT_CAT_RADIUS + tree.radius})`
+    );
+  }
+
+  assert.ok(blockedCount > 0, 'Expected cat to contact tree trunk collider');
+  assert.ok(body.pos.z > tree.z + 0.35, 'Cat should slide smoothly around curved trunk along +Z');
+  assert.ok(body.pos.x > tree.x, 'Cat should continue forward past tree after sliding around it');
+});
+
+test('Player cat collides with other cats at ground level and jumps cleanly over sitting cats', () => {
+  const plaza = getLocationPhysicsLayout('plaza');
+  const npcCat = {
+    id: 'npc-ginger',
+    label: 'Ginger Companion Cat',
+    x: 0,
+    y: 0,
+    z: 1.5,
+    radius: 0.38,
+    height: 1.4,
+  };
+
+  // Ground-level walk toward NPC cat slides around without overlap
+  const groundBody = createCatPhysicsBody({ x: 0.12, y: 0, z: 3.0 });
+  let sawBlockedByCat = false;
+  for (let i = 0; i < 45; i++) {
+    const ev = stepCatPhysics(groundBody, plaza, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.5,
+      otherCats: [npcCat],
+    });
+    if (ev.blockedByCatId === npcCat.id) sawBlockedByCat = true;
+    const dist = Math.hypot(groundBody.pos.x - npcCat.x, groundBody.pos.z - npcCat.z);
+    assert.ok(
+      dist >= DEFAULT_CAT_RADIUS + npcCat.radius - 1e-4,
+      `Cat clipped inside NPC cat (${dist})`
+    );
+  }
+  assert.ok(sawBlockedByCat, 'Should emit blockedByCatId on contact with another cat');
+
+  // High jump passes directly over the sitting cat along X=0 without horizontal deflection
+  const jumpCleared = resolveCatWorldCollisions(
+    { x: 0, y: 1.25, z: 1.5 },
+    plaza,
+    { otherCats: [npcCat] }
+  );
+  assert.equal(jumpCleared.blockedByCatId, null);
+  assert.equal(jumpCleared.x, 0);
+  assert.equal(jumpCleared.z, 1.5);
+});
+
+test('Roman stone arch lets cat pass through center opening while blocking piers', () => {
+  const ruins = getLocationPhysicsLayout('roman-ruins');
+  const archCenter = TOWN_PROPS.arch.center;
+
+  // Center path walks straight through the arch opening and emits portal traversal
+  const passBody = createCatPhysicsBody({ x: archCenter.x, y: 0, z: archCenter.z + 1.4 });
+  let portalPassed: string | null = null;
+  for (let i = 0; i < 55; i++) {
+    const ev = stepCatPhysics(passBody, ruins, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.6,
+    });
+    if (ev.passedThroughPortalId) {
+      portalPassed = ev.passedThroughPortalId;
+    }
+  }
+  assert.equal(portalPassed, 'arch');
+  assert.ok(passBody.pos.z < archCenter.z - 0.8, 'Cat should exit north side of archway');
+
+  // Walking directly into the left stone pier (x = -1.45) is solidly blocked
+  const pierBody = createCatPhysicsBody({ x: -1.45, y: 0, z: archCenter.z + 1.4 });
+  let pierBlocked = false;
+  for (let i = 0; i < 40; i++) {
+    const ev = stepCatPhysics(pierBody, ruins, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.6,
+    });
+    if (ev.blockedByColliderId === 'arch-pier-left') pierBlocked = true;
+  }
+  assert.ok(pierBlocked, 'Walking straight at arch pier must collide with arch-pier-left');
+  assert.ok(
+    pierBody.pos.z >= archCenter.z + 0.55 + DEFAULT_CAT_RADIUS - 1e-3,
+    'Cat must not walk through solid stone pier'
+  );
+});
+
+test('Park mint tunnel blocks side walls while allowing center corridor traversal', () => {
+  const park = getLocationPhysicsLayout('park');
+  const tun = TOWN_PROPS.tunnel.center;
+
+  const throughBody = createCatPhysicsBody({ x: tun.x - 2.1, y: 0, z: tun.z });
+  let portalId: string | null = null;
+  for (let i = 0; i < 65; i++) {
+    const ev = stepCatPhysics(throughBody, park, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 4.6,
+    });
+    if (ev.passedThroughPortalId) portalId = ev.passedThroughPortalId;
+  }
+  assert.equal(portalId, 'tunnel');
+  assert.ok(throughBody.pos.x > tun.x + 1.5);
+
+  // Walking from south into tunnel south wall must collide
+  const wallBody = createCatPhysicsBody({ x: tun.x, y: 0, z: tun.z + 2.4 });
+  let wallBlocked = false;
+  for (let i = 0; i < 30; i++) {
+    const ev = stepCatPhysics(wallBody, park, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.6,
+    });
+    if (ev.blockedByColliderId === 'tunnel-wall-south') wallBlocked = true;
+  }
+  assert.ok(wallBlocked);
+  assert.ok(wallBody.pos.z > tun.z + 1.32);
+});
+
+test('Stepped stone plinth supports jumping onto Step 1 (0.38) then Step 2 (0.78)', () => {
+  const ruins = getLocationPhysicsLayout('roman-ruins');
+  const plinthCenter = TOWN_PROPS.plinth.center;
+
+  // Start outside west edge of plinth, jump and move east onto Step 1 ledge (y = 0.38)
+  const body = createCatPhysicsBody({ x: plinthCenter.x - 2.15, y: 0, z: plinthCenter.z });
+  let landedStep1 = false;
+  for (let i = 0; i < 60; i++) {
+    const ev = stepCatPhysics(body, ruins, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 1.25,
+      jumpRequested: i === 0,
+    });
+    if (ev.justLanded && ev.standingOnSurfaceId === 'plinth-step-1') {
+      landedStep1 = true;
+      break;
+    }
+  }
+  assert.ok(landedStep1, 'Cat should land cleanly onto Stepped Stone Plinth Step 1');
+  assert.equal(body.pos.y, 0.38);
+
+  // Jump again from Step 1 onto top tier (y = 0.78)
+  let landedTop = false;
+  for (let i = 0; i < 60; i++) {
+    const ev = stepCatPhysics(body, ruins, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 2.0,
+      jumpRequested: i === 0,
+    });
+    if (ev.justLanded && ev.standingOnSurfaceId === 'plinth') {
+      landedTop = true;
+      break;
+    }
+  }
+  assert.ok(landedTop, 'Cat should land cleanly onto Stepped Stone Plinth top surface');
+  assert.equal(body.pos.y, 0.78);
+  assert.equal(body.grounded, true);
+});
+
+test('Fixed-step accumulator & jump buffer stay deterministic across 60Hz, 120Hz, and Slow-Mo 0.25x', () => {
+  const plaza = getLocationPhysicsLayout('plaza');
+
+  // 60Hz at 1.0x for 0.5 seconds
+  const b60 = createCatPhysicsBody({ x: 0, y: 0, z: 3.4 });
+  for (let i = 0; i < 30; i++) {
+    stepCatPhysics(b60, plaza, {
+      rawDt: 1 / 60,
+      playbackRate: 1,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 4,
+      jumpRequested: i === 0,
+    });
+  }
+
+  // 120Hz at 1.0x for 0.5 seconds (60 frames)
+  const b120 = createCatPhysicsBody({ x: 0, y: 0, z: 3.4 });
+  for (let i = 0; i < 60; i++) {
+    stepCatPhysics(b120, plaza, {
+      rawDt: 1 / 120,
+      playbackRate: 1,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 4,
+      jumpRequested: i === 0,
+    });
+  }
+
+  // 60Hz at Slow-Mo 0.25x for 2.0 real seconds (= 0.5 sim seconds)
+  const bSlow = createCatPhysicsBody({ x: 0, y: 0, z: 3.4 });
+  for (let i = 0; i < 120; i++) {
+    stepCatPhysics(bSlow, plaza, {
+      rawDt: 1 / 60,
+      playbackRate: 0.25,
+      moveDir: { x: 1, z: 0 },
+      moveSpeed: 4,
+      jumpRequested: i === 0,
+    });
+  }
+
+  assert.ok(Math.abs(b60.pos.x - b120.pos.x) < 1e-6);
+  assert.ok(Math.abs(b60.pos.y - b120.pos.y) < 1e-6);
+  assert.ok(Math.abs(b60.pos.x - bSlow.pos.x) < 1e-6);
+  assert.ok(Math.abs(b60.pos.y - bSlow.pos.y) < 1e-6);
+  assert.ok(bSlow.pos.y > 0.5, 'Slow-Mo buffered jump must remain airborne at 0.5s sim time');
+});
+
+test('Grand Open World exposes unified district colliders, portals, plinth, trees, and multi-cat sliding', () => {
+  assert.equal(TOWN_LOCATIONS.length, 7, 'All 7 standalone worlds must remain preserved');
+  const grand = getLocationPhysicsLayout('grand-world');
+  const trees = grand.cylinders.filter((c) => c.kind === 'tree');
+  const columns = grand.cylinders.filter((c) => c.kind === 'column');
+  assert.equal(trees.length, 9);
+  assert.equal(columns.length, 2);
+  assert.ok(grand.cylinders.some((c) => c.id === 'fountain'));
+  assert.ok(grand.boxes.some((b) => b.id === 'sofa'));
+  assert.ok(grand.boxes.some((b) => b.id === 'cafe-table'));
+  assert.ok(grand.boxes.some((b) => b.id === 'box-floor' && b.topSurfaceY === 0.14));
+  assert.ok(grand.boxes.some((b) => b.id === 'plinth-step-1' && b.topSurfaceY === 0.38));
+  assert.ok(grand.boxes.some((b) => b.id === 'plinth' && b.topSurfaceY === 0.78));
+  assert.ok(grand.ramps.some((r) => r.id === 'ramp'));
+  assert.ok(grand.portals.some((p) => p.id === 'arch'));
+  assert.ok(grand.portals.some((p) => p.id === 'tunnel'));
+
+  const archPortal = grand.portals.find((p) => p.id === 'arch')!;
+  const archCenterX = (archPortal.minX + archPortal.maxX) / 2;
+  const archCenterZ = (archPortal.minZ + archPortal.maxZ) / 2;
+  const passBody = createCatPhysicsBody({ x: archCenterX, y: 0, z: archCenterZ + 1.4 });
+  let passedArch = false;
+  for (let i = 0; i < 60; i++) {
+    const ev = stepCatPhysics(passBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.5,
+    });
+    if (ev.passedThroughPortalId === 'arch') passedArch = true;
+  }
+  assert.ok(passedArch, 'Cat should pass through Grand World Roman Stone Arch');
+
+  // Multi-cat collision with two nearby companion cats prevents clipping
+  const companions = [
+    { id: 'c1', label: 'Ginger Plaza Cat', x: 0, y: 0, z: 3.0, radius: 0.38, height: 1.4 },
+    { id: 'c2', label: 'Courier Cat', x: 0.9, y: 0, z: 2.2, radius: 0.38, height: 1.4 },
+  ];
+  const player = createCatPhysicsBody({ x: 0.08, y: 0, z: 4.5 });
+  for (let i = 0; i < 60; i++) {
+    stepCatPhysics(player, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.4,
+      otherCats: companions,
+    });
+    for (const c of companions) {
+      const dist = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
+      assert.ok(dist >= DEFAULT_CAT_RADIUS + c.radius - 1e-4, `Clipped into ${c.id}`);
+    }
+  }
+});
+

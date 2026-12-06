@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { isValidCatOutfitId } from './catOutfitShopEngine';
+import { lookupWord } from './wordLookupEngine';
 import {
   ChatSpamLimiter,
   computeTagSuffix,
@@ -20,6 +22,16 @@ import {
 import { MultiplayerRoomManager } from './multiplayerRoomManager';
 import { createInitialProgress } from './progressEngine';
 import { ServerAccountStore } from './serverAccountStore';
+import {
+  buildDeterministicCoHostTurn,
+  computeLiveTimerRemaining,
+  detectGentleCoachHint,
+  filterSpeakingRoomsByLevel,
+  selectQuickJoinRoom,
+  SPEAKING_CLUB_ROOMS,
+  SPEAKING_ROUND_QUESTION_TARGET,
+  SPEAKING_TIMER_DURATION_SEC,
+} from './speakingClubCatalog';
 
 test('guest nickname, ID generation, and duplicate disambiguation work cleanly', () => {
   const randomName = generateRandomGuestNickname();
@@ -89,7 +101,7 @@ test('MultiplayerRoomManager handles capacity limits, reconnection, outfits, and
   for (let i = 0; i < MAX_ROOM_CAPACITY; i++) {
     const res = manager.joinRoom({
       type: 'room:join',
-      roomId: 'plaza-lobby',
+      roomId: PRESET_MULTIPLAYER_ROOMS[0].roomId,
       playerId: `plyr_guest_${i.toString().padStart(2, '0')}`,
       nickname: 'SameName',
       catPersona: i % 2 === 0 ? 'pink-teacher' : 'classic',
@@ -107,7 +119,7 @@ test('MultiplayerRoomManager handles capacity limits, reconnection, outfits, and
   // 13th distinct player is rejected with ROOM_FULL
   const fullRes = manager.joinRoom({
     type: 'room:join',
-    roomId: 'plaza-lobby',
+    roomId: PRESET_MULTIPLAYER_ROOMS[0].roomId,
     playerId: 'plyr_extra_13',
     nickname: 'LateCat',
     catPersona: 'classic',
@@ -122,7 +134,7 @@ test('MultiplayerRoomManager handles capacity limits, reconnection, outfits, and
   // Existing playerId can still reconnect without being blocked
   const reconnectRes = manager.joinRoom({
     type: 'room:join',
-    roomId: 'plaza-lobby',
+    roomId: PRESET_MULTIPLAYER_ROOMS[0].roomId,
     playerId: 'plyr_guest_00',
     nickname: 'UpdatedCat',
     catPersona: 'classic',
@@ -133,7 +145,7 @@ test('MultiplayerRoomManager handles capacity limits, reconnection, outfits, and
 
   // Out-of-bounds movement gets clamped cleanly to location bounds
   const moved = manager.handleMove(
-    'plaza-lobby',
+    PRESET_MULTIPLAYER_ROOMS[0].roomId,
     'plyr_guest_00',
     {
       type: 'player:move',
@@ -301,4 +313,132 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Speaking Club catalog provides 8 themed rooms, valid outfits, and clickable dictionary keywords', () => {
+  assert.equal(SPEAKING_CLUB_ROOMS.length, 8);
+  assert.equal(PRESET_MULTIPLAYER_ROOMS.length, 8);
+
+  for (const spec of SPEAKING_CLUB_ROOMS) {
+    assert.ok(spec.questions.length >= 3, `${spec.roomId} must have at least 3 questions`);
+    assert.ok(spec.keywords.length >= 5, `${spec.roomId} must have at least 5 keywords`);
+    assert.equal(spec.coHosts.length, 2, `${spec.roomId} must have 2 AI Co-Hosts`);
+    assert.notEqual(spec.coHosts[0].id, spec.coHosts[1].id);
+
+    for (const host of spec.coHosts) {
+      for (const outfit of host.equippedOutfits) {
+        assert.equal(
+          isValidCatOutfitId(outfit),
+          true,
+          `Invalid outfit "${outfit}" on host ${host.name} in ${spec.roomId}`
+        );
+      }
+    }
+
+    for (const kw of spec.keywords) {
+      const entry = lookupWord(kw);
+      assert.ok(entry, `Keyword "${kw}" in ${spec.roomId} must exist in wordDictionary`);
+    }
+  }
+
+  const summaries = PRESET_MULTIPLAYER_ROOMS.map((r) => ({
+    ...r,
+    playerCount: 0,
+    activeMode: 'speaking-club' as const,
+  }));
+  assert.equal(filterSpeakingRoomsByLevel(summaries, 'all').length, 8);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'A1').length >= 1);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'A2').length >= 1);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'B1').length >= 1);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'B2').length >= 1);
+
+  const quickB1 = selectQuickJoinRoom(summaries, 'B1', 'all');
+  assert.equal(quickB1?.level, 'B1');
+});
+
+test('MultiplayerRoomManager syncs topic prompts, 3:00 timer, round rewards, and contrasting AI co-host turns', () => {
+  const manager = new MultiplayerRoomManager();
+  const joined = manager.joinRoom({
+    type: 'room:join',
+    roomId: 'real-estate-lounge',
+    playerId: 'plyr_speaker_1',
+    nickname: 'Nora',
+    catPersona: 'classic',
+    equippedOutfits: [],
+    professorAccessories: false,
+  });
+  assert.equal(joined.ok, true);
+  if (!joined.ok) return;
+
+  // Room welcome includes initial speaking topic state & AI Co-Host opener
+  assert.ok(joined.welcome.topic);
+  assert.equal(joined.welcome.topic.themeId, 'cozy-real-estate-lounge');
+  assert.equal(joined.welcome.topic.timerSecondsRemaining, SPEAKING_TIMER_DURATION_SEC);
+  assert.ok(
+    joined.welcome.chatHistory.some((m) => m.kind === 'ai-cohost' && m.isAiCoHost === true)
+  );
+
+  // Start, tick, pause, and reset 3:00 timer
+  const started = manager.toggleTopicTimer('real-estate-lounge', 'start', 100_000);
+  assert.ok(started && started.type === 'topic:state');
+  assert.equal(started.topic.timerRunning, true);
+  assert.equal(computeLiveTimerRemaining(started.topic, 145_000), 135);
+
+  const paused = manager.toggleTopicTimer('real-estate-lounge', 'pause', 145_000);
+  assert.ok(paused && paused.type === 'topic:state');
+  assert.equal(paused.topic.timerRunning, false);
+  assert.equal(paused.topic.timerSecondsRemaining, 135);
+
+  const reset = manager.toggleTopicTimer('real-estate-lounge', 'reset', 150_000);
+  assert.ok(reset && reset.type === 'topic:state');
+  assert.equal(reset.topic.timerSecondsRemaining, SPEAKING_TIMER_DURATION_SEC);
+
+  // Advancing through 3 discussed questions completes a speaking round
+  assert.equal(SPEAKING_ROUND_QUESTION_TARGET, 3);
+  const adv1 = manager.advanceTopic('real-estate-lounge', 160_000);
+  assert.ok(adv1);
+  assert.equal(adv1.newlyCompletedRound, false);
+
+  const adv2 = manager.advanceTopic('real-estate-lounge', 170_000);
+  assert.ok(adv2);
+  assert.equal(adv2.newlyCompletedRound, true);
+  assert.equal(adv2.topicEvent.topic.roundCompletedCount, 1);
+  assert.ok(adv2.topicEvent.rewardedPlayerIds?.includes('plyr_speaker_1'));
+  assert.ok(adv2.systemEvent);
+
+  // Shuffle moves to another question cleanly
+  const shuffled = manager.shuffleTopic('real-estate-lounge', 180_001);
+  assert.ok(shuffled && shuffled.type === 'topic:state');
+
+  // Contrasting AI Co-Host alternation & gentle coach hint detection
+  const hint = detectGentleCoachHint('I want to buy a housing near park', 'cozy-real-estate-lounge');
+  assert.ok(hint && hint.includes('house'));
+
+  const turn0 = buildDeterministicCoHostTurn({
+    themeId: 'cozy-real-estate-lounge',
+    questionIndex: 0,
+    turnIndex: 0,
+    userText: 'I prefer renting in the city for work.',
+    speakerName: 'Nora',
+    mode: 'reply',
+  });
+  const turn1 = buildDeterministicCoHostTurn({
+    themeId: 'cozy-real-estate-lounge',
+    questionIndex: 0,
+    turnIndex: 1,
+    userText: 'I love quiet suburbs with a housing.',
+    speakerName: 'Nora',
+    mode: 'reply',
+  });
+  assert.notEqual(turn0.host.id, turn1.host.id);
+  assert.ok(turn1.coachHint);
+
+  const recorded = manager.triggerDeterministicAiTurn(
+    'real-estate-lounge',
+    { mode: 'nudge' },
+    190_000
+  );
+  assert.ok(recorded);
+  assert.equal(recorded.chatEvent.message.kind, 'ai-cohost');
+  assert.equal(recorded.topicEvent.topic.turnCount, 1);
 });

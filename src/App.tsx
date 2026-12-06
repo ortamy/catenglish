@@ -19,6 +19,7 @@ import { MultiplayerView } from './components/MultiplayerView';
 import { PhysicsPuzzlesView } from './components/PhysicsPuzzlesView';
 import { ProfileView } from './components/ProfileView';
 import { ProgressView } from './components/ProgressView';
+import { SettingsModal } from './components/SettingsModal';
 import { AppTab, TopNav } from './components/TopNav';
 import { TalkWithCatView } from './components/TalkWithCatView';
 import { VocabDeckView } from './components/VocabDeckView';
@@ -46,23 +47,25 @@ import {
   sanitizeNickname,
 } from './engine/multiplayerEngine';
 import {
+  awardTalkStudioXpAndCoinsInProgress,
   calculateLessonCompletionBonus,
   completeLessonInProgress,
   getTodayIso,
   recordCatGambitRunInProgress,
   recordKidsAlphabetProgressInProgress,
   recordSpatialQuizAnswerInProgress,
-  recordTalkMicroTaskInProgress,
   recordTownChallengeInProgress,
   recordTownLandmarkVisitInProgress,
   resolveReviewItemInProgress,
   solveDetectiveCaseInProgress,
   solvePhysicsPuzzleInProgress,
 } from './engine/progressEngine';
+import { buildSceneForTalkAction } from './engine/talkWithCatEngine';
 import {
   formatSrsIntervalLabel,
   isLookupWordSavedInFlashcards,
   rateVocabCardInProgress,
+  savePhraseToVocabDeckInProgress,
   seedStarterVocabDeckInProgress,
   toggleSaveLookupWordInProgress,
   toggleSaveVocabCardInProgress,
@@ -77,15 +80,19 @@ import {
 import {
   CatStage,
   StagePhysicsOverride,
+  StageThinkingBubbleConfig,
   StageWordAssemblyConfig,
 } from './three/CatStage';
 import {
   AgeTrack,
+  AiProviderConfig,
   CatOutfitId,
   CatPersonaId,
+  CefrLevel,
   ExerciseItem,
   Lesson,
   SceneSpec,
+  TalkDifficultyPreference,
   UserProgress,
   VocabSrsRating,
 } from './types/learning';
@@ -174,6 +181,8 @@ export default function App() {
   const [kidsWordAssembly, setKidsWordAssembly] = useState<
     StageWordAssemblyConfig | undefined
   >(undefined);
+  const [talkThinkingBubble, setTalkThinkingBubble] =
+    useState<StageThinkingBubbleConfig | null>(null);
 
   // Instant frictionless guest profile (no email/password needed to play multiplayer)
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
@@ -181,6 +190,7 @@ export default function App() {
   const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
@@ -269,6 +279,13 @@ export default function App() {
       setActiveTab('town');
     } else if (params.get('talk') === '1') {
       setActiveTab('talk');
+      setStageScene(
+        buildSceneForTalkAction(
+          'lounge-chat',
+          progress.activeCatPersona ?? 'classic',
+          resolveEffectiveEquippedOutfits(progress)
+        ).scene
+      );
     } else if (params.get('cinema') === '1') {
       setActiveTab('cinema');
     }
@@ -354,21 +371,33 @@ export default function App() {
     setProgress((prev) => recordTownLandmarkVisitInProgress(prev, landmarkId));
   }, []);
 
-  const handleCompleteTalkTask = useCallback(
-    (taskId: string, coinReward = 10, xpReward = 10) => {
-      const result = recordTalkMicroTaskInProgress(progress, taskId, coinReward, xpReward);
+  const handleAwardTalkBonus = useCallback(
+    (xpReward: number, coinReward = 0) => {
+      const result = awardTalkStudioXpAndCoinsInProgress(progress, {
+        xpReward,
+        coinReward,
+      });
       setProgress(result.nextProgress);
-      if (!result.alreadyCompleted) {
-        playCatMeow(progress.soundEnabled, 'happy');
-      }
       return {
-        awardedCoins: result.awardedCoins,
         awardedXp: result.awardedXp,
-        alreadyCompleted: result.alreadyCompleted,
-        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+        awardedCoins: result.awardedCoins,
       };
     },
     [progress]
+  );
+
+  const handleSaveTalkPhrase = useCallback(
+    (payload: {
+      phrase: string;
+      meaning: string;
+      example: string;
+      level?: CefrLevel;
+      tip?: string;
+    }) => {
+      setProgress((prev) => savePhraseToVocabDeckInProgress(prev, payload).nextProgress);
+      playCatMeow(progress.soundEnabled, 'happy');
+    },
+    [progress.soundEnabled]
   );
 
   const handleRecordGambitRunFinish = useCallback(
@@ -535,27 +564,41 @@ export default function App() {
     setProgress((prev) => ({ ...prev, track }));
   }, []);
 
-  const handleTabSelect = useCallback((tab: AppTab) => {
-    setActiveTab(tab);
-    setShowVocabDeck(false);
-    if (tab !== 'learn') {
-      setActiveLesson(null);
-      setLessonWordAssembly(undefined);
-    }
-    if (tab !== 'detective') {
-      setDetectiveWordAssembly(undefined);
-    }
-    if (tab !== 'alphabet') {
-      setKidsWordAssembly(undefined);
-    }
-    if (tab !== 'detective' && tab !== 'alphabet' && tab !== 'talk') {
-      setStageScene(DEFAULT_HOME_SCENE);
-      setReplayNonce((n) => n + 1);
-    }
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
+  const handleTabSelect = useCallback(
+    (tab: AppTab) => {
+      setActiveTab(tab);
+      setShowVocabDeck(false);
+      if (tab !== 'learn') {
+        setActiveLesson(null);
+        setLessonWordAssembly(undefined);
+      }
+      if (tab !== 'detective') {
+        setDetectiveWordAssembly(undefined);
+      }
+      if (tab !== 'alphabet') {
+        setKidsWordAssembly(undefined);
+      }
+      if (tab !== 'talk') {
+        setTalkThinkingBubble(null);
+      } else {
+        const loungeStarter = buildSceneForTalkAction(
+          'lounge-chat',
+          activeCatPersona,
+          equippedOutfits
+        );
+        setStageScene(loungeStarter.scene);
+        setReplayNonce((n) => n + 1);
+      }
+      if (tab !== 'detective' && tab !== 'alphabet' && tab !== 'talk') {
+        setStageScene(DEFAULT_HOME_SCENE);
+        setReplayNonce((n) => n + 1);
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [activeCatPersona, equippedOutfits]
+  );
 
   const handleOpenVocabDeck = useCallback(() => {
     setCompletionSummary(null);
@@ -787,6 +830,10 @@ export default function App() {
         streakDays={progress.streakDays}
         onQuickPractice={handleQuickPractice}
         onOpenOutfitShop={handleOpenOutfitShop}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onOpenStreakDetails={() => handleTabSelect('progress')}
+        onOpenXpRank={() => handleTabSelect('progress')}
+        settingsOpen={showSettingsModal}
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:py-6">
@@ -802,12 +849,8 @@ export default function App() {
             onOpenAlphabet={() => handleTabSelect('alphabet')}
             onOpenTown={() => handleTabSelect('town')}
             onOpenOutfitShop={handleOpenOutfitShop}
-            onSelectTrack={handleSelectTrack}
             onSetDailyGoal={(dailyGoalXp) =>
               setProgress((p) => ({ ...p, dailyGoalXp }))
-            }
-            onToggleRussian={() =>
-              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
             }
             onResolveReviewItem={(reviewId) =>
               setProgress((p) => resolveReviewItemInProgress(p, reviewId))
@@ -857,6 +900,12 @@ export default function App() {
             onOpenOutfitShop={handleOpenOutfitShop}
             onSelectPersona={handleSelectPersona}
             onOpenAccountSync={() => setShowAccountSyncModal(true)}
+            onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>
+              setProgress((p) => ({ ...p, aiProviderConfig }))
+            }
+            onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
+              setProgress((p) => ({ ...p, talkDifficultyPreference }))
+            }
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
           <CatTownView
@@ -915,7 +964,6 @@ export default function App() {
             roadmap={CURRICULUM_ROADMAP}
             progress={progress}
             requestedFilter={requestedLearnFilter}
-            onSelectTrack={handleSelectTrack}
             onStartLesson={handleStartLesson}
             onOpenDetective={() => handleTabSelect('detective')}
             onOpenVocabDeck={handleOpenVocabDeck}
@@ -926,10 +974,10 @@ export default function App() {
               <div>
                 <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
                   {labSubMode === 'arcade'
-                    ? '3D Spatial Arcade Mode'
+                    ? 'Tinkerdeny · 3D Spatial Arcade Mode'
                     : labSubMode === 'puzzles'
-                      ? '3D Spatial Physics Puzzles'
-                      : '3D Verb & Vector Lab'}
+                      ? 'Tinkerdeny · 3D Spatial Physics Puzzles'
+                      : 'Tinkerdeny · 3D Verb & Vector Lab'}
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {labSubMode === 'arcade'
@@ -942,7 +990,7 @@ export default function App() {
 
               <div
                 role="tablist"
-                aria-label="3D workspace mode"
+                aria-label="Tinkerdeny workspace mode"
                 className="flex items-center gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto shrink-0"
               >
                 <button
@@ -1088,6 +1136,17 @@ export default function App() {
                 wordAssembly={activeWordAssembly}
                 onToggleSlowMo={handleToggleSlowMo}
                 onChangePlaybackRate={handleChangePlaybackRate}
+                showVoiceControl={activeTab === 'talk' && !activeLesson && !showVocabDeck}
+                voiceEnabled={progress.voiceEnabled}
+                onToggleVoice={() =>
+                  setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+                }
+                onMeow={() => handleMeow('happy')}
+                thinkingBubble={
+                  activeTab === 'talk' && !activeLesson && !showVocabDeck
+                    ? talkThinkingBubble
+                    : null
+                }
                 reducedMotion={progress.reducedMotion}
                 staticSceneMode={progress.staticSceneMode}
                 onReplay={handleReplayScene}
@@ -1151,8 +1210,9 @@ export default function App() {
                   onSyncScene={handleSyncDetectiveScene}
                   onSpeak={handleSpeak}
                   onMeow={handleMeow}
-                  onOpenOutfitShop={handleOpenOutfitShop}
-                  onCompleteTalkTask={handleCompleteTalkTask}
+                  onThinkingBubbleChange={setTalkThinkingBubble}
+                  onAwardTalkBonus={handleAwardTalkBonus}
+                  onSaveTalkPhrase={handleSaveTalkPhrase}
                 />
               ) : (
                 <WordDetectiveView
@@ -1202,6 +1262,35 @@ export default function App() {
           onOpenVocabDeck={handleOpenVocabDeck}
         />
       )}
+
+      <SettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        progress={progress}
+        onSelectTrack={handleSelectTrack}
+        onToggleRussian={() =>
+          setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+        }
+        onSetDailyGoal={(dailyGoalXp) =>
+          setProgress((p) => ({ ...p, dailyGoalXp }))
+        }
+        onToggleSound={() =>
+          setProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+        }
+        onToggleVoice={() =>
+          setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+        }
+        onToggleReducedMotion={() =>
+          setProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
+        }
+        onToggleStaticSceneMode={() =>
+          setProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
+        }
+        onOpenProfile={() => {
+          setShowSettingsModal(false);
+          handleTabSelect('profile');
+        }}
+      />
 
       <AccountSyncModal
         isOpen={showAccountSyncModal}

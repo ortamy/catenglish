@@ -10,14 +10,12 @@ import {
   Compass,
   Flame,
   HardDrive,
-  Languages,
   Layers,
   Lock,
   MessageCircle,
   Play,
   RotateCw,
   Search,
-  Settings,
   ShoppingBag,
   Shuffle,
   Sparkles,
@@ -42,7 +40,7 @@ import {
   getInitialQuickCheckIndex,
   getRecommendedNextAction,
 } from '../engine/dashboardEngine';
-import { TOWN_HOTSPOTS } from '../engine/catTownWorld';
+import { ALL_TOWN_HOTSPOTS } from '../engine/catTownWorld';
 import { getCategoryGroupLabel } from '../engine/learnFilter';
 import {
   computeLevelFromXp,
@@ -62,7 +60,7 @@ import {
   SpatialQuizQuestion,
 } from '../engine/spatialQuizEngine';
 import { CatStage } from '../three/CatStage';
-import { AgeTrack, CefrLevel, Lesson, UserProgress } from '../types/learning';
+import { CefrLevel, Lesson, UserProgress } from '../types/learning';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { AppTab } from './TopNav';
@@ -78,20 +76,12 @@ interface DashboardViewProps {
   onOpenAlphabet?: () => void;
   onOpenTown?: () => void;
   onOpenOutfitShop?: () => void;
-  onSelectTrack: (track: AgeTrack) => void;
   onSetDailyGoal: (xp: number) => void;
-  onToggleRussian: () => void;
   onResolveReviewItem: (reviewId: string) => void;
   onSpeak: (text: string) => void;
   onCatTap?: () => void;
   onRecordSpatialQuizResult?: (isCorrect: boolean) => void;
 }
-
-const TRACK_OPTIONS: { id: AgeTrack; label: string }[] = [
-  { id: 'kids', label: 'Kids' },
-  { id: 'teens', label: 'Teens' },
-  { id: 'adults', label: 'Adults' },
-];
 
 const DAILY_GOAL_PRESETS = [30, 60, 100];
 
@@ -118,9 +108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAlphabet,
   onOpenTown,
   onOpenOutfitShop,
-  onSelectTrack,
   onSetDailyGoal,
-  onToggleRussian,
   onResolveReviewItem,
   onSpeak,
   onCatTap,
@@ -310,75 +298,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6" data-testid="dashboard-view">
-      {/* Page Title & Preferences Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-            <span>English Learning Overview</span>
-            <span aria-hidden="true">·</span>
-            <span>{progress.track} track</span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1">
-              <HardDrive className="w-3 h-3 text-slate-400" />
-              Saved locally
-            </span>
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
-            Your Study Dashboard
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Audience Track Segmented Control */}
-          <div
-            role="group"
-            aria-label="Audience track"
-            className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200"
-          >
-            {TRACK_OPTIONS.map((opt) => {
-              const active = progress.track === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onSelectTrack(opt.id)}
-                  aria-pressed={active}
-                  className={`min-h-[34px] px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleRussian}
-            aria-pressed={progress.showRussian}
-            className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-              progress.showRussian
-                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <Languages className="w-3.5 h-3.5" />
-            RU Hints: {progress.showRussian ? 'On' : 'Off'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('profile')}
-            className="hidden sm:inline-flex min-h-[42px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            Settings
-          </button>
-        </div>
-      </div>
+      {/* Study Dashboard Header Card */}
+      <section
+        aria-label="Study dashboard header"
+        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs"
+      >
+        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+          <span>English Learning Overview</span>
+          <span aria-hidden="true">·</span>
+          <span>{progress.track} track</span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1">
+            <HardDrive className="w-3 h-3 text-slate-400" />
+            Saved locally
+          </span>
+        </p>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
+          Your Study Dashboard
+        </h1>
+      </section>
 
       {/* Row 1: Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -442,7 +380,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-                  Kids ABC Cubes
+                  Meowbloxy Cubes
                 </button>
               )}
             </div>
@@ -641,7 +579,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
         >
           <span className="text-xs font-medium text-slate-500 flex items-center justify-between gap-2">
-            <span>Word Detective</span>
+            <span>Sleuthpawy</span>
             <Search className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
           <div className="mt-2">
@@ -690,7 +628,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900">Multiplayer Plaza</p>
+              <p className="text-sm font-bold text-slate-900">Meowhub</p>
               <p className="text-xs text-slate-600 mt-0.5">
                 Shared 3D rooms · Chat &amp; co-op play
               </p>
@@ -709,9 +647,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900">Cat Town</p>
+              <p className="text-sm font-bold text-slate-900">Meowland</p>
               <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                {(progress.townCompletedChallengeIds ?? []).length}/{TOWN_HOTSPOTS.length} hotspots · 7 3D locations
+                {(progress.townCompletedChallengeIds ?? []).length}/{ALL_TOWN_HOTSPOTS.length} hotspots · Grand World &amp; 7 zones
               </p>
             </div>
           </button>
@@ -729,7 +667,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900">Talk with Cat</p>
+              <p className="text-sm font-bold text-slate-900">PurrChat</p>
               <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
                 {(progress.talkCompletedTaskIds ?? []).length}/6 tasks · Voice &amp; text chat
               </p>
@@ -749,7 +687,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900">3D Lab &amp; Puzzles</p>
+              <p className="text-sm font-bold text-slate-900">Tinkerdeny &amp; Puzzles</p>
               <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
                 {(progress.solvedPuzzleIds ?? []).length}/10 puzzles · Arcade &amp; Slow-Mo physics
               </p>
@@ -1718,7 +1656,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  Word Detective Lab
+                  Sleuthpawy
                 </p>
                 <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
                   Decode prefixes, roots, and context clues
@@ -1826,7 +1764,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  Kids ABC Letter Cubes
+                  Meowbloxy Letter Cubes
                 </p>
                 <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
                   {(progress.kidsAlphabetLetters ?? []).length}/26 letters · playful 3D phonics &amp; spelling

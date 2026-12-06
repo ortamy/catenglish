@@ -555,6 +555,21 @@ export type CatOutfitId =
   | 'sushi-pillow'
   | 'emblem-cape';
 
+export type AiProviderMode = 'free' | 'paid' | 'local';
+
+export interface AiProviderConfig {
+  mode: AiProviderMode;
+  paidEndpoint: string;
+  paidApiKey: string;
+  paidModel: string;
+  localBaseUrl: string;
+  localModel: string;
+}
+
+export type TalkDifficultyPreference = 'auto' | 'kids' | 'easy-a2' | 'natural-b1';
+
+export type TalkFocusMode = 'friendly' | 'coach' | 'quiz';
+
 export interface UserProgress {
   track: AgeTrack;
   xp: number;
@@ -575,6 +590,8 @@ export interface UserProgress {
   showRussian: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;
+  aiProviderConfig?: AiProviderConfig;
+  talkDifficultyPreference?: TalkDifficultyPreference;
   lessonRecords: Record<string, LessonRecord>;
   solvedDetectiveIds: string[];
   solvedPuzzleIds: string[];

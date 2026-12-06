@@ -9,18 +9,32 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
 import { ServerAccountStore } from './src/engine/serverAccountStore.ts';
+import {
+  buildDeterministicCoHostTurn,
+  detectGentleCoachHint,
+  getSpeakingClubRoomByTheme,
+} from './src/engine/speakingClubCatalog.ts';
 import type { UserProgress } from './src/types/learning.ts';
-import type { ClientToServerEvent, ServerToClientEvent } from './src/types/multiplayer.ts';
+import type {
+  AiCoHostPersona,
+  ClientToServerEvent,
+  ServerToClientEvent,
+  SpeakingClubThemeId,
+} from './src/types/multiplayer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
-const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+const isProd =
+  process.env.NODE_ENV !== 'development' &&
+  (process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE));
 
 const VALID_VERBS = [
   'walk',
   'run',
+  'go',
   'jump',
+  'hop',
   'sit',
   'wait',
   'stand',
@@ -30,6 +44,8 @@ const VALID_VERBS = [
   'climb',
   'wave',
   'sleep',
+  'visit',
+  'stop',
 ] as const;
 
 const VALID_PREPOSITIONS = [
@@ -84,6 +100,8 @@ const VALID_TARGETS = [
   'dome',
   'star-lantern',
   'parapet',
+  'tree',
+  'companion',
 ] as const;
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -249,7 +267,7 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            'You are the Cat Town English Physics Coach. Map the learner command to a single Cat Town verb, spatial preposition, target landmark/prop, optional "ball" object, and a short 1-sentence encouraging coachMessage explaining the spatial grammar. Never include markdown.',
+            'You are the Cat Town English Physics Coach. Map the learner command to Cat Town verb(s), spatial preposition(s), and target landmark/prop(s). Populate steps (1-3 steps in order) for multi-step commands, plus top-level verb, preposition, targetId, optional "ball" objectItem, and a short 1-sentence encouraging coachMessage explaining the spatial grammar. Never include markdown.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -265,6 +283,18 @@ async function startServer() {
               targetId: {
                 type: Type.STRING,
                 description: `One of: ${VALID_TARGETS.join(', ')}`,
+              },
+              steps: {
+                type: Type.ARRAY,
+                description: 'Ordered sequence of 1-3 spatial movement steps.',
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    verb: { type: Type.STRING },
+                    preposition: { type: Type.STRING },
+                    targetId: { type: Type.STRING },
+                  },
+                },
               },
               objectItem: {
                 type: Type.STRING,
@@ -285,6 +315,7 @@ async function startServer() {
         verb?: string;
         preposition?: string;
         targetId?: string;
+        steps?: { verb?: string; preposition?: string; targetId?: string }[];
         objectItem?: string;
         coachMessage?: string;
       };
@@ -303,14 +334,37 @@ async function startServer() {
         ? parsed.targetId
         : 'fountain';
 
+      const sanitizedSteps = Array.isArray(parsed.steps)
+        ? parsed.steps
+            .filter(
+              (s) =>
+                s &&
+                typeof s.verb === 'string' &&
+                typeof s.preposition === 'string' &&
+                typeof s.targetId === 'string' &&
+                VALID_TARGETS.includes(s.targetId as (typeof VALID_TARGETS)[number])
+            )
+            .slice(0, 3)
+            .map((s) => ({
+              verb: VALID_VERBS.includes(s.verb as (typeof VALID_VERBS)[number]) ? s.verb! : 'walk',
+              preposition: VALID_PREPOSITIONS.includes(
+                s.preposition as (typeof VALID_PREPOSITIONS)[number]
+              )
+                ? s.preposition!
+                : 'to',
+              targetId: s.targetId!,
+            }))
+        : undefined;
+
       res.json({
         verb,
         preposition,
         targetId,
+        steps: sanitizedSteps && sanitizedSteps.length > 0 ? sanitizedSteps : undefined,
         objectItem: parsed.objectItem === 'ball' ? 'ball' : undefined,
         coachMessage:
           typeof parsed.coachMessage === 'string' && parsed.coachMessage.trim()
-            ? parsed.coachMessage.trim()
+            ? parsed.coachMessage.trim().slice(0, 200)
             : 'Nice English phrasing! Watch your cat follow that exact 3D path.',
       });
     } catch (err) {
@@ -379,12 +433,22 @@ async function startServer() {
       'happy-smile',
     ] as const;
 
+    const focusMode =
+      req.body?.focusMode === 'coach' || req.body?.focusMode === 'quiz'
+        ? req.body.focusMode
+        : 'friendly';
+
     const difficultyNote =
       difficulty === 'kids'
         ? 'Use very simple, playful 1-2 short sentences suitable for young kids (A1).'
         : difficulty === 'natural-b1'
           ? 'Use warm, natural everyday B1 English in 2 concise sentences.'
           : 'Use clear, friendly Easy/A2 English in 1-2 short sentences.';
+
+    const focusNote =
+      focusMode === 'coach'
+        ? 'Also provide a helpful writingUpgrade object with correctedText, naturalPhrasing, a 1-line tip, and a 2-4 word saveablePhrase.'
+        : 'Also include a concise writingUpgrade object polishing or upgrading the learner sentence naturally.';
 
     try {
       const response = await ai.models.generateContent({
@@ -393,7 +457,7 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            `You are ${persona}, a friendly 3D matte-vinyl English-tutor cat in "Talk with Cat". ${difficultyNote} Respond warmly, include one simple follow-up prompt/question to keep the conversation flowing, optionally give a gentle 1-line "gentleCoach" rephrasing only if there is a clear grammar slip (never harsh), and choose a matching 3D stage actionId if relevant (use "calm-down" or "sleep-nap" when tired/sleepy/calm/rest is discussed). Never output markdown.`,
+            `You are ${persona}, a friendly 3D matte-vinyl English-tutor cat sitting across the sofa in the Cozy Lounge. ${difficultyNote} ${focusNote} Respond warmly, include one simple follow-up prompt/question to keep the conversation flowing, and never output markdown.`,
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -410,6 +474,35 @@ async function startServer() {
                 type: Type.STRING,
                 description: `One of: ${VALID_TALK_ACTIONS.join(', ')}`,
               },
+              writingUpgrade: {
+                type: Type.OBJECT,
+                properties: {
+                  grammarStatus: {
+                    type: Type.STRING,
+                    description: 'Either "clean" or "improved".',
+                  },
+                  correctedText: {
+                    type: Type.STRING,
+                    description: 'Clean corrected version of the learner sentence.',
+                  },
+                  naturalPhrasing: {
+                    type: Type.STRING,
+                    description: 'A smoother, natural way to express the same thought.',
+                  },
+                  tip: {
+                    type: Type.STRING,
+                    description: 'One concise, encouraging 1-line tip.',
+                  },
+                  saveablePhrase: {
+                    type: Type.STRING,
+                    description: 'Short 2-5 word useful English expression from the upgrade.',
+                  },
+                  saveableMeaning: {
+                    type: Type.STRING,
+                    description: 'Short plain English meaning of saveablePhrase.',
+                  },
+                },
+              },
             },
             required: ['reply', 'actionId'],
           },
@@ -421,6 +514,14 @@ async function startServer() {
         reply?: string;
         gentleCoach?: string;
         actionId?: string;
+        writingUpgrade?: {
+          grammarStatus?: string;
+          correctedText?: string;
+          naturalPhrasing?: string;
+          tip?: string;
+          saveablePhrase?: string;
+          saveableMeaning?: string;
+        };
       };
 
       const actionId = VALID_TALK_ACTIONS.includes(
@@ -439,6 +540,7 @@ async function startServer() {
             ? parsed.gentleCoach.trim().slice(0, 180)
             : undefined,
         actionId: actionId === 'none' ? null : actionId,
+        writingUpgrade: parsed.writingUpgrade ?? undefined,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate cat reply.';
@@ -446,7 +548,170 @@ async function startServer() {
     }
   });
 
-  if (!isProd) {
+  async function generateMeowhubCoHostReply(params: {
+    themeId: SpeakingClubThemeId;
+    questionPrompt: string;
+    questionIndex: number;
+    turnCount: number;
+    mode: 'reply' | 'nudge';
+    userText?: string;
+    speakerName?: string;
+    recentChat?: { speaker: string; text: string; isAi?: boolean }[];
+    quietParticipants?: string[];
+  }): Promise<{
+    host: AiCoHostPersona;
+    reply: string;
+    coachHint?: string;
+    usedFallback: boolean;
+  }> {
+    const baseline = buildDeterministicCoHostTurn({
+      themeId: params.themeId,
+      questionIndex: params.questionIndex,
+      turnIndex: params.turnCount,
+      userText: params.userText,
+      speakerName: params.speakerName,
+      quietParticipants: params.quietParticipants,
+      mode: params.mode,
+    });
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      return { ...baseline, usedFallback: true };
+    }
+
+    const spec = getSpeakingClubRoomByTheme(params.themeId);
+    const otherHost =
+      spec.coHosts[0].id === baseline.host.id ? spec.coHosts[1] : spec.coHosts[0];
+    const transcript = (params.recentChat ?? [])
+      .slice(-5)
+      .map((m) => `${m.speaker}: ${m.text}`)
+      .join('\n');
+    const quietHint =
+      params.quietParticipants && params.quietParticipants.length > 0
+        ? `Quiet learners you can gently invite: ${params.quietParticipants.join(', ')}.`
+        : '';
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: [
+          `Room: ${spec.title} (${spec.topicTitle}, CEFR ${spec.level})`,
+          `Active Discussion Prompt: ${params.questionPrompt}`,
+          `You are co-host cat "${baseline.host.name}" (${baseline.host.roleLabel} — ${baseline.host.stanceLabel}).`,
+          `Contrasting co-host cat in room: "${otherHost.name}" (${otherHost.stanceLabel}).`,
+          transcript ? `Recent chat:\n${transcript}` : '',
+          params.userText
+            ? `Latest learner message from ${params.speakerName || 'Learner'}: "${params.userText}"`
+            : 'Task: Spark discussion with a contrasting take and ask a warm follow-up question.',
+          quietHint,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction:
+            `You co-host a live English Speaking Club inside 3D Meowhub at CEFR ${spec.level}. Keep your reply warm, natural, and concise (under 42 words). Maintain your distinct perspective vs. ${otherHost.name}, react specifically to what the learner wrote (or invite quiet learners if nudging), ask one open follow-up question, and never break character. Only fill coachHint if there is a clear grammar/wording slip (e.g., "a housing", "luggages", "listen music", "in abroad")—keep coachHint under 22 words and encouraging.`,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: 'Concise, friendly speaking-club response ending with a natural follow-up question.',
+              },
+              coachHint: {
+                type: Type.STRING,
+                description: 'Optional brief grammar/phrasing tip or empty string if message is clean.',
+              },
+            },
+            required: ['reply'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        reply?: string;
+        coachHint?: string;
+      };
+      const reply =
+        typeof parsed.reply === 'string' && parsed.reply.trim()
+          ? parsed.reply.trim().slice(0, 300)
+          : baseline.reply;
+      const coachHint =
+        typeof parsed.coachHint === 'string' && parsed.coachHint.trim()
+          ? parsed.coachHint.trim().slice(0, 180)
+          : baseline.coachHint ??
+            (params.userText ? detectGentleCoachHint(params.userText, params.themeId) : undefined);
+
+      return {
+        host: baseline.host,
+        reply,
+        coachHint,
+        usedFallback: false,
+      };
+    } catch {
+      return { ...baseline, usedFallback: true };
+    }
+  }
+
+  app.post('/api/meowhub/cohost', async (req, res) => {
+    const rawTheme = typeof req.body?.themeId === 'string' ? req.body.themeId : '';
+    const spec = getSpeakingClubRoomByTheme(rawTheme as SpeakingClubThemeId);
+    const questionIndex = Number.isFinite(Number(req.body?.questionIndex))
+      ? Math.max(0, Math.floor(Number(req.body.questionIndex)))
+      : 0;
+    const turnCount = Number.isFinite(Number(req.body?.turnCount))
+      ? Math.max(0, Math.floor(Number(req.body.turnCount)))
+      : 0;
+    const mode = req.body?.mode === 'nudge' ? 'nudge' : 'reply';
+    const userText = typeof req.body?.userText === 'string' ? req.body.userText.trim().slice(0, 240) : '';
+    const speakerName =
+      typeof req.body?.speakerName === 'string' ? req.body.speakerName.trim().slice(0, 24) : 'Learner';
+    const quietParticipants = Array.isArray(req.body?.quietParticipants)
+      ? (req.body.quietParticipants as unknown[])
+          .filter((q): q is string => typeof q === 'string')
+          .slice(0, 6)
+      : [];
+    const recentChat = Array.isArray(req.body?.recentChat)
+      ? (req.body.recentChat as { speaker?: unknown; text?: unknown }[])
+          .filter((m) => typeof m?.speaker === 'string' && typeof m?.text === 'string')
+          .slice(-6)
+          .map((m) => ({ speaker: String(m.speaker), text: String(m.text) }))
+      : [];
+
+    const activeQ = spec.questions[questionIndex % spec.questions.length] ?? spec.questions[0];
+    const result = await generateMeowhubCoHostReply({
+      themeId: spec.themeId,
+      questionPrompt: activeQ.prompt,
+      questionIndex,
+      turnCount,
+      mode,
+      userText,
+      speakerName,
+      recentChat,
+      quietParticipants,
+    });
+
+    res.json({
+      hostId: result.host.id,
+      hostName: result.host.name,
+      roleLabel: result.host.roleLabel,
+      reply: result.reply,
+      coachHint: result.coachHint,
+      usedFallback: result.usedFallback,
+    });
+  });
+
+  const candidateDistDirs = [
+    path.resolve(__dirname, 'dist'),
+    path.resolve(process.cwd(), 'dist'),
+  ];
+  const distDir =
+    candidateDistDirs.find((dir) => fs.existsSync(path.join(dir, 'index.html'))) ??
+    candidateDistDirs[0];
+  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
+
+  if (!isProd || !hasDistBuild) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -454,7 +719,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
@@ -609,12 +873,41 @@ async function startServer() {
           break;
         }
         case 'chat:send': {
-          const chatRes = roomManager.handleChat(meta.roomId, meta.playerId, msg.text ?? '');
+          const cleanInput = typeof msg.text === 'string' ? msg.text : '';
+          const chatRes = roomManager.handleChat(meta.roomId, meta.playerId, cleanInput);
           if (!chatRes) break;
           if (!chatRes.ok) {
             sendToSocket(ws, chatRes.error);
           } else {
             broadcastToRoom(meta.roomId, chatRes.broadcast);
+            if (chatRes.shouldTriggerAi) {
+              const targetRoomId = meta.roomId;
+              const aiCtx = roomManager.getRoomAiContext(targetRoomId);
+              if (aiCtx) {
+                void generateMeowhubCoHostReply({
+                  themeId: aiCtx.themeId,
+                  questionPrompt: aiCtx.question.prompt,
+                  questionIndex: aiCtx.questionIndex,
+                  turnCount: aiCtx.turnCount,
+                  mode: 'reply',
+                  userText: chatRes.broadcast.message.text,
+                  speakerName: chatRes.speakerNickname,
+                  recentChat: aiCtx.recentChat,
+                  quietParticipants: aiCtx.quietParticipants,
+                }).then((aiTurn) => {
+                  const emitted = roomManager.recordAiCoHostMessage(
+                    targetRoomId,
+                    aiTurn.host,
+                    aiTurn.reply,
+                    aiTurn.coachHint
+                  );
+                  if (emitted) {
+                    broadcastToRoom(targetRoomId, emitted.chatEvent);
+                    broadcastToRoom(targetRoomId, emitted.topicEvent);
+                  }
+                });
+              }
+            }
           }
           break;
         }
@@ -652,6 +945,57 @@ async function startServer() {
           );
           if (gatherRes) {
             broadcastToRoom(meta.roomId, gatherRes.event);
+          }
+          break;
+        }
+        case 'topic:next': {
+          const nextRes = roomManager.advanceTopic(meta.roomId);
+          if (nextRes) {
+            broadcastToRoom(meta.roomId, nextRes.topicEvent);
+            if (nextRes.systemEvent) {
+              broadcastToRoom(meta.roomId, nextRes.systemEvent);
+            }
+          }
+          break;
+        }
+        case 'topic:shuffle': {
+          const shufRes = roomManager.shuffleTopic(meta.roomId);
+          if (shufRes) {
+            broadcastToRoom(meta.roomId, shufRes);
+          }
+          break;
+        }
+        case 'topic:timer_toggle': {
+          const timerRes = roomManager.toggleTopicTimer(meta.roomId, msg.action);
+          if (timerRes) {
+            broadcastToRoom(meta.roomId, timerRes);
+          }
+          break;
+        }
+        case 'topic:nudge_ai': {
+          const targetRoomId = meta.roomId;
+          const aiCtx = roomManager.getRoomAiContext(targetRoomId);
+          if (aiCtx) {
+            void generateMeowhubCoHostReply({
+              themeId: aiCtx.themeId,
+              questionPrompt: aiCtx.question.prompt,
+              questionIndex: aiCtx.questionIndex,
+              turnCount: aiCtx.turnCount,
+              mode: 'nudge',
+              recentChat: aiCtx.recentChat,
+              quietParticipants: aiCtx.quietParticipants,
+            }).then((aiTurn) => {
+              const emitted = roomManager.recordAiCoHostMessage(
+                targetRoomId,
+                aiTurn.host,
+                aiTurn.reply,
+                aiTurn.coachHint
+              );
+              if (emitted) {
+                broadcastToRoom(targetRoomId, emitted.chatEvent);
+                broadcastToRoom(targetRoomId, emitted.topicEvent);
+              }
+            });
           }
           break;
         }

@@ -125,7 +125,7 @@ export const CatLabView: React.FC<CatLabViewProps> = ({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium text-emerald-700 tabular-nums">
-              Interactive 3D Verb Lab · {track} track · {CAT_LAB_PRESETS.length} scenes
+              Tinkerdeny Verb Lab · {track} track · {CAT_LAB_PRESETS.length} scenes
             </p>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -294,7 +294,7 @@ export const CatLabView: React.FC<CatLabViewProps> = ({
         {/* Category Filter Segmented Bar */}
         <div
           role="tablist"
-          aria-label="Filter 3D Lab scenes by verb category"
+          aria-label="Filter Tinkerdeny scenes by verb category"
           className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl"
         >
           {LAB_CATEGORY_OPTIONS.map((opt) => {
@@ -333,7 +333,7 @@ export const CatLabView: React.FC<CatLabViewProps> = ({
         {/* Search Verbs & Vectors */}
         <div className="relative">
           <label htmlFor="lab-verb-search" className="sr-only">
-            Search 3D Lab verbs, prepositions, or physics formulas
+            Search Tinkerdeny verbs, prepositions, or physics formulas
           </label>
           <Search
             className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"

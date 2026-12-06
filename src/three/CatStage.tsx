@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Gauge, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { Cat, Gauge, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   computeSlowMoTelemetry,
   getSlowMoBoundaryMeta,
@@ -49,6 +49,12 @@ export interface StageWordAssemblyConfig {
   onReset?: () => void;
 }
 
+export interface StageThinkingBubbleConfig {
+  active: boolean;
+  speaker: 'primary' | 'companion';
+  label?: string;
+}
+
 interface CatStageProps {
   scene: SceneSpec;
   professorAccessories?: boolean;
@@ -64,6 +70,11 @@ interface CatStageProps {
   slowMoActive?: boolean;
   physicsOverride?: StagePhysicsOverride;
   wordAssembly?: StageWordAssemblyConfig;
+  showVoiceControl?: boolean;
+  voiceEnabled?: boolean;
+  onToggleVoice?: () => void;
+  onMeow?: () => void;
+  thinkingBubble?: StageThinkingBubbleConfig | null;
   onTelemetrySample?: (telemetry: SlowMoPhysicsTelemetry) => void;
   onToggleSlowMo?: () => void;
   onChangePlaybackRate?: (rate: SlowMoPlaybackRate) => void;
@@ -102,6 +113,7 @@ const _trailEndPos = new THREE.Vector3();
 const _desiredCamPos = new THREE.Vector3();
 const _camOffset = new THREE.Vector3();
 const _desiredOffset = new THREE.Vector3();
+const _thinkingWorldPos = new THREE.Vector3();
 const _trailDummy = new THREE.Object3D();
 const TRAIL_BEAD_COUNT = 16;
 
@@ -140,6 +152,11 @@ export const CatStage: React.FC<CatStageProps> = ({
   slowMoActive: controlledSlowMoActive,
   physicsOverride,
   wordAssembly,
+  showVoiceControl = false,
+  voiceEnabled = true,
+  onToggleVoice,
+  onMeow,
+  thinkingBubble = null,
   onTelemetrySample,
   onToggleSlowMo,
   onChangePlaybackRate,
@@ -149,6 +166,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   className = '',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const thinkingBubbleRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const forceRenderFrameRef = useRef<(() => void) | null>(null);
 
@@ -233,6 +251,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     lastCameraAngle: cameraAngle,
     lastHudPushMs: 0,
     lastHudBoundaryKey: '',
+    thinkingBubble,
   });
 
   // Update mutable ref immediately on every SceneSpec / replay / slow-mo / wordAssembly / physicsOverride change
@@ -287,6 +306,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.onTelemetrySample = onTelemetrySample;
     stateRef.current.onCatTap = onCatTap;
     stateRef.current.cameraAngle = cameraAngle;
+    stateRef.current.thinkingBubble = thinkingBubble;
 
     const nextAppearanceKey = `${catPersona}|${Boolean(professorAccessories)}|${equippedOutfits.join(',')}`;
     if (stateRef.current.lastAppearanceKey !== nextAppearanceKey) {
@@ -1593,6 +1613,38 @@ export const CatStage: React.FC<CatStageProps> = ({
       controls.update();
       renderer.render(threeScene, camera);
 
+      const bubbleEl = thinkingBubbleRef.current;
+      if (bubbleEl && container) {
+        const tb = s.thinkingBubble;
+        if (tb && tb.active && !s.wordPlan) {
+          const targetRig =
+            tb.speaker === 'companion' && companionA.root.visible ? companionA : primaryCat;
+          const headHeight =
+            targetRig === primaryCat &&
+            (primaryCat.wizardHatGroup.visible ||
+              primaryCat.bunnyEarsGroup.visible ||
+              primaryCat.chefHatGroup.visible)
+              ? 2.25
+              : 1.9;
+          _thinkingWorldPos.set(
+            targetRig.root.position.x,
+            targetRig.root.position.y + headHeight * targetRig.root.scale.y,
+            targetRig.root.position.z
+          );
+          _thinkingWorldPos.project(camera);
+          const cw = container.clientWidth;
+          const ch = container.clientHeight;
+          const rawX = (_thinkingWorldPos.x * 0.5 + 0.5) * cw;
+          const rawY = (-_thinkingWorldPos.y * 0.5 + 0.5) * ch;
+          const px = Math.max(46, Math.min(cw - 46, rawX));
+          const py = Math.max(58, Math.min(ch - 52, rawY));
+          bubbleEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          bubbleEl.style.opacity = '1';
+        } else {
+          bubbleEl.style.opacity = '0';
+        }
+      }
+
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
@@ -1791,6 +1843,38 @@ export const CatStage: React.FC<CatStageProps> = ({
       }
       controls.update();
       renderer.render(threeScene, camera);
+
+      const bubbleEl = thinkingBubbleRef.current;
+      if (bubbleEl && container) {
+        const tb = s.thinkingBubble;
+        if (tb && tb.active && !s.wordPlan) {
+          const targetRig =
+            tb.speaker === 'companion' && companionA.root.visible ? companionA : primaryCat;
+          const headHeight =
+            targetRig === primaryCat &&
+            (primaryCat.wizardHatGroup.visible ||
+              primaryCat.bunnyEarsGroup.visible ||
+              primaryCat.chefHatGroup.visible)
+              ? 2.25
+              : 1.9;
+          _thinkingWorldPos.set(
+            targetRig.root.position.x,
+            targetRig.root.position.y + headHeight * targetRig.root.scale.y,
+            targetRig.root.position.z
+          );
+          _thinkingWorldPos.project(camera);
+          const cw = container.clientWidth;
+          const ch = container.clientHeight;
+          const rawX = (_thinkingWorldPos.x * 0.5 + 0.5) * cw;
+          const rawY = (-_thinkingWorldPos.y * 0.5 + 0.5) * ch;
+          const px = Math.max(46, Math.min(cw - 46, rawX));
+          const py = Math.max(58, Math.min(ch - 52, rawY));
+          bubbleEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          bubbleEl.style.opacity = '1';
+        } else {
+          bubbleEl.style.opacity = '0';
+        }
+      }
     };
 
     tick();
@@ -1922,7 +2006,40 @@ export const CatStage: React.FC<CatStageProps> = ({
         <StaticSceneFallback scene={sceneSpec} onReplay={onReplay} />
       )}
 
-      {/* Top Header Overlay: Scene Label + Slow-Mo Physics / Replay / Reset Camera */}
+      {/* 3D-Projected Floating Thinking / Typing Bubble above active cat */}
+      {!webglFallback && !staticSceneMode && (
+        <div
+          ref={thinkingBubbleRef}
+          data-testid="stage-thinking-bubble"
+          aria-hidden={!thinkingBubble?.active}
+          style={{ opacity: thinkingBubble?.active ? 1 : 0 }}
+          className="pointer-events-none absolute top-0 left-0 z-10 transition-opacity duration-200"
+        >
+          <div className="relative flex items-center gap-1 rounded-2xl bg-white border border-slate-200 px-3 py-1.5 shadow-md">
+            <span
+              className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                reducedMotion ? '' : 'catenglish-dot-1'
+              }`}
+            />
+            <span
+              className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                reducedMotion ? '' : 'catenglish-dot-2'
+              }`}
+            />
+            <span
+              className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                reducedMotion ? '' : 'catenglish-dot-3'
+              }`}
+            />
+            <span
+              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-white border-r border-b border-slate-200"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Reset Camera */}
       <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
         <div className="inline-flex items-center rounded-lg bg-white/95 px-2.5 py-1.5 border border-slate-200 min-w-0">
           <span className="text-[11px] font-semibold tracking-tight text-slate-900 truncate">
@@ -1937,6 +2054,43 @@ export const CatStage: React.FC<CatStageProps> = ({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          {showVoiceControl && onToggleVoice && (
+            <button
+              type="button"
+              data-testid="stage-voice-toggle"
+              onClick={onToggleVoice}
+              aria-pressed={voiceEnabled}
+              aria-label={voiceEnabled ? 'Mute cat English voice' : 'Turn cat English voice on'}
+              title={voiceEnabled ? 'Voice On' : 'Voice Off'}
+              className={`min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg border shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                voiceEnabled
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+                  : 'bg-white/95 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
+              }`}
+            >
+              {voiceEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              )}
+              <span className="hidden sm:inline">
+                {voiceEnabled ? 'Voice On' : 'Muted'}
+              </span>
+            </button>
+          )}
+          {showVoiceControl && onMeow && (
+            <button
+              type="button"
+              data-testid="stage-meow-btn"
+              onClick={onMeow}
+              aria-label="Play cat meow"
+              title="Meow"
+              className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <Cat className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span className="hidden sm:inline">Meow</span>
+            </button>
+          )}
           {!staticSceneMode && (
             <button
               type="button"

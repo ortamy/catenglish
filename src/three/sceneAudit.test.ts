@@ -654,4 +654,98 @@ test('Step 2 foundational curriculum count, prop, and action mismatches are reso
   assert.equal(l170?.understand.contrastB?.scene.stageTheme, 'kitchen');
 });
 
+test('Step 3 A1–B2 grammar prepositions, mini-locations, counts, and phantom furniture fixes hold', () => {
+  const byId = (id: string) => CURRICULUM_LESSONS.find((l) => l.id === id);
+
+  // 1. "under the sofa" scenes must use crouch-under posture, never searchFor/discover
+  for (const [lessonId, exId] of [
+    ['present-perfect-continuous', 'ppc-duration-beam'],
+    ['b1-other-another-the-other', 'oaot-1'],
+    ['b2-dangling-participle-repair-clinic', 'dprc-3'],
+  ] as const) {
+    const lesson = byId(lessonId);
+    const target =
+      lesson?.exploreOptions.find((o) => o.id === exId)?.scene ??
+      lesson?.exercises.find((e) => e.id === exId)?.scene;
+    assert.ok(target, `${lessonId}:${exId} must exist`);
+    assert.equal(target.sceneId, 'sofa');
+    assert.equal(target.action, 'hideUnder');
+  }
+
+  for (const { label, scene } of collectAllScenes()) {
+    const copy = `${scene.accessibleText} ${scene.caption}`.toLowerCase();
+    if (copy.includes('under the sofa')) {
+      assert.notEqual(scene.action, 'searchFor', `${label}: "under the sofa" should crouch under, not searchFor`);
+      assert.notEqual(scene.action, 'discover', `${label}: "under the sofa" should crouch under, not discover`);
+    }
+    if (
+      scene.sceneId === 'toy-back' ||
+      scene.sceneId === 'two-cats-exchange' ||
+      scene.sceneId === 'bird-perch'
+    ) {
+      assert.ok(!copy.includes('behind the cushion'), `${label}: phantom "behind the cushion" on ${scene.sceneId}`);
+      assert.ok(!copy.includes('behind a cushion'), `${label}: phantom "behind a cushion" on ${scene.sceneId}`);
+      assert.ok(!copy.includes('behind the cupboard'), `${label}: phantom "behind the cupboard" on ${scene.sceneId}`);
+      assert.ok(!copy.includes('behind the window'), `${label}: phantom "behind the window" on ${scene.sceneId}`);
+    }
+  }
+
+  // 2. Fence "behind the fence" uses single-cat sitBehind
+  const l196 = byId('b1-reported-commands-advice');
+  assert.equal(l196?.understand.contrastB?.scene.sceneId, 'fence');
+  assert.equal(l196?.understand.contrastB?.scene.action, 'sitBehind');
+  assert.equal(l196?.understand.contrastB?.scene.characterCount ?? 1, 1);
+
+  const l226 = byId('b2-prevent-from-vs-avoid-doing');
+  const pfad3 = l226?.exercises.find((e) => e.id === 'pfad-3');
+  assert.equal(pfad3?.scene.sceneId, 'fence');
+  assert.equal(pfad3?.scene.action, 'sitBehind');
+  assert.equal(pfad3?.scene.characterCount ?? 1, 1);
+
+  // 3. Key Step 3 prop, count, and mini-location upgrades
+  assert.equal(byId('bored-boring')?.exercises.find((e) => e.id === 'bb-apply-typed')?.scene.stageTheme, 'garden');
+  assert.equal(byId('bored-boring')?.exercises.find((e) => e.id === 'bb-apply-typed')?.scene.gagEffect, 'sparkle');
+  assert.equal(byId('learn-teach')?.exercises.find((e) => e.id === 'lt-typed-5')?.scene.propItem, 'sun');
+  assert.equal(byId('food-drink-countable')?.exercises.find((e) => e.id === 'fdc-ex-3')?.scene.propItem, 'treat');
+  assert.equal(byId('adjective-order-basic')?.exercises.find((e) => e.id === 'ao-ex-3')?.scene.propCount, 2);
+
+  const qfFew = byId('much-many-lot-few-little')?.exploreOptions.find((o) => o.id === 'qf-few')?.scene;
+  assert.equal(qfFew?.sceneId, 'table-counter');
+  assert.equal(qfFew?.propItem, 'treat');
+  assert.equal(qfFew?.secondaryProp, 'bowl');
+
+  assert.equal(byId('reflexive-pronouns')?.exploreOptions.find((o) => o.id === 'refl-plural')?.scene.propItem, 'mirror');
+  assert.equal(byId('house-vs-home')?.exercises.find((e) => e.id === 'hhm-ex-1')?.scene.propItem, 'window');
+  assert.equal(byId('passive-by-agent-vs-with')?.exploreOptions.find((o) => o.id === 'pbw-with-instrument')?.scene.propItem, 'book');
+  assert.equal(byId('b1-every-vs-each')?.understand.contrastB?.scene.propItem, 'flower');
+  assert.equal(byId('b1-every-vs-each')?.understand.contrastB?.scene.propCount, 3);
+
+  const ca3 = byId('b1-compound-adjectives')?.exercises.find((e) => e.id === 'ca-3')?.scene;
+  assert.ok(ca3);
+  assert.equal(ca3.propItem, 'star');
+  assert.equal(inferStageTheme(ca3), 'cafe');
+
+  assert.equal(byId('b1-look-into-over-out')?.exercises.find((e) => e.id === 'lioo-1')?.scene.stageTheme, 'detective');
+  assert.equal(byId('b1-look-into-over-out')?.exercises.find((e) => e.id === 'lioo-1')?.scene.gagEffect, 'doubleTake');
+  assert.equal(byId('b1-set-off-up-out')?.exploreOptions.find((o) => o.id === 'souo-off-vs-up')?.scene.propItem, 'camera');
+  assert.equal(byId('future-continuous-perfect')?.exercises.find((e) => e.id === 'fcp-3')?.scene.propCount, 3);
+  assert.equal(byId('third-conditional')?.exploreOptions.find((o) => o.id === 'tc-ghost-fork')?.scene.propItem, 'mirror');
+
+  const wio2 = byId('wish-if-only')?.exercises.find((e) => e.id === 'wio-2')?.scene;
+  assert.equal(wio2?.propItem, 'umbrella');
+  assert.equal(wio2?.stageTheme, 'rainy');
+  assert.equal(wio2?.gagEffect, 'rain');
+
+  assert.equal(byId('come-across-turn-out')?.exploreOptions.find((o) => o.id === 'cato-come-across')?.scene.propItem, 'camera');
+  assert.equal(byId('b2-lie-vs-lay')?.exercises.find((e) => e.id === 'lvl-2')?.scene.propItem, 'key');
+  assert.equal(byId('b2-lie-vs-lay')?.exercises.find((e) => e.id === 'lvl-2')?.scene.propCount, 2);
+  assert.equal(byId('b2-rob-vs-steal')?.exercises.find((e) => e.id === 'rvs-1')?.scene.propItem, 'window');
+
+  const tbe1 = byId('b2-transitioning-between-examples')?.exercises.find((e) => e.id === 'tbe-1')?.scene;
+  assert.equal(tbe1?.showToyItem, false);
+  assert.equal(tbe1?.propItem, 'ball');
+  assert.equal(tbe1?.propCount, 2);
+});
+
+
 

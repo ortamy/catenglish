@@ -1,8 +1,8 @@
 import {
+  ALL_TOWN_HOTSPOTS,
   findNearestLandmark,
   getLocationSpec,
   TOWN_HOTSPOTS,
-  TOWN_LOCATIONS,
   TOWN_PROPS,
   TownHotspot,
   TownLandmarkId,
@@ -219,28 +219,38 @@ function buildPlanFromStructured(params: {
   targetId: TownTargetId;
   objectItem?: 'ball';
   catPos: Vec3Town;
+  locationId?: TownLocationId;
   activeChallengeHotspotId?: string | null;
   customCoachMessage?: string;
 }): ParsedCatTownCommand {
   const { rawInput, source, verb, preposition, targetId, objectItem, catPos } = params;
-  const prop = TOWN_PROPS[targetId] ?? TOWN_PROPS.fountain;
-  const locationId = prop.locationId;
+  const activeSpec = params.locationId ? getLocationSpec(params.locationId) : null;
+  const prop =
+    activeSpec?.props.find((p) => p.id === targetId) ??
+    TOWN_PROPS[targetId] ??
+    TOWN_PROPS.fountain;
+  const locationId = params.locationId ?? prop.locationId;
   const locSpec = getLocationSpec(locationId);
+  const getScopedProp = (id: TownTargetId) =>
+    locSpec.props.find((p) => p.id === id) ?? TOWN_PROPS[id];
 
-  // 1. Special multi-step ball-in-box command (Park)
+  // 1. Special multi-step ball-in-box command (Park / Grand Open World)
   if (
     (objectItem === 'ball' || /\bball\b/.test(rawInput.toLowerCase())) &&
     (targetId === 'box' || targetId === 'ball' || verb === 'put')
   ) {
-    const ballProp = TOWN_PROPS.ball;
-    const boxProp = TOWN_PROPS.box;
+    const ballProp = getScopedProp('ball');
+    const boxProp = getScopedProp('box');
     const waypoints: TownTrajectoryPoint[] = [
       { x: catPos.x, y: 0, z: catPos.z },
       { x: ballProp.center.x + 0.35, y: 0, z: ballProp.center.z + 0.3 },
       { x: boxProp.center.x - 1.0, y: 0, z: boxProp.center.z + 0.25 },
       { x: boxProp.center.x - 0.85, y: 0.42, z: boxProp.center.z + 0.1 },
     ];
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === 'hs-park-box-ball');
+    const matchedHotspot =
+      locationId === 'park'
+        ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-park-box-ball')
+        : undefined;
     return {
       recognized: true,
       source,
@@ -249,7 +259,7 @@ function buildPlanFromStructured(params: {
       verb: 'put',
       preposition: preposition ?? 'in',
       targetId: 'box',
-      landmarkId: 'park',
+      landmarkId: locationId,
       objectItem: 'ball',
       motionKind: 'pickAndPlaceBall',
       waypoints,
@@ -271,16 +281,17 @@ function buildPlanFromStructured(params: {
     };
   }
 
-  // 2. Run / move through the Mint Tunnel (Park)
+  // 2. Run / move through the Mint Tunnel (Park / Grand Open World)
   if (
     targetId === 'tunnel' &&
     (preposition === 'through' || verb === 'run' || verb === 'walk')
   ) {
-    const tunnel = TOWN_PROPS.tunnel;
+    const tunnel = getScopedProp('tunnel');
     const entryX = tunnel.center.x - 2.1;
     const exitX = tunnel.center.x + 2.1;
     const z = tunnel.center.z;
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === 'hs-park-tunnel');
+    const hsId = locationId === 'grand-world' ? 'hs-grand-tunnel' : 'hs-park-tunnel';
+    const matchedHotspot = ALL_TOWN_HOTSPOTS.find((h) => h.id === hsId);
     return {
       recognized: true,
       source,
@@ -289,7 +300,7 @@ function buildPlanFromStructured(params: {
       verb: verb === 'walk' ? 'walk' : 'run',
       preposition: 'through',
       targetId: 'tunnel',
-      landmarkId: 'park',
+      landmarkId: locationId,
       motionKind: 'tunnelPass',
       waypoints: [
         { x: catPos.x, y: 0, z: catPos.z },
@@ -312,11 +323,15 @@ function buildPlanFromStructured(params: {
     };
   }
 
-  // 3. Walk through Roman Stone Arch / between columns (Roman Ruins)
+  // 3. Walk through Roman Stone Arch / between columns (Roman Ruins / Grand Open World)
   if (targetId === 'arch' || targetId === 'column') {
-    const arch = TOWN_PROPS.arch;
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === 'hs-ruins-arch');
+    const arch = getScopedProp('arch');
+    const column = getScopedProp('column');
+    const hsId = locationId === 'grand-world' ? 'hs-grand-arch' : 'hs-ruins-arch';
+    const matchedHotspot = ALL_TOWN_HOTSPOTS.find((h) => h.id === hsId);
     const isBetween = preposition === 'between' || targetId === 'column';
+    const betweenMidX = locationId === 'grand-world' ? column.center.x + 3.0 : 0;
+    const betweenZ = column.center.z;
     return {
       recognized: true,
       source,
@@ -327,13 +342,13 @@ function buildPlanFromStructured(params: {
       verb: isBetween ? 'stand' : 'walk',
       preposition: isBetween ? 'between' : 'through',
       targetId: 'arch',
-      landmarkId: 'roman-ruins',
+      landmarkId: locationId,
       motionKind: 'tunnelPass',
       waypoints: isBetween
         ? [
             { x: catPos.x, y: 0, z: catPos.z },
-            { x: -1.1, y: 0, z: -1.2 },
-            { x: 0, y: 0, z: -1.35 },
+            { x: betweenMidX - 1.1, y: 0, z: betweenZ },
+            { x: betweenMidX, y: 0, z: betweenZ - 0.15 },
           ]
         : [
             { x: catPos.x, y: 0, z: catPos.z },
@@ -359,10 +374,13 @@ function buildPlanFromStructured(params: {
     };
   }
 
-  // 4. Walk across the Zebra Crosswalk (Bus Stop)
+  // 4. Walk across the Zebra Crosswalk (Bus Stop / Grand Open World)
   if (targetId === 'crosswalk' || preposition === 'across') {
-    const cw = TOWN_PROPS.crosswalk;
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-crosswalk');
+    const cw = getScopedProp('crosswalk');
+    const matchedHotspot =
+      locationId === 'bus-stop'
+        ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-crosswalk')
+        : undefined;
     return {
       recognized: true,
       source,
@@ -371,7 +389,7 @@ function buildPlanFromStructured(params: {
       verb: verb === 'run' ? 'run' : 'walk',
       preposition: 'across',
       targetId: 'crosswalk',
-      landmarkId: 'bus-stop',
+      landmarkId: locationId,
       motionKind: verb === 'run' ? 'run' : 'walk',
       waypoints: [
         { x: catPos.x, y: 0, z: catPos.z },
@@ -405,8 +423,13 @@ function buildPlanFromStructured(params: {
       { x: c.x - radius, y: 0, z: c.z },
       { x: c.x - 1.65, y: 0, z: c.z + 1.65 },
     ];
-    const hsId = targetId === 'fountain' ? 'hs-plaza-around' : 'hs-obs-dome';
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === hsId);
+    const hsId =
+      targetId === 'fountain'
+        ? locationId === 'grand-world'
+          ? 'hs-grand-fountain'
+          : 'hs-plaza-around'
+        : 'hs-obs-dome';
+    const matchedHotspot = ALL_TOWN_HOTSPOTS.find((h) => h.id === hsId);
     return {
       recognized: true,
       source,
@@ -434,12 +457,16 @@ function buildPlanFromStructured(params: {
 
   // 6. Slide down / Climb up the Post Office Ramp
   if (targetId === 'ramp' || verb === 'slide' || verb === 'climb') {
-    const ramp = TOWN_PROPS.ramp;
+    const ramp = getScopedProp('ramp');
     const isClimb = verb === 'climb' || preposition === 'up';
     const highPos = { x: ramp.center.x - 1.25, y: 0.95, z: ramp.center.z };
     const lowPos = { x: ramp.center.x + 1.45, y: 0, z: ramp.center.z };
-    const hsId = isClimb ? 'hs-post-climb' : 'hs-post-ramp';
-    const matchedHotspot = TOWN_HOTSPOTS.find((h) => h.id === hsId);
+    const matchedHotspot =
+      locationId === 'grand-world'
+        ? isClimb
+          ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-ramp')
+          : undefined
+        : ALL_TOWN_HOTSPOTS.find((h) => h.id === (isClimb ? 'hs-post-climb' : 'hs-post-ramp'));
     return {
       recognized: true,
       source,
@@ -450,7 +477,7 @@ function buildPlanFromStructured(params: {
       verb: isClimb ? 'climb' : 'slide',
       preposition: isClimb ? 'up' : 'down',
       targetId: 'ramp',
-      landmarkId: 'post-office',
+      landmarkId: locationId,
       motionKind: isClimb ? 'climbUp' : 'slideDown',
       waypoints: isClimb
         ? [
@@ -534,7 +561,11 @@ function buildPlanFromStructured(params: {
       z: prop.center.z + behind.z,
     };
     const matchedHotspot =
-      targetId === 'sofa' ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-cafe-sofa') : undefined;
+      targetId === 'sofa'
+        ? ALL_TOWN_HOTSPOTS.find(
+            (h) => h.id === (locationId === 'grand-world' ? 'hs-grand-cafe' : 'hs-cafe-sofa')
+          )
+        : undefined;
     return {
       recognized: true,
       source,
@@ -581,7 +612,11 @@ function buildPlanFromStructured(params: {
       z: prop.center.z - prop.halfExtents.hz - 0.85,
     };
     const matchedHotspot =
-      targetId === 'bench' ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-park-bench') : undefined;
+      targetId === 'bench'
+        ? ALL_TOWN_HOTSPOTS.find(
+            (h) => h.id === (locationId === 'grand-world' ? 'hs-grand-park-bench' : 'hs-park-bench')
+          )
+        : undefined;
     return {
       recognized: true,
       source,
@@ -630,7 +665,7 @@ function buildPlanFromStructured(params: {
       verb: 'jump',
       preposition: 'into',
       targetId: 'box',
-      landmarkId: 'park',
+      landmarkId: locationId,
       motionKind: 'jumpOnto',
       waypoints: [{ x: catPos.x, y: 0, z: catPos.z }, startEdge, insidePos],
       endYaw: 0.15,
@@ -859,6 +894,7 @@ export function parseCatTownCommand(
       preposition: isTunnelOrArch ? 'through' : targetId === 'crosswalk' ? 'across' : 'to',
       targetId,
       catPos: context.catPos,
+      locationId: activeLoc,
       activeChallengeHotspotId: context.activeChallengeHotspotId,
       customCoachMessage: `Heading to ${TOWN_PROPS[targetId].label}! Pro tip: add a full verb + preposition like "${locSpec.suggestedCommands[0]}" for full points.`,
     });
@@ -874,6 +910,7 @@ export function parseCatTownCommand(
         targetId: 'box',
         objectItem: 'ball',
         catPos: context.catPos,
+        locationId: activeLoc,
         activeChallengeHotspotId: context.activeChallengeHotspotId,
         customCoachMessage:
           'I matched the Park ball & box! Try the full phrase: "Put the ball in the box".',
@@ -904,6 +941,7 @@ export function parseCatTownCommand(
         preposition: preposition ?? smartPrep,
         targetId: smartTarget,
         catPos: context.catPos,
+        locationId: activeLoc,
         activeChallengeHotspotId: context.activeChallengeHotspotId,
         customCoachMessage: `Good action verb "${verb}"! Try naming the prop too, like "${verb} ${smartPrep} the ${TOWN_PROPS[smartTarget].label.toLowerCase()}".`,
       });
@@ -979,6 +1017,7 @@ export function parseCatTownCommand(
     preposition,
     targetId: resolvedTarget,
     catPos: context.catPos,
+    locationId: activeLoc,
     activeChallengeHotspotId: context.activeChallengeHotspotId,
     customCoachMessage: gentleCoach,
   });

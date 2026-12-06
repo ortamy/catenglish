@@ -6,11 +6,12 @@ import type {
   MultiplayerRoomSummary,
 } from '../types/multiplayer.ts';
 import type { TownLocationId, Vec3Town } from './catTownWorld.ts';
+import { SPEAKING_CLUB_ROOMS } from './speakingClubCatalog.ts';
 
 export const MAX_ROOM_CAPACITY = 12;
 export const MAX_NICKNAME_LENGTH = 18;
 export const MIN_NICKNAME_LENGTH = 2;
-export const MAX_CHAT_LENGTH = 160;
+export const MAX_CHAT_LENGTH = 180;
 export const CHAT_MIN_INTERVAL_MS = 700;
 export const CHAT_BURST_WINDOW_MS = 6000;
 export const CHAT_BURST_MAX_MESSAGES = 4;
@@ -49,36 +50,17 @@ const GUEST_NOUNS = [
 export const PRESET_MULTIPLAYER_ROOMS: Omit<
   MultiplayerRoomSummary,
   'playerCount' | 'activeMode'
->[] = [
-  {
-    roomId: 'plaza-lobby',
-    title: 'Sunny Plaza Lobby',
-    description: 'Open town square with Central Fountain, benches, and co-op relays.',
-    locationId: 'plaza',
-    maxCapacity: MAX_ROOM_CAPACITY,
-  },
-  {
-    roomId: 'cafe-lounge',
-    title: 'Cozy Café Lounge',
-    description: 'Relaxed indoor tables and mint sofas for chatting and grammar games.',
-    locationId: 'cafe',
-    maxCapacity: MAX_ROOM_CAPACITY,
-  },
-  {
-    roomId: 'park-playfield',
-    title: 'Mint Park Playfield',
-    description: 'Open green yard with tunnel, bench jumps, and spatial gather races.',
-    locationId: 'park',
-    maxCapacity: MAX_ROOM_CAPACITY,
-  },
-  {
-    roomId: 'star-observatory',
-    title: 'Starlight Observatory',
-    description: 'Rooftop terrace under twilight skies for group meetups and emotes.',
-    locationId: 'observatory',
-    maxCapacity: MAX_ROOM_CAPACITY,
-  },
-];
+>[] = SPEAKING_CLUB_ROOMS.map((room) => ({
+  roomId: room.roomId,
+  title: room.title,
+  description: room.subtitle,
+  locationId: room.locationId,
+  maxCapacity: MAX_ROOM_CAPACITY,
+  themeId: room.themeId,
+  topicTitle: room.topicTitle,
+  level: room.level,
+  keywords: room.keywords,
+}));
 
 export const MULTIPLAYER_QUIZ_POOL: MultiplayerQuizQuestion[] = [
   {
@@ -148,6 +130,24 @@ export const MULTIPLAYER_QUIZ_POOL: MultiplayerQuizQuestion[] = [
 ];
 
 export const MULTIPLAYER_GATHER_SPOTS: Record<TownLocationId, MultiplayerGatherSpot[]> = {
+  'grand-world': [
+    {
+      id: 'gather-grand-fountain',
+      locationId: 'grand-world',
+      title: 'Central Fountain Plaza',
+      prompt: 'Gather around the Central Fountain!',
+      targetPos: { x: 0, y: 0, z: 2.1 },
+      radius: 2.0,
+    },
+    {
+      id: 'gather-grand-arch',
+      locationId: 'grand-world',
+      title: 'Roman Archway',
+      prompt: 'Meet beneath the Roman Stone Arch!',
+      targetPos: { x: 9.8, y: 0, z: -5.2 },
+      radius: 2.1,
+    },
+  ],
   plaza: [
     {
       id: 'gather-plaza-fountain',

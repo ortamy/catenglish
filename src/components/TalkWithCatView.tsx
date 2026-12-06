@@ -1,32 +1,46 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Cat,
+  Bookmark,
+  BookmarkCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Coins,
   Lightbulb,
   MessageCircle,
   Mic,
   MicOff,
   Send,
-  ShoppingBag,
   Sparkles,
   Volume2,
-  VolumeX,
+  XCircle,
 } from 'lucide-react';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
+import { DEFAULT_AI_PROVIDER_CONFIG } from '../engine/progressEngine';
 import {
-  buildSceneForTalkAction,
-  generateLocalCatReply,
-  getDifficultyDefaultFromTrack,
-  getRecommendedNextMicroTask,
-  TALK_DIFFICULTY_OPTIONS,
-  TALK_MICRO_TASKS,
-  TALK_TOPICS,
-  TalkDifficulty,
-  TalkSceneActionId,
-  TalkTopicId,
-} from '../engine/talkWithCatEngine';
-import { SceneSpec, UserProgress } from '../types/learning';
+  buildCozyLoungeIntentSeed,
+  detectTargetWordMatches,
+  evaluateQuickCheckAnswer,
+  extractActiveTargetWords,
+  formatTalkDifficultyLabel,
+  requestTalkStudioTurn,
+  resolveCozyLoungeTurnScene,
+  resolveTalkDifficultyFromSettings,
+  TALK_INTENT_CHIPS,
+  TalkQuickCheck,
+  TalkTargetWord,
+  WritingUpgradeNote,
+} from '../engine/talkAiService';
+import { buildSceneForTalkAction } from '../engine/talkWithCatEngine';
+import { isPhraseSavedInVocabDeck } from '../engine/vocabDeckEngine';
+import {
+  CefrLevel,
+  SceneSpec,
+  TalkFocusMode,
+  UserProgress,
+} from '../types/learning';
+import { StageThinkingBubbleConfig } from '../three/CatStage';
+import { CatHeadAvatar } from './CatHeadAvatar';
 import { InteractiveText } from './InteractiveText';
 
 interface SpeechRecognitionAlternativeLike {
@@ -57,15 +71,21 @@ interface SpeechRecognitionLike {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
-interface TalkChatMessage {
+interface QuickCheckSubmissionState {
+  answer: string;
+  passed: boolean;
+  feedback: string;
+}
+
+interface TalkStudioMessage {
   id: string;
   role: 'cat' | 'user';
   text: string;
-  gentleCoach?: string;
-  actionLabel?: string;
-  rewardCoins?: number;
-  rewardXp?: number;
-  taskTitle?: string;
+  writingUpgrade?: WritingUpgradeNote;
+  matchedTargets?: TalkTargetWord[];
+  targetBonusXp?: number;
+  quickCheck?: TalkQuickCheck;
+  fallbackNotice?: string;
 }
 
 interface TalkWithCatViewProps {
@@ -74,24 +94,24 @@ interface TalkWithCatViewProps {
   onSyncScene: (scene: SceneSpec, react?: 'happy' | 'oops' | 'pet') => void;
   onSpeak: (text: string) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
-  onOpenOutfitShop: () => void;
-  onCompleteTalkTask: (
-    taskId: string,
-    coinReward: number,
-    xpReward: number
-  ) => { awardedCoins: number; awardedXp: number; alreadyCompleted: boolean };
+  onThinkingBubbleChange?: (bubble: StageThinkingBubbleConfig | null) => void;
+  onAwardTalkBonus: (
+    xpReward: number,
+    coinReward?: number
+  ) => { awardedXp: number; awardedCoins: number };
+  onSaveTalkPhrase: (payload: {
+    phrase: string;
+    meaning: string;
+    example: string;
+    level?: CefrLevel;
+    tip?: string;
+  }) => void;
 }
 
-const QUICK_STAGE_TRIGGERS: {
-  id: TalkSceneActionId;
-  label: string;
-  sayPrompt: string;
-}[] = [
-  { id: 'lounge-chat', label: 'Cozy Lounge', sayPrompt: 'Let us sit on the cozy sofas and chat!' },
-  { id: 'box-jump', label: 'Jump in Box', sayPrompt: 'You jumped into the mint box!' },
-  { id: 'tunnel-run', label: 'Run Tunnel', sayPrompt: 'You ran through the mint tunnel!' },
-  { id: 'calm-down', label: 'Calm / Low Battery', sayPrompt: 'Let us calm down and rest.' },
-  { id: 'fence-jump', label: 'Jump Fence', sayPrompt: 'You jumped over the fence!' },
+const FOCUS_OPTIONS: { id: TalkFocusMode; label: string }[] = [
+  { id: 'friendly', label: 'Friendly Chat' },
+  { id: 'coach', label: 'Writing Coach' },
+  { id: 'quiz', label: 'Quick Quiz' },
 ];
 
 export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
@@ -100,41 +120,56 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   onSyncScene,
   onSpeak,
   onMeow,
-  onOpenOutfitShop,
-  onCompleteTalkTask,
+  onThinkingBubbleChange,
+  onAwardTalkBonus,
+  onSaveTalkPhrase,
 }) => {
   const persona = progress.activeCatPersona ?? 'classic';
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
     [progress]
   );
-
-  const [difficulty, setDifficulty] = useState<TalkDifficulty>(() =>
-    getDifficultyDefaultFromTrack(progress.track)
+  const difficulty = useMemo(
+    () => resolveTalkDifficultyFromSettings(progress),
+    [progress]
   );
-  const [topicId, setTopicId] = useState<TalkTopicId>('routine');
-  const [autoSpeak, setAutoSpeak] = useState<boolean>(progress.voiceEnabled);
-  const [geminiEnabled, setGeminiEnabled] = useState(false);
+  const aiConfig = progress.aiProviderConfig ?? DEFAULT_AI_PROVIDER_CONFIG;
+
+  const [focusMode, setFocusMode] = useState<TalkFocusMode>('friendly');
+  const [serverGeminiEnabled, setServerGeminiEnabled] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [expandedUpgradeIds, setExpandedUpgradeIds] = useState<Record<string, boolean>>({});
+  const [quickCheckStates, setQuickCheckStates] = useState<
+    Record<string, QuickCheckSubmissionState>
+  >({});
+  const [quickDraftInputs, setQuickDraftInputs] = useState<Record<string, string>>({});
+  const [claimedTargets, setClaimedTargets] = useState<string[]>([]);
 
   const [chatInput, setChatInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micStatusNote, setMicStatusNote] = useState<string | null>(null);
 
-  const initialTopic = TALK_TOPICS[0];
-  const [hintChips, setHintChips] = useState<string[]>(
-    () => initialTopic.hintsByDifficulty[getDifficultyDefaultFromTrack(progress.track)]
+  const activeTargets = useMemo(
+    () => extractActiveTargetWords(progress, claimedTargets, 2),
+    [progress, claimedTargets]
   );
-  const [messages, setMessages] = useState<TalkChatMessage[]>(() => [
+
+  const initialGreeting = useMemo(() => {
+    if (difficulty === 'kids') {
+      return 'Meow! Pull up a cozy sofa spot with us! How are you feeling today?';
+    }
+    if (difficulty === 'easy-a2') {
+      return 'Welcome to the Cozy Lounge! Grab a seat across from me — how is your day going so far?';
+    }
+    return 'Make yourself comfortable in the Cozy Lounge. Take a breath and tell me how your day has been feeling so far.';
+  }, [difficulty]);
+
+  const [messages, setMessages] = useState<TalkStudioMessage[]>(() => [
     {
       id: 'talk-welcome',
       role: 'cat',
-      text: initialTopic.openingByDifficulty[getDifficultyDefaultFromTrack(progress.track)],
-      actionLabel: buildSceneForTalkAction(
-        initialTopic.defaultActionId,
-        persona,
-        equippedOutfits
-      ).actionLabel,
+      text: initialGreeting,
     },
   ]);
 
@@ -147,13 +182,8 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const speakTimerRef = useRef<number | null>(null);
   const initializedSceneRef = useRef(false);
-
-  const completedTaskIds = progress.talkCompletedTaskIds ?? [];
-  const activeTask = useMemo(
-    () => getRecommendedNextMicroTask(completedTaskIds),
-    [completedTaskIds]
-  );
 
   const speechCtor = useMemo<SpeechRecognitionCtor | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -165,17 +195,17 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   }, []);
 
   const micSupported = Boolean(speechCtor);
+  const isDrafting = chatInput.trim().length > 0 && !isReplying;
 
+  // Lock 3D viewport strictly to Cozy Lounge on entry
   useEffect(() => {
-    if (initializedSceneRef.current) return;
+    if (initializedSceneRef.current && currentScene.sceneId === 'cozy-lounge') {
+      return;
+    }
     initializedSceneRef.current = true;
-    const starter = buildSceneForTalkAction(
-      initialTopic.defaultActionId,
-      persona,
-      equippedOutfits
-    );
+    const starter = buildSceneForTalkAction('lounge-chat', persona, equippedOutfits);
     onSyncScene(starter.scene, starter.reactionType);
-  }, [equippedOutfits, initialTopic.defaultActionId, onSyncScene, persona]);
+  }, [currentScene.sceneId, equippedOutfits, onSyncScene, persona]);
 
   useEffect(() => {
     let cancelled = false;
@@ -183,89 +213,88 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
       .then((res) => (res.ok ? res.json() : { geminiEnabled: false }))
       .then((data: { geminiEnabled?: boolean }) => {
         if (!cancelled) {
-          setGeminiEnabled(Boolean(data?.geminiEnabled));
+          setServerGeminiEnabled(Boolean(data?.geminiEnabled));
         }
       })
       .catch(() => {
-        if (!cancelled) setGeminiEnabled(false);
+        if (!cancelled) setServerGeminiEnabled(false);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // Sync live 3D thinking/typing bubble above the active cat
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length]);
+    if (isReplying) {
+      onThinkingBubbleChange?.({
+        active: true,
+        speaker: 'companion',
+        label:
+          focusMode === 'coach'
+            ? 'Checking writing...'
+            : focusMode === 'quiz'
+              ? 'Preparing a quick check...'
+              : 'Thinking...',
+      });
+    } else if (isDrafting) {
+      onThinkingBubbleChange?.({
+        active: true,
+        speaker: 'primary',
+        label: 'Drafting reply...',
+      });
+    } else {
+      onThinkingBubbleChange?.(null);
+    }
+  }, [focusMode, isDrafting, isReplying, onThinkingBubbleChange]);
 
   useEffect(() => {
     return () => {
+      onThinkingBubbleChange?.(null);
+      if (speakTimerRef.current) {
+        window.clearTimeout(speakTimerRef.current);
+      }
       recognitionRef.current?.abort();
       recognitionRef.current = null;
     };
-  }, []);
+  }, [onThinkingBubbleChange]);
 
-  const speakCatLine = useCallback(
-    (text: string) => {
-      if (!autoSpeak) return;
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, isReplying, isDrafting]);
+
+  const triggerSpeakMessage = useCallback(
+    (msgId: string, text: string, forceAudio = false) => {
+      if (!forceAudio && !progress.voiceEnabled) return;
       onSpeak(text);
+      setSpeakingMessageId(msgId);
+      if (speakTimerRef.current) {
+        window.clearTimeout(speakTimerRef.current);
+      }
+      const approxMs = Math.max(1400, Math.min(5200, text.length * 46));
+      speakTimerRef.current = window.setTimeout(() => {
+        setSpeakingMessageId((curr) => (curr === msgId ? null : curr));
+      }, approxMs);
     },
-    [autoSpeak, onSpeak]
+    [onSpeak, progress.voiceEnabled]
   );
 
-  const handleSelectTopic = (nextTopicId: TalkTopicId) => {
-    const topic = TALK_TOPICS.find((t) => t.id === nextTopicId) ?? TALK_TOPICS[0];
-    setTopicId(nextTopicId);
-    setHintChips(topic.hintsByDifficulty[difficulty]);
-
-    const built = buildSceneForTalkAction(topic.defaultActionId, persona, equippedOutfits);
-    onSyncScene(built.scene, built.reactionType);
-    onMeow(built.meowMood);
-
-    const opening = topic.openingByDifficulty[difficulty];
-    setMessages((prev) => [
-      ...prev.slice(-14),
-      {
-        id: nextMsgId(),
-        role: 'cat',
-        text: opening,
-        actionLabel: built.actionLabel,
-      },
-    ]);
-    speakCatLine(opening);
-  };
-
-  const handleSelectDifficulty = (nextDiff: TalkDifficulty) => {
-    setDifficulty(nextDiff);
-    const topic = TALK_TOPICS.find((t) => t.id === topicId) ?? TALK_TOPICS[0];
-    setHintChips(topic.hintsByDifficulty[nextDiff]);
-  };
-
-  const handleQuickStageAction = (actionId: TalkSceneActionId, samplePhrase: string) => {
-    const built = buildSceneForTalkAction(actionId, persona, equippedOutfits);
-    onSyncScene(built.scene, built.reactionType);
-    onMeow(built.meowMood);
-    setChatInput(samplePhrase);
-    inputRef.current?.focus();
-  };
-
-  const handleInsertHint = (hintText: string) => {
-    setChatInput(hintText);
-    inputRef.current?.focus();
+  const toggleUpgradeDrawer = (userMessageId: string) => {
+    setExpandedUpgradeIds((prev) => ({
+      ...prev,
+      [userMessageId]: !prev[userMessageId],
+    }));
   };
 
   const handleToggleMic = () => {
     if (!speechCtor) {
-      setMicStatusNote(
-        'Voice microphone is not available in this browser. Type below or tap a phrase hint!'
-      );
+      setMicStatusNote('Voice input is not supported in this browser. Type your reply below!');
       return;
     }
-
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
-      setMicStatusNote('Transcript ready — edit below or tap Send.');
+      setMicStatusNote('Transcript ready — edit below or send.');
       return;
     }
 
@@ -287,27 +316,29 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
 
       recognition.onerror = () => {
         setIsListening(false);
-        setMicStatusNote('Could not capture voice right now — you can type or tap a hint.');
+        setMicStatusNote('Could not capture voice right now — type below instead.');
       };
 
       recognition.onend = () => {
         setIsListening(false);
-        setMicStatusNote((prev) =>
-          prev === 'Listening... speak in English, then edit or send.'
-            ? 'Voice captured — review or edit below before sending!'
-            : prev
-        );
+        setMicStatusNote('Voice captured — review before sending!');
         inputRef.current?.focus();
       };
 
       recognitionRef.current = recognition;
       setIsListening(true);
-      setMicStatusNote('Listening... speak in English, then edit or send.');
+      setMicStatusNote('Listening... speak in English.');
       recognition.start();
     } catch {
       setIsListening(false);
-      setMicStatusNote('Microphone could not start — type below or tap a phrase hint.');
+      setMicStatusNote('Microphone could not start — type below instead.');
     }
+  };
+
+  const handleIntentChipClick = (chipId: (typeof TALK_INTENT_CHIPS)[number]['id']) => {
+    const seed = buildCozyLoungeIntentSeed(chipId, difficulty, activeTargets);
+    setChatInput(seed);
+    inputRef.current?.focus();
   };
 
   const handleSendMessage = async (rawText: string) => {
@@ -321,202 +352,162 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
     setMicStatusNote(null);
     setChatInput('');
 
+    const userMsgId = nextMsgId();
+    // Show user message right away and set companion sofa listening animation
+    const immediateTargets = detectTargetWordMatches(trimmed, activeTargets);
     setMessages((prev) => [
-      ...prev.slice(-14),
+      ...prev.slice(-16),
       {
-        id: nextMsgId(),
+        id: userMsgId,
         role: 'user',
         text: trimmed,
+        matchedTargets: immediateTargets,
       },
     ]);
 
-    const localTurn = generateLocalCatReply({
+    const userTurnScene = resolveCozyLoungeTurnScene({
       userText: trimmed,
-      difficulty,
-      topicId,
+      currentScene,
       persona,
       equippedOutfits,
-      currentScene,
-      completedTaskIds,
-      activeTaskId: activeTask?.id ?? null,
-      turnCount: messages.length,
     });
+    onSyncScene(userTurnScene.scene, userTurnScene.reactionType);
 
-    let finalReply = localTurn.reply;
-    let finalCoach = localTurn.gentleCoach;
-    let finalScene = localTurn.scene;
-    let finalSceneChanged = localTurn.sceneChanged;
-    let finalActionLabel = localTurn.actionLabel;
-    let finalReaction = localTurn.reactionType;
-    let finalMeow = localTurn.meowMood;
+    setIsReplying(true);
+    try {
+      const result = await requestTalkStudioTurn({
+        userText: trimmed,
+        difficulty,
+        focusMode,
+        persona,
+        equippedOutfits,
+        currentScene: userTurnScene.scene,
+        activeTargets,
+        history: messages.map((m) => ({ role: m.role, text: m.text })),
+        turnIndex: messages.length,
+        aiConfig,
+        serverGeminiEnabled,
+      });
 
-    if (geminiEnabled) {
-      setIsReplying(true);
-      try {
-        const topicTitle =
-          TALK_TOPICS.find((t) => t.id === topicId)?.title ?? 'Daily Routine';
-        const resp = await fetch('/api/talk-with-cat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: trimmed,
-            difficulty,
-            topicTitle,
-            persona,
-            outfits: equippedOutfits,
-            sceneCaption: currentScene.caption,
-          }),
-        });
-        if (resp.ok) {
-          const data = (await resp.json()) as {
-            reply?: string;
-            gentleCoach?: string;
-            actionId?: TalkSceneActionId | null;
-          };
-          if (data.reply) finalReply = data.reply;
-          if (data.gentleCoach) finalCoach = data.gentleCoach;
-          if (!finalSceneChanged && data.actionId) {
-            const built = buildSceneForTalkAction(data.actionId, persona, equippedOutfits);
-            finalScene = built.scene;
-            finalSceneChanged = true;
-            finalActionLabel = built.actionLabel;
-            finalReaction = built.reactionType;
-            finalMeow = built.meowMood;
-          }
-        }
-      } catch {
-        // Use localTurn fallback seamlessly
-      } finally {
-        setIsReplying(false);
+      // Award target word XP bonus if matched
+      if (result.targetBonusXp > 0 && result.matchedTargets.length > 0) {
+        onAwardTalkBonus(result.targetBonusXp, 4);
+        setClaimedTargets((prev) => [
+          ...prev,
+          ...result.matchedTargets.map((t) => t.word.toLowerCase()),
+        ]);
       }
-    }
 
-    if (finalSceneChanged) {
-      onSyncScene(finalScene, finalReaction);
-    }
-    onMeow(finalMeow);
-
-    let awardedCoins = 0;
-    let awardedXp = 0;
-    let completedTaskTitle: string | undefined;
-    if (localTurn.completedTask) {
-      const rewardRes = onCompleteTalkTask(
-        localTurn.completedTask.id,
-        localTurn.completedTask.coinReward,
-        localTurn.completedTask.xpReward
+      // Attach Writing Upgrade directly onto the user's message
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === userMsgId
+            ? {
+                ...m,
+                writingUpgrade: result.writingUpgrade,
+                matchedTargets: result.matchedTargets,
+                targetBonusXp: result.targetBonusXp > 0 ? result.targetBonusXp : undefined,
+              }
+            : m
+        )
       );
-      if (!rewardRes.alreadyCompleted) {
-        awardedCoins = rewardRes.awardedCoins;
-        awardedXp = rewardRes.awardedXp;
-        completedTaskTitle = localTurn.completedTask.title;
+
+      // Auto-expand writing upgrade in Writing Coach mode when a fix/upgrade stands out
+      if (focusMode === 'coach') {
+        setExpandedUpgradeIds((prev) => ({ ...prev, [userMsgId]: true }));
       }
+
+      onSyncScene(result.scene, result.reactionType);
+      onMeow(result.meowMood);
+
+      const catMsgId = nextMsgId();
+      setMessages((prev) => [
+        ...prev.slice(-16),
+        {
+          id: catMsgId,
+          role: 'cat',
+          text: result.reply,
+          quickCheck: result.quickCheck,
+          fallbackNotice: result.fallbackNotice,
+        },
+      ]);
+
+      triggerSpeakMessage(catMsgId, result.reply, false);
+    } finally {
+      setIsReplying(false);
     }
-
-    setHintChips(localTurn.followUpHints);
-    setMessages((prev) => [
-      ...prev.slice(-14),
-      {
-        id: nextMsgId(),
-        role: 'cat',
-        text: finalReply,
-        gentleCoach: finalCoach,
-        actionLabel: finalSceneChanged ? finalActionLabel : undefined,
-        rewardCoins: awardedCoins > 0 ? awardedCoins : undefined,
-        rewardXp: awardedXp > 0 ? awardedXp : undefined,
-        taskTitle: completedTaskTitle,
-      },
-    ]);
-
-    speakCatLine(finalReply);
   };
 
-  const personaLabel = persona === 'pink-teacher' ? 'Pink Teacher Cat' : 'Classic Cat';
-  const coins = progress.coins ?? 60;
+  const handleSubmitQuickCheck = (check: TalkQuickCheck, answer: string) => {
+    if (quickCheckStates[check.id]?.passed) return;
+    const evaluation = evaluateQuickCheckAnswer(check, answer);
+    setQuickCheckStates((prev) => ({
+      ...prev,
+      [check.id]: {
+        answer,
+        passed: evaluation.passed,
+        feedback: evaluation.feedback,
+      },
+    }));
+    if (evaluation.passed) {
+      onAwardTalkBonus(check.xpReward, check.coinReward);
+      onMeow('happy');
+      const celebrateScene = buildSceneForTalkAction('happy-smile', persona, equippedOutfits);
+      onSyncScene(celebrateScene.scene, 'happy');
+    } else {
+      onMeow('curious');
+    }
+  };
+
+  const liveAiStatusLabel =
+    focusMode === 'coach'
+      ? 'Checking writing...'
+      : focusMode === 'quiz'
+        ? 'Preparing a quick check...'
+        : 'Thinking...';
+
+  const providerSummary =
+    aiConfig.mode === 'paid'
+      ? `Paid (${aiConfig.paidModel || 'API'})`
+      : aiConfig.mode === 'local'
+        ? `Local (${aiConfig.localModel || 'Model'})`
+        : serverGeminiEnabled
+          ? 'Free Cloud AI'
+          : 'Built-in Studio';
 
   return (
     <section
       className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden"
       data-testid="talk-with-cat-view"
     >
-      {/* Top Bar: Title, Persona, Difficulty, Auto-Voice, Coins & Shop */}
+      {/* Clean Header: Title, Level from Settings, AI Tier & Subtle Focus Selector */}
       <div className="px-4 py-3 border-b border-slate-200 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <h1 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
               <MessageCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-              Talk with Cat
+              Cozy Lounge · PurrChat
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-              Cozy Lounge · {personaLabel} · {completedTaskIds.length}/{TALK_MICRO_TASKS.length} chat tasks
+            <p className="text-xs text-slate-500 mt-0.5 truncate">
+              Level: {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              data-testid="talk-coin-balance"
-              className="min-h-[34px] px-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1"
-            >
-              <Coins className="w-3.5 h-3.5 text-amber-600" />
-              {coins}
-            </span>
-
-            <button
-              type="button"
-              data-testid="talk-toggle-voice"
-              onClick={() => setAutoSpeak((v) => !v)}
-              aria-pressed={autoSpeak}
-              className={`min-h-[34px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
-                autoSpeak
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {autoSpeak ? (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-500" />
-              )}
-              {autoSpeak ? 'Voice On' : 'Muted'}
-            </button>
-
-            <button
-              type="button"
-              data-testid="talk-meow-btn"
-              onClick={() => onMeow('happy')}
-              className="min-h-[34px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
-            >
-              <Cat className="w-3.5 h-3.5 text-emerald-700" />
-              Meow
-            </button>
-
-            <button
-              type="button"
-              data-testid="talk-open-shop"
-              onClick={onOpenOutfitShop}
-              className="min-h-[34px] px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1"
-            >
-              <ShoppingBag className="w-3.5 h-3.5 text-[#6ED3A7]" />
-              Shop
-            </button>
-          </div>
-        </div>
-
-        {/* Difficulty Selector + Topic Starters */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             role="group"
-            aria-label="Conversation difficulty"
+            aria-label="Companion focus"
             className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200"
           >
-            {TALK_DIFFICULTY_OPTIONS.map((opt) => {
-              const active = difficulty === opt.id;
+            {FOCUS_OPTIONS.map((opt) => {
+              const active = focusMode === opt.id;
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  data-testid={`talk-difficulty-${opt.id}`}
-                  onClick={() => handleSelectDifficulty(opt.id)}
-                  className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  data-testid={`talk-focus-${opt.id}`}
+                  onClick={() => setFocusMode(opt.id)}
+                  aria-pressed={active}
+                  className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -527,178 +518,421 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
               );
             })}
           </div>
-
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {TALK_TOPICS.map((topic) => {
-              const active = topicId === topic.id;
-              return (
-                <button
-                  key={topic.id}
-                  type="button"
-                  data-testid={`talk-topic-${topic.id}`}
-                  onClick={() => handleSelectTopic(topic.id)}
-                  className={`min-h-[30px] px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  {topic.shortLabel}
-                </button>
-              );
-            })}
-          </div>
         </div>
-      </div>
 
-      {/* Smooth In-Chat Micro-Task Strip */}
-      <div className="px-4 py-2.5 bg-emerald-50/60 border-b border-emerald-200/80 flex flex-wrap items-center justify-between gap-2">
-        {activeTask ? (
-          <>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-bold text-emerald-950">
-                  Next step: {activeTask.title}
-                </span>
-                <span className="font-mono text-[11px] font-bold text-amber-800 bg-amber-100/90 border border-amber-200 rounded-md px-1.5 py-0.5 tabular-nums whitespace-nowrap shrink-0">
-                  +{activeTask.coinReward} coins
-                </span>
-              </div>
-              <p className="text-xs text-emerald-900/85 mt-0.5 leading-snug">
-                {activeTask.promptHint}
-              </p>
+        {/* Active Target Words from Recent Lessons for Bonus XP */}
+        {activeTargets.length > 0 && (
+          <div
+            data-testid="talk-target-words-bar"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3 py-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span className="font-semibold text-emerald-950">Target Words (+8 XP):</span>
+              {activeTargets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => {
+                    setChatInput((prev) =>
+                      prev.trim() ? `${prev.trim()} ${target.word}` : target.word
+                    );
+                    inputRef.current?.focus();
+                  }}
+                  title={`${target.meaning} (${target.sourceLabel})`}
+                  className="px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-100/60 transition-colors"
+                >
+                  {target.word}
+                </button>
+              ))}
             </div>
-            <button
-              type="button"
-              data-testid="talk-use-task-example"
-              onClick={() => handleInsertHint(activeTask.exampleByDifficulty[difficulty])}
-              className="min-h-[32px] px-2.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-xs font-semibold text-emerald-900 shrink-0"
-            >
-              Use example
-            </button>
-          </>
-        ) : (
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-950">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            All {TALK_MICRO_TASKS.length} chat micro-tasks completed! Keep chatting freely or trigger 3D moves.
+            <span className="text-[11px] text-emerald-800/85 hidden sm:inline">
+              Use naturally in your reply
+            </span>
           </div>
         )}
       </div>
 
-      {/* Quick 3D Stage Action Triggers */}
-      <div className="px-4 py-2 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto">
-        <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0 mr-0.5">
-          Act out:
-        </span>
-        {QUICK_STAGE_TRIGGERS.map((btn) => (
-          <button
-            key={btn.id}
-            type="button"
-            data-testid={`talk-stage-trigger-${btn.id}`}
-            onClick={() => handleQuickStageAction(btn.id, btn.sayPrompt)}
-            className="min-h-[28px] px-2.5 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/50 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
-          >
-            {btn.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Conversation Thread */}
+      {/* Conversation Stream */}
       <div
-        className="px-4 py-3 space-y-3 h-[280px] sm:h-[310px] overflow-y-auto bg-[#fafcfb]"
+        className="px-4 py-3.5 space-y-3.5 h-[320px] sm:h-[360px] overflow-y-auto bg-[#fafcfb]"
         data-testid="talk-message-list"
       >
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-          >
+        {messages.map((msg) => {
+          const isCat = msg.role === 'cat';
+          const upgrade = msg.writingUpgrade;
+          const isUpgradeOpen = Boolean(expandedUpgradeIds[msg.id]);
+          const isPhraseSaved = upgrade
+            ? isPhraseSavedInVocabDeck(progress, upgrade.saveablePhrase)
+            : false;
+
+          return (
             <div
-              className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm ${
-                msg.role === 'user'
-                  ? 'bg-slate-900 text-white rounded-br-sm'
-                  : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm shadow-2xs'
+              key={msg.id}
+              className={`flex items-start gap-2.5 ${
+                isCat ? 'justify-start' : 'justify-end'
               }`}
             >
-              {msg.role === 'cat' ? (
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 text-sm text-slate-900">
-                      <InteractiveText
-                        text={msg.text}
-                        showRussian={progress.showRussian}
-                        onSpeak={onSpeak}
-                        onMeow={() => onMeow('curious')}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onSpeak(msg.text)}
-                      aria-label="Listen to cat reply"
-                      className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 flex items-center justify-center shrink-0"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+              {isCat && (
+                <CatHeadAvatar
+                  role="companion"
+                  animateState={speakingMessageId === msg.id ? 'speaking' : 'idle'}
+                  reducedMotion={progress.reducedMotion}
+                  className="mt-0.5"
+                />
+              )}
 
-                  {(msg.actionLabel || msg.rewardCoins) && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      {msg.actionLabel && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-semibold text-emerald-900">
-                          <Sparkles className="w-3 h-3 text-emerald-600" />
-                          {msg.actionLabel}
-                        </span>
-                      )}
-                      {msg.rewardCoins && (
-                        <span
-                          data-testid="talk-reward-badge"
-                          className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-300 px-2 py-0.5 font-bold text-amber-900 tabular-nums"
+              <div
+                className={`flex flex-col max-w-[85%] ${
+                  isCat ? 'items-start' : 'items-end'
+                }`}
+              >
+                <div
+                  className={`rounded-2xl px-3.5 py-2.5 text-sm ${
+                    isCat
+                      ? 'bg-white border border-slate-200 text-slate-900 rounded-tl-sm shadow-2xs'
+                      : 'bg-slate-900 text-white rounded-tr-sm'
+                  }`}
+                >
+                  {isCat ? (
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 text-sm text-slate-900 leading-relaxed">
+                          <InteractiveText
+                            text={msg.text}
+                            showRussian={progress.showRussian}
+                            onSpeak={onSpeak}
+                            onMeow={() => onMeow('curious')}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => triggerSpeakMessage(msg.id, msg.text, true)}
+                          aria-label="Listen to cat reply"
+                          className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 flex items-center justify-center shrink-0"
                         >
-                          <Coins className="w-3 h-3 text-amber-600" />
-                          +{msg.rewardCoins} Coins · +{msg.rewardXp} XP
-                          {msg.taskTitle ? ` (${msg.taskTitle})` : ''}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
 
-                  {msg.gentleCoach && (
-                    <div className="rounded-lg bg-amber-50/70 border border-amber-200 px-2.5 py-1.5 text-xs text-slate-700 leading-snug">
-                      <Lightbulb className="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-amber-600" />
-                      {msg.gentleCoach}
+                      {msg.fallbackNotice && (
+                        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                          {msg.fallbackNotice}
+                        </p>
+                      )}
+
+                      {/* Inline Quick Test / Mini Writing Prompt */}
+                      {msg.quickCheck && (() => {
+                        const qc = msg.quickCheck;
+                        const state = quickCheckStates[qc.id];
+                        return (
+                          <div
+                            data-testid={`talk-quick-check-${qc.id}`}
+                            className="mt-1 rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900">
+                                {qc.prompt}
+                              </span>
+                              <span className="text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
+                                +{qc.xpReward} XP · +{qc.coinReward} Coins
+                              </span>
+                            </div>
+
+                            {qc.kind === 'mcq' && qc.options && (
+                              <div className="grid grid-cols-1 gap-1.5">
+                                {qc.options.map((option) => {
+                                  const picked = state?.answer === option;
+                                  const isRight = state?.passed && picked;
+                                  const isWrong = state && !state.passed && picked;
+                                  return (
+                                    <button
+                                      key={option}
+                                      type="button"
+                                      data-testid="talk-quick-check-option"
+                                      disabled={Boolean(state?.passed)}
+                                      onClick={() => handleSubmitQuickCheck(qc, option)}
+                                      className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                                        isRight
+                                          ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
+                                          : isWrong
+                                            ? 'bg-rose-50 border-rose-300 text-rose-900'
+                                            : 'bg-white border-slate-200 hover:border-emerald-400 text-slate-800'
+                                      }`}
+                                    >
+                                      {option}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {(qc.kind === 'fill-blank' || qc.kind === 'mini-write') && (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  handleSubmitQuickCheck(qc, quickDraftInputs[qc.id] ?? '');
+                                }}
+                                className="flex items-center gap-1.5"
+                              >
+                                <input
+                                  type="text"
+                                  data-testid="talk-quick-check-input"
+                                  disabled={Boolean(state?.passed)}
+                                  value={quickDraftInputs[qc.id] ?? ''}
+                                  onChange={(e) =>
+                                    setQuickDraftInputs((prev) => ({
+                                      ...prev,
+                                      [qc.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder={qc.hint ?? 'Type your answer...'}
+                                  className="flex-1 min-w-0 min-h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={
+                                    Boolean(state?.passed) ||
+                                    !(quickDraftInputs[qc.id] ?? '').trim()
+                                  }
+                                  className="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold shrink-0"
+                                >
+                                  Check
+                                </button>
+                              </form>
+                            )}
+
+                            {state && (
+                              <p
+                                data-testid="talk-quick-check-feedback"
+                                className={`text-xs flex items-start gap-1.5 ${
+                                  state.passed ? 'text-emerald-800 font-medium' : 'text-rose-700'
+                                }`}
+                              >
+                                {state.passed ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                ) : (
+                                  <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                                )}
+                                <span>{state.feedback}</span>
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="leading-relaxed">{msg.text}</p>
+                      {msg.targetBonusXp && msg.matchedTargets && msg.matchedTargets.length > 0 && (
+                        <p
+                          data-testid="talk-target-bonus-badge"
+                          className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1 tabular-nums"
+                        >
+                          <Coins className="w-3 h-3" />
+                          Target word used ({msg.matchedTargets.map((t) => t.word).join(', ')}): +
+                          {msg.targetBonusXp} XP
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
-              ) : (
-                <p className="leading-relaxed">{msg.text}</p>
+
+                {/* Collapsible Writing Upgrade Drawer attached under user message */}
+                {!isCat && upgrade && (
+                  <div className="mt-1.5 flex flex-col items-end w-full">
+                    <button
+                      type="button"
+                      data-testid={`talk-writing-upgrade-toggle-${msg.id}`}
+                      onClick={() => toggleUpgradeDrawer(msg.id)}
+                      aria-expanded={isUpgradeOpen}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors"
+                    >
+                      <Sparkles className="w-3 h-3 text-emerald-600" />
+                      <span>Writing Upgrade</span>
+                      {isUpgradeOpen ? (
+                        <ChevronDown className="w-3 h-3" />
+                      ) : (
+                        <ChevronRight className="w-3 h-3" />
+                      )}
+                    </button>
+
+                    {isUpgradeOpen && (
+                      <div
+                        data-testid={`talk-writing-upgrade-panel-${msg.id}`}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-left text-xs space-y-2 shadow-2xs"
+                      >
+                        <div>
+                          <span className="font-bold text-slate-800">
+                            {upgrade.grammarStatus === 'clean'
+                              ? 'Grammar Check: Clean & clear'
+                              : 'Suggested Polish:'}
+                          </span>
+                          <p className="text-slate-700 mt-0.5">{upgrade.correctedText}</p>
+                        </div>
+
+                        <div>
+                          <span className="font-bold text-emerald-900">Natural Phrasing:</span>
+                          <p className="text-slate-800 mt-0.5 font-medium">
+                            “{upgrade.naturalPhrasing}”
+                          </p>
+                        </div>
+
+                        <p className="text-slate-600 flex items-start gap-1.5">
+                          <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                          <span>{upgrade.tip}</span>
+                        </p>
+
+                        <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-500 truncate">
+                            Phrase: <strong className="text-slate-800">{upgrade.saveablePhrase}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="talk-save-phrase-btn"
+                            disabled={isPhraseSaved}
+                            onClick={() =>
+                              onSaveTalkPhrase({
+                                phrase: upgrade.saveablePhrase,
+                                meaning: upgrade.saveableMeaning,
+                                example: upgrade.naturalPhrasing,
+                                level: upgrade.saveableLevel,
+                                tip: upgrade.tip,
+                              })
+                            }
+                            className={`min-h-[28px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                              isPhraseSaved
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-800'
+                            }`}
+                          >
+                            {isPhraseSaved ? (
+                              <>
+                                <BookmarkCheck className="w-3 h-3 text-emerald-600" />
+                                Saved
+                              </>
+                            ) : (
+                              <>
+                                <Bookmark className="w-3 h-3 text-emerald-700" />
+                                + Save Phrase
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {!isCat && (
+                <CatHeadAvatar
+                  role="user"
+                  persona={persona}
+                  equippedOutfits={equippedOutfits}
+                  animateState="idle"
+                  reducedMotion={progress.reducedMotion}
+                  className="mt-0.5"
+                />
               )}
             </div>
+          );
+        })}
+
+        {/* Live AI Thinking Indicator Row */}
+        {isReplying && (
+          <div
+            data-testid="talk-live-thinking-row"
+            className="flex items-center gap-2.5 justify-start"
+          >
+            <CatHeadAvatar
+              role="companion"
+              animateState="thinking"
+              reducedMotion={progress.reducedMotion}
+            />
+            <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-3 py-2 text-xs text-slate-600 shadow-2xs">
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-1'
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-2'
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-3'
+                  }`}
+                />
+              </span>
+              <span className="font-medium text-slate-700">{liveAiStatusLabel}</span>
+            </div>
           </div>
-        ))}
+        )}
+
+        {/* Live User Drafting Indicator Row */}
+        {isDrafting && (
+          <div
+            data-testid="talk-live-drafting-row"
+            className="flex items-center gap-2.5 justify-end"
+          >
+            <div className="inline-flex items-center gap-2 rounded-2xl rounded-tr-sm bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs text-slate-600">
+              <span className="font-medium">Drafting reply...</span>
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-slate-500 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-1'
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-slate-500 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-2'
+                  }`}
+                />
+                <span
+                  className={`w-1.5 h-1.5 rounded-full bg-slate-500 ${
+                    progress.reducedMotion ? '' : 'catenglish-dot-3'
+                  }`}
+                />
+              </span>
+            </div>
+            <CatHeadAvatar
+              role="user"
+              persona={persona}
+              equippedOutfits={equippedOutfits}
+              animateState="thinking"
+              reducedMotion={progress.reducedMotion}
+            />
+          </div>
+        )}
+
         <div ref={scrollEndRef} />
       </div>
 
-      {/* Phrase-Building Hint Chips */}
-      <div className="px-4 pt-2.5 pb-2.5 border-t border-slate-200 bg-white space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0 flex items-center gap-1 mr-0.5">
+      {/* Composer + Smart Intent Nudges */}
+      <div className="px-4 pt-2.5 pb-3 border-t border-slate-200 bg-white space-y-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0 flex items-center gap-1">
             <Lightbulb className="w-3 h-3 text-amber-500" />
-            Ideas:
+            Prompts:
           </span>
-          {hintChips.slice(0, 3).map((hint) => (
+          {TALK_INTENT_CHIPS.map((chip) => (
             <button
-              key={hint}
+              key={chip.id}
               type="button"
-              data-testid="talk-hint-chip"
-              onClick={() => handleInsertHint(hint)}
-              className="min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50/60 text-xs font-medium text-slate-700 text-left transition-colors"
+              data-testid={`talk-intent-${chip.id}`}
+              onClick={() => handleIntentChipClick(chip.id)}
+              title={chip.description}
+              className="min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50/60 text-[11px] font-medium text-slate-700 whitespace-nowrap shrink-0 transition-colors"
             >
-              {hint}
+              {chip.label}
             </button>
           ))}
         </div>
 
-        {/* Voice Status / Graceful Fallback Notice */}
         {(micStatusNote || !micSupported) && (
           <p
             data-testid="talk-mic-status"
@@ -707,11 +941,10 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             }`}
           >
             {micStatusNote ??
-              'Tip: Type in English below or tap any phrase idea above. Voice mic activates on supported browsers.'}
+              'Write naturally in English below or tap a prompt idea to get started.'}
           </p>
         )}
 
-        {/* Editable Voice + Text Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -733,7 +966,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             }
             className={`min-w-[42px] min-h-[42px] rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
               isListening
-                ? 'border-rose-500 bg-rose-50 text-rose-700 animate-pulse'
+                ? 'border-rose-500 bg-rose-50 text-rose-700'
                 : micSupported
                   ? 'border-slate-300 bg-white hover:bg-emerald-50 hover:border-emerald-400 text-slate-700'
                   : 'border-slate-200 bg-slate-100 text-slate-400'
@@ -748,7 +981,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             data-testid="talk-chat-input"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Say or type something to your cat..."
+            placeholder="Write a message in English..."
             aria-label="Message to your cat"
             className="flex-1 min-w-0 min-h-[42px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
           />
@@ -760,7 +993,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             className="min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <Send className="w-3.5 h-3.5" />
-            {isReplying ? 'Thinking...' : 'Send'}
+            {isReplying ? 'Sending...' : 'Send'}
           </button>
         </form>
       </div>

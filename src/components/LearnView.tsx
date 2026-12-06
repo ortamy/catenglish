@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Clock,
+  Filter,
   Layers,
   Play,
   RotateCcw,
@@ -31,7 +32,6 @@ import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
 import {
-  AgeTrack,
   CefrLevel,
   CurriculumTopicMeta,
   Lesson,
@@ -45,24 +45,16 @@ interface LearnViewProps {
   roadmap: CurriculumTopicMeta[];
   progress: UserProgress;
   requestedFilter?: { filter: CatalogFilter; nonce: number } | null;
-  onSelectTrack: (track: AgeTrack) => void;
   onStartLesson: (lesson: Lesson) => void;
   onOpenDetective: () => void;
   onOpenVocabDeck: () => void;
 }
-
-const TRACK_OPTIONS: { id: AgeTrack; label: string; ageRange: string }[] = [
-  { id: 'kids', label: 'Kids', ageRange: '5–11' },
-  { id: 'teens', label: 'Teens', ageRange: '12–17' },
-  { id: 'adults', label: 'Adults', ageRange: '18+' },
-];
 
 export const LearnView: React.FC<LearnViewProps> = ({
   lessons,
   roadmap,
   progress,
   requestedFilter,
-  onSelectTrack,
   onStartLesson,
   onOpenDetective,
   onOpenVocabDeck,
@@ -73,6 +65,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [roadmapLevel, setRoadmapLevel] = useState<CefrLevel | 'all'>('A1');
   const [selectedTopic, setSelectedTopic] = useState<CurriculumTopicMeta | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPopoverRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!requestedFilter) return;
@@ -82,6 +77,29 @@ export const LearnView: React.FC<LearnViewProps> = ({
       setRoadmapLevel('all');
     }
   }, [requestedFilter]);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        filterPopoverRef.current &&
+        !filterPopoverRef.current.contains(event.target as Node)
+      ) {
+        setFiltersOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFiltersOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [filtersOpen]);
 
   const levelInfo = computeLevelFromXp(progress.xp);
   const vocabStats = useMemo(
@@ -108,11 +126,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
   );
 
   const hasSearch = searchQuery.trim().length > 0;
-  const hasFilters =
-    hasSearch ||
-    categoryFilter !== 'all' ||
-    completionFilter !== 'all' ||
-    filter !== 'all';
+  const activeFilterCount =
+    (filter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (filter !== 'roadmap' && completionFilter !== 'all' ? 1 : 0);
 
   const filteredLessons = useMemo(() => {
     const level = filter === 'all' || filter === 'roadmap' ? 'all' : filter;
@@ -158,6 +175,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
     return filteredRoadmapAllLevels.filter((t) => t.estimatedLevel === roadmapLevel);
   }, [filteredRoadmapAllLevels, roadmapLevel]);
 
+  const clearFacetFilters = () => {
+    setCategoryFilter('all');
+    setCompletionFilter('all');
+    setFilter('all');
+  };
+
   const resetLessonFilters = () => {
     setSearchQuery('');
     setCategoryFilter('all');
@@ -167,6 +190,26 @@ export const LearnView: React.FC<LearnViewProps> = ({
     }
   };
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFiltersOpen(false);
+    if (filter === 'roadmap' && searchQuery.trim().length > 0) {
+      setRoadmapLevel('all');
+    }
+    searchInputRef.current?.focus();
+  };
+
+  const resultCountLabel =
+    filter === 'roadmap'
+      ? `${filteredRoadmapAllLevels.length} roadmap topics`
+      : `${filteredLessons.length} ${
+          filteredLessons.length === 1 ? 'lesson' : 'lessons'
+        }${
+          matchingComingSoonFromSearch.length > 0
+            ? ` · ${matchingComingSoonFromSearch.length} roadmap`
+            : ''
+        }`;
+
   const continueVerb =
     continueTarget.mode === 'start'
       ? 'Start'
@@ -175,14 +218,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
         : 'Continue';
 
   return (
-    <div data-testid="lessons-directory-view" className="space-y-5">
+    <div data-testid="lessons-directory-view" className="space-y-4">
       {/* Full-Width Continue Learning Banner */}
       <section
         data-testid="lessons-continue-banner"
-        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4"
+        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="min-w-0 flex-1 space-y-2.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600 tabular-nums">
               <span className="font-semibold text-slate-900">
                 {completedCount}/{lessons.length} lessons completed ({completedPercent}%)
@@ -197,16 +240,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </span>
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-              Continue Learning
-            </h1>
+            <div className="space-y-1">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Continue Learning
+              </h1>
 
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-              Browse all {lessons.length} interactive 3D cat lessons across A1–C2. Click any lesson card to launch its live 3D scene and exercises.
-            </p>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+                Browse all {lessons.length} interactive 3D cat lessons across A1–C2. Click any lesson card to launch its live 3D scene and exercises.
+              </p>
+            </div>
 
             {/* Daily XP Progress Bar */}
-            <div className="pt-1 max-w-md">
+            <div className="max-w-md">
               <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#6ED3A7] transition-all duration-300"
@@ -214,29 +259,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 />
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5 shrink-0">
-            <button
-              type="button"
-              data-testid="lessons-continue-cta"
-              onClick={() => onStartLesson(continueTarget.lesson)}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
-            >
-              <Play className="w-4 h-4 fill-current shrink-0" />
-              <span className="truncate max-w-[260px] sm:max-w-[320px]">
-                {continueVerb}: {continueTarget.lesson.title}
-              </span>
-            </button>
-
-            {/* Compact Quick-Access Actions */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Secondary Quick-Access Actions (left side, below subtitle & progress bar) */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               {dueLessons.length > 0 && (
                 <button
                   type="button"
                   data-testid="lessons-due-review-btn"
                   onClick={() => onStartLesson(dueLessons[0])}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   Review Due ({dueLessons.length})
@@ -247,32 +278,50 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 type="button"
                 data-testid="lessons-quick-detective-btn"
                 onClick={onOpenDetective}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#e8f8f0] border border-emerald-200 hover:border-emerald-400 text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#e8f8f0] border border-emerald-200 hover:border-emerald-400 text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Search className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
-                Word Detective ({progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length})
+                Sleuthpawy ({progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length})
               </button>
 
               <button
                 type="button"
                 data-testid="open-vocab-deck-btn"
                 onClick={onOpenVocabDeck}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Layers className="w-3.5 h-3.5 text-[#6ED3A7] shrink-0" />
                 3D Vocab Deck ({vocabStats.dueCount} due)
               </button>
             </div>
           </div>
+
+          {/* Single Prominent Green Primary CTA on the Right */}
+          <div className="flex items-center lg:justify-end shrink-0">
+            <button
+              type="button"
+              data-testid="lessons-continue-cta"
+              onClick={() => onStartLesson(continueTarget.lesson)}
+              className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            >
+              <Play className="w-4 h-4 fill-current shrink-0" />
+              <span className="truncate max-w-[260px] sm:max-w-[320px]">
+                {continueVerb}: {continueTarget.lesson.title}
+              </span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Search & Smart Filtering Bar */}
+      {/* Search & Compact Funnel Filter Bar */}
       <section
         aria-label="Search and filter lessons"
-        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+        className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5"
       >
-        <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="relative flex flex-col sm:flex-row sm:items-center gap-2.5"
+        >
           {/* Search Input */}
           <div className="relative flex-1 min-w-0">
             <label htmlFor="curriculum-search" className="sr-only">
@@ -283,6 +332,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               aria-hidden="true"
             />
             <input
+              ref={searchInputRef}
               id="curriculum-search"
               data-testid="curriculum-search-input"
               type="text"
@@ -302,7 +352,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
               <button
                 type="button"
                 data-testid="curriculum-search-clear-btn"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
                 aria-label="Clear search query"
                 className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-200/60"
               >
@@ -311,187 +364,221 @@ export const LearnView: React.FC<LearnViewProps> = ({
             )}
           </div>
 
-          {/* Live Result Counter + Reset */}
-          <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
-            <span
-              data-testid="lessons-result-count"
-              className="text-xs font-semibold text-slate-600 tabular-nums whitespace-nowrap"
-            >
-              {filter === 'roadmap'
-                ? `${filteredRoadmapAllLevels.length} roadmap topics`
-                : `${filteredLessons.length} ${
-                    filteredLessons.length === 1 ? 'lesson' : 'lessons'
-                  }${
-                    matchingComingSoonFromSearch.length > 0
-                      ? ` · ${matchingComingSoonFromSearch.length} roadmap`
-                      : ''
-                  }`}
-            </span>
-
-            {hasFilters && (
+          {/* Right Controls: Funnel Filter Popover Trigger + Search Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div ref={filterPopoverRef} className="sm:relative">
               <button
                 type="button"
-                data-testid="reset-lesson-filters-btn"
-                onClick={resetLessonFilters}
-                className="min-h-[36px] px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                data-testid="lessons-filter-toggle-btn"
+                aria-expanded={filtersOpen}
+                aria-controls="lessons-filters-popover"
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                  filtersOpen || activeFilterCount > 0
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/70'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset filters
+                <Filter className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Filter</span>
+                {activeFilterCount > 0 && (
+                  <span
+                    data-testid="lessons-filter-badge"
+                    className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-700 text-white text-[11px] font-bold tabular-nums inline-flex items-center justify-center"
+                  >
+                    {activeFilterCount}
+                  </span>
+                )}
               </button>
-            )}
-          </div>
-        </div>
 
-        {/* Compact Filter Matrix: CEFR Level, Lesson Type, Learner Track, Completion Status */}
-        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          {/* CEFR Level */}
-          <div className="lg:col-span-6 space-y-1.5">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              CEFR Level
-            </span>
-            <div
-              role="tablist"
-              aria-label="Filter lessons by estimated level"
-              className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit max-w-full"
-            >
-              {(
-                [
-                  { id: 'all', label: `All (${lessons.length})` },
-                  { id: 'A1', label: 'A1' },
-                  { id: 'A2', label: 'A2' },
-                  { id: 'B1', label: 'B1' },
-                  { id: 'B2', label: 'B2' },
-                  { id: 'C1', label: 'C1' },
-                  { id: 'C2', label: 'C2' },
-                  { id: 'roadmap', label: `Roadmap (${roadmap.length})` },
-                ] as { id: CatalogFilter; label: string }[]
-              ).map((tab) => {
-                const active = filter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    data-testid={`level-filter-${tab.id}`}
-                    aria-selected={active}
-                    onClick={() => setFilter(tab.id)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {filtersOpen && (
+                <div
+                  id="lessons-filters-popover"
+                  data-testid="lessons-filters-panel"
+                  role="region"
+                  aria-label="Lesson filters"
+                  className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-[460px] md:w-[520px] z-40 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <Filter className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-bold text-slate-900">
+                        Filter Lessons
+                      </h2>
+                      {activeFilterCount > 0 && (
+                        <span className="text-xs font-medium text-emerald-700 tabular-nums">
+                          · {activeFilterCount} active
+                        </span>
+                      )}
+                    </div>
 
-          {/* Lesson Type */}
-          <div className="lg:col-span-6 space-y-1.5">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Lesson Type
-            </span>
-            <div
-              role="group"
-              aria-label="Filter by lesson type"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {LEARN_CATEGORY_OPTIONS.map((opt) => {
-                const active = categoryFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`category-filter-${opt.id}`}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setCategoryFilter(opt.id);
-                      if (filter === 'roadmap' && opt.id !== 'all') {
-                        setRoadmapLevel('all');
-                      }
-                    }}
-                    className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
-                      active
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                    <div className="flex items-center gap-1.5">
+                      {activeFilterCount > 0 && (
+                        <button
+                          type="button"
+                          data-testid="popover-clear-filters-btn"
+                          onClick={clearFacetFilters}
+                          className="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFiltersOpen(false)}
+                        aria-label="Close filters"
+                        className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
 
-          {/* Learner Track */}
-          <div className="lg:col-span-5 space-y-1.5">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Learner Track
-            </span>
-            <div
-              role="group"
-              aria-label="Select learner track"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl"
-            >
-              {TRACK_OPTIONS.map((opt) => {
-                const active = progress.track === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`track-filter-${opt.id}`}
-                    onClick={() => onSelectTrack(opt.id)}
-                    aria-pressed={active}
-                    title={`Adjust explanations for ${opt.label} (${opt.ageRange})`}
-                    className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Completion Status */}
-          {filter !== 'roadmap' && (
-            <div className="lg:col-span-7 space-y-1.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Completion Status
-              </span>
-              <div
-                role="group"
-                aria-label="Filter by completion status"
-                className="flex flex-wrap items-center gap-1.5"
-              >
-                {LEARN_COMPLETION_OPTIONS.map((opt) => {
-                  const active = completionFilter === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-testid={`completion-filter-${opt.id}`}
-                      aria-pressed={active}
-                      onClick={() => setCompletionFilter(opt.id)}
-                      className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
-                        active
-                          ? 'bg-emerald-700 border-emerald-700 text-white'
-                          : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                      }`}
+                  {/* CEFR Level */}
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-semibold text-slate-700">
+                      CEFR Level
+                    </span>
+                    <div
+                      role="tablist"
+                      aria-label="Filter lessons by estimated level"
+                      className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl"
                     >
-                      {opt.label}
+                      {(
+                        [
+                          { id: 'all', label: `All (${lessons.length})` },
+                          { id: 'A1', label: 'A1' },
+                          { id: 'A2', label: 'A2' },
+                          { id: 'B1', label: 'B1' },
+                          { id: 'B2', label: 'B2' },
+                          { id: 'C1', label: 'C1' },
+                          { id: 'C2', label: 'C2' },
+                          { id: 'roadmap', label: `Roadmap (${roadmap.length})` },
+                        ] as { id: CatalogFilter; label: string }[]
+                      ).map((tab) => {
+                        const active = filter === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            data-testid={`level-filter-${tab.id}`}
+                            aria-selected={active}
+                            onClick={() => setFilter(tab.id)}
+                            className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                              active
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Lesson Type */}
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-semibold text-slate-700">
+                      Lesson Type
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Filter by lesson type"
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      {LEARN_CATEGORY_OPTIONS.map((opt) => {
+                        const active = categoryFilter === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`category-filter-${opt.id}`}
+                            aria-pressed={active}
+                            onClick={() => {
+                              setCategoryFilter(opt.id);
+                              if (filter === 'roadmap' && opt.id !== 'all') {
+                                setRoadmapLevel('all');
+                              }
+                            }}
+                            className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                              active
+                                ? 'bg-slate-900 border-slate-900 text-white'
+                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Completion Status */}
+                  {filter !== 'roadmap' && (
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-semibold text-slate-700">
+                        Completion Status
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="Filter by completion status"
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        {LEARN_COMPLETION_OPTIONS.map((opt) => {
+                          const active = completionFilter === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`completion-filter-${opt.id}`}
+                              aria-pressed={active}
+                              onClick={() => setCompletionFilter(opt.id)}
+                              className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                                active
+                                  ? 'bg-emerald-700 border-emerald-700 text-white'
+                                  : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                    <span
+                      data-testid="lessons-result-count"
+                      className="text-xs font-medium text-slate-500 tabular-nums"
+                    >
+                      {resultCountLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFiltersOpen(false)}
+                      className="min-h-[36px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                    >
+                      Done
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+
+            <button
+              type="submit"
+              data-testid="lessons-search-submit-btn"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Search</span>
+            </button>
+          </div>
+        </form>
       </section>
 
       {/* Multi-Column Responsive Lesson Card Grid */}

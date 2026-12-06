@@ -129,4 +129,9 @@ test('computeBadgesGalleryState and filterBadgesGalleryItems compute totals and 
 
   const milestone = computeNextBadgeMilestone(state, BADGE_DEFINITIONS);
   assert.ok(milestone);
+
+  const sleuthItem = gallery.items.find((i) => i.badge.id === 'word-detective');
+  assert.ok(sleuthItem);
+  assert.equal(sleuthItem.badge.title, 'Sleuthpawy');
+  assert.match(sleuthItem.ctaLabel, /Sleuthpawy/);
 });

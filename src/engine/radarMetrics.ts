@@ -58,7 +58,7 @@ const AXIS_DEFINITIONS: Omit<
     id: 'space-lexicon',
     label: 'Space, Verbs & Lexicon',
     shortLabel: 'Verbs & Space',
-    description: 'Prepositions, phrasal verbs, perception, and Word Detective.',
+    description: 'Prepositions, phrasal verbs, perception, and Sleuthpawy.',
   },
 ];
 

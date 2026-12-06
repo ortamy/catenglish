@@ -10,28 +10,39 @@ import {
   ChevronUp,
   Coins,
   Compass,
+  Gauge,
   MapPin,
   Maximize2,
   MessageSquare,
+  Mic,
+  MicOff,
   Minimize2,
   Send,
   ShoppingBag,
   Sparkles,
+  Square,
   Volume2,
 } from 'lucide-react';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
+import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
 import {
-  buildStructuredGeminiCommand,
   getContextualCoachPrompt,
   ParsedCatTownCommand,
   parseCatTownCommand,
-  TownPreposition,
-  TownVerb,
 } from '../engine/catTownParser';
 import {
+  getSuggestedVoiceChallenges,
+  interpretVoiceCommandWithAi,
+  resolveVoiceChallengeLevel,
+  VoiceActionStep,
+  VoiceCommandPlan,
+  VoiceExecutionVerification,
+} from '../engine/voiceCommandParser';
+import {
+  ALL_TOWN_HOTSPOTS,
   filterLocationsByLevel,
   getLocationSpec,
-  TOWN_HOTSPOTS,
+  GRAND_WORLD_SPEC,
   TOWN_LEVEL_FILTERS,
   TOWN_LOCATIONS,
   TownCefrFilter,
@@ -40,10 +51,38 @@ import {
   TownTargetId,
   Vec3Town,
 } from '../engine/catTownWorld';
+import {
+  cycleSlowMoPlaybackRate,
+  formatPlaybackRateLabel,
+  SlowMoPlaybackRate,
+} from '../engine/slowMoPhysicsEngine';
 import { CatTownStage, CatTownStageSample } from '../three/CatTownStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { UserProgress } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
+
+interface TownSpeechAlternativeLike {
+  transcript?: string;
+}
+interface TownSpeechResultLike {
+  isFinal?: boolean;
+  0: TownSpeechAlternativeLike;
+}
+interface TownSpeechEventLike {
+  results: ArrayLike<TownSpeechResultLike>;
+}
+interface TownSpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: TownSpeechEventLike) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+type TownSpeechCtor = new () => TownSpeechRecognitionLike;
 
 interface ChatMessageItem {
   id: string;
@@ -73,6 +112,7 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
   'A2–B1': 'bg-amber-100 text-amber-900 border-amber-300',
   B1: 'bg-indigo-100 text-indigo-900 border-indigo-300',
   'B1–B2': 'bg-violet-100 text-violet-900 border-violet-300',
+  'A1–B2': 'bg-emerald-900 text-[#6ED3A7] border-emerald-700',
   B2: 'bg-slate-900 text-amber-300 border-slate-700',
 };
 
@@ -95,13 +135,21 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const [catPos, setCatPos] = useState<Vec3Town>({ ...TOWN_LOCATIONS[0].spawn.position });
+  const [companionPositions, setCompanionPositions] = useState<Vec3Town[]>([]);
   const [activeHotspot, setActiveHotspot] = useState<TownHotspot | null>(null);
   const [commandRequest, setCommandRequest] = useState<{
     command: ParsedCatTownCommand;
     nonce: number;
   } | null>(null);
+  const [voiceCommandRequest, setVoiceCommandRequest] = useState<{
+    plan: VoiceCommandPlan;
+    nonce: number;
+  } | null>(null);
+  const [curiousTiltNonce, setCuriousTiltNonce] = useState(0);
   const [jumpNonce, setJumpNonce] = useState(0);
   const [resetNonce, setResetNonce] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState<SlowMoPlaybackRate>(1);
+  const [physicsNote, setPhysicsNote] = useState<string | null>(null);
 
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -109,14 +157,42 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [geminiEnabled, setGeminiEnabled] = useState(false);
   const [lastExecutedCommand, setLastExecutedCommand] =
     useState<ParsedCatTownCommand | null>(null);
+  const [lastVoicePlan, setLastVoicePlan] = useState<VoiceCommandPlan | null>(null);
+  const [voiceActiveStep, setVoiceActiveStep] = useState<{
+    index: number;
+    total: number;
+    step: VoiceActionStep;
+  } | null>(null);
+  const [voiceCorrection, setVoiceCorrection] = useState<{
+    heard: string;
+    message: string;
+    hint: string;
+  } | null>(null);
+  const [voiceSuccessBanner, setVoiceSuccessBanner] = useState<string | null>(null);
+  const [showVoiceHints, setShowVoiceHints] = useState(true);
+  const [isListeningMic, setIsListeningMic] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [micFallbackNote, setMicFallbackNote] = useState<string | null>(null);
   const [fullscreenCoachNote, setFullscreenCoachNote] = useState<string | null>(null);
 
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const recognitionRef = useRef<TownSpeechRecognitionLike | null>(null);
+  const runCommandRef = useRef<(rawText: string) => Promise<void>>(async () => {});
   const msgSeqRef = useRef(1);
   const nextMsgId = () => {
     msgSeqRef.current += 1;
     return `town-msg-${msgSeqRef.current}`;
   };
+
+  const speechCtor = useMemo<TownSpeechCtor | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const win = window as unknown as {
+      SpeechRecognition?: TownSpeechCtor;
+      webkitSpeechRecognition?: TownSpeechCtor;
+    };
+    return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+  }, []);
+  const micSupported = Boolean(speechCtor);
 
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
 
@@ -127,9 +203,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [progress]
   );
 
-  // Render 3D diorama thumbnails once for the Location Hub cards
+  // Render 3D diorama thumbnails once for the Grand Open World + standalone Location Hub cards
   useEffect(() => {
-    const generated = getCatTownThumbnailSet(TOWN_LOCATIONS);
+    const generated = getCatTownThumbnailSet([GRAND_WORLD_SPEC, ...TOWN_LOCATIONS]);
     if (Object.keys(generated).length > 0) {
       setThumbnails(generated);
     }
@@ -167,15 +243,33 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen]);
 
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+    };
+  }, []);
+
   const enterLocation = useCallback(
     (locId: TownLocationId) => {
       const spec = getLocationSpec(locId);
+      recognitionRef.current?.abort();
+      setIsListeningMic(false);
+      setInterimTranscript('');
+      setMicFallbackNote(null);
       setSelectedLocationId(locId);
       setIsFullscreen(false);
       setCatPos({ ...spec.spawn.position });
+      setCompanionPositions(spec.hotspots.map((hs) => hs.npcPos));
       setLastExecutedCommand(null);
+      setLastVoicePlan(null);
+      setVoiceActiveStep(null);
+      setVoiceCorrection(null);
+      setVoiceSuccessBanner(null);
       setFullscreenCoachNote(null);
+      setPhysicsNote(null);
       setCommandRequest(null);
+      setVoiceCommandRequest(null);
       setResetNonce((n) => n + 1);
       touchVectorRef.current = { x: 0, z: 0 };
 
@@ -186,7 +280,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         {
           id: nextMsgId(),
           role: 'coach',
-          text: `Welcome to ${spec.title} (${spec.level})! Walk with WASD/Arrows or type "${spec.suggestedCommands[0]}".`,
+          text: `Welcome to ${spec.title} (${spec.level})! Speak into the mic or type "${spec.suggestedCommands[0]}".`,
         },
       ]);
       onVisitLandmark(locId);
@@ -197,6 +291,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const exitToHub = useCallback(() => {
+    recognitionRef.current?.abort();
+    setIsListeningMic(false);
+    setInterimTranscript('');
     touchVectorRef.current = { x: 0, z: 0 };
     setIsFullscreen(false);
     setSelectedLocationId(null);
@@ -213,9 +310,27 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [catPos, completedIds, selectedLocationId]
   );
 
+  const voiceLevel = useMemo(() => resolveVoiceChallengeLevel(progress), [progress]);
+  const voiceChallenges = useMemo(
+    () =>
+      activeLocationSpec
+        ? getSuggestedVoiceChallenges(activeLocationSpec.id, voiceLevel)
+        : [],
+    [activeLocationSpec, voiceLevel]
+  );
+  const activeVoiceChallenge = useMemo(() => {
+    if (voiceChallenges.length === 0) return null;
+    return (
+      voiceChallenges.find((vc) => !completedIds.includes(vc.id)) ?? voiceChallenges[0]
+    );
+  }, [completedIds, voiceChallenges]);
+
   const handleSampleState = useCallback(
     (sample: CatTownStageSample) => {
       setCatPos(sample.pos);
+      if (sample.companionPositions && sample.companionPositions.length > 0) {
+        setCompanionPositions(sample.companionPositions);
+      }
       if (sample.nearbyHotspotId && activeLocationSpec) {
         const hs = activeLocationSpec.hotspots.find((h) => h.id === sample.nearbyHotspotId);
         if (hs && hs.id !== activeHotspot?.id) {
@@ -224,6 +339,58 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       }
     },
     [activeHotspot?.id, activeLocationSpec]
+  );
+
+  const handlePhysicsEvent = useCallback(
+    (events: CatPhysicsEvents) => {
+      if (events.passedThroughPortalId) {
+        const note = `Walked cleanly through ${events.passedThroughPortalLabel ?? events.passedThroughPortalId}.`;
+        setPhysicsNote(note);
+        setFullscreenCoachNote(note);
+        if (activeLocationSpec) {
+          const matchedHs = activeLocationSpec.hotspots.find(
+            (h) => h.targetId === events.passedThroughPortalId && h.prepositionTag === 'through'
+          );
+          if (matchedHs) {
+            const res = onCompleteTownChallenge(matchedHs.id, matchedHs.coinReward);
+            if (!res.alreadyCompleted && res.awardedCoins > 0) {
+              onMeow('happy');
+              const winMsg = `${note} +${res.awardedCoins} Coins!`;
+              setFullscreenCoachNote(winMsg);
+              setPhysicsNote(winMsg);
+            }
+          }
+        }
+        return;
+      }
+
+      if (events.justLanded && events.standingOnSurfaceId) {
+        const note = `Landed on ${events.standingOnLabel ?? events.standingOnSurfaceId}.`;
+        setPhysicsNote(note);
+        if (activeLocationSpec) {
+          const matchedHs = activeLocationSpec.hotspots.find(
+            (h) =>
+              h.targetId === events.standingOnSurfaceId &&
+              (h.prepositionTag === 'onto' || h.prepositionTag === 'up')
+          );
+          if (matchedHs) {
+            const res = onCompleteTownChallenge(matchedHs.id, matchedHs.coinReward);
+            if (!res.alreadyCompleted && res.awardedCoins > 0) {
+              onMeow('happy');
+              const winMsg = `${note} Challenge solved! +${res.awardedCoins} Coins.`;
+              setFullscreenCoachNote(winMsg);
+              setPhysicsNote(winMsg);
+            }
+          }
+        }
+        return;
+      }
+
+      if (events.blockedByCatId) {
+        setPhysicsNote('Stepping around companion cat.');
+      }
+    },
+    [activeLocationSpec, onCompleteTownChallenge, onMeow]
   );
 
   const handleSelectHotspot = useCallback(
@@ -245,41 +412,80 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [activeLocationSpec]
   );
 
-  const dispatchParsedCommand = useCallback(
-    (parsed: ParsedCatTownCommand) => {
-      setLastExecutedCommand(parsed);
+  const handleNpcInteract = useCallback(
+    (hotspot: TownHotspot) => {
+      setActiveHotspot(hotspot);
+      onMeow('friendly');
+      const line = hotspot.greetingLine ?? hotspot.sentence;
+      setPhysicsNote(line);
+      setFullscreenCoachNote(line);
+      onSpeak(hotspot.sentence);
+    },
+    [onMeow, onSpeak]
+  );
 
-      if (parsed.matchedHotspotId) {
-        const matchedHs = TOWN_HOTSPOTS.find((h) => h.id === parsed.matchedHotspotId);
-        if (matchedHs) setActiveHotspot(matchedHs);
+  const handleVoiceStepProgress = useCallback(
+    (stepIndex: number, step: VoiceActionStep) => {
+      setVoiceActiveStep((prev) => ({
+        index: stepIndex,
+        total: prev?.total ?? lastVoicePlan?.steps.length ?? 1,
+        step,
+      }));
+    },
+    [lastVoicePlan?.steps.length]
+  );
+
+  const handleVoicePlanComplete = useCallback(
+    (plan: VoiceCommandPlan, verification: VoiceExecutionVerification) => {
+      setVoiceActiveStep(null);
+      if (plan.isStopCommand) {
+        setPhysicsNote('Cat stopped cleanly.');
+        setFullscreenCoachNote('Cat stopped cleanly.');
+        return;
       }
 
-      if (parsed.recognized) {
-        setCommandRequest((prev) => ({
-          command: parsed,
-          nonce: (prev?.nonce ?? 0) + 1,
-        }));
-        onMeow(parsed.verb === 'sleep' ? 'sleepy' : 'happy');
-        onSpeak(parsed.normalizedSentence);
+      const proofParts: string[] = [];
+      if (verification.passedPortalIds.length > 0) {
+        proofParts.push(`passed through ${verification.passedPortalIds.join(', ')}`);
+      }
+      if (verification.landedSurfaceIds.length > 0) {
+        proofParts.push(`landed on ${verification.landedSurfaceIds[verification.landedSurfaceIds.length - 1]}`);
       }
 
-      const coachNote = parsed.coachCorrection
-        ? `${parsed.coachMessage} Tip: ${parsed.coachCorrection}`
-        : parsed.coachMessage;
-      setFullscreenCoachNote(coachNote);
+      const rewardId = plan.completedChallengeId ?? plan.voiceRewardId;
+      const matchingChallenge = voiceChallenges.find(
+        (vc) =>
+          vc.prompt.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() ===
+          plan.rawInput.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+      );
+      const finalRewardId = matchingChallenge?.id ?? rewardId;
+      let rewardText = '';
+
+      if (finalRewardId) {
+        const rewardCoins = matchingChallenge?.rewardCoins ?? plan.coinReward;
+        const res = onCompleteTownChallenge(finalRewardId, rewardCoins);
+        if (!res.alreadyCompleted && (res.awardedCoins > 0 || res.awardedXp > 0)) {
+          rewardText = ` · +${res.awardedXp} XP & +${res.awardedCoins} Coins!`;
+        }
+      }
+
+      onMeow('happy');
+      const summary = `${plan.normalizedSentence}${proofParts.length > 0 ? ` (${proofParts.join(' & ')})` : ''}${rewardText}`;
+      setVoiceSuccessBanner(summary);
+      setPhysicsNote(summary);
+      setFullscreenCoachNote(summary);
 
       setMessages((prev) => [
         ...prev.slice(-10),
         {
           id: nextMsgId(),
           role: 'coach',
-          text: coachNote,
-          formula: parsed.vectorFormula,
-          source: parsed.source,
+          text: `Completed: ${summary}`,
+          rewardCoins: rewardText ? matchingChallenge?.rewardCoins ?? plan.coinReward : undefined,
         },
       ]);
     },
-    [onMeow, onSpeak]
+    [onCompleteTownChallenge, onMeow, voiceChallenges]
   );
 
   const handleRunCommand = async (rawText: string) => {
@@ -287,66 +493,198 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     if (!trimmed || !activeLocationSpec) return;
 
     setChatInput('');
+    setInterimTranscript('');
+    setVoiceCorrection(null);
+    setVoiceSuccessBanner(null);
     setMessages((prev) => [
       ...prev.slice(-10),
       { id: nextMsgId(), role: 'user', text: trimmed },
     ]);
 
-    const localParsed = parseCatTownCommand(trimmed, {
-      catPos,
-      locationId: activeLocationSpec.id,
-      activeChallengeHotspotId: activeHotspot?.id ?? null,
-    });
-
-    if (!geminiEnabled || (localParsed.recognized && !localParsed.coachCorrection)) {
-      dispatchParsedCommand(localParsed);
-      return;
-    }
-
     setIsInterpreting(true);
     try {
-      const resp = await fetch('/api/cat-town/interpret', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          command: trimmed,
-          nearbyLandmark: activeLocationSpec.title,
-          availableTargets: activeLocationSpec.props.map((p) => p.id),
-        }),
+      const plan = await interpretVoiceCommandWithAi({
+        rawInput: trimmed,
+        locationId: activeLocationSpec.id,
+        catPos,
+        companionPositions,
+        aiConfig: progress.aiProviderConfig,
+        serverGeminiEnabled: geminiEnabled,
       });
-      if (!resp.ok) {
-        dispatchParsedCommand(localParsed);
+
+      if (!plan.recognized) {
+        setLastVoicePlan(plan);
+        setVoiceActiveStep(null);
+        setCuriousTiltNonce((n) => n + 1);
+        onMeow('curious');
+        const hint = plan.correctionHint ?? `Try: "${activeLocationSpec.suggestedCommands[0]}"`;
+        setVoiceCorrection({
+          heard: trimmed,
+          message: plan.coachMessage,
+          hint,
+        });
+        setFullscreenCoachNote(`${plan.coachMessage} ${hint}`);
+        setMessages((prev) => [
+          ...prev.slice(-10),
+          {
+            id: nextMsgId(),
+            role: 'coach',
+            text: `${plan.coachMessage} ${hint}`,
+            formula: plan.vectorFormula,
+          },
+        ]);
         return;
       }
-      const data = (await resp.json()) as {
-        verb: TownVerb;
-        preposition: TownPreposition;
-        targetId: TownTargetId;
-        objectItem?: 'ball';
-        coachMessage?: string;
-      };
-      const geminiPlan = buildStructuredGeminiCommand({
-        rawInput: trimmed,
-        verb: data.verb,
-        preposition: data.preposition,
-        targetId: data.targetId,
-        objectItem: data.objectItem,
-        coachMessage: data.coachMessage,
-        catPos,
-        activeChallengeHotspotId: activeHotspot?.id ?? null,
-      });
-      dispatchParsedCommand(geminiPlan);
-    } catch {
-      dispatchParsedCommand(localParsed);
+
+      // Special Coral Ball pickup/drop uses the ball-carry sequence cleanly
+      if (plan.steps.length === 1 && plan.steps[0].motion === 'pickAndPlace') {
+        const legacyBallCmd = parseCatTownCommand('Put the ball in the box', {
+          catPos,
+          locationId: activeLocationSpec.id,
+          activeChallengeHotspotId: activeHotspot?.id ?? null,
+        });
+        setLastExecutedCommand(legacyBallCmd);
+        setCommandRequest((prev) => ({
+          command: legacyBallCmd,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        onMeow('happy');
+        onSpeak(legacyBallCmd.normalizedSentence);
+        setFullscreenCoachNote(legacyBallCmd.coachMessage);
+        setMessages((prev) => [
+          ...prev.slice(-10),
+          {
+            id: nextMsgId(),
+            role: 'coach',
+            text: legacyBallCmd.coachMessage,
+            formula: legacyBallCmd.vectorFormula,
+          },
+        ]);
+        return;
+      }
+
+      setLastVoicePlan(plan);
+      setLastExecutedCommand(null);
+      if (plan.steps[0]?.matchedHotspotId) {
+        const hs = ALL_TOWN_HOTSPOTS.find((h) => h.id === plan.steps[0].matchedHotspotId);
+        if (hs) setActiveHotspot(hs);
+      }
+
+      if (!plan.isStopCommand) {
+        setVoiceActiveStep({
+          index: 0,
+          total: plan.steps.length,
+          step: plan.steps[0],
+        });
+        onSpeak(plan.normalizedSentence);
+      } else {
+        setVoiceActiveStep(null);
+      }
+
+      setVoiceCommandRequest((prev) => ({
+        plan,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      setPhysicsNote(plan.coachMessage);
+      setFullscreenCoachNote(plan.coachMessage);
+      setMessages((prev) => [
+        ...prev.slice(-10),
+        {
+          id: nextMsgId(),
+          role: 'coach',
+          text: plan.coachMessage,
+          formula: plan.vectorFormula,
+          source: plan.source === 'ai' ? 'gemini' : 'local',
+        },
+      ]);
     } finally {
       setIsInterpreting(false);
     }
   };
 
+  runCommandRef.current = handleRunCommand;
+
+  const handleToggleVoiceMic = useCallback(() => {
+    if (!speechCtor) {
+      setMicFallbackNote(
+        'Microphone speech recognition is not supported in this browser — type your command below!'
+      );
+      return;
+    }
+
+    if (isListeningMic) {
+      recognitionRef.current?.stop();
+      setIsListeningMic(false);
+      return;
+    }
+
+    try {
+      const recognition = new speechCtor();
+      recognition.lang = 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      let latestHeard = '';
+
+      recognition.onresult = (event: TownSpeechEventLike) => {
+        let combined = '';
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i++) {
+          const r = event.results[i];
+          combined += r?.[0]?.transcript ?? '';
+          if (r?.isFinal) hasFinal = true;
+        }
+        const cleaned = combined.trim();
+        latestHeard = cleaned;
+        setInterimTranscript(cleaned);
+        if (hasFinal && cleaned) {
+          setChatInput(cleaned);
+        }
+      };
+
+      recognition.onerror = (ev) => {
+        setIsListeningMic(false);
+        setInterimTranscript('');
+        if (ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed') {
+          setMicFallbackNote('Microphone permission denied — use the text input fallback below.');
+        } else {
+          setMicFallbackNote('Voice capture paused — speak again or type your command.');
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListeningMic(false);
+        const finalPhrase = latestHeard.trim();
+        setInterimTranscript('');
+        if (finalPhrase) {
+          void runCommandRef.current(finalPhrase);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      setMicFallbackNote(null);
+      setVoiceCorrection(null);
+      setInterimTranscript('');
+      setIsListeningMic(true);
+      recognition.start();
+    } catch {
+      setIsListeningMic(false);
+      setMicFallbackNote('Could not access microphone right now — type your command instead.');
+    }
+  }, [isListeningMic, speechCtor]);
+
+  const handleStopVoiceMotion = useCallback(() => {
+    if (isListeningMic) {
+      recognitionRef.current?.abort();
+      setIsListeningMic(false);
+      setInterimTranscript('');
+    }
+    void runCommandRef.current('Stop');
+  }, [isListeningMic]);
+
   const handleCommandComplete = useCallback(
     (cmd: ParsedCatTownCommand) => {
       if (!cmd.completedChallengeId) return;
-      const hs = TOWN_HOTSPOTS.find((h) => h.id === cmd.completedChallengeId);
+      const hs = ALL_TOWN_HOTSPOTS.find((h) => h.id === cmd.completedChallengeId);
       const reward = hs?.coinReward ?? 15;
       const res = onCompleteTownChallenge(cmd.completedChallengeId, reward);
       if (!res.alreadyCompleted && res.awardedCoins > 0) {
@@ -386,6 +724,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   // =========================================================================
   if (!activeLocationSpec) {
     const visitedCount = TOWN_LOCATIONS.filter((l) => visitedIds.includes(l.id)).length;
+    const grandSolvedCount = GRAND_WORLD_SPEC.hotspots.filter((h) =>
+      completedIds.includes(h.id)
+    ).length;
+    const grandTotalCount = GRAND_WORLD_SPEC.hotspots.length;
+    const grandThumb = thumbnails['grand-world'];
+    const grandAllDone = grandSolvedCount === grandTotalCount && grandTotalCount > 0;
 
     return (
       <div className="space-y-6" data-testid="cat-town-view">
@@ -394,11 +738,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           <div>
             <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5">
               <Compass className="w-6 h-6 text-emerald-600 shrink-0" />
-              Cat Town · 3D Neighborhood Worlds
+              Meowland · 3D Neighborhood Worlds
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
-              {completedIds.length}/{TOWN_HOTSPOTS.length} challenges solved ·{' '}
-              {visitedCount}/{TOWN_LOCATIONS.length} locations explored · {personaLabel}
+              {completedIds.length}/{ALL_TOWN_HOTSPOTS.length} challenges solved ·{' '}
+              {visitedCount}/{TOWN_LOCATIONS.length} neighborhoods explored · {personaLabel}
               {equippedOutfits.length > 0 ? ` · ${equippedOutfits.length} equipped` : ''}
             </p>
           </div>
@@ -434,11 +778,92 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           </div>
         </header>
 
+        {/* Featured Hero Card: Meowland · Grand Open World */}
+        <section
+          data-testid="town-grand-world-hero"
+          aria-label="Meowland Grand Open World"
+          className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 transition-colors overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-5 relative aspect-[16/10] lg:aspect-auto lg:min-h-[260px] bg-[#eef5f1] border-b lg:border-b-0 lg:border-r border-slate-100 overflow-hidden">
+            {grandThumb ? (
+              <img
+                src={grandThumb}
+                alt="Meowland Grand Open World 3D diorama preview"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+                <Compass className="w-8 h-8 text-emerald-600 mb-2" />
+                <span className="text-xs font-semibold text-slate-700">
+                  Meowland Grand Open World 3D Diorama
+                </span>
+              </div>
+            )}
+
+            <span
+              className={`absolute top-3.5 left-3.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold tracking-wide ${
+                LEVEL_BADGE_STYLES[GRAND_WORLD_SPEC.level] ??
+                'bg-slate-900 text-white border-slate-700'
+              }`}
+            >
+              {GRAND_WORLD_SPEC.level}
+            </span>
+
+            <span
+              data-testid="town-grand-world-progress"
+              className={`absolute top-3.5 right-3.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+                grandAllDone
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-white/95 text-slate-800 border border-slate-200'
+              }`}
+            >
+              {grandAllDone && <CheckCircle2 className="w-3 h-3" />}
+              {grandSolvedCount}/{grandTotalCount} solved
+            </span>
+          </div>
+
+          <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 tabular-nums">
+                Featured Open World · 6 Districts · 6 Companion Cats
+              </p>
+              <h2 className="font-display text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight [text-wrap:balance]">
+                {GRAND_WORLD_SPEC.title}
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {GRAND_WORLD_SPEC.description}
+              </p>
+              <p className="text-xs font-medium text-slate-500 pt-0.5">
+                Central Plaza · Cozy Cat Café · Sunny Park · Roman Ruins · Post Promenade · Crosswalk
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-slate-700 min-w-0">
+                <Mic className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="truncate font-medium">
+                  Speak to Move · Real 3D collisions, portals &amp; climbing physics
+                </span>
+              </div>
+
+              <button
+                type="button"
+                data-testid="town-enter-grand-world"
+                onClick={() => enterLocation('grand-world')}
+                className="min-h-[42px] px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              >
+                Enter Grand Open World
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* CEFR Difficulty Level Filter Strip */}
         <div
           className="flex flex-wrap items-center justify-between gap-3"
           role="region"
-          aria-label="Filter Cat Town locations by CEFR difficulty"
+          aria-label="Filter Meowland locations by CEFR difficulty"
         >
           <div className="flex flex-wrap items-center gap-2">
             {TOWN_LEVEL_FILTERS.map((f) => {
@@ -747,51 +1172,245 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               equippedOutfits={equippedOutfits}
               professorAccessories={progress.professorAccessories}
               reducedMotion={progress.reducedMotion}
+              playbackRate={playbackRate}
               activeHotspotId={activeHotspot?.id ?? null}
               commandRequest={commandRequest}
+              voiceCommandRequest={voiceCommandRequest}
+              curiousTiltNonce={curiousTiltNonce}
               jumpNonce={jumpNonce}
               resetNonce={resetNonce}
               touchVectorRef={touchVectorRef}
               isFullscreen={isFullscreen}
               onSelectHotspot={handleSelectHotspot}
               onPropClick={handlePropClick}
+              onNpcInteract={handleNpcInteract}
               onSampleState={handleSampleState}
+              onPhysicsEvent={handlePhysicsEvent}
               onCommandComplete={handleCommandComplete}
+              onVoiceStepProgress={handleVoiceStepProgress}
+              onVoicePlanComplete={handleVoicePlanComplete}
               onCatTap={() => onMeow('happy')}
               className={isFullscreen ? 'flex-1 h-full' : ''}
             />
           </div>
 
-          {/* Touch Controls + Trajectory Formula Strip (normal mode) */}
+          {/* Speak to Move Voice Directive HUD + Touch Controls (normal mode) */}
           {!isFullscreen && (
-            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                {touchDpadPad}
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-semibold text-slate-900 truncate">
-                      {lastExecutedCommand
-                        ? lastExecutedCommand.normalizedSentence
-                        : coachPromptState.prompt}
-                    </span>
+            <div className="space-y-2.5">
+              {/* Voice Command Bar */}
+              <section
+                data-testid="town-voice-hud"
+                aria-label="Speak to Move voice command controls"
+                className="bg-white rounded-2xl border border-slate-200 px-4 py-3 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      data-testid="town-voice-mic-btn"
+                      onClick={handleToggleVoiceMic}
+                      aria-pressed={isListeningMic}
+                      className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                        isListeningMic
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : 'bg-slate-900 hover:bg-slate-800 text-white'
+                      }`}
+                    >
+                      {isListeningMic ? (
+                        <>
+                          <MicOff className="w-4 h-4 text-white" />
+                          Listening... Tap to Stop
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="w-4 h-4 text-[#6ED3A7]" />
+                          {micSupported ? 'Speak to Move' : 'Mic Unavailable'}
+                        </>
+                      )}
+                    </button>
+
+                    {(isListeningMic || voiceActiveStep) && (
+                      <button
+                        type="button"
+                        data-testid="town-voice-stop-btn"
+                        onClick={handleStopVoiceMotion}
+                        className="min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      >
+                        <Square className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                        Stop
+                      </button>
+                    )}
+
+                    {/* Audio Listening Waveform Bars (only while actively listening) */}
+                    {isListeningMic && (
+                      <div
+                        aria-hidden="true"
+                        className="flex items-end gap-0.5 h-5 px-2"
+                      >
+                        {[0.55, 0.95, 0.7, 1.0, 0.6].map((h, idx) => (
+                          <span
+                            key={idx}
+                            className={`w-1 rounded-sm bg-emerald-500 ${
+                              progress.reducedMotion ? '' : 'animate-bounce'
+                            }`}
+                            style={{
+                              height: `${Math.round(h * 16)}px`,
+                              animationDelay: `${idx * 90}ms`,
+                              animationDuration: '650ms',
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="min-w-0">
+                      {isListeningMic ? (
+                        <p
+                          data-testid="town-voice-interim"
+                          className="text-xs font-semibold text-emerald-800 truncate"
+                        >
+                          {interimTranscript
+                            ? `"${interimTranscript}"`
+                            : 'Listening in English — say e.g. "Walk through the arch"...'}
+                        </p>
+                      ) : voiceActiveStep ? (
+                        <p
+                          data-testid="town-voice-step-progress"
+                          className="text-xs font-semibold text-slate-900 truncate"
+                        >
+                          Step {voiceActiveStep.index + 1}/{voiceActiveStep.total}:{' '}
+                          {voiceActiveStep.step.sentence}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-slate-600 truncate">
+                          Speak English commands or type below — real 3D collision &amp; climbing physics active.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  {lastExecutedCommand && (
-                    <code className="inline-block font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-emerald-800">
-                      {lastExecutedCommand.vectorFormula}
-                    </code>
-                  )}
+
+                  <button
+                    type="button"
+                    data-testid="town-voice-hints-toggle"
+                    onClick={() => setShowVoiceHints((v) => !v)}
+                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
+                  >
+                    {showVoiceHints ? 'Hide Hints (Speak Freely)' : 'Show Voice Challenge'}
+                  </button>
+                </div>
+
+                {/* Live Suggested Voice Challenge (level-adapted A1/A2/B1 from Settings) */}
+                {showVoiceHints && activeVoiceChallenge && (
+                  <div
+                    data-testid="town-voice-challenge"
+                    className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                        Voice Directive · {voiceLevel}
+                      </p>
+                      <p className="text-xs font-semibold text-slate-900">
+                        Say: &ldquo;{activeVoiceChallenge.prompt}&rdquo;
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        {activeVoiceChallenge.hint}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="town-voice-try-challenge"
+                      onClick={() => void handleRunCommand(activeVoiceChallenge.prompt)}
+                      className="min-h-[34px] px-3 rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                    >
+                      Run Example (+{activeVoiceChallenge.rewardCoins}c)
+                    </button>
+                  </div>
+                )}
+
+                {micFallbackNote && (
+                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    {micFallbackNote}
+                  </p>
+                )}
+
+                {/* Subtle Grammar / Preposition Correction Card */}
+                {voiceCorrection && (
+                  <div
+                    data-testid="town-voice-correction"
+                    className="rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">
+                        {voiceCorrection.message}
+                      </p>
+                      <p className="text-amber-900 font-medium mt-0.5">
+                        {voiceCorrection.hint}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {voiceSuccessBanner && !voiceCorrection && (
+                  <div
+                    data-testid="town-voice-status"
+                    className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-900 flex items-center gap-2"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{voiceSuccessBanner}</span>
+                  </div>
+                )}
+              </section>
+
+              {/* Touch D-Pad + Trajectory Formula + Slow-Mo / Jump */}
+              <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  {touchDpadPad}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="font-semibold text-slate-900 truncate">
+                        {lastVoicePlan?.recognized
+                          ? lastVoicePlan.normalizedSentence
+                          : lastExecutedCommand
+                            ? lastExecutedCommand.normalizedSentence
+                            : physicsNote ?? coachPromptState.prompt}
+                      </span>
+                    </div>
+                    {(lastVoicePlan?.recognized || lastExecutedCommand) && (
+                      <code className="inline-block font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-emerald-800">
+                        {lastVoicePlan?.recognized
+                          ? lastVoicePlan.vectorFormula
+                          : lastExecutedCommand?.vectorFormula}
+                      </code>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="town-slowmo-btn"
+                    onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
+                    title="Toggle Slow-Mo physics playback speed"
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      playbackRate < 1
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                        : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <Gauge className="w-3.5 h-3.5 text-emerald-700" />
+                    {formatPlaybackRateLabel(playbackRate)}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="town-jump-btn"
+                    onClick={() => setJumpNonce((n) => n + 1)}
+                    className="min-h-[38px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap"
+                  >
+                    Hop / Jump
+                  </button>
                 </div>
               </div>
-
-              <button
-                type="button"
-                data-testid="town-jump-btn"
-                onClick={() => setJumpNonce((n) => n + 1)}
-                className="min-h-[38px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
-              >
-                Hop / Jump
-              </button>
             </div>
           )}
         </div>
@@ -854,14 +1473,24 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
               <div className="pointer-events-auto flex items-center gap-2 bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-sm self-start">
                 {touchDpadPad}
-                <button
-                  type="button"
-                  data-testid="town-jump-btn"
-                  onClick={() => setJumpNonce((n) => n + 1)}
-                  className="h-14 px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap"
-                >
-                  Jump
-                </button>
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    data-testid="town-jump-btn"
+                    onClick={() => setJumpNonce((n) => n + 1)}
+                    className="h-9 px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap"
+                  >
+                    Jump
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="town-slowmo-btn"
+                    onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
+                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold whitespace-nowrap"
+                  >
+                    {formatPlaybackRateLabel(playbackRate)}
+                  </button>
+                </div>
               </div>
 
               <div className="pointer-events-auto w-full sm:max-w-md bg-white/95 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
@@ -912,17 +1541,29 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 {fullscreenCoachNote && (
                   <p className="text-[11px] font-medium text-emerald-800 truncate">
-                    {fullscreenCoachNote}
+                    {interimTranscript ? `Listening: "${interimTranscript}"` : fullscreenCoachNote}
                   </p>
                 )}
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    handleRunCommand(chatInput);
+                    void handleRunCommand(chatInput);
                   }}
                   className="flex items-center gap-1.5"
                 >
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceMic}
+                    aria-label={isListeningMic ? 'Stop listening' : 'Speak to Move'}
+                    className={`min-w-[34px] min-h-[34px] px-2 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
+                      isListeningMic
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {isListeningMic ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                  </button>
                   <input
                     type="text"
                     data-testid="town-chat-input"

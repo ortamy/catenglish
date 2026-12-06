@@ -342,7 +342,8 @@ export const LESSONS_UPPER_LEVELS: Lesson[] = [
           sceneId: 'studio-neutral',
           action: 'idle',
           mood: 'idle',
-          accessibleText: 'Neutral studio waiting for choice.',
+          stageTheme: 'library',
+          accessibleText: 'Calm library stage waiting for choice.',
           caption: 'Match the downward energy drop.',
         },
         sceneChoices: [
@@ -1354,8 +1355,9 @@ export const LESSONS_UPPER_LEVELS: Lesson[] = [
         vectorFormula: '[Her curiosity ○] ──▶ [led] ──▶ [her] ──▶ [behind chair]',
         scene: {
           sceneId: 'rug-chair',
-          action: 'movePast',
+          action: 'sitBehind',
           mood: 'curious',
+          stageTheme: 'library',
           accessibleText: 'Curious cat peeking behind the wooden chair.',
           caption: 'curiosity · Quality capsule leading action',
         },

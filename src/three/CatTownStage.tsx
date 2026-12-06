@@ -7,19 +7,36 @@ import {
   Crosshair,
   RotateCcw,
 } from 'lucide-react';
+import {
+  CatActorCollider,
+  CatPhysicsBody,
+  CatPhysicsEvents,
+  createCatPhysicsBody,
+  resolveCatWorldCollisions,
+  resolveSupportSurface,
+  stepCatPhysics,
+} from '../engine/catPhysicsEngine';
 import { ParsedCatTownCommand } from '../engine/catTownParser';
+import {
+  advanceVoicePlanPhysics,
+  createVoiceExecutionState,
+  VoiceActionStep,
+  VoiceCommandPlan,
+  VoiceExecutionVerification,
+  VoiceStepRuntimeState,
+} from '../engine/voiceCommandParser';
 import {
   clampToLocationBounds,
   findNearestLocationHotspot,
+  getLocationPhysicsLayout,
   getLocationSpec,
-  getLocationSurfaceHeight,
-  resolveLocationObstaclePush,
   TOWN_PROPS,
   TownHotspot,
   TownLocationId,
   TownTargetId,
   Vec3Town,
 } from '../engine/catTownWorld';
+import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig } from './catModel';
@@ -30,6 +47,8 @@ export interface CatTownStageSample {
   yaw: number;
   locationId: TownLocationId;
   nearbyHotspotId: string | null;
+  physics: CatPhysicsEvents;
+  companionPositions?: Vec3Town[];
 }
 
 interface CatTownStageProps {
@@ -38,8 +57,11 @@ interface CatTownStageProps {
   equippedOutfits: CatOutfitId[];
   professorAccessories?: boolean;
   reducedMotion?: boolean;
+  playbackRate?: SlowMoPlaybackRate;
   activeHotspotId: string | null;
   commandRequest: { command: ParsedCatTownCommand; nonce: number } | null;
+  voiceCommandRequest?: { plan: VoiceCommandPlan; nonce: number } | null;
+  curiousTiltNonce?: number;
   jumpNonce?: number;
   resetNonce?: number;
   touchVectorRef?: React.MutableRefObject<{ x: number; z: number }>;
@@ -47,8 +69,15 @@ interface CatTownStageProps {
   onSelectHotspot: (hotspot: TownHotspot) => void;
   onPropClick?: (targetId: TownTargetId) => void;
   onSampleState?: (sample: CatTownStageSample) => void;
+  onPhysicsEvent?: (events: CatPhysicsEvents) => void;
   onCommandComplete?: (command: ParsedCatTownCommand) => void;
+  onVoiceStepProgress?: (stepIndex: number, step: VoiceActionStep) => void;
+  onVoicePlanComplete?: (
+    plan: VoiceCommandPlan,
+    verification: VoiceExecutionVerification
+  ) => void;
   onCatTap?: () => void;
+  onNpcInteract?: (hotspot: TownHotspot) => void;
   className?: string;
 }
 
@@ -83,8 +112,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   equippedOutfits,
   professorAccessories = false,
   reducedMotion = false,
+  playbackRate = 1,
   activeHotspotId,
   commandRequest,
+  voiceCommandRequest = null,
+  curiousTiltNonce = 0,
   jumpNonce = 0,
   resetNonce = 0,
   touchVectorRef,
@@ -92,8 +124,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onSelectHotspot,
   onPropClick,
   onSampleState,
+  onPhysicsEvent,
   onCommandComplete,
+  onVoiceStepProgress,
+  onVoicePlanComplete,
   onCatTap,
+  onNpcInteract,
   className = '',
 }) => {
   const locSpec = getLocationSpec(locationId);
@@ -101,6 +137,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   const [webglFallback, setWebglFallback] = useState(false);
   const [hudCoords, setHudCoords] = useState<Vec3Town>(locSpec.spawn.position);
   const [hudNearHotspot, setHudNearHotspot] = useState<string | null>(null);
+  const [hudPhysics, setHudPhysics] = useState<{
+    grounded: boolean;
+    surfaceId: string | null;
+    surfaceLabel: string | null;
+    portalId: string | null;
+  }>({
+    grounded: true,
+    surfaceId: null,
+    surfaceLabel: null,
+    portalId: null,
+  });
 
   const stateRef = useRef({
     locationId,
@@ -108,31 +155,47 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     equippedOutfits,
     professorAccessories,
     reducedMotion,
+    playbackRate,
     activeHotspotId,
+    physicsBody: createCatPhysicsBody(locSpec.spawn.position) as CatPhysicsBody,
     catPos: { ...locSpec.spawn.position } as Vec3Town,
     catYaw: locSpec.spawn.yaw,
-    velY: 0,
-    grounded: true,
+    jumpQueued: false,
     walkCycle: 0,
     keys: new Set<string>(),
     clickTarget: null as Vec3Town | null,
     scriptedCommand: null as ParsedCatTownCommand | null,
     scriptedTimer: 0,
     scriptedCompleted: false,
+    voicePlan: null as VoiceCommandPlan | null,
+    voiceRuntime: null as VoiceStepRuntimeState | null,
+    voiceVerification: null as {
+      passedPortalIds: Set<string>;
+      landedSurfaceIds: Set<string>;
+      lastStepIndex: number;
+    } | null,
+    curiousTiltUntil: 0,
     ballInBox: false,
     cameraResetRequested: false,
     cameraFocusTarget: null as Vec3Town | null,
     lastCommandNonce: 0,
+    lastVoiceNonce: 0,
+    lastCuriousTiltNonce: 0,
     lastJumpNonce: 0,
     lastResetNonce: 0,
     lastSampleMs: 0,
     lastSampleHotspot: null as string | null,
+    lastPassedPortalId: null as string | null,
     touchVectorRef,
     onSelectHotspot,
     onPropClick,
     onSampleState,
+    onPhysicsEvent,
     onCommandComplete,
+    onVoiceStepProgress,
+    onVoicePlanComplete,
     onCatTap,
+    onNpcInteract,
     syncAppearanceNow: null as (() => void) | null,
   });
 
@@ -143,17 +206,26 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.equippedOutfits = equippedOutfits;
     s.professorAccessories = professorAccessories;
     s.reducedMotion = reducedMotion;
+    s.playbackRate = playbackRate;
     s.activeHotspotId = activeHotspotId;
     s.touchVectorRef = touchVectorRef;
     s.onSelectHotspot = onSelectHotspot;
     s.onPropClick = onPropClick;
     s.onSampleState = onSampleState;
+    s.onPhysicsEvent = onPhysicsEvent;
     s.onCommandComplete = onCommandComplete;
+    s.onVoiceStepProgress = onVoiceStepProgress;
+    s.onVoicePlanComplete = onVoicePlanComplete;
     s.onCatTap = onCatTap;
+    s.onNpcInteract = onNpcInteract;
 
     if (commandRequest && commandRequest.nonce !== s.lastCommandNonce) {
       s.lastCommandNonce = commandRequest.nonce;
       s.clickTarget = null;
+      s.jumpQueued = false;
+      s.voicePlan = null;
+      s.voiceRuntime = null;
+      s.voiceVerification = null;
       s.scriptedCommand = commandRequest.command;
       s.scriptedTimer = reducedMotion ? commandRequest.command.durationSec : 0;
       s.scriptedCompleted = false;
@@ -163,12 +235,56 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       s.cameraFocusTarget = null;
     }
 
+    if (voiceCommandRequest && voiceCommandRequest.nonce !== s.lastVoiceNonce) {
+      s.lastVoiceNonce = voiceCommandRequest.nonce;
+      s.clickTarget = null;
+      s.scriptedCommand = null;
+      s.jumpQueued = false;
+      const plan = voiceCommandRequest.plan;
+      if (plan.isStopCommand || !plan.recognized || plan.steps.length === 0) {
+        s.voicePlan = null;
+        s.voiceRuntime = null;
+        s.voiceVerification = null;
+        if (plan.isStopCommand) {
+          onVoicePlanComplete?.(plan, {
+            completed: true,
+            stepsCompleted: 1,
+            passedPortalIds: [],
+            landedSurfaceIds: s.physicsBody.standingOnSurfaceId
+              ? [s.physicsBody.standingOnSurfaceId]
+              : [],
+            finalPos: { ...s.catPos },
+            grounded: s.physicsBody.grounded,
+          });
+        }
+      } else {
+        s.voicePlan = plan;
+        s.voiceRuntime = createVoiceExecutionState();
+        s.voiceVerification = {
+          passedPortalIds: new Set<string>(),
+          landedSurfaceIds: new Set<string>(),
+          lastStepIndex: 0,
+        };
+        if (plan.steps[0]) {
+          onVoiceStepProgress?.(0, plan.steps[0]);
+        }
+      }
+      s.cameraFocusTarget = null;
+    }
+
+    if (curiousTiltNonce !== s.lastCuriousTiltNonce) {
+      s.lastCuriousTiltNonce = curiousTiltNonce;
+      s.curiousTiltUntil = performance.now() + 1450;
+    }
+
     if (jumpNonce !== s.lastJumpNonce) {
       s.lastJumpNonce = jumpNonce;
-      if (s.grounded && !reducedMotion) {
+      if (!reducedMotion) {
         s.scriptedCommand = null;
-        s.velY = 6.9;
-        s.grounded = false;
+        s.voicePlan = null;
+        s.voiceRuntime = null;
+        s.voiceVerification = null;
+        s.jumpQueued = true;
       }
     }
 
@@ -176,12 +292,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       s.lastResetNonce = resetNonce;
       const spec = getLocationSpec(locationId);
       s.scriptedCommand = null;
+      s.voicePlan = null;
+      s.voiceRuntime = null;
+      s.voiceVerification = null;
       s.clickTarget = null;
-      s.velY = 0;
-      s.grounded = true;
+      s.jumpQueued = false;
+      s.physicsBody = createCatPhysicsBody(spec.spawn.position);
       s.catPos = { ...spec.spawn.position };
       s.catYaw = spec.spawn.yaw;
       s.ballInBox = false;
+      s.lastPassedPortalId = null;
       s.cameraFocusTarget = { ...spec.spawn.position };
     }
 
@@ -192,16 +312,23 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     equippedOutfits,
     professorAccessories,
     reducedMotion,
+    playbackRate,
     activeHotspotId,
     commandRequest,
+    voiceCommandRequest,
+    curiousTiltNonce,
     jumpNonce,
     resetNonce,
     touchVectorRef,
     onSelectHotspot,
     onPropClick,
     onSampleState,
+    onPhysicsEvent,
     onCommandComplete,
+    onVoiceStepProgress,
+    onVoicePlanComplete,
     onCatTap,
+    onNpcInteract,
   ]);
 
   useEffect(() => {
@@ -209,13 +336,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     if (!container) return;
 
     const spec = getLocationSpec(locationId);
+    const physicsLayout = getLocationPhysicsLayout(locationId);
+    stateRef.current.physicsBody = createCatPhysicsBody(spec.spawn.position);
     stateRef.current.catPos = { ...spec.spawn.position };
     stateRef.current.catYaw = spec.spawn.yaw;
-    stateRef.current.velY = 0;
-    stateRef.current.grounded = true;
+    stateRef.current.jumpQueued = false;
     stateRef.current.scriptedCommand = null;
+    stateRef.current.voicePlan = null;
+    stateRef.current.voiceRuntime = null;
+    stateRef.current.voiceVerification = null;
     stateRef.current.clickTarget = null;
     stateRef.current.ballInBox = false;
+    stateRef.current.lastPassedPortalId = null;
 
     const isSoftwareGl = detectSoftwareWebGL();
     let renderer: THREE.WebGLRenderer;
@@ -274,7 +406,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 3.2;
-    controls.maxDistance = 18;
+    controls.maxDistance = locationId === 'grand-world' ? 28 : 18;
     controls.minPolarAngle = Math.PI * 0.14;
     controls.maxPolarAngle = Math.PI * 0.45;
     controls.target.set(
@@ -294,14 +426,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const sunLight = new THREE.DirectionalLight(mood.sunHex, mood.sunIntensity);
     sunLight.position.set(...mood.sunPosition);
     if (!isSoftwareGl) {
+      const shadowSpan = locationId === 'grand-world' ? 19 : 12;
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.set(1024, 1024);
       sunLight.shadow.camera.near = 1.5;
-      sunLight.shadow.camera.far = 36;
-      sunLight.shadow.camera.left = -12;
-      sunLight.shadow.camera.right = 12;
-      sunLight.shadow.camera.top = 12;
-      sunLight.shadow.camera.bottom = -12;
+      sunLight.shadow.camera.far = locationId === 'grand-world' ? 50 : 36;
+      sunLight.shadow.camera.left = -shadowSpan;
+      sunLight.shadow.camera.right = shadowSpan;
+      sunLight.shadow.camera.top = shadowSpan;
+      sunLight.shadow.camera.bottom = -shadowSpan;
       sunLight.shadow.bias = -0.0005;
     }
     threeScene.add(sunLight);
@@ -342,8 +475,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     contactShadow.rotation.x = -Math.PI / 2;
     contactShadow.position.set(spec.spawn.position.x, 0.018, spec.spawn.position.z);
 
-    // Up to 2 companion NPC cats scoped specifically to this standalone location's hotspots
-    const npcSlots = spec.hotspots.slice(0, 2).map((hs) => {
+    // Companion NPC cats: up to 6 in Grand Open World, 2 in standalone locations
+    const npcLimit = locationId === 'grand-world' ? 6 : 2;
+    const npcSlots = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
       const rig = buildCatRig(mats, hs.npcVariant);
       rig.root.scale.setScalar(hs.npcVariant === 'companionA' ? 0.84 : 0.82);
       rig.applyAppearance({
@@ -353,7 +487,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       rig.root.position.set(hs.npcPos.x, hs.npcPos.y, hs.npcPos.z);
       rig.root.rotation.y = hs.npcYaw;
       threeScene.add(rig.root);
-      return { rig, hs };
+      return {
+        rig,
+        hs,
+        phaseOffset: idx * 1.35,
+        greetCooldownUntil: 0,
+        waveUntil: 0,
+      };
     });
 
     threeScene.add(playerCat.root, contactShadow);
@@ -370,6 +510,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.syncAppearanceNow = applyPlayerAppearance;
     applyPlayerAppearance();
 
+    // Pre-allocated pool for companion NPC capsule colliders (zero per-frame allocations)
+    const npcColliderPool: CatActorCollider[] = npcSlots.map((slot, idx) => ({
+      id: `npc-${slot.hs.id}-${idx}`,
+      label: slot.hs.npcVariant === 'companionA' ? 'Ginger Companion Cat' : 'Companion Kitten',
+      x: slot.hs.npcPos.x,
+      y: slot.hs.npcPos.y,
+      z: slot.hs.npcPos.z,
+      radius: 0.38,
+      height: 1.4,
+    }));
+
     // Keyboard Controls (WASD / Arrow keys / Spacebar jump; release on window blur)
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -381,10 +532,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         if (key === ' ') {
           e.preventDefault();
           const st = stateRef.current;
-          if (st.grounded && !st.reducedMotion) {
+          if (!st.reducedMotion) {
             st.scriptedCommand = null;
-            st.velY = 6.9;
-            st.grounded = false;
+            st.voicePlan = null;
+            st.voiceRuntime = null;
+            st.voiceVerification = null;
+            st.jumpQueued = true;
           }
         } else {
           stateRef.current.keys.add(key);
@@ -421,12 +574,24 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       const catHits = raycaster.intersectObject(playerCat.root, true);
       if (catHits.length > 0) {
         const st = stateRef.current;
-        if (st.grounded && !st.reducedMotion) {
-          st.velY = 4.9;
-          st.grounded = false;
+        if (st.physicsBody.grounded && !st.reducedMotion) {
+          st.physicsBody.velY = 4.9;
+          st.physicsBody.grounded = false;
         }
         st.onCatTap?.();
         return;
+      }
+
+      for (const slot of npcSlots) {
+        const npcHits = raycaster.intersectObject(slot.rig.root, true);
+        if (npcHits.length > 0) {
+          const nowMs = performance.now();
+          slot.waveUntil = nowMs + 1800;
+          slot.greetCooldownUntil = nowMs + 6000;
+          stateRef.current.onSelectHotspot(slot.hs);
+          stateRef.current.onNpcInteract?.(slot.hs);
+          return;
+        }
       }
 
       const hsHits = raycaster.intersectObjects(townEnv.hotspotHitMeshes, false);
@@ -453,8 +618,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           { x: _hitPoint.x, y: 0, z: _hitPoint.z },
           locationId
         );
-        const safe = resolveLocationObstaclePush(clamped, locationId);
+        const resolved = resolveCatWorldCollisions(clamped, physicsLayout, {
+          otherCats: npcColliderPool,
+        });
+        const safe = { x: resolved.x, y: resolved.y, z: resolved.z };
         stateRef.current.scriptedCommand = null;
+        stateRef.current.voicePlan = null;
+        stateRef.current.voiceRuntime = null;
+        stateRef.current.voiceVerification = null;
         stateRef.current.clickTarget = safe;
         townEnv.setTrajectoryPath([{ ...stateRef.current.catPos }, safe], safe);
       }
@@ -550,9 +721,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             : cmd.endYaw;
 
       let ballPos: Vec3Town | null = null;
-      if (cmd.motionKind === 'pickAndPlaceBall' && locationId === 'park') {
-        const ballCenter = TOWN_PROPS.ball.center;
-        const boxCenter = TOWN_PROPS.box.center;
+      if (
+        cmd.motionKind === 'pickAndPlaceBall' &&
+        (locationId === 'park' || locationId === 'grand-world')
+      ) {
+        const ballCenter = spec.props.find((p) => p.id === 'ball')?.center ?? TOWN_PROPS.ball.center;
+        const boxCenter = spec.props.find((p) => p.id === 'box')?.center ?? TOWN_PROPS.box.center;
         if (segIdx === 0) {
           ballPos = { ...ballCenter, y: 0 };
         } else if (segIdx === 1 || (segIdx === 2 && segT < 0.7)) {
@@ -574,9 +748,48 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       return { pos: { x, y, z }, yaw, ballPos };
     }
 
-    function animateNpcRig(rig: CatRig, hs: TownHotspot, t: number, reduced: boolean) {
+    const npcProbePos = { x: 0, y: 0, z: 0 };
+
+    function animateNpcSlot(
+      slot: (typeof npcSlots)[number],
+      t: number,
+      nowMs: number,
+      reduced: boolean
+    ) {
+      const { rig, hs, phaseOffset, waveUntil } = slot;
       rig.root.visible = true;
-      const p = reduced ? 0.5 : (t * 0.42) % 1;
+      const p = reduced ? 0.5 : (t * 0.42 + phaseOffset * 0.1) % 1;
+      const isWaving = nowMs < waveUntil && !reduced;
+
+      if (hs.patrolWaypoints && hs.patrolWaypoints.length >= 2) {
+        const pts = hs.patrolWaypoints;
+        const count = pts.length;
+        const progress = reduced ? 0 : ((t * 0.22 + phaseOffset * 0.17) % count + count) % count;
+        const segIdx = Math.floor(progress);
+        const segT = progress - segIdx;
+        const a = pts[segIdx];
+        const b = pts[(segIdx + 1) % count];
+        const rawX = THREE.MathUtils.lerp(a.x, b.x, segT);
+        const rawZ = THREE.MathUtils.lerp(a.z, b.z, segT);
+        npcProbePos.x = rawX;
+        npcProbePos.y = 0;
+        npcProbePos.z = rawZ;
+        const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, { catRadius: 0.38 });
+        rig.root.position.set(safe.x, safe.y, safe.z);
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        if (Math.hypot(dx, dz) > 0.04) {
+          rig.root.rotation.y = Math.atan2(dx, dz);
+        }
+        const stride = reduced ? 0 : t * 7.2 + phaseOffset;
+        rig.leftArm.rotation.x = Math.sin(stride) * 0.36;
+        rig.rightArm.rotation.x = isWaving ? -0.45 : -Math.sin(stride) * 0.36;
+        rig.rightArm.rotation.z = isWaving ? 0.95 + Math.sin(t * 7) * 0.2 : 0;
+        rig.bodyPivot.position.y = reduced ? 0 : Math.abs(Math.sin(stride)) * 0.045;
+        rig.tailPivot.rotation.y = reduced ? 0.1 : Math.sin(t * 3.1 + phaseOffset) * 0.26;
+        return;
+      }
+
       if (hs.npcAction === 'jumpOver') {
         const z = THREE.MathUtils.lerp(hs.npcPos.z + 1.15, hs.npcPos.z - 1.15, p);
         const y = Math.sin(p * Math.PI) * 1.15;
@@ -600,23 +813,36 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         rig.root.position.set(hs.npcPos.x, hs.npcPos.y, hs.npcPos.z);
         rig.root.rotation.y = hs.npcYaw;
       }
-      rig.tailPivot.rotation.y = reduced ? 0.1 : Math.sin(t * 3.1) * 0.26;
-      rig.bodyPivot.position.y = reduced ? 0 : Math.sin(t * 2.5) * 0.015;
+      rig.rightArm.rotation.z = isWaving ? 1.0 + Math.sin(t * 7) * 0.22 : 0;
+      rig.rightArm.rotation.x = isWaving ? -0.45 : 0;
+      rig.tailPivot.rotation.y = reduced ? 0.1 : Math.sin(t * 3.1 + phaseOffset) * 0.26;
+      rig.bodyPivot.position.y = reduced ? 0 : Math.sin(t * 2.5 + phaseOffset) * 0.015;
     }
+
+    const moveVec = { x: 0, z: 0 };
 
     function tick() {
       if (disposed) return;
       const now = performance.now();
-      const dt = Math.min(isSoftwareGl ? 0.25 : 0.05, (now - lastTime) / 1000);
+      const s = stateRef.current;
+      const rawDt = Math.min(isSoftwareGl ? 0.1 : 0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
+      const dt = rawDt * (s.reducedMotion ? 1 : s.playbackRate);
       elapsed += dt;
 
-      const s = stateRef.current;
       const prevCatX = s.catPos.x;
       const prevCatZ = s.catPos.z;
       let isMoving = false;
 
-      // 1. Manual WASD / Arrow Keys / Touch D-pad override
+      // Update NPC rigs first so player collision sees exact live companion positions
+      npcSlots.forEach((slot, idx) => {
+        animateNpcSlot(slot, elapsed, now, s.reducedMotion);
+        npcColliderPool[idx].x = slot.rig.root.position.x;
+        npcColliderPool[idx].y = slot.rig.root.position.y;
+        npcColliderPool[idx].z = slot.rig.root.position.z;
+      });
+
+      // Gather manual WASD / Arrow / Touch input
       let moveX = s.touchVectorRef?.current.x ?? 0;
       let moveZ = s.touchVectorRef?.current.z ?? 0;
       if (s.keys.has('w') || s.keys.has('arrowup')) moveZ -= 1;
@@ -624,26 +850,146 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       if (s.keys.has('a') || s.keys.has('arrowleft')) moveX -= 1;
       if (s.keys.has('d') || s.keys.has('arrowright')) moveX += 1;
 
-      if (Math.hypot(moveX, moveZ) > 0.05) {
+      const hasManualInput = Math.hypot(moveX, moveZ) > 0.05;
+      let latestPhysics: CatPhysicsEvents = {
+        grounded: s.physicsBody.grounded,
+        airborne: !s.physicsBody.grounded,
+        standingOnSurfaceId: s.physicsBody.standingOnSurfaceId,
+        standingOnLabel: s.physicsBody.standingOnLabel,
+        justLanded: false,
+        passedThroughPortalId: null,
+        passedThroughPortalLabel: null,
+        blockedByColliderId: null,
+        blockedByLabel: null,
+        blockedByCatId: null,
+        hitBounds: false,
+      };
+
+      if (hasManualInput) {
         s.scriptedCommand = null;
+        s.voicePlan = null;
+        s.voiceRuntime = null;
+        s.voiceVerification = null;
         s.clickTarget = null;
         townEnv.setTrajectoryPath([], null);
-        const len = Math.hypot(moveX, moveZ);
-        const speed = 4.6;
-        const stepPos = {
-          x: s.catPos.x + (moveX / len) * speed * dt,
-          y: s.catPos.y,
-          z: s.catPos.z + (moveZ / len) * speed * dt,
-        };
-        const resolved = resolveLocationObstaclePush(stepPos, locationId);
-        s.catPos.x = resolved.x;
-        s.catPos.z = resolved.z;
+        moveVec.x = moveX;
+        moveVec.z = moveZ;
+        const jumpReq = s.jumpQueued;
+        s.jumpQueued = false;
+
+        latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+          rawDt,
+          playbackRate: s.playbackRate,
+          moveDir: moveVec,
+          moveSpeed: 4.6,
+          jumpRequested: jumpReq,
+          otherCats: npcColliderPool,
+          reducedMotion: s.reducedMotion,
+        });
+
+        s.catPos.x = s.physicsBody.pos.x;
+        s.catPos.y = s.physicsBody.pos.y;
+        s.catPos.z = s.physicsBody.pos.z;
+
         const desiredYaw = Math.atan2(moveX, moveZ);
         s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * Math.min(1, 12 * dt);
         isMoving = true;
+      } else if (s.voicePlan && s.voiceRuntime) {
+        // Real Fixed-Step Physics Voice Command Controller (slides around colliders, climbs plinths, crosses portals)
+        const activePlan = s.voicePlan;
+        const runtime = s.voiceRuntime;
+        const verif = s.voiceVerification ?? {
+          passedPortalIds: new Set<string>(),
+          landedSurfaceIds: new Set<string>(),
+          lastStepIndex: 0,
+        };
+        s.voiceVerification = verif;
+        s.jumpQueued = false;
+
+        const pts: Vec3Town[] = [{ ...s.catPos }];
+        activePlan.steps.forEach((st) => {
+          if (st.approachPoint) pts.push(st.approachPoint);
+          if (st.orbitWaypoints && st.orbitWaypoints.length > 0) {
+            pts.push(...st.orbitWaypoints);
+          } else if (st.exitPoint) {
+            pts.push(st.waypoint, st.exitPoint);
+          } else {
+            pts.push(st.waypoint);
+          }
+        });
+        townEnv.setTrajectoryPath(pts, pts[pts.length - 1] ?? null);
+
+        let stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, physicsLayout, {
+          rawDt: s.reducedMotion ? 1 / 60 : rawDt,
+          playbackRate: s.reducedMotion ? 1 : s.playbackRate,
+          otherCats: npcColliderPool,
+          reducedMotion: false,
+        });
+
+        if (s.reducedMotion) {
+          // Step cleanly through deterministic physics so reducedMotion respects all solid walls & portals
+          let safety = 0;
+          while (!stepRes.completed && safety < 420) {
+            if (stepRes.events.passedThroughPortalId) {
+              verif.passedPortalIds.add(stepRes.events.passedThroughPortalId);
+            }
+            if (stepRes.events.grounded && stepRes.events.standingOnSurfaceId) {
+              verif.landedSurfaceIds.add(stepRes.events.standingOnSurfaceId);
+            }
+            stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, physicsLayout, {
+              rawDt: 1 / 60,
+              playbackRate: 1,
+              otherCats: npcColliderPool,
+              reducedMotion: false,
+            });
+            safety += 1;
+          }
+        }
+
+        latestPhysics = stepRes.events;
+        if (latestPhysics.passedThroughPortalId) {
+          verif.passedPortalIds.add(latestPhysics.passedThroughPortalId);
+        }
+        if (latestPhysics.grounded && latestPhysics.standingOnSurfaceId) {
+          verif.landedSurfaceIds.add(latestPhysics.standingOnSurfaceId);
+        }
+
+        s.catPos.x = s.physicsBody.pos.x;
+        s.catPos.y = s.physicsBody.pos.y;
+        s.catPos.z = s.physicsBody.pos.z;
+
+        if (stepRes.desiredYaw !== null) {
+          if (s.reducedMotion) {
+            s.catYaw = stepRes.desiredYaw;
+          } else {
+            s.catYaw += shortestAngleDiff(s.catYaw, stepRes.desiredYaw) * Math.min(1, 13 * dt);
+          }
+        }
+        isMoving = stepRes.isMoving && !s.reducedMotion;
+
+        if (runtime.stepIndex !== verif.lastStepIndex && activePlan.steps[runtime.stepIndex]) {
+          verif.lastStepIndex = runtime.stepIndex;
+          s.onVoiceStepProgress?.(runtime.stepIndex, activePlan.steps[runtime.stepIndex]);
+        }
+
+        if (stepRes.completed) {
+          s.voicePlan = null;
+          s.voiceRuntime = null;
+          s.voiceVerification = null;
+          townEnv.setTrajectoryPath([], null);
+          s.onVoicePlanComplete?.(activePlan, {
+            completed: true,
+            stepsCompleted: activePlan.steps.length,
+            passedPortalIds: Array.from(verif.passedPortalIds),
+            landedSurfaceIds: Array.from(verif.landedSurfaceIds),
+            finalPos: { ...s.catPos },
+            grounded: s.physicsBody.grounded,
+          });
+        }
       } else if (s.scriptedCommand) {
-        // 2. Scripted Natural-Language Command Trajectory Playback
+        // Scripted Natural-Language Command Trajectory Playback (scaled by playbackRate)
         const cmd = s.scriptedCommand;
+        s.jumpQueued = false;
         if (s.reducedMotion) {
           s.scriptedTimer = cmd.durationSec;
         } else {
@@ -654,6 +1000,20 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.catPos.x = pose.pos.x;
         s.catPos.y = pose.pos.y;
         s.catPos.z = pose.pos.z;
+        s.physicsBody.pos.x = pose.pos.x;
+        s.physicsBody.pos.y = pose.pos.y;
+        s.physicsBody.pos.z = pose.pos.z;
+        s.physicsBody.velY = 0;
+        const sup = resolveSupportSurface(s.physicsBody.pos, physicsLayout);
+        const groundedScripted = pose.pos.y <= sup.y + 0.05;
+        s.physicsBody.grounded = groundedScripted;
+        s.physicsBody.standingOnSurfaceId = groundedScripted ? sup.surfaceId : null;
+        s.physicsBody.standingOnLabel = groundedScripted ? sup.surfaceLabel : null;
+        latestPhysics.grounded = groundedScripted;
+        latestPhysics.airborne = !groundedScripted;
+        latestPhysics.standingOnSurfaceId = s.physicsBody.standingOnSurfaceId;
+        latestPhysics.standingOnLabel = s.physicsBody.standingOnLabel;
+
         s.catYaw += shortestAngleDiff(s.catYaw, pose.yaw) * Math.min(1, 14 * dt);
         isMoving = tNorm < 0.99;
 
@@ -674,68 +1034,118 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           s.onCommandComplete?.(cmd);
         }
       } else if (s.clickTarget) {
-        // 3. Click-to-move on ground
+        // Click-to-move resolved cleanly through fixed-step obstacle sliding
         const dx = s.clickTarget.x - s.catPos.x;
         const dz = s.clickTarget.z - s.catPos.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 0.14 || s.reducedMotion) {
-          s.catPos.x = s.clickTarget.x;
-          s.catPos.z = s.clickTarget.z;
+        const jumpReq = s.jumpQueued;
+        s.jumpQueued = false;
+
+        if (dist < 0.16) {
+          s.clickTarget = null;
+          townEnv.setTrajectoryPath([], null);
+          moveVec.x = 0;
+          moveVec.z = 0;
+          latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+            rawDt,
+            playbackRate: s.playbackRate,
+            moveDir: moveVec,
+            jumpRequested: jumpReq,
+            otherCats: npcColliderPool,
+            reducedMotion: s.reducedMotion,
+          });
+        } else if (s.reducedMotion) {
+          const snapped = resolveCatWorldCollisions(s.clickTarget, physicsLayout, {
+            otherCats: npcColliderPool,
+          });
+          s.physicsBody.pos.x = snapped.x;
+          s.physicsBody.pos.z = snapped.z;
           s.clickTarget = null;
           townEnv.setTrajectoryPath([], null);
         } else {
-          const step = Math.min(dist, 4.4 * dt);
-          const candidate = {
-            x: s.catPos.x + (dx / dist) * step,
-            y: s.catPos.y,
-            z: s.catPos.z + (dz / dist) * step,
-          };
-          const resolved = resolveLocationObstaclePush(candidate, locationId);
-          s.catPos.x = resolved.x;
-          s.catPos.z = resolved.z;
+          moveVec.x = dx / dist;
+          moveVec.z = dz / dist;
+          latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+            rawDt,
+            playbackRate: s.playbackRate,
+            moveDir: moveVec,
+            moveSpeed: 4.4,
+            jumpRequested: jumpReq,
+            otherCats: npcColliderPool,
+            reducedMotion: s.reducedMotion,
+          });
           const desiredYaw = Math.atan2(dx, dz);
           s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * Math.min(1, 12 * dt);
           isMoving = true;
+
+          // Clear target if blocked against an obstacle close to target
+          if (
+            (latestPhysics.blockedByColliderId || latestPhysics.blockedByCatId) &&
+            Math.hypot(s.physicsBody.pos.x - prevCatX, s.physicsBody.pos.z - prevCatZ) < 0.004
+          ) {
+            s.clickTarget = null;
+            townEnv.setTrajectoryPath([], null);
+          }
         }
+
+        s.catPos.x = s.physicsBody.pos.x;
+        s.catPos.y = s.physicsBody.pos.y;
+        s.catPos.z = s.physicsBody.pos.z;
+      } else {
+        // Stationary physics tick (handles gravity, jump arcs, landing, and NPC push-out)
+        moveVec.x = 0;
+        moveVec.z = 0;
+        const jumpReq = s.jumpQueued;
+        s.jumpQueued = false;
+
+        latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+          rawDt,
+          playbackRate: s.playbackRate,
+          moveDir: moveVec,
+          jumpRequested: jumpReq,
+          otherCats: npcColliderPool,
+          reducedMotion: s.reducedMotion,
+        });
+        s.catPos.x = s.physicsBody.pos.x;
+        s.catPos.y = s.physicsBody.pos.y;
+        s.catPos.z = s.physicsBody.pos.z;
       }
 
-      // Surface height / ramp / plinth / table support & vertical jump gravity
-      if (!s.scriptedCommand) {
-        const floorY = getLocationSurfaceHeight(s.catPos, locationId);
-        if (!s.grounded || s.catPos.y > floorY + 0.02) {
-          s.velY -= 18 * dt;
-          s.catPos.y += s.velY * dt;
-          if (s.catPos.y <= floorY) {
-            s.catPos.y = floorY;
-            s.velY = 0;
-            s.grounded = true;
-          }
-        } else {
-          s.catPos.y = floorY;
-          s.grounded = true;
-        }
+      // Emit discrete physics events immediately (landing, portal traversal, NPC collision)
+      if (latestPhysics.passedThroughPortalId) {
+        s.lastPassedPortalId = latestPhysics.passedThroughPortalId;
+      }
+      if (
+        latestPhysics.justLanded ||
+        latestPhysics.passedThroughPortalId ||
+        latestPhysics.blockedByCatId
+      ) {
+        s.onPhysicsEvent?.(latestPhysics);
       }
 
       // Park Coral Ball resting position when not mid-command
       if (
-        locationId === 'park' &&
+        (locationId === 'park' || locationId === 'grand-world') &&
         (!s.scriptedCommand || s.scriptedCommand.motionKind !== 'pickAndPlaceBall')
       ) {
+        const localBox = spec.props.find((p) => p.id === 'box') ?? TOWN_PROPS.box;
+        const localBall = spec.props.find((p) => p.id === 'ball') ?? TOWN_PROPS.ball;
         if (s.ballInBox) {
           townEnv.setBallPosition({
-            x: TOWN_PROPS.box.center.x,
+            x: localBox.center.x,
             y: 0.08,
-            z: TOWN_PROPS.box.center.z,
+            z: localBox.center.z,
           });
         } else {
-          townEnv.setBallPosition({ ...TOWN_PROPS.ball.center, y: 0 });
+          townEnv.setBallPosition({ ...localBall.center, y: 0 });
         }
       }
 
       // Apply Player Cat transform + lively gait/idle kinematics + contact shadow
       playerCat.root.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
       playerCat.root.rotation.y = s.catYaw;
-      contactShadow.position.set(s.catPos.x, Math.max(0.018, getLocationSurfaceHeight(s.catPos, locationId) + 0.018), s.catPos.z);
+      const floorSupportY = resolveSupportSurface(s.catPos, physicsLayout).y;
+      contactShadow.position.set(s.catPos.x, Math.max(0.018, floorSupportY + 0.018), s.catPos.z);
       const heightAboveFloor = Math.max(0, s.catPos.y - contactShadow.position.y);
       contactShadow.scale.setScalar(Math.max(0.5, 1 - heightAboveFloor * 0.25));
 
@@ -772,10 +1182,25 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           playerCat.leftEye.scale.y = 0.25;
           playerCat.rightEye.scale.y = 0.25;
         } else {
+          const isCuriousTilt = now < s.curiousTiltUntil && !s.reducedMotion;
           playerCat.bodyPivot.position.y = s.reducedMotion ? 0 : Math.sin(elapsed * 2.2) * 0.015;
-          playerCat.headGroup.rotation.x = 0;
-          playerCat.headGroup.rotation.z =
-            isPinkTeacher && !s.reducedMotion ? Math.sin(elapsed * 1.9) * 0.035 : 0;
+          playerCat.headGroup.rotation.x = THREE.MathUtils.damp(
+            playerCat.headGroup.rotation.x,
+            isCuriousTilt ? -0.09 : 0,
+            10,
+            dt
+          );
+          const idleHeadRoll = isCuriousTilt
+            ? 0.32
+            : isPinkTeacher && !s.reducedMotion
+              ? Math.sin(elapsed * 1.9) * 0.035
+              : 0;
+          playerCat.headGroup.rotation.z = THREE.MathUtils.damp(
+            playerCat.headGroup.rotation.z,
+            idleHeadRoll,
+            10,
+            dt
+          );
           playerCat.leftEye.scale.y = !s.reducedMotion && elapsed % 4.3 > 4.14 ? 0.15 : 1;
           playerCat.rightEye.scale.y = playerCat.leftEye.scale.y;
         }
@@ -794,8 +1219,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       if (playerCat.wingsGroup.visible && !s.reducedMotion) {
-        const flapFreq = isMoving || !s.grounded ? 10.5 : 3.2;
-        const flapAmp = isMoving || !s.grounded ? 0.14 : 0.04;
+        const flapFreq = isMoving || !latestPhysics.grounded ? 10.5 : 3.2;
+        const flapAmp = isMoving || !latestPhysics.grounded ? 0.14 : 0.04;
         playerCat.wingsGroup.children.forEach((wing, idx) => {
           const sign = idx === 0 ? -1 : 1;
           wing.rotation.y =
@@ -804,14 +1229,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
       if (playerCat.capeGroup.visible && !s.reducedMotion) {
         playerCat.capeGroup.rotation.x =
-          isMoving || !s.grounded
+          isMoving || !latestPhysics.grounded
             ? 0.16 + Math.sin(elapsed * 9.0) * 0.09
             : Math.sin(elapsed * 2.2) * 0.03;
       }
-
-      npcSlots.forEach(({ rig, hs }) => {
-        animateNpcRig(rig, hs, elapsed, s.reducedMotion);
-      });
 
       townEnv.updateIdle(elapsed, s.reducedMotion);
 
@@ -831,12 +1252,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           s.cameraResetRequested = false;
           s.cameraFocusTarget = null;
         } else {
-          controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 7, dt);
-          controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 7, dt);
-          controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 7, dt);
-          camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamX, 7, dt);
-          camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamY, 7, dt);
-          camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamZ, 7, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 7, rawDt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 7, rawDt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 7, rawDt);
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamX, 7, rawDt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamY, 7, rawDt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamZ, 7, rawDt);
           if (Math.hypot(camera.position.x - desiredCamX, camera.position.z - desiredCamZ) < 0.08) {
             s.cameraResetRequested = false;
             s.cameraFocusTarget = null;
@@ -853,9 +1274,21 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      // Throttled HUD + callback telemetry (<= 8Hz)
+      // Throttled HUD + callback telemetry (<= 8Hz) & proximity NPC greeting
       if (now - s.lastSampleMs >= 130) {
         s.lastSampleMs = now;
+        for (const slot of npcSlots) {
+          const dNpc = Math.hypot(
+            s.catPos.x - slot.rig.root.position.x,
+            s.catPos.z - slot.rig.root.position.z
+          );
+          if (dNpc < 1.68 && now >= slot.greetCooldownUntil) {
+            slot.greetCooldownUntil = now + 7500;
+            slot.waveUntil = now + 1800;
+            s.onNpcInteract?.(slot.hs);
+            break;
+          }
+        }
         const nearHs = findNearestLocationHotspot(s.catPos, locationId, 2.2)?.hotspot.id ?? null;
         if (nearHs !== s.lastSampleHotspot) {
           s.lastSampleHotspot = nearHs;
@@ -866,11 +1299,23 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           y: Number(s.catPos.y.toFixed(2)),
           z: Number(s.catPos.z.toFixed(2)),
         });
+        setHudPhysics({
+          grounded: latestPhysics.grounded,
+          surfaceId: latestPhysics.standingOnSurfaceId,
+          surfaceLabel: latestPhysics.standingOnLabel,
+          portalId: s.lastPassedPortalId,
+        });
         s.onSampleState?.({
           pos: { ...s.catPos },
           yaw: s.catYaw,
           locationId,
           nearbyHotspotId: nearHs,
+          physics: latestPhysics,
+          companionPositions: npcColliderPool.map((npc) => ({
+            x: npc.x,
+            y: npc.y,
+            z: npc.z,
+          })),
         });
       }
 
@@ -923,6 +1368,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       data-player-coords={`${hudCoords.x.toFixed(2)},${hudCoords.y.toFixed(2)},${hudCoords.z.toFixed(2)}`}
       data-active-hotspot={activeHotspotId ?? hudNearHotspot ?? 'none'}
       data-persona={catPersona}
+      data-grounded={hudPhysics.grounded ? 'true' : 'false'}
+      data-surface={hudPhysics.surfaceId ?? 'ground'}
+      data-portal-passed={hudPhysics.portalId ?? 'none'}
       className={`relative w-full h-full overflow-hidden ${
         isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-slate-200'
       } ${isDarkAtmosphere ? 'bg-slate-950' : 'bg-[#eef5f1]'} ${className}`}
@@ -941,13 +1389,21 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         </div>
       )}
 
-      {/* Compact Top-Left Location Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
+      {/* Compact Top-Left Location & Physics Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
       {!isFullscreen && (
         <div className="pointer-events-none absolute top-3 left-3 z-10 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
           <span className="font-bold text-slate-900">{locSpec.shortName}</span>
           <span className="text-slate-300" aria-hidden="true">·</span>
           <span className="font-mono text-[11px] text-slate-600 tabular-nums">
             ({hudCoords.x.toFixed(1)}, {hudCoords.y.toFixed(1)}, {hudCoords.z.toFixed(1)})
+          </span>
+          <span className="text-slate-300 hidden sm:inline" aria-hidden="true">·</span>
+          <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700">
+            {!hudPhysics.grounded
+              ? 'Airborne'
+              : hudPhysics.surfaceLabel
+                ? `On ${hudPhysics.surfaceLabel}`
+                : 'Grounded'}
           </span>
         </div>
       )}
@@ -972,12 +1428,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           data-testid="town-reset-spawn"
           onClick={() => {
             stateRef.current.scriptedCommand = null;
+            stateRef.current.voicePlan = null;
+            stateRef.current.voiceRuntime = null;
+            stateRef.current.voiceVerification = null;
             stateRef.current.clickTarget = null;
-            stateRef.current.velY = 0;
-            stateRef.current.grounded = true;
+            stateRef.current.jumpQueued = false;
+            stateRef.current.physicsBody = createCatPhysicsBody(locSpec.spawn.position);
             stateRef.current.catPos = { ...locSpec.spawn.position };
             stateRef.current.catYaw = locSpec.spawn.yaw;
             stateRef.current.ballInBox = false;
+            stateRef.current.lastPassedPortalId = null;
             stateRef.current.cameraFocusTarget = { ...locSpec.spawn.position };
           }}
           title="Reset cat to entrance"
