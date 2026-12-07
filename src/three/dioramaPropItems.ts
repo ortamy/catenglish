@@ -883,6 +883,9 @@ export function buildDioramaPropItems(
     'flower',
     'star',
     'bag',
+    'treat',
+    'coat',
+    'ticket',
   ];
   countableKinds.forEach((kind) => {
     const arr: THREE.Group[] = [];

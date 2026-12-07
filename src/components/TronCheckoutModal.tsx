@@ -154,9 +154,9 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl border border-slate-700 bg-[#0d131f] text-slate-100 shadow-2xl">
+      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-700 bg-[#0d131f] text-slate-100 shadow-2xl">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-start justify-between gap-3">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-800 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
               <span className="text-rose-400 uppercase tracking-wider font-mono">
@@ -180,13 +180,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             data-testid="tron-checkout-close"
             onClick={onClose}
             aria-label="Close TRON checkout modal"
-            className="min-w-[38px] min-h-[38px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4">
           {/* Payment Stepper */}
           <div
             data-testid="tron-checkout-status"

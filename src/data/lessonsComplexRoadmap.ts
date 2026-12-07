@@ -451,9 +451,11 @@ export const LESSONS_COMPLEX_ROADMAP: Lesson[] = [
         hint: 'Match the clue on the floor.',
         scene: {
           sceneId: 'studio-neutral',
-          action: 'idle',
+          action: 'inspectClues',
           mood: 'curious',
-          accessibleText: 'Select the matching evidence scene.',
+          stageTheme: 'detective',
+          gagEffect: 'doubleTake',
+          accessibleText: 'Detective cat inspecting the studio floor for the matching evidence scene.',
           caption: 'Find the clue scene.',
         },
         sceneChoices: [

@@ -66,6 +66,8 @@ export function createInitialProgress(
       auraId: null,
       gambitFlairId: null,
     },
+    profileTitle: undefined,
+    profileBio: '',
     townCompletedChallengeIds: [],
     townVisitedLandmarks: [],
     talkCompletedTaskIds: [],

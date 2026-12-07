@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Coins,
   Compass,
+  Gamepad2,
   Gauge,
   MapPin,
   Maximize2,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   Square,
   Volume2,
+  X,
 } from 'lucide-react';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
@@ -95,6 +97,7 @@ interface ChatMessageItem {
 
 interface CatTownViewProps {
   progress: UserProgress;
+  guestNickname?: string;
   onSpeak: (text: string) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onOpenOutfitShop: () => void;
@@ -118,6 +121,7 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 
 export const CatTownView: React.FC<CatTownViewProps> = ({
   progress,
+  guestNickname,
   onSpeak,
   onMeow,
   onOpenOutfitShop,
@@ -169,7 +173,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     hint: string;
   } | null>(null);
   const [voiceSuccessBanner, setVoiceSuccessBanner] = useState<string | null>(null);
-  const [showVoiceHints, setShowVoiceHints] = useState(true);
+  const [showVoiceHints, setShowVoiceHints] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 1024
+  );
+  const [mobileDpadOpen, setMobileDpadOpen] = useState(false);
+  const [mobileDrawerTab, setMobileDrawerTab] = useState<'hotspots' | 'coach' | null>(null);
+  const [fullscreenDpadOpen, setFullscreenDpadOpen] = useState(false);
+  const [fullscreenHotspotsOpen, setFullscreenHotspotsOpen] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState('');
   const [micFallbackNote, setMicFallbackNote] = useState<string | null>(null);
@@ -741,16 +751,17 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               Meowland · 3D Neighborhood Worlds
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 tabular-nums">
+              {guestNickname ? `${guestNickname} · ` : ''}
               {completedIds.length}/{ALL_TOWN_HOTSPOTS.length} challenges solved ·{' '}
               {visitedCount}/{TOWN_LOCATIONS.length} neighborhoods explored · {personaLabel}
               {equippedOutfits.length > 0 ? ` · ${equippedOutfits.length} equipped` : ''}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <span
               data-testid="town-coin-balance"
-              className="min-h-[38px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
+              className="min-h-[42px] sm:min-h-[40px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600" />
               {coins}
@@ -760,7 +771,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               type="button"
               data-testid="town-meow-btn"
               onClick={() => onMeow('friendly')}
-              className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Cat className="w-3.5 h-3.5 text-emerald-700" />
               Meow
@@ -770,7 +781,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               type="button"
               data-testid="town-open-shop"
               onClick={onOpenOutfitShop}
-              className="min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <ShoppingBag className="w-3.5 h-3.5 text-[#6ED3A7]" />
               Outfit Shop
@@ -850,7 +861,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 type="button"
                 data-testid="town-enter-grand-world"
                 onClick={() => enterLocation('grand-world')}
-                className="min-h-[42px] px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto min-h-[46px] sm:min-h-[44px] px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 Enter Grand Open World
                 <ArrowRight className="w-4 h-4" />
@@ -874,7 +885,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   type="button"
                   data-testid={`town-filter-${f.id}`}
                   onClick={() => setLevelFilter(f.id)}
-                  className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-slate-900 border-slate-900 text-white'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
@@ -1013,7 +1024,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const touchDpadPad = (
     <div
-      className="grid grid-cols-3 gap-1 w-[112px] shrink-0 select-none"
+      className="grid grid-cols-3 gap-1.5 w-[138px] shrink-0 select-none touch-none"
       aria-label="On-screen movement controls"
     >
       <div />
@@ -1024,9 +1035,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
       >
-        <ArrowUp className="w-3.5 h-3.5" />
+        <ArrowUp className="w-4 h-4" />
       </button>
       <div />
       <button
@@ -1036,9 +1047,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
       >
-        <ArrowLeft className="w-3.5 h-3.5" />
+        <ArrowLeft className="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -1047,9 +1058,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
       >
-        <ArrowDown className="w-3.5 h-3.5" />
+        <ArrowDown className="w-4 h-4" />
       </button>
       <button
         type="button"
@@ -1058,9 +1069,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="h-8 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
       >
-        <ArrowRight className="w-3.5 h-3.5" />
+        <ArrowRight className="w-4 h-4" />
       </button>
     </div>
   );
@@ -1069,25 +1080,26 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   return (
     <div
       data-testid={isFullscreen ? 'cat-town-fullscreen' : 'cat-town-view'}
-      className={isFullscreen ? 'fixed inset-0 z-50 bg-slate-950 flex flex-col' : 'space-y-4'}
+      className={isFullscreen ? 'fixed inset-0 z-50 bg-slate-950 flex flex-col' : 'space-y-3 sm:space-y-4'}
     >
       {/* Standalone Location Top Bar (normal mode) */}
       {!isFullscreen && (
-        <header className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+        <header className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               data-testid="town-back-to-locations"
               onClick={exitToHub}
-              className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Back to Locations
+              <span className="hidden sm:inline">Back to Locations</span>
+              <span className="sm:hidden">Back</span>
             </button>
 
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                <h1 className="font-display text-base sm:text-xl font-bold text-slate-900 truncate">
                   {activeLocationSpec.title}
                 </h1>
                 <span
@@ -1098,8 +1110,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 >
                   {activeLocationSpec.level}
                 </span>
+                <span className="sm:hidden text-[11px] font-bold text-emerald-700 tabular-nums">
+                  {solvedInActive}/{totalInActive}
+                </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              <p className="hidden sm:block text-xs text-slate-500 mt-0.5 tabular-nums">
+                {guestNickname ? `${guestNickname} · ` : ''}
                 {solvedInActive}/{totalInActive} challenges solved here · {activeLocationSpec.focusLabel}
               </p>
             </div>
@@ -1108,7 +1124,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span
               data-testid="town-coin-balance"
-              className="min-h-[36px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600" />
               {coins}
@@ -1118,7 +1134,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               type="button"
               data-testid="town-meow-btn"
               onClick={() => onMeow('friendly')}
-              className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Cat className="w-3.5 h-3.5 text-emerald-700" />
               Meow
@@ -1128,17 +1144,18 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               type="button"
               data-testid="town-open-shop"
               onClick={onOpenOutfitShop}
-              className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <ShoppingBag className="w-3.5 h-3.5 text-emerald-700" />
-              Outfit Shop
+              <span className="hidden sm:inline">Outfit Shop</span>
+              <span className="sm:hidden">Shop</span>
             </button>
 
             <button
               type="button"
               data-testid="town-fullscreen-btn"
               onClick={() => setIsFullscreen(true)}
-              className="min-h-[36px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="flex-1 sm:flex-initial min-h-[40px] lg:min-h-[36px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Maximize2 className="w-3.5 h-3.5 text-[#6ED3A7]" />
               Full Screen
@@ -1152,17 +1169,17 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         className={
           isFullscreen
             ? 'flex-1 flex flex-col min-h-0'
-            : 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-start'
+            : 'grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start'
         }
       >
         <div
           className={
-            isFullscreen ? 'flex-1 flex flex-col min-h-0' : 'lg:col-span-8 space-y-3'
+            isFullscreen ? 'flex-1 flex flex-col min-h-0' : 'lg:col-span-8 space-y-2.5 sm:space-y-3'
           }
         >
           <div
             className={
-              isFullscreen ? 'flex-1 min-h-0' : 'h-[340px] sm:h-[440px] lg:h-[540px]'
+              isFullscreen ? 'flex-1 min-h-0' : 'h-[265px] sm:h-[400px] lg:h-[540px]'
             }
           >
             <CatTownStage
@@ -1194,23 +1211,23 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
             />
           </div>
 
-          {/* Speak to Move Voice Directive HUD + Touch Controls (normal mode) */}
+          {/* Speak to Move Voice + Unified Command Bar (directly under stage!) */}
           {!isFullscreen && (
             <div className="space-y-2.5">
-              {/* Voice Command Bar */}
+              {/* Unified Voice + Text Command Card */}
               <section
                 data-testid="town-voice-hud"
-                aria-label="Speak to Move voice command controls"
-                className="bg-white rounded-2xl border border-slate-200 px-4 py-3 space-y-2.5"
+                aria-label="Speak to Move voice and text command controls"
+                className="bg-white rounded-2xl border border-slate-200 px-3.5 py-3 sm:px-4 space-y-2.5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <button
                       type="button"
                       data-testid="town-voice-mic-btn"
                       onClick={handleToggleVoiceMic}
                       aria-pressed={isListeningMic}
-                      className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                      className={`min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
                         isListeningMic
                           ? 'bg-rose-600 hover:bg-rose-700 text-white'
                           : 'bg-slate-900 hover:bg-slate-800 text-white'
@@ -1219,12 +1236,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       {isListeningMic ? (
                         <>
                           <MicOff className="w-4 h-4 text-white" />
-                          Listening... Tap to Stop
+                          <span>Listening... Stop</span>
                         </>
                       ) : (
                         <>
                           <Mic className="w-4 h-4 text-[#6ED3A7]" />
-                          {micSupported ? 'Speak to Move' : 'Mic Unavailable'}
+                          <span>{micSupported ? 'Speak to Move' : 'Mic Unavailable'}</span>
                         </>
                       )}
                     </button>
@@ -1234,7 +1251,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         type="button"
                         data-testid="town-voice-stop-btn"
                         onClick={handleStopVoiceMotion}
-                        className="min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                        className="min-h-[44px] lg:min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         <Square className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
                         Stop
@@ -1245,7 +1262,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {isListeningMic && (
                       <div
                         aria-hidden="true"
-                        className="flex items-end gap-0.5 h-5 px-2"
+                        className="flex items-end gap-0.5 h-5 px-1.5"
                       >
                         {[0.55, 0.95, 0.7, 1.0, 0.6].map((h, idx) => (
                           <span
@@ -1263,7 +1280,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       </div>
                     )}
 
-                    <div className="min-w-0">
+                    <div className="min-w-0 hidden sm:block">
                       {isListeningMic ? (
                         <p
                           data-testid="town-voice-interim"
@@ -1293,17 +1310,67 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     type="button"
                     data-testid="town-voice-hints-toggle"
                     onClick={() => setShowVoiceHints((v) => !v)}
-                    className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
+                    className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl lg:rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
                   >
-                    {showVoiceHints ? 'Hide Hints (Speak Freely)' : 'Show Voice Challenge'}
+                    {showVoiceHints ? 'Hide Challenge' : 'Voice Challenge'}
                   </button>
                 </div>
+
+                {/* Live status on <sm */}
+                {(isListeningMic || voiceActiveStep) && (
+                  <p className="sm:hidden text-xs font-semibold text-emerald-800 truncate">
+                    {isListeningMic
+                      ? interimTranscript
+                        ? `"${interimTranscript}"`
+                        : 'Listening in English...'
+                      : voiceActiveStep
+                        ? `Step ${voiceActiveStep.index + 1}/${voiceActiveStep.total}: ${voiceActiveStep.step.sentence}`
+                        : ''}
+                  </p>
+                )}
+
+                {/* Unified Text Command Input + Jump directly beneath 3D stage */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleRunCommand(chatInput);
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    data-testid="town-chat-input"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder={`Command cat, e.g. "${activeLocationSpec.suggestedCommands[0]}"`}
+                    aria-label="Enter an English cat command"
+                    className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="town-chat-submit"
+                    disabled={isInterpreting || !chatInput.trim()}
+                    aria-label="Send command"
+                    className="min-w-[44px] min-h-[44px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span className="hidden sm:inline">Go</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="town-jump-btn"
+                    onClick={() => setJumpNonce((n) => n + 1)}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    Hop
+                  </button>
+                </form>
 
                 {/* Live Suggested Voice Challenge (level-adapted A1/A2/B1 from Settings) */}
                 {showVoiceHints && activeVoiceChallenge && (
                   <div
                     data-testid="town-voice-challenge"
-                    className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
@@ -1320,7 +1387,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       type="button"
                       data-testid="town-voice-try-challenge"
                       onClick={() => void handleRunCommand(activeVoiceChallenge.prompt)}
-                      className="min-h-[34px] px-3 rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                      className="w-full sm:w-auto min-h-[40px] lg:min-h-[34px] px-3 rounded-xl lg:rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
                     >
                       Run Example (+{activeVoiceChallenge.rewardCoins}c)
                     </button>
@@ -1361,14 +1428,72 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 )}
               </section>
 
-              {/* Touch D-Pad + Trajectory Formula + Slow-Mo / Jump */}
-              <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              {/* Mobile Collapsible Drawers Bar (<lg): D-Pad, Hotspots Guide, Coach Log */}
+              <div className="lg:hidden grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  data-testid="town-dpad-toggle"
+                  onClick={() => setMobileDpadOpen((v) => !v)}
+                  aria-expanded={mobileDpadOpen}
+                  className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    mobileDpadOpen
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <Gamepad2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>D-Pad</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="town-mobile-hotspots-toggle"
+                  onClick={() =>
+                    setMobileDrawerTab((cur) => (cur === 'hotspots' ? null : 'hotspots'))
+                  }
+                  aria-expanded={mobileDrawerTab === 'hotspots'}
+                  className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    mobileDrawerTab === 'hotspots'
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <MapPin className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span className="truncate">
+                    Tasks {solvedInActive}/{totalInActive}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="town-mobile-coach-toggle"
+                  onClick={() =>
+                    setMobileDrawerTab((cur) => (cur === 'coach' ? null : 'coach'))
+                  }
+                  aria-expanded={mobileDrawerTab === 'coach'}
+                  className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                    mobileDrawerTab === 'coach'
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Coach ({messages.length})</span>
+                </button>
+              </div>
+
+              {/* Touch D-Pad + Trajectory Formula + Slow-Mo (collapsible on <lg, always open on lg+) */}
+              <div
+                className={`${
+                  mobileDpadOpen ? 'flex' : 'hidden lg:flex'
+                } bg-white rounded-2xl border border-slate-200 px-3.5 py-3 sm:px-4 flex-wrap items-center justify-between gap-3 text-xs`}
+              >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   {touchDpadPad}
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span className="font-semibold text-slate-900 truncate">
+                      <span className="font-semibold text-slate-900 line-clamp-2 sm:truncate">
                         {lastVoicePlan?.recognized
                           ? lastVoicePlan.normalizedSentence
                           : lastExecutedCommand
@@ -1377,7 +1502,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       </span>
                     </div>
                     {(lastVoicePlan?.recognized || lastExecutedCommand) && (
-                      <code className="inline-block font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-emerald-800">
+                      <code className="hidden sm:inline-block font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-emerald-800">
                         {lastVoicePlan?.recognized
                           ? lastVoicePlan.vectorFormula
                           : lastExecutedCommand?.vectorFormula}
@@ -1392,7 +1517,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     data-testid="town-slowmo-btn"
                     onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
                     title="Toggle Slow-Mo physics playback speed"
-                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                    className={`min-h-[42px] lg:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
                       playbackRate < 1
                         ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
                         : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -1401,188 +1526,254 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     <Gauge className="w-3.5 h-3.5 text-emerald-700" />
                     {formatPlaybackRateLabel(playbackRate)}
                   </button>
-                  <button
-                    type="button"
-                    data-testid="town-jump-btn"
-                    onClick={() => setJumpNonce((n) => n + 1)}
-                    className="min-h-[38px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap"
-                  >
-                    Hop / Jump
-                  </button>
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Unobstructed Compact Floating HUD (fullscreen mode only) */}
+        {/* Unobstructed Ultra-Slim Floating HUD (fullscreen mode only) */}
         {isFullscreen && (
-          <div className="pointer-events-none fixed inset-0 z-50 flex flex-col justify-between p-3 sm:p-4">
-            {/* Top Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <div className="pointer-events-none fixed inset-0 z-50 flex flex-col justify-between p-2.5 sm:p-4">
+            {/* Slim Single-Row Top Bar */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="pointer-events-auto flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
                   data-testid="town-back-to-locations"
                   onClick={exitToHub}
-                  className="min-h-[36px] px-3 rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                  className="min-h-[40px] lg:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  Back to Locations
+                  <span className="hidden sm:inline">Back to Locations</span>
+                  <span className="sm:hidden">Back</span>
                 </button>
 
-                <div className="rounded-xl bg-white/95 border border-slate-200 px-3 py-1.5 shadow-sm flex items-center gap-2 text-xs">
-                  <span className="font-bold text-slate-900">{activeLocationSpec.title}</span>
+                <div className="rounded-xl bg-white/95 border border-slate-200 px-2.5 py-1.5 shadow-sm flex items-center gap-1.5 text-xs min-w-0">
+                  <span className="font-bold text-slate-900 truncate max-w-[115px] sm:max-w-none">
+                    <span className="sm:hidden">{activeLocationSpec.shortName}</span>
+                    <span className="hidden sm:inline">{activeLocationSpec.title}</span>
+                  </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${
+                    className={`hidden sm:inline-block px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${
                       LEVEL_BADGE_STYLES[activeLocationSpec.level] ?? 'bg-slate-100 text-slate-800'
                     }`}
                   >
                     {activeLocationSpec.level}
                   </span>
-                  <span className="text-slate-500 font-semibold tabular-nums">
-                    {solvedInActive}/{totalInActive} solved
+                  <span className="text-emerald-700 font-bold tabular-nums shrink-0">
+                    {solvedInActive}/{totalInActive}
                   </span>
                 </div>
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-2">
+              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   data-testid="town-meow-btn"
                   onClick={() => onMeow('friendly')}
-                  className="min-h-[36px] px-3 rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                  aria-label="Meow"
+                  className="min-w-[40px] min-h-[40px] lg:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
                 >
-                  <Cat className="w-3.5 h-3.5 text-emerald-700" />
-                  Meow
+                  <Cat className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-700" />
+                  <span className="hidden sm:inline">Meow</span>
                 </button>
 
                 <button
                   type="button"
                   data-testid="town-exit-fullscreen-btn"
                   onClick={() => setIsFullscreen(false)}
-                  className="min-h-[36px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
+                  className="min-h-[40px] lg:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap"
                 >
                   <Minimize2 className="w-3.5 h-3.5 text-[#6ED3A7]" />
-                  Exit Full Screen
+                  <span className="hidden sm:inline">Exit Full Screen</span>
+                  <span className="sm:hidden">Exit</span>
                 </button>
               </div>
             </div>
 
-            {/* Bottom Floating HUD: Touch D-Pad (bottom-left) + Compact Hotspot/Command Dock (bottom-right) */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
-              <div className="pointer-events-auto flex items-center gap-2 bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-sm self-start">
+            {/* Bottom Floating HUD: Optional D-Pad + Slim Command Dock */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div
+                className={`pointer-events-auto ${
+                  fullscreenDpadOpen ? 'flex' : 'hidden lg:flex'
+                } items-center gap-2 bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-sm self-start`}
+              >
                 {touchDpadPad}
-                <div className="flex flex-col gap-1">
-                  <button
-                    type="button"
-                    data-testid="town-jump-btn"
-                    onClick={() => setJumpNonce((n) => n + 1)}
-                    className="h-9 px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap"
-                  >
-                    Jump
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="town-slowmo-btn"
-                    onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold whitespace-nowrap"
-                  >
-                    {formatPlaybackRateLabel(playbackRate)}
-                  </button>
-                </div>
               </div>
 
-              <div className="pointer-events-auto w-full sm:max-w-md bg-white/95 border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1">
-                    {activeLocationSpec.hotspots.map((hs) => {
-                      const active = activeHotspot?.id === hs.id;
-                      const done = completedIds.includes(hs.id);
-                      return (
-                        <button
-                          key={hs.id}
-                          type="button"
-                          onClick={() => handleSelectHotspot(hs)}
-                          className={`min-h-[28px] px-2 py-0.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
-                            active
-                              ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          {done && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                          {hs.verbTag} {hs.prepositionTag}
-                        </button>
-                      );
-                    })}
+              <div className="pointer-events-auto w-full sm:max-w-md lg:max-w-lg space-y-1.5 ml-auto">
+                {/* Collapsible Hotspot Details Popover (collapsed by default so canvas stays open) */}
+                {fullscreenHotspotsOpen && (
+                  <div className="bg-white/95 border border-slate-200 rounded-2xl p-2.5 shadow-md space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {activeLocationSpec.hotspots.map((hs) => {
+                          const active = activeHotspot?.id === hs.id;
+                          const done = completedIds.includes(hs.id);
+                          return (
+                            <button
+                              key={hs.id}
+                              type="button"
+                              onClick={() => handleSelectHotspot(hs)}
+                              className={`min-h-[32px] px-2.5 py-0.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                                active
+                                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {done && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                              {hs.verbTag} {hs.prepositionTag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFullscreenHotspotsOpen(false)}
+                        aria-label="Close hotspot details"
+                        className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-white text-slate-600 flex items-center justify-center shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {activeHotspot && (
+                      <div className="text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                        <InteractiveText
+                          text={activeHotspot.sentence}
+                          showRussian={progress.showRussian}
+                          onSpeak={onSpeak}
+                          onMeow={() => onMeow('curious')}
+                        />
+                      </div>
+                    )}
+
+                    {fullscreenCoachNote && (
+                      <p className="text-[11px] font-medium text-emerald-800 truncate">
+                        {interimTranscript ? `Listening: "${interimTranscript}"` : fullscreenCoachNote}
+                      </p>
+                    )}
                   </div>
-                  {activeHotspot && (
+                )}
+
+                {/* Slim Always-Accessible Floating Command Dock */}
+                <div className="bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-sm space-y-1.5">
+                  <div className="flex items-center justify-between gap-1.5 overflow-x-auto">
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        data-testid="town-fullscreen-dpad-toggle"
+                        onClick={() => setFullscreenDpadOpen((v) => !v)}
+                        className={`lg:hidden min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                          fullscreenDpadOpen
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <Gamepad2 className="w-3.5 h-3.5" />
+                        D-Pad
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="town-jump-btn"
+                        onClick={() => setJumpNonce((n) => n + 1)}
+                        className="min-h-[36px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-[11px] font-bold whitespace-nowrap"
+                      >
+                        Jump
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="town-slowmo-btn"
+                        onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
+                        className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold whitespace-nowrap"
+                      >
+                        {formatPlaybackRateLabel(playbackRate)}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        data-testid="town-fullscreen-hotspots-toggle"
+                        onClick={() => setFullscreenHotspotsOpen((v) => !v)}
+                        className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                          fullscreenHotspotsOpen
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <MapPin className="w-3 h-3 text-amber-500" />
+                        <span>
+                          {activeHotspot
+                            ? `${activeHotspot.verbTag} ${activeHotspot.prepositionTag}`
+                            : 'Tasks'}
+                        </span>
+                        <ChevronUp
+                          className={`w-3 h-3 transition-transform ${
+                            fullscreenHotspotsOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {activeHotspot && (
+                        <button
+                          type="button"
+                          data-testid="town-try-hotspot-btn"
+                          onClick={() => handleRunCommand(activeHotspot.tryCommand)}
+                          className="min-h-[36px] px-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-[11px] font-bold whitespace-nowrap"
+                        >
+                          Try It
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleRunCommand(chatInput);
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
                     <button
                       type="button"
-                      data-testid="town-try-hotspot-btn"
-                      onClick={() => handleRunCommand(activeHotspot.tryCommand)}
-                      className="min-h-[28px] px-2.5 rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-[11px] font-bold whitespace-nowrap"
+                      data-testid="town-voice-mic-btn"
+                      onClick={handleToggleVoiceMic}
+                      aria-label={isListeningMic ? 'Stop listening' : 'Speak to Move'}
+                      className={`min-w-[40px] min-h-[40px] px-2 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
+                        isListeningMic
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                      }`}
                     >
-                      Try It
+                      {isListeningMic ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                     </button>
-                  )}
-                </div>
-
-                {activeHotspot && (
-                  <div className="text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                    <InteractiveText
-                      text={activeHotspot.sentence}
-                      showRussian={progress.showRussian}
-                      onSpeak={onSpeak}
-                      onMeow={() => onMeow('curious')}
+                    <input
+                      type="text"
+                      data-testid="town-chat-input"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      onFocus={() => {
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          setFullscreenHotspotsOpen(false);
+                          setFullscreenDpadOpen(false);
+                        }
+                      }}
+                      placeholder={`Try "${activeLocationSpec.suggestedCommands[0]}"`}
+                      aria-label="Enter an English cat command"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                     />
-                  </div>
-                )}
-
-                {fullscreenCoachNote && (
-                  <p className="text-[11px] font-medium text-emerald-800 truncate">
-                    {interimTranscript ? `Listening: "${interimTranscript}"` : fullscreenCoachNote}
-                  </p>
-                )}
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void handleRunCommand(chatInput);
-                  }}
-                  className="flex items-center gap-1.5"
-                >
-                  <button
-                    type="button"
-                    onClick={handleToggleVoiceMic}
-                    aria-label={isListeningMic ? 'Stop listening' : 'Speak to Move'}
-                    className={`min-w-[34px] min-h-[34px] px-2 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
-                      isListeningMic
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100'
-                    }`}
-                  >
-                    {isListeningMic ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                  </button>
-                  <input
-                    type="text"
-                    data-testid="town-chat-input"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder={`Try "${activeLocationSpec.suggestedCommands[0]}"`}
-                    aria-label="Enter an English cat command"
-                    className="flex-1 min-w-0 min-h-[34px] px-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    data-testid="town-chat-submit"
-                    disabled={isInterpreting || !chatInput.trim()}
-                    aria-label="Send command"
-                    className="min-w-[34px] min-h-[34px] px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      data-testid="town-chat-submit"
+                      disabled={isInterpreting || !chatInput.trim()}
+                      aria-label="Send command"
+                      className="min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
+                </div>
               </div>
             </div>
           </div>
@@ -1591,220 +1782,198 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         {/* Right Side Panel: Location Hotspots + Inspector + Action Chat (normal mode) */}
         {!isFullscreen && (
           <div className="lg:col-span-4 space-y-4 min-w-0">
-          {/* Location Hotspot Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {activeLocationSpec.hotspots.map((hs) => {
-              const active = activeHotspot?.id === hs.id;
-              const solved = completedIds.includes(hs.id);
-              return (
-                <button
-                  key={hs.id}
-                  type="button"
-                  data-testid={`town-hotspot-pill-${hs.id}`}
-                  onClick={() => handleSelectHotspot(hs)}
-                  className={`min-h-[34px] px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                    active
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                >
-                  {solved ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  ) : (
-                    <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  )}
-                  {hs.title}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Hotspot Inspector Card */}
-          {activeHotspot && (
-            <section
-              data-testid="town-hotspot-card"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                    Physics Hotspot · {activeHotspot.verbTag} {activeHotspot.prepositionTag}
-                  </p>
-                  <h2 className="font-display text-base font-bold text-slate-900 mt-0.5">
-                    {activeHotspot.title}
-                  </h2>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onSpeak(activeHotspot.sentence)}
-                    aria-label="Speak hotspot sentence"
-                    className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                  </button>
-                  <span
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums ${
-                      completedIds.includes(activeHotspot.id)
-                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border border-amber-200'
-                    }`}
-                  >
-                    {completedIds.includes(activeHotspot.id)
-                      ? 'Solved ✓'
-                      : `+${activeHotspot.coinReward} Coins`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900">
-                <InteractiveText
-                  text={activeHotspot.sentence}
-                  showRussian={progress.showRussian}
-                  onSpeak={onSpeak}
-                  onMeow={() => onMeow('curious')}
-                />
-                <p className="text-[11px] font-normal text-slate-500 mt-1">
-                  Tap any underlined word for dictionary &amp; context card.
-                </p>
-              </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {progress.showRussian ? activeHotspot.ruPhysicsCue : activeHotspot.physicsCue}
-              </p>
-
-              <div className="flex flex-col gap-2 pt-1">
-                <code className="text-[11px] font-mono text-emerald-800 bg-emerald-50/60 border border-emerald-200 rounded-md px-2.5 py-1.5 break-words">
-                  {activeHotspot.vectorFormula}
-                </code>
-                <button
-                  type="button"
-                  data-testid="town-try-hotspot-btn"
-                  onClick={() => handleRunCommand(activeHotspot.tryCommand)}
-                  className="w-full min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold whitespace-nowrap transition-colors"
-                >
-                  Try It Yourself
-                </button>
-              </div>
-            </section>
-          )}
-
-          {/* Collapsible Chat Command Console + Built-in AI Coach */}
-          <section
-            data-testid="town-chat-console"
-            className="bg-white rounded-2xl border border-slate-200 overflow-hidden"
-          >
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div className="min-w-0">
-                  <h2 className="font-display text-sm font-bold text-slate-900 truncate">
-                    Action Chat &amp; AI Coach
-                  </h2>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    {geminiEnabled ? 'Gemini AI + Physics Engine' : 'Deterministic Physics Coach'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-testid="town-chat-toggle"
-                onClick={() => setChatCollapsed((c) => !c)}
-                aria-expanded={!chatCollapsed}
-                aria-label={chatCollapsed ? 'Expand chat console' : 'Collapse chat console'}
-                className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
-              >
-                {chatCollapsed ? (
-                  <ChevronDown className="w-4 h-4" />
-                ) : (
-                  <ChevronUp className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            {!chatCollapsed && (
-              <div className="p-3.5 space-y-3">
-                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-950">
-                  <p className="font-semibold">{coachPromptState.prompt}</p>
-                </div>
-
-                <div
-                  data-testid="town-chat-messages"
-                  className="max-h-[165px] overflow-y-auto space-y-2 pr-1"
-                >
-                  {messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
-                        m.role === 'user'
-                          ? 'bg-slate-900 text-white ml-6'
-                          : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'
+            {/* Hotspots & Inspector (collapsible drawer on <lg, always visible on lg+) */}
+            <div className={`${mobileDrawerTab === 'hotspots' ? 'block' : 'hidden lg:block'} space-y-3`}>
+              {/* Location Hotspot Switcher */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeLocationSpec.hotspots.map((hs) => {
+                  const active = activeHotspot?.id === hs.id;
+                  const solved = completedIds.includes(hs.id);
+                  return (
+                    <button
+                      key={hs.id}
+                      type="button"
+                      data-testid={`town-hotspot-pill-${hs.id}`}
+                      onClick={() => handleSelectHotspot(hs)}
+                      className={`min-h-[40px] lg:min-h-[34px] px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        active
+                          ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <InteractiveText
-                        text={m.text}
-                        showRussian={progress.showRussian}
-                        onSpeak={onSpeak}
-                        onMeow={() => onMeow('curious')}
-                      />
-                      {m.formula && (
-                        <code className="block mt-1 font-mono text-[10px] text-emerald-800">
-                          {m.formula}
-                        </code>
+                      {solved ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                       )}
-                    </div>
-                  ))}
-                </div>
+                      {hs.title}
+                    </button>
+                  );
+                })}
+              </div>
 
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Quick Action Phrases
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {coachPromptState.quickChips.map((chip) => (
+              {/* Active Hotspot Inspector Card */}
+              {activeHotspot && (
+                <section
+                  data-testid="town-hotspot-card"
+                  className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                        Physics Hotspot · {activeHotspot.verbTag} {activeHotspot.prepositionTag}
+                      </p>
+                      <h2 className="font-display text-base font-bold text-slate-900 mt-0.5">
+                        {activeHotspot.title}
+                      </h2>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
-                        key={chip}
                         type="button"
-                        data-testid={`town-chip-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                        onClick={() => handleRunCommand(chip)}
-                        className="min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-medium text-slate-700 transition-colors"
+                        onClick={() => onSpeak(activeHotspot.sentence)}
+                        aria-label="Speak hotspot sentence"
+                        className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-xl lg:rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center"
                       >
-                        {chip}
+                        <Volume2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                       </button>
-                    ))}
+                      <span
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums ${
+                          completedIds.includes(activeHotspot.id)
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        }`}
+                      >
+                        {completedIds.includes(activeHotspot.id)
+                          ? 'Solved ✓'
+                          : `+${activeHotspot.coinReward} Coins`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-900">
+                    <InteractiveText
+                      text={activeHotspot.sentence}
+                      showRussian={progress.showRussian}
+                      onSpeak={onSpeak}
+                      onMeow={() => onMeow('curious')}
+                    />
+                    <p className="text-[11px] font-normal text-slate-500 mt-1">
+                      Tap any underlined word for dictionary &amp; context card.
+                    </p>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {progress.showRussian ? activeHotspot.ruPhysicsCue : activeHotspot.physicsCue}
+                  </p>
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    <code className="hidden sm:block text-[11px] font-mono text-emerald-800 bg-emerald-50/60 border border-emerald-200 rounded-md px-2.5 py-1.5 break-words">
+                      {activeHotspot.vectorFormula}
+                    </code>
+                    <button
+                      type="button"
+                      data-testid="town-try-hotspot-btn"
+                      onClick={() => handleRunCommand(activeHotspot.tryCommand)}
+                      className="w-full min-h-[44px] lg:min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold whitespace-nowrap transition-colors"
+                    >
+                      Try It Yourself
+                    </button>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* Collapsible Chat Command Log + Quick Phrases + Built-in AI Coach */}
+            <section
+              data-testid="town-chat-console"
+              className={`${
+                mobileDrawerTab === 'coach' ? 'block' : 'hidden lg:block'
+              } bg-white rounded-2xl border border-slate-200 overflow-hidden`}
+            >
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-bold text-slate-900 truncate">
+                      Action Chat &amp; AI Coach
+                    </h2>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {geminiEnabled ? 'Gemini AI + Physics Engine' : 'Deterministic Physics Coach'}
+                    </p>
                   </div>
                 </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleRunCommand(chatInput);
-                  }}
-                  className="flex items-center gap-2 pt-1"
+                <button
+                  type="button"
+                  data-testid="town-chat-toggle"
+                  onClick={() => setChatCollapsed((c) => !c)}
+                  aria-expanded={!chatCollapsed}
+                  aria-label={chatCollapsed ? 'Expand chat console' : 'Collapse chat console'}
+                  className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-xl lg:rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
                 >
-                  <input
-                    type="text"
-                    data-testid="town-chat-input"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder={`e.g. "${activeLocationSpec.suggestedCommands[0]}"`}
-                    aria-label="Enter an English cat command"
-                    className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="submit"
-                    data-testid="town-chat-submit"
-                    disabled={isInterpreting || !chatInput.trim()}
-                    aria-label="Send command"
-                    className="min-w-[40px] min-h-[40px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0 transition-colors"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </form>
+                  {chatCollapsed ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronUp className="w-4 h-4" />
+                  )}
+                </button>
               </div>
-            )}
-          </section>
+
+              {!chatCollapsed && (
+                <div className="p-3.5 space-y-3">
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-950">
+                    <p className="font-semibold">{coachPromptState.prompt}</p>
+                  </div>
+
+                  <div
+                    data-testid="town-chat-messages"
+                    className="max-h-[180px] overflow-y-auto space-y-2 pr-1"
+                  >
+                    {messages.map((m) => (
+                      <div
+                        key={m.id}
+                        className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                          m.role === 'user'
+                            ? 'bg-slate-900 text-white ml-6'
+                            : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'
+                        }`}
+                      >
+                        <InteractiveText
+                          text={m.text}
+                          showRussian={progress.showRussian}
+                          onSpeak={onSpeak}
+                          onMeow={() => onMeow('curious')}
+                        />
+                        {m.formula && (
+                          <code className="hidden sm:block mt-1 font-mono text-[10px] text-emerald-800">
+                            {m.formula}
+                          </code>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Quick Action Phrases
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {coachPromptState.quickChips.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          data-testid={`town-chip-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                          onClick={() => handleRunCommand(chip)}
+                          className="min-h-[38px] lg:min-h-[30px] px-2.5 py-1 rounded-xl lg:rounded-lg border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-medium text-slate-700 transition-colors"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
         )}
       </div>

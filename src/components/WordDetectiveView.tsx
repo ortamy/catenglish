@@ -4,12 +4,15 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Languages,
   RotateCcw,
   Search,
   Sparkles,
   Volume2,
+  X,
 } from 'lucide-react';
 import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
@@ -73,6 +76,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   } | null>(null);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [casePickerOpen, setCasePickerOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   // Interactive Custom Word Scanner state
   const [scanWord, setScanWord] = useState('unpredictable');
@@ -148,7 +153,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
     setCollectedBlockIds([]);
     setSelectedOption(null);
     setCaseFeedback(null);
-    setDictionaryOpen(progress.solvedDetectiveIds.includes(activeCase.id));
+    setDictionaryOpen(false);
 
     if (activeCase.contrast) {
       onSyncScene(activeCase.contrast.sceneA);
@@ -221,6 +226,17 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
   const handleSelectCase = (caseItem: WordDetectiveCase) => {
     setActiveCaseId(caseItem.id);
+    setCasePickerOpen(false);
+  };
+
+  const activeCaseIndex = Math.max(
+    0,
+    filteredCases.findIndex((c) => c.id === activeCase.id)
+  );
+  const handleStepCase = (delta: number) => {
+    if (filteredCases.length === 0) return;
+    const nextIdx = (activeCaseIndex + delta + filteredCases.length) % filteredCases.length;
+    setActiveCaseId(filteredCases[nextIdx].id);
   };
 
   const handleSwitchContrast = (side: 'A' | 'B') => {
@@ -344,16 +360,16 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   return (
     <div className="space-y-5" data-testid="word-detective-view">
       {/* 1. Compact Header + Collapsible 3-Clue Detective Strategy Guide */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+      <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="min-w-0">
             <p className="text-xs font-semibold text-emerald-700 tabular-nums">
               {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases solved
             </p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
               Sleuthpawy
             </h1>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="hidden sm:block text-xs text-slate-600 mt-0.5">
               Spot word parts, sentence role, and context clues to decode unfamiliar words.
             </p>
           </div>
@@ -363,7 +379,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               type="button"
               onClick={() => setGuideOpen((v) => !v)}
               aria-expanded={guideOpen}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+              className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
             >
               <span>{guideOpen ? 'Hide guide' : '3-Clue Guide'}</span>
               {guideOpen ? (
@@ -377,7 +393,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               type="button"
               onClick={onToggleRussian}
               aria-pressed={progress.showRussian}
-              className={`min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 progress.showRussian
                   ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
                   : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
@@ -428,94 +444,135 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
       </section>
 
       {/* 2. Interactive Mystery Case Lab */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            Mystery Cases
-          </h2>
-          <div
-            role="tablist"
-            aria-label="Filter Sleuthpawy cases by level"
-            className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl"
+      <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+        {/* Mobile Compact Case Stepper & Drawer Trigger */}
+        <div className="flex lg:hidden items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleStepCase(-1)}
+              aria-label="Previous mystery case"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="px-2 text-xs font-bold text-slate-700 tabular-nums">
+              Case {activeCaseIndex + 1}/{filteredCases.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleStepCase(1)}
+              aria-label="Next mystery case"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-testid="detective-case-drawer-toggle"
+            onClick={() => setCasePickerOpen((v) => !v)}
+            aria-expanded={casePickerOpen}
+            className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
           >
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'A2-B1', label: 'A2–B1' },
-                { id: 'B2', label: 'B2' },
-                { id: 'C1-C2', label: 'C1–C2' },
-              ] as { id: DetectiveLevelFilter; label: string }[]
-            ).map((tab) => {
-              const active = levelFilter === tab.id;
+            <span>{casePickerOpen ? 'Close Cases' : `Cases (${filteredCases.length})`}</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${casePickerOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+
+        {/* Full Case Filter & Case Chips (collapsible drawer on <lg, always visible on lg+) */}
+        <div className={`${casePickerOpen ? 'block' : 'hidden lg:block'} space-y-3`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+              Mystery Cases
+            </h2>
+            <div
+              role="tablist"
+              aria-label="Filter Sleuthpawy cases by level"
+              className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'A2-B1', label: 'A2–B1' },
+                  { id: 'B2', label: 'B2' },
+                  { id: 'C1-C2', label: 'C1–C2' },
+                ] as { id: DetectiveLevelFilter; label: string }[]
+              ).map((tab) => {
+                const active = levelFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setLevelFilter(tab.id);
+                      const nextList =
+                        tab.id === 'A2-B1'
+                          ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'A2' || c.level === 'B1')
+                          : tab.id === 'B2'
+                            ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'B2')
+                            : tab.id === 'C1-C2'
+                              ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'C1' || c.level === 'C2')
+                              : WORD_DETECTIVE_CASES;
+                      if (nextList.length > 0 && !nextList.some((c) => c.id === activeCaseId)) {
+                        setActiveCaseId(nextList[0].id);
+                      }
+                    }}
+                    className={`min-h-[38px] lg:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Case Selection Strip */}
+          <div className="flex flex-wrap gap-1.5 max-h-44 lg:max-h-none overflow-y-auto pr-1">
+            {filteredCases.map((item) => {
+              const active = item.id === activeCase.id;
+              const solved = progress.solvedDetectiveIds.includes(item.id);
               return (
                 <button
-                  key={tab.id}
+                  key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setLevelFilter(tab.id);
-                    const nextList =
-                      tab.id === 'A2-B1'
-                        ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'A2' || c.level === 'B1')
-                        : tab.id === 'B2'
-                          ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'B2')
-                          : tab.id === 'C1-C2'
-                            ? WORD_DETECTIVE_CASES.filter((c) => c.level === 'C1' || c.level === 'C2')
-                            : WORD_DETECTIVE_CASES;
-                    if (nextList.length > 0 && !nextList.some((c) => c.id === activeCaseId)) {
-                      setActiveCaseId(nextList[0].id);
-                    }
-                  }}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  onClick={() => handleSelectCase(item)}
+                  className={`min-h-[40px] lg:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
                     active
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : solved
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950 hover:bg-emerald-50'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  {tab.label}
+                  {solved && (
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        active ? 'text-[#6ED3A7]' : 'text-emerald-600'
+                      }`}
+                    />
+                  )}
+                  <span>{item.word}</span>
+                  <span
+                    className={`text-[10px] font-bold ${
+                      active ? 'text-emerald-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {item.level}
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        {/* Case Selection Strip */}
-        <div className="flex flex-wrap gap-1.5">
-          {filteredCases.map((item) => {
-            const active = item.id === activeCase.id;
-            const solved = progress.solvedDetectiveIds.includes(item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectCase(item)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
-                  active
-                    ? 'bg-slate-900 border-slate-900 text-white'
-                    : solved
-                      ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950 hover:bg-emerald-50'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {solved && (
-                  <CheckCircle2
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      active ? 'text-[#6ED3A7]' : 'text-emerald-600'
-                    }`}
-                  />
-                )}
-                <span>{item.word}</span>
-                <span
-                  className={`text-[10px] font-bold ${
-                    active ? 'text-emerald-300' : 'text-slate-400'
-                  }`}
-                >
-                  {item.level}
-                </span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Active Case Card */}
@@ -533,10 +590,11 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <button
               type="button"
               onClick={() => onSpeak(activeCase.sentence)}
-              className="shrink-0 min-h-[36px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+              className="shrink-0 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
             >
               <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-              Hear sentence
+              <span className="hidden sm:inline">Hear sentence</span>
+              <span className="sm:hidden">Listen</span>
             </button>
           </div>
 
@@ -562,14 +620,14 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold text-slate-700">
-                Collect 3D blocks on stage or tap a part:
+                Collect 3D blocks or tap a part:
               </p>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="detective-assemble-word"
                   onClick={handleAssembleCaseWord}
-                  className="min-h-[30px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                  className="min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
                   Assemble in 3D
@@ -579,7 +637,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     type="button"
                     data-testid="detective-reset-blocks"
                     onClick={handleResetCaseBlocks}
-                    className="min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                    className="min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
                     Scatter
@@ -608,7 +666,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                       data-testid={`detective-block-btn-${idx}`}
                       onClick={() => handleInspectWordBlock(idx)}
                       aria-pressed={collected}
-                      className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
+                      className={`min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
                         collected
                           ? 'bg-emerald-600 border-emerald-700 text-white'
                           : selected
@@ -760,11 +818,11 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setDictionaryOpen((v) => !v)}
-                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center justify-center gap-1.5"
               >
                 <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
                 {dictionaryOpen ? 'Hide Dictionary' : 'Check Dictionary'}
@@ -774,7 +832,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 type="button"
                 onClick={handleCheckGuess}
                 disabled={!selectedOption}
-                className="min-h-[42px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 {isCaseSolved ? 'Check Guess' : 'Check Guess (+15 XP)'}
               </button>
@@ -822,15 +880,25 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     {activeCase.partOfSpeech}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onSpeak(activeCase.word)}
-                  aria-label={`Pronounce ${activeCase.word}`}
-                  className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
-                >
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                  Speak
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSpeak(activeCase.word)}
+                    aria-label={`Pronounce ${activeCase.word}`}
+                    className="min-h-[38px] sm:min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    Speak
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDictionaryOpen(false)}
+                    aria-label="Close dictionary card"
+                    className="min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
                 <InteractiveText
@@ -897,78 +965,103 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
         </div>
       </section>
 
-      {/* 3. Try Your Own Word — Interactive Clue Scanner */}
+      {/* 3. Try Your Own Word — Interactive Clue Scanner (Accordion on <lg) */}
       <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Search className="w-4 h-4 text-emerald-700" />
-              Word Clue Scanner
-            </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Test any word in a short sentence to inspect affixes, word role, and false-clue traps.
-            </p>
-          </div>
+          <button
+            type="button"
+            data-testid="detective-scanner-toggle"
+            onClick={() => setScannerOpen((v) => !v)}
+            aria-expanded={scannerOpen}
+            className="lg:pointer-events-none flex-1 min-w-0 text-left flex items-center justify-between gap-2 min-h-[40px]"
+          >
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Search className="w-4 h-4 text-emerald-700 shrink-0" />
+                Word Clue Scanner
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5 truncate sm:whitespace-normal">
+                Test any word in a short sentence to inspect affixes and role clues.
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 shrink-0 lg:hidden transition-transform ${
+                scannerOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
           {scannerReport.cleanWord && (
             <button
               type="button"
               onClick={handlePreviewScannedWord}
-              className="shrink-0 min-h-[34px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors"
+              className="hidden lg:inline-flex shrink-0 min-h-[36px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors items-center"
             >
               Show on 3D Stage
             </button>
           )}
         </div>
 
-        {/* Quick Preset Chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {SCANNER_PRESETS.map((preset) => (
+        <div className={`${scannerOpen ? 'block' : 'hidden lg:block'} space-y-3.5 pt-1`}>
+          {scannerReport.cleanWord && (
             <button
-              key={preset.word}
               type="button"
-              onClick={() => {
-                setScanWord(preset.word);
-                setScanSentence(preset.sentence);
-              }}
-              className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                scanWord.trim().toLowerCase() === preset.word
-                  ? 'bg-slate-900 border-slate-900 text-white'
-                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
+              onClick={handlePreviewScannedWord}
+              className="lg:hidden w-full min-h-[42px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors inline-flex items-center justify-center"
             >
-              {preset.word}
+              Show “{scannerReport.cleanWord}” on 3D Stage
             </button>
-          ))}
-        </div>
+          )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-          <div className="sm:col-span-2">
-            <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 mb-1">
-              Target word
-            </label>
-            <input
-              id="scanner-word-input"
-              type="text"
-              value={scanWord}
-              onChange={(e) => setScanWord(e.target.value)}
-              placeholder="e.g. unhappy, uncle, brush"
-              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
-            />
+          {/* Quick Preset Chips */}
+          <div className="flex flex-wrap gap-1.5">
+            {SCANNER_PRESETS.map((preset) => (
+              <button
+                key={preset.word}
+                type="button"
+                onClick={() => {
+                  setScanWord(preset.word);
+                  setScanSentence(preset.sentence);
+                }}
+                className={`min-h-[38px] lg:min-h-[30px] px-2.5 py-1 rounded-lg text-xs lg:text-[11px] font-semibold border transition-colors ${
+                  scanWord.trim().toLowerCase() === preset.word
+                    ? 'bg-slate-900 border-slate-900 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {preset.word}
+              </button>
+            ))}
           </div>
-          <div className="sm:col-span-3">
-            <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 mb-1">
-              Context sentence (optional)
-            </label>
-            <input
-              id="scanner-sentence-input"
-              type="text"
-              value={scanSentence}
-              onChange={(e) => setScanSentence(e.target.value)}
-              placeholder="e.g. This is a brush. / I brush my cat."
-              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+            <div className="sm:col-span-2">
+              <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+                Target word
+              </label>
+              <input
+                id="scanner-word-input"
+                type="text"
+                value={scanWord}
+                onChange={(e) => setScanWord(e.target.value)}
+                placeholder="e.g. unhappy, uncle, brush"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+                Context sentence (optional)
+              </label>
+              <input
+                id="scanner-sentence-input"
+                type="text"
+                value={scanSentence}
+                onChange={(e) => setScanSentence(e.target.value)}
+                placeholder="e.g. This is a brush. / I brush my cat."
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+              />
+            </div>
           </div>
-        </div>
 
         {/* Scanner Report Card */}
         {scannerReport.cleanWord && (
@@ -1027,6 +1120,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             </div>
           </div>
         )}
+        </div>
       </section>
     </div>
   );

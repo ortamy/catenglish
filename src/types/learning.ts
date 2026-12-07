@@ -587,6 +587,8 @@ export interface UserProgress {
   equippedOutfitIds: CatOutfitId[];
   ownedCryptoItemIds?: CryptoItemId[];
   equippedCryptoLoadout?: CryptoLoadout;
+  profileTitle?: string;
+  profileBio?: string;
   showRussian: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;

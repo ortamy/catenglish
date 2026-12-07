@@ -88,6 +88,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
   const [exploreGroupIdx, setExploreGroupIdx] = useState<number>(0);
   const [exploreStageView, setExploreStageView] = useState<'cubes' | 'action'>('cubes');
   const [exploreSelectedCubeIds, setExploreSelectedCubeIds] = useState<string[]>(['letter-A']);
+  const [showAllLettersMobile, setShowAllLettersMobile] = useState<boolean>(false);
 
   // Spell Words state
   const [wordSetFilter, setWordSetFilter] = useState<WordSetFilter>('all');
@@ -480,7 +481,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
         <div
           role="tablist"
           aria-label="Meowbloxy activity mode"
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-3 gap-1.5 sm:gap-2"
         >
           <button
             type="button"
@@ -488,7 +489,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             data-testid="alphabet-tab-explore"
             aria-selected={subMode === 'explore'}
             onClick={() => setSubMode('explore')}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'explore'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
                 : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
@@ -502,7 +503,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             data-testid="alphabet-tab-spell"
             aria-selected={subMode === 'spell'}
             onClick={() => setSubMode('spell')}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'spell'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
                 : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
@@ -519,7 +520,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               setSubMode('hunt');
               speakForKid(`Find ${huntRound.target.spokenPhonics}`);
             }}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'hunt'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
                 : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
@@ -564,7 +565,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
               <button
                 type="button"
                 data-testid="alphabet-hear-sound"
@@ -579,7 +580,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   }
                   onReplayStage();
                 }}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[46px] px-4 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
                 <Volume2 className="w-4 h-4" />
                 Hear Sound &amp; Bounce
@@ -591,7 +592,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 onClick={() =>
                   setExploreStageView((prev) => (prev === 'cubes' ? 'action' : 'cubes'))
                 }
-                className={`min-h-[46px] px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`w-full sm:w-auto min-h-[46px] px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                   exploreStageView === 'action'
                     ? 'bg-slate-900 border-slate-900 text-white'
                     : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
@@ -645,12 +646,32 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               })}
             </div>
 
-            {/* Full A-Z Tactile Letter Grid */}
-            <div className="grid grid-cols-5 sm:grid-cols-7 gap-2">
+            {/* Mobile Group Focus Bar (<sm) */}
+            <div className="flex sm:hidden items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+              <span className="text-xs font-bold text-slate-700">
+                {showAllLettersMobile
+                  ? 'All 26 Letters'
+                  : `Group ${KIDS_ALPHABET_GROUPS[exploreGroupIdx]?.label ?? 'A–E'}`}
+              </span>
+              <button
+                type="button"
+                data-testid="alphabet-mobile-expand-letters"
+                onClick={() => setShowAllLettersMobile((v) => !v)}
+                className="min-h-[38px] px-3 rounded-lg bg-white border border-slate-200 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+              >
+                {showAllLettersMobile
+                  ? `Only ${KIDS_ALPHABET_GROUPS[exploreGroupIdx]?.label ?? 'Group'}`
+                  : 'Show All 26'}
+              </button>
+            </div>
+
+            {/* Tactile Letter Grid (current group on <sm by default, full A–Z when expanded or sm+) */}
+            <div className="grid grid-cols-3 min-[420px]:grid-cols-5 sm:grid-cols-7 gap-2">
               {KIDS_ALPHABET_LETTERS.map((item) => {
                 const isSelected = activeLetterMeta.letter === item.letter;
                 const isLearned = learnedLetters.includes(item.letter);
                 const onStageNow = exploreGroupIdx === item.groupIndex;
+                const hideOnMobile = !showAllLettersMobile && !onStageNow;
                 return (
                   <button
                     key={item.letter}
@@ -658,7 +679,9 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     data-testid={`alphabet-letter-${item.letter}`}
                     onClick={() => handleSelectExploreLetter(item.letter)}
                     aria-pressed={isSelected}
-                    className={`relative min-h-[52px] rounded-xl border-2 flex flex-col items-center justify-center transition-all ${
+                    className={`relative min-h-[56px] sm:min-h-[52px] rounded-xl border-2 flex-col items-center justify-center transition-all ${
+                      hideOnMobile ? 'hidden sm:flex' : 'flex'
+                    } ${
                       isSelected
                         ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm scale-[1.03]'
                         : onStageNow
@@ -711,7 +734,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => setWordSetFilter(opt.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
                       wordSetFilter === opt.id
                         ? 'bg-slate-900 border-slate-900 text-white'
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white'
@@ -726,7 +749,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               <div
                 role="group"
                 aria-label="Cat cube action style"
-                className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200"
+                className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto"
               >
                 <button
                   type="button"
@@ -738,13 +761,13 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     }
                   }}
                   aria-pressed={deliveryStyle === 'carry'}
-                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     deliveryStyle === 'carry'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Hand className="w-3.5 h-3.5 text-emerald-600" />
+                  <Hand className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   Carry &amp; Leap
                 </button>
                 <button
@@ -757,13 +780,13 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     }
                   }}
                   aria-pressed={deliveryStyle === 'push'}
-                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`min-h-[40px] sm:min-h-[34px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     deliveryStyle === 'push'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Footprints className="w-3.5 h-3.5 text-amber-600" />
+                  <Footprints className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   Push &amp; Slide
                 </button>
               </div>
@@ -780,7 +803,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     type="button"
                     data-testid={`alphabet-word-${w.word}`}
                     onClick={() => handleSelectWord(w.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    className={`min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                       isActive
                         ? 'bg-emerald-600 border-emerald-700 text-white'
                         : isDone
@@ -901,7 +924,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     setSpellCollectedIds((prev) => prev.slice(0, -1));
                     setSpellFeedback(null);
                   }}
-                  className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center"
                 >
                   Undo
                 </button>
@@ -911,9 +934,9 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 <button
                   type="button"
                   onClick={handleResetSpell}
-                  className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                   Scatter Again
                 </button>
               )}
@@ -923,9 +946,9 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   type="button"
                   data-testid="alphabet-spell-auto"
                   onClick={handleAutoAssembleWord}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Watch Cat Spell It
                 </button>
               )}
@@ -939,7 +962,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       setSpellRewardSceneOpen(false);
                       setSpellSequenceNonce((n) => n + 1);
                     }}
-                    className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"
+                    className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
                   >
                     Replay Moves
                   </button>
@@ -947,23 +970,23 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     type="button"
                     data-testid="alphabet-spell-reward"
                     onClick={() => setSpellRewardSceneOpen((v) => !v)}
-                    className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 ${
+                    className={`flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                       spellRewardSceneOpen
                         ? 'bg-slate-900 border-slate-900 text-white'
                         : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
                     }`}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     {spellRewardSceneOpen ? 'Back to Cubes' : 'Watch Cat Reward'}
                   </button>
                   <button
                     type="button"
                     data-testid="alphabet-next-word"
                     onClick={() => handleSelectWord(nextWord.id)}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold inline-flex items-center gap-1.5"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     Next Word ({nextWord.word})
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-4 h-4 shrink-0" />
                   </button>
                 </>
               )}
@@ -1021,29 +1044,29 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 type="button"
                 data-testid="alphabet-hunt-hear"
                 onClick={() => speakForKid(`Find ${huntRound.target.spokenPhonics}`)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <Volume2 className="w-4 h-4" />
+                <Volume2 className="w-4 h-4 shrink-0" />
                 Hear Sound
               </button>
               <button
                 type="button"
                 onClick={() => setHuntPeekLetter((v) => !v)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                {huntPeekLetter ? <Eye className="w-4 h-4" /> : <HelpCircle className="w-4 h-4" />}
+                {huntPeekLetter ? <Eye className="w-4 h-4 shrink-0" /> : <HelpCircle className="w-4 h-4 shrink-0" />}
                 {huntPeekLetter ? 'Hide Letter' : 'Show Clue'}
               </button>
             </div>
           </div>
 
           {/* 5 Candidate Cube Buttons */}
-          <div className="grid grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
             {huntRound.blocks.map((block) => {
               const found = huntCollectedIds.includes(block.id);
               const accent =
@@ -1054,7 +1077,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   type="button"
                   data-testid={`alphabet-hunt-tile-${block.text}`}
                   onClick={() => handlePickHuntCube(block.id)}
-                  className={`min-h-[64px] rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${
+                  className={`min-h-[68px] sm:min-h-[64px] px-2 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${
                     found
                       ? 'bg-emerald-600 border-emerald-700 text-white scale-[1.03]'
                       : `${accent} shadow-xs active:scale-95`
@@ -1063,7 +1086,9 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   <span className="font-display text-2xl font-extrabold leading-none">
                     {block.text}
                   </span>
-                  <span className="text-xs font-bold opacity-80 mt-0.5">{block.subText}</span>
+                  <span className="text-xs font-bold opacity-80 mt-0.5 truncate max-w-full">
+                    {block.subText}
+                  </span>
                 </button>
               );
             })}
@@ -1080,7 +1105,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               }`}
             >
               <span>{huntFeedback.message}</span>
-              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end shrink-0 tabular-nums">
                 {huntFeedback.awardedXp && huntFeedback.awardedXp > 0 ? (
                   <span className="font-display font-bold text-emerald-700">
                     +{huntFeedback.awardedXp} XP
@@ -1099,10 +1124,10 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     type="button"
                     data-testid="alphabet-hunt-next"
                     onClick={handleNextHuntRound}
-                    className="min-h-[40px] px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap"
                   >
                     Next Sound
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-4 h-4 shrink-0" />
                   </button>
                 )}
               </div>

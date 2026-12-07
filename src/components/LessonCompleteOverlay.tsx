@@ -191,7 +191,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
       aria-modal="true"
       aria-labelledby="lesson-complete-title"
       data-testid="lesson-complete-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55"
     >
       <canvas
         ref={canvasRef}
@@ -204,13 +204,13 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-20 w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 text-center space-y-5"
+        className="relative z-20 w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white rounded-3xl border border-slate-200 shadow-2xl p-4 sm:p-6 text-center space-y-4 sm:space-y-5"
       >
         <button
           type="button"
           onClick={onContinue}
           aria-label="Close lesson complete overlay"
-          className="absolute top-4 right-4 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+          className="absolute top-3.5 right-3.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -318,11 +318,11 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
             Back to Lessons
           </button>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={onReplay}
-              className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Practice Again
@@ -330,7 +330,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
             <button
               type="button"
               onClick={onViewProgress}
-              className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               <Award className="w-3.5 h-3.5 text-emerald-700" />
               View Progress
@@ -341,7 +341,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
             <button
               type="button"
               onClick={onOpenVocabDeck}
-              className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               <Layers className="w-3.5 h-3.5 text-[#6ED3A7]" />
               Review Extracted Words in 3D Deck

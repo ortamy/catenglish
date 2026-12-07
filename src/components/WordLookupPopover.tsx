@@ -207,7 +207,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           data-testid="lookup-close-btn"
           onClick={onClose}
           aria-label="Close word lookup"
-          className="min-w-[34px] min-h-[34px] rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0 transition-colors"
+          className="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -288,7 +288,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
             type="button"
             data-testid="lookup-speak-btn"
             onClick={() => onSpeak(entry.word)}
-            className="min-h-[36px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             <Volume2 className="w-3.5 h-3.5" />
             Speak
@@ -300,7 +300,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           data-testid="lookup-save-flashcard-btn"
           aria-pressed={isSaved}
           onClick={onToggleSave}
-          className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+          className={`min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
             isSaved
               ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
               : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
@@ -324,7 +324,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
             type="button"
             onClick={onMeow}
             aria-label="Cat meow"
-            className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors ml-auto"
+            className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ml-auto"
           >
             <Cat className="w-3.5 h-3.5 text-emerald-700" />
             Meow
@@ -351,7 +351,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           aria-label={`Dictionary entry for ${entry.word}`}
           data-testid="word-lookup-popover"
           data-layout="mobile-sheet"
-          className="w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl border border-emerald-300 bg-white shadow-2xl p-4 text-left"
+          className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl border border-emerald-300 bg-white shadow-2xl p-4 text-left"
         >
           {cardBody}
         </div>

@@ -26,6 +26,7 @@ import {
   Send,
   ShoppingBag,
   Shuffle,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
   Users,
@@ -287,6 +288,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     Record<string, { text: string; expiresAt: number }>
   >({});
   const [sideTab, setSideTab] = useState<'chat' | 'players'>('chat');
+  const [mobileRoomTab, setMobileRoomTab] = useState<'stage' | 'chat' | 'players'>('stage');
+  const [roomActionsOpen, setRoomActionsOpen] = useState(false);
+  const [mobileTopicToolsOpen, setMobileTopicToolsOpen] = useState(false);
+  const [mobileCoopOpen, setMobileCoopOpen] = useState(false);
   const [editingNicknameInRoom, setEditingNicknameInRoom] = useState(false);
 
   // Emotes & touch D-pad
@@ -770,7 +775,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
             <button
               type="button"
               data-testid="meowhub-quick-join-btn"
@@ -784,7 +789,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   roomTitle: quickJoinTarget.title,
                 });
               }}
-              className="min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-colors shadow-sm"
+              className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors shadow-sm"
             >
               <Zap className="w-4 h-4" />
               Quick Join Room
@@ -794,7 +799,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="multiplayer-link-account-btn"
               onClick={onOpenAccountSync}
-              className={`min-h-[42px] px-4 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
+              className={`w-full sm:w-auto min-h-[44px] px-4 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
                 linkedAccount
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                   : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
@@ -869,7 +874,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   setNicknameInput(rand);
                   onChangeGuestNickname(rand);
                 }}
-                className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Dices className="w-4 h-4 text-emerald-600" />
                 Random Guest Name
@@ -896,7 +901,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div
                 className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
                 role="group"
@@ -910,7 +915,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       type="button"
                       data-testid={`meowhub-level-filter-${flt.id}`}
                       onClick={() => setLevelFilter(flt.id)}
-                      className={`min-h-[30px] px-2.5 rounded-lg text-xs font-bold transition-colors ${
+                      className={`min-h-[40px] px-3 rounded-lg text-xs font-bold transition-colors ${
                         active
                           ? 'bg-slate-900 text-white'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -926,7 +931,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 type="button"
                 onClick={fetchRooms}
                 disabled={loadingRooms}
-                className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
                 Refresh
@@ -1065,7 +1070,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       accentHex={accentHex}
                     />
 
-                    <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
                       <span className="text-xs text-slate-500 tabular-nums">
                         {isFull
                           ? 'Lobby full'
@@ -1085,7 +1090,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             roomTitle: room.title,
                           })
                         }
-                        className="min-h-[40px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition-colors"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition-colors"
                       >
                         {isFull ? 'Room Full' : 'Join Room'}
                       </button>
@@ -1138,7 +1143,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   roomTitle: `${spec.title} (${cleanCode})`,
                 });
               }}
-              className="sm:col-span-3 min-h-[42px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+              className="sm:col-span-3 min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
             >
               Launch Room
             </button>
@@ -1173,38 +1178,77 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     touchVectorRef.current = { x, z };
   };
 
+  const switchToMobileChat = () => {
+    setMobileRoomTab('chat');
+    setSideTab('chat');
+    window.setTimeout(() => {
+      chatInputRef.current?.focus();
+    }, 60);
+  };
+
   return (
-    <div className="space-y-4" data-testid="multiplayer-active-room">
-      {/* Room Top Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="space-y-3 sm:space-y-4" data-testid="multiplayer-active-room">
+      {/* Compact Room Top Strip */}
+      <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="font-display text-sm sm:text-lg font-bold text-slate-900 truncate max-w-[180px] sm:max-w-none">
                 {activeRoom.title}
               </h1>
-              <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] sm:text-[11px] font-bold shrink-0">
                 {clubSpec.level}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 tabular-nums">
-                {players.length}/{activeRoom.maxCapacity} learners · 2 AI Co-Hosts
+              <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] sm:text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {players.length}/{activeRoom.maxCapacity}
+                <span className="hidden sm:inline"> learners · 2 AI Co-Hosts</span>
               </span>
-              <span className="text-[11px] font-mono text-slate-500">
+              <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
                 #{activeRoom.roomId}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="hidden lg:block text-xs text-slate-500 mt-0.5">
               Move: WASD / Arrows / Click ground · Space to jump · Click AI co-hosts in 3D or ask below
             </p>
           </div>
+
+          <div className="flex items-center gap-1.5 lg:hidden shrink-0">
+            <button
+              type="button"
+              data-testid="meowhub-mobile-room-menu"
+              onClick={() => setRoomActionsOpen((v) => !v)}
+              aria-expanded={roomActionsOpen}
+              aria-label="Room actions"
+              className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center ${
+                roomActionsOpen
+                  ? 'bg-slate-900 border-slate-900 text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              data-testid="leave-room-btn"
+              onClick={handleLeaveRoom}
+              className="min-h-[40px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 inline-flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Leave
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={`${
+            roomActionsOpen ? 'flex' : 'hidden lg:flex'
+          } flex-wrap items-center gap-2 pt-1 lg:pt-0 border-t lg:border-t-0 border-slate-100`}
+        >
           {!editingNicknameInRoom ? (
             <button
               type="button"
               onClick={() => setEditingNicknameInRoom(true)}
-              className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
             >
               Change Name
             </button>
@@ -1224,11 +1268,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 maxLength={MAX_NICKNAME_LENGTH}
                 value={nicknameInput}
                 onChange={(e) => setNicknameInput(e.target.value)}
-                className="w-32 min-h-[34px] px-2.5 rounded-lg border border-emerald-400 text-xs font-semibold text-slate-900"
+                className="w-32 min-h-[38px] lg:min-h-[34px] px-2.5 rounded-lg border border-emerald-400 text-sm lg:text-xs font-semibold text-slate-900"
               />
               <button
                 type="submit"
-                className="min-h-[34px] px-2.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                className="min-h-[38px] lg:min-h-[34px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold"
               >
                 Save
               </button>
@@ -1238,7 +1282,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={onOpenOutfitShop}
-            className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+            className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
             Outfits
@@ -1249,7 +1293,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="room-save-account-btn"
               onClick={onOpenAccountSync}
-              className="min-h-[36px] px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5"
             >
               <Cloud className="w-3.5 h-3.5" />
               Save Account
@@ -1258,9 +1302,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
           <button
             type="button"
-            data-testid="leave-room-btn"
             onClick={handleLeaveRoom}
-            className="min-h-[36px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 inline-flex items-center gap-1.5"
+            className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 items-center gap-1.5"
           >
             <LogOut className="w-3.5 h-3.5" />
             Leave
@@ -1289,34 +1332,34 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       )}
 
       {/* Main Split Grid: Left Topic Board + 3D World (7 cols) + Right Chat/Roster (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-7 space-y-3">
-          {/* Interactive Topic Board & Speaking Timer HUD */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+        <div className="lg:col-span-7 space-y-3 min-w-0">
+          {/* Interactive Topic Board (1-2 line compact prompt banner on <lg + collapsible tools) */}
           <div
             data-testid="meowhub-topic-board"
-            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+            className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-2.5 sm:space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold">
                   {clubSpec.topicTitle}
                 </span>
                 <span className="text-[11px] font-bold text-slate-600 tabular-nums">
-                  Question {activeQ.displayNumber}/{activeQ.totalQuestions}
+                  Q{activeQ.displayNumber}/{activeQ.totalQuestions}
                 </span>
                 <span
-                  className="text-[11px] font-semibold text-slate-500 tabular-nums"
+                  className="hidden sm:inline text-[11px] font-semibold text-slate-500 tabular-nums"
                   title="Discuss 3 questions to earn +25 XP & +15 Coins"
                 >
                   Round {activeQ.roundProgress}/{activeQ.roundTarget} (+{SPEAKING_ROUND_XP_REWARD} XP)
                 </span>
               </div>
 
-              {/* Synced 3:00 Timer */}
+              {/* Synced 3:00 Timer + Mobile Tools Toggle */}
               <div className="flex items-center gap-1.5">
                 <span
                   data-testid="meowhub-timer-display"
-                  className={`min-h-[30px] px-2.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 tabular-nums ${
+                  className={`min-h-[34px] lg:min-h-[30px] px-2.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 tabular-nums ${
                     resolvedTopic.timerRunning
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                       : 'border-slate-200 bg-slate-50 text-slate-700'
@@ -1325,44 +1368,66 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <Clock className="w-3.5 h-3.5 text-emerald-600" />
                   {timerMins}:{timerSecs}
                 </span>
+
+                <div className="hidden lg:flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="meowhub-timer-toggle-btn"
+                    onClick={() =>
+                      sendWs({
+                        type: 'topic:timer_toggle',
+                        action: resolvedTopic.timerRunning ? 'pause' : 'start',
+                      })
+                    }
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1"
+                  >
+                    {resolvedTopic.timerRunning ? (
+                      <>
+                        <Pause className="w-3 h-3" />
+                        Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3 text-emerald-600" />
+                        3:00 Timer
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Reset 3:00 speaking timer"
+                    onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
+                    className="min-h-[30px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  data-testid="meowhub-timer-toggle-btn"
-                  onClick={() =>
-                    sendWs({
-                      type: 'topic:timer_toggle',
-                      action: resolvedTopic.timerRunning ? 'pause' : 'start',
-                    })
-                  }
-                  className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1"
+                  data-testid="meowhub-mobile-topic-tools-toggle"
+                  onClick={() => setMobileTopicToolsOpen((v) => !v)}
+                  aria-expanded={mobileTopicToolsOpen}
+                  className="lg:hidden min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
                 >
-                  {resolvedTopic.timerRunning ? (
-                    <>
-                      <Pause className="w-3 h-3" />
-                      Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3 h-3 text-emerald-600" />
-                      3:00 Timer
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Reset 3:00 speaking timer"
-                  onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
-                  className="min-h-[30px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{mobileTopicToolsOpen ? 'Hide Tools' : 'Hints & Timer'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      mobileTopicToolsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
               </div>
             </div>
 
-            {/* Active Conversation Prompt */}
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+            {/* Active 1–2 Line Conversation Prompt Banner */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5 space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                <p
+                  className={`text-xs sm:text-[15px] font-bold text-slate-900 leading-snug ${
+                    mobileTopicToolsOpen ? '' : 'line-clamp-2 lg:line-clamp-none'
+                  }`}
+                >
                   <InteractiveText
                     text={activeQ.question.prompt}
                     track={progress.track}
@@ -1374,396 +1439,551 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   aria-label="Read speaking prompt aloud"
                   onClick={() => onSpeak(activeQ.question.prompt)}
-                  className="shrink-0 min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center gap-1 text-[11px] font-semibold"
+                  className="shrink-0 min-w-[38px] min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center gap-1 text-[11px] font-semibold"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Listen
+                  <span className="hidden sm:inline">Listen</span>
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  data-testid="meowhub-use-starter-btn"
-                  onClick={() => {
-                    setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
-                    chatInputRef.current?.focus();
-                  }}
-                  className="text-left px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-medium transition-colors"
-                >
-                  <span className="font-bold text-emerald-700 mr-1">Starter:</span>
-                  {activeQ.question.starter}
-                </button>
-
-                <div className="flex items-center gap-1.5 shrink-0">
+              {/* Collapsible Starter, Shuffle/Next, Timer Controls, Co-Hosts & Vocab Hints on <lg */}
+              <div className={`${mobileTopicToolsOpen ? 'block' : 'hidden lg:block'} space-y-2 pt-1`}>
+                <div className="flex flex-wrap items-center gap-1.5 lg:hidden">
                   <button
                     type="button"
-                    data-testid="meowhub-topic-shuffle-btn"
-                    onClick={() => sendWs({ type: 'topic:shuffle' })}
-                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
+                    onClick={() =>
+                      sendWs({
+                        type: 'topic:timer_toggle',
+                        action: resolvedTopic.timerRunning ? 'pause' : 'start',
+                      })
+                    }
+                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
                   >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    Shuffle
+                    {resolvedTopic.timerRunning ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        Pause Timer
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5 text-emerald-600" />
+                        Start 3:00 Timer
+                      </>
+                    )}
                   </button>
                   <button
                     type="button"
-                    data-testid="meowhub-topic-next-btn"
-                    onClick={() => sendWs({ type: 'topic:next' })}
-                    className="min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1"
+                    aria-label="Reset timer"
+                    onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
+                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 inline-flex items-center gap-1"
                   >
-                    Next Prompt
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
                   </button>
                 </div>
-              </div>
 
-              <p className="text-[11px] text-slate-500">
-                <strong className="text-slate-700">Focus:</strong> {activeQ.question.focusTip}
-              </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    data-testid="meowhub-use-starter-btn"
+                    onClick={() => {
+                      setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
+                      switchToMobileChat();
+                    }}
+                    className="text-left min-h-[38px] lg:min-h-[28px] px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-medium transition-colors"
+                  >
+                    <span className="font-bold text-emerald-700 mr-1">Starter:</span>
+                    {activeQ.question.starter}
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="meowhub-topic-shuffle-btn"
+                      onClick={() => sendWs({ type: 'topic:shuffle' })}
+                      className="min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
+                    >
+                      <Shuffle className="w-3.5 h-3.5" />
+                      Shuffle
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="meowhub-topic-next-btn"
+                      onClick={() => sendWs({ type: 'topic:next' })}
+                      className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1"
+                    >
+                      Next Prompt
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-500">
+                  <strong className="text-slate-700">Focus:</strong> {activeQ.question.focusTip}
+                </p>
+              </div>
             </div>
 
             {/* AI Co-Hosts Strip + Collapsible Vocab Hints */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {clubSpec.coHosts.map((host) => (
-                  <span
-                    key={host.id}
-                    title={host.stanceLabel}
-                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950"
+            <div
+              className={`${
+                mobileTopicToolsOpen ? 'block' : 'hidden lg:block'
+              } space-y-2.5 pt-0.5`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {clubSpec.coHosts.map((host) => (
+                    <span
+                      key={host.id}
+                      title={host.stanceLabel}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950"
+                    >
+                      {host.name} · {host.roleLabel}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    data-testid="meowhub-ask-cohost-btn"
+                    onClick={() => sendWs({ type: 'topic:nudge_ai' })}
+                    className="min-h-[38px] lg:min-h-[30px] px-3 lg:px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
                   >
-                    {host.name} · {host.roleLabel}
-                  </span>
-                ))}
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Ask Co-Host
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  data-testid="meowhub-ask-cohost-btn"
-                  onClick={() => sendWs({ type: 'topic:nudge_ai' })}
-                  className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                  data-testid="meowhub-vocab-toggle-btn"
+                  onClick={() => setShowVocabHints((v) => !v)}
+                  className="min-h-[38px] lg:min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Ask Co-Host
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                  Vocab Hints
+                  {showVocabHints ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
                 </button>
               </div>
 
-              <button
-                type="button"
-                data-testid="meowhub-vocab-toggle-btn"
-                onClick={() => setShowVocabHints((v) => !v)}
-                className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
-              >
-                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                Vocab Hints
-                {showVocabHints ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-
-            {showVocabHints && (
-              <div
-                data-testid="meowhub-vocab-hints"
-                className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
-              >
-                <span className="text-[11px] font-semibold text-slate-500 mr-1">
-                  Tap any word:
-                </span>
-                {clubSpec.keywords.map((kw) => (
-                  <span
-                    key={kw}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
-                  >
-                    <InteractiveText
-                      text={kw}
-                      track={progress.track}
-                      onSpeak={onSpeak}
-                      onMeow={onMeow}
-                    />
+              {showVocabHints && (
+                <div
+                  data-testid="meowhub-vocab-hints"
+                  className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
+                >
+                  <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                    Tap any word:
                   </span>
-                ))}
-              </div>
-            )}
+                  {clubSpec.keywords.map((kw) => (
+                    <span
+                      key={kw}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
+                    >
+                      <InteractiveText
+                        text={kw}
+                        track={progress.track}
+                        onSpeak={onSpeak}
+                        onMeow={onMeow}
+                      />
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Co-op Activity Switcher + Mini-Games */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Gamepad2 className="w-4 h-4 text-emerald-600" />
-                Play Together:
-              </div>
+          {/* Mobile 3-Tab Room Switcher (<lg): 3D Room / Club Chat / Cats Here */}
+          <div
+            className="lg:hidden grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200"
+            role="tablist"
+            aria-label="Meowhub room panels"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileRoomTab === 'stage'}
+              data-testid="meowhub-mobile-tab-stage"
+              onClick={() => setMobileRoomTab('stage')}
+              className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                mobileRoomTab === 'stage'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              3D Room
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileRoomTab === 'chat'}
+              data-testid="meowhub-mobile-tab-chat"
+              onClick={() => {
+                setMobileRoomTab('chat');
+                setSideTab('chat');
+              }}
+              className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                mobileRoomTab === 'chat'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Chat ({visibleChat.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileRoomTab === 'players'}
+              data-testid="meowhub-mobile-tab-players"
+              onClick={() => {
+                setMobileRoomTab('players');
+                setSideTab('players');
+              }}
+              className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                mobileRoomTab === 'players'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span>Cats ({players.length + clubSpec.coHosts.length})</span>
+            </button>
+          </div>
+
+          {/* 3D Room + Emotes + Collapsible Co-op Games (visible on stage tab on <lg, always on lg+) */}
+          <div
+            className={`${
+              mobileRoomTab === 'stage' ? 'flex' : 'hidden lg:flex'
+            } flex-col gap-3`}
+          >
+            {/* 3D Shared World Viewport (first in visual stack on <lg, second below games on lg+) */}
+            <div className="order-1 lg:order-2 relative h-[290px] sm:h-[380px] lg:h-[450px]">
+              <CatMultiplayerStage
+                locationId={activeRoom.locationId}
+                themeId={activeThemeId}
+                selfPlayerId={selfPlayerId}
+                selfPersona={catPersona}
+                selfOutfits={equippedOutfits}
+                selfProfessorAccessories={professorAccessories}
+                players={players}
+                mutedPlayerIds={mutedPlayerIds}
+                chatBubblesByPlayer={chatBubblesByPlayer}
+                gatherSpot={gather?.spot ?? null}
+                gatherArrived={selfArrivedGather}
+                localEmoteRequest={localEmoteRequest}
+                reducedMotion={progress.reducedMotion}
+                touchVectorRef={touchVectorRef}
+                onEmitMove={handleEmitMove}
+                onReachGatherSpot={handleReachGatherSpot}
+                onCatTap={onMeow}
+                onCoHostTap={(_host) => {
+                  onMeow();
+                  sendWs({ type: 'topic:nudge_ai' });
+                }}
+              />
+
+              {connectionState === 'reconnecting' && (
+                <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-xs font-bold text-amber-900">
+                  Reconnecting to room...
+                </div>
+              )}
+
+              {/* Quick Reply / Switch to Chat Floating CTA on 3D Stage (<lg) */}
+              {!showTouchPad && (
+                <button
+                  type="button"
+                  data-testid="meowhub-quick-reply-btn"
+                  onClick={switchToMobileChat}
+                  className="lg:hidden absolute bottom-3 left-3 z-10 min-h-[40px] px-3.5 rounded-xl bg-white/95 hover:bg-white border border-emerald-300 shadow-md text-xs font-bold text-slate-900 inline-flex items-center gap-2"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                  Reply in Chat
+                </button>
+              )}
+
+              {/* Touch D-Pad for Mobile/Pointer convenience (40px targets) */}
+              {showTouchPad && (
+                <div className="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200 shadow-md touch-none">
+                  <div />
+                  <button
+                    type="button"
+                    aria-label="Walk forward"
+                    onPointerDown={() => setTouchVector(0, -1)}
+                    onPointerUp={() => setTouchVector(0, 0)}
+                    onPointerLeave={() => setTouchVector(0, 0)}
+                    onPointerCancel={() => setTouchVector(0, 0)}
+                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    aria-label="Walk left"
+                    onPointerDown={() => setTouchVector(-1, 0)}
+                    onPointerUp={() => setTouchVector(0, 0)}
+                    onPointerLeave={() => setTouchVector(0, 0)}
+                    onPointerCancel={() => setTouchVector(0, 0)}
+                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Walk backward"
+                    onPointerDown={() => setTouchVector(0, 1)}
+                    onPointerUp={() => setTouchVector(0, 0)}
+                    onPointerLeave={() => setTouchVector(0, 0)}
+                    onPointerCancel={() => setTouchVector(0, 0)}
+                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Walk right"
+                    onPointerDown={() => setTouchVector(1, 0)}
+                    onPointerUp={() => setTouchVector(0, 0)}
+                    onPointerLeave={() => setTouchVector(0, 0)}
+                    onPointerCancel={() => setTouchVector(0, 0)}
+                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Emote & Action Bar */}
+            <div className="order-2 lg:order-3 bg-white rounded-2xl border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'speaking-club', label: 'Speaking Club' },
-                    { id: 'free-roam', label: 'Free Roam' },
-                    { id: 'quiz-relay', label: 'Grammar Relay' },
-                    { id: 'spatial-gather', label: 'Gather Race' },
-                  ] as { id: MultiplayerCoopMode; label: string }[]
-                ).map((m) => {
-                  const isCurrent = (activity?.mode ?? 'speaking-club') === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      data-testid={`coop-mode-btn-${m.id}`}
-                      onClick={() => sendWs({ type: 'mode:start', mode: m.id })}
-                      className={`min-h-[32px] px-3 rounded-lg text-xs font-bold transition-colors ${
-                        isCurrent
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  onClick={() => handleTriggerEmote('jump')}
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                  Jump
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTriggerEmote('wave')}
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                >
+                  <Hand className="w-3.5 h-3.5 text-emerald-600" />
+                  Wave
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTriggerEmote('sit')}
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                >
+                  Sit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTriggerEmote('dance')}
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                >
+                  <Music className="w-3.5 h-3.5 text-emerald-600" />
+                  Dance
+                </button>
+                <button
+                  type="button"
+                  data-testid="multiplayer-meow-btn"
+                  onClick={() => handleTriggerEmote('meow')}
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-900 inline-flex items-center gap-1.5"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Meow!
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="meowhub-mobile-games-toggle"
+                  onClick={() => setMobileCoopOpen((v) => !v)}
+                  className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                    mobileCoopOpen || quiz || gather
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                      : 'border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <Gamepad2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Games
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTouchPad((s) => !s)}
+                  className={`min-h-[40px] lg:min-h-[34px] px-3 rounded-xl border text-xs font-semibold ${
+                    showTouchPad
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {showTouchPad ? 'Hide D-Pad' : 'D-Pad'}
+                </button>
               </div>
             </div>
 
-            {quiz && activity && (
-              <div
-                data-testid="multiplayer-quiz-panel"
-                className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                    Grammar Relay · {quiz.question.level}
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
-                    Answered: {quiz.answeredPlayerIds.length}/{Math.max(1, players.length)}
-                  </span>
+            {/* Co-op Activity Switcher + Mini-Games (collapsible on <lg unless active, always visible on lg+) */}
+            <div
+              className={`order-3 lg:order-1 ${
+                mobileCoopOpen || quiz || gather ? 'block' : 'hidden lg:block'
+              } bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Gamepad2 className="w-4 h-4 text-emerald-600" />
+                  Play Together:
                 </div>
-                <p className="text-sm font-bold text-slate-900">
-                  <InteractiveText
-                    text={quiz.question.prompt}
-                    track={progress.track}
-                    onSpeak={onSpeak}
-                    onMeow={onMeow}
-                  />
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {quiz.question.options.map((opt) => {
-                    const picked = selectedQuizOption === opt;
-                    const isCorrect = opt === quiz.question.correctAnswer;
-                    const showOutcome = selfAnsweredQuiz;
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'speaking-club', label: 'Speaking Club' },
+                      { id: 'free-roam', label: 'Free Roam' },
+                      { id: 'quiz-relay', label: 'Grammar Relay' },
+                      { id: 'spatial-gather', label: 'Gather Race' },
+                    ] as { id: MultiplayerCoopMode; label: string }[]
+                  ).map((m) => {
+                    const isCurrent = (activity?.mode ?? 'speaking-club') === m.id;
                     return (
                       <button
-                        key={opt}
+                        key={m.id}
                         type="button"
-                        disabled={selfAnsweredQuiz}
-                        onClick={() => {
-                          setSelectedQuizOption(opt);
-                          sendWs({
-                            type: 'mode:answer',
-                            roundId: activity.roundId,
-                            option: opt,
-                          });
-                        }}
-                        className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-bold transition-colors ${
-                          showOutcome && isCorrect
-                            ? 'bg-emerald-600 border-emerald-700 text-white'
-                            : showOutcome && picked && !isCorrect
-                              ? 'bg-rose-100 border-rose-300 text-rose-800'
-                              : picked
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                        data-testid={`coop-mode-btn-${m.id}`}
+                        onClick={() => sendWs({ type: 'mode:start', mode: m.id })}
+                        className={`min-h-[38px] lg:min-h-[32px] px-3 rounded-lg text-xs font-bold transition-colors ${
+                          isCurrent
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                         }`}
                       >
-                        {opt}
+                        {m.label}
                       </button>
                     );
                   })}
                 </div>
-                {selfAnsweredQuiz && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-700">
-                    <span>{quiz.question.explanation}</span>
-                    <button
-                      type="button"
-                      onClick={() => sendWs({ type: 'mode:start', mode: 'quiz-relay' })}
-                      className="min-h-[30px] px-3 rounded-lg bg-slate-900 text-white font-bold text-[11px]"
-                    >
-                      Next Question
-                    </button>
+              </div>
+
+              {quiz && activity && (
+                <div
+                  data-testid="multiplayer-quiz-panel"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                      Grammar Relay · {quiz.question.level}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                      Answered: {quiz.answeredPlayerIds.length}/{Math.max(1, players.length)}
+                    </span>
                   </div>
-                )}
-              </div>
-            )}
-
-            {gather && activity && (
-              <div
-                data-testid="multiplayer-gather-panel"
-                className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                    {gather.spot.prompt}
+                  <p className="text-sm font-bold text-slate-900">
+                    <InteractiveText
+                      text={quiz.question.prompt}
+                      track={progress.track}
+                      onSpeak={onSpeak}
+                      onMeow={onMeow}
+                    />
                   </p>
-                  <p className="text-[11px] text-slate-600">
-                    Walk or click inside the glowing green ring! Arrived:{' '}
-                    <strong>
-                      {gather.arrivedPlayerIds.length}/{Math.max(1, players.length)}
-                    </strong>
-                    {selfArrivedGather && (
-                      <span className="ml-2 text-emerald-700 font-bold inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        You arrived! (+10 Coins)
-                      </span>
-                    )}
-                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {quiz.question.options.map((opt) => {
+                      const picked = selectedQuizOption === opt;
+                      const isCorrect = opt === quiz.question.correctAnswer;
+                      const showOutcome = selfAnsweredQuiz;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={selfAnsweredQuiz}
+                          onClick={() => {
+                            setSelectedQuizOption(opt);
+                            sendWs({
+                              type: 'mode:answer',
+                              roundId: activity.roundId,
+                              option: opt,
+                            });
+                          }}
+                          className={`min-h-[42px] lg:min-h-[36px] px-2.5 rounded-lg border text-xs font-bold transition-colors ${
+                            showOutcome && isCorrect
+                              ? 'bg-emerald-600 border-emerald-700 text-white'
+                              : showOutcome && picked && !isCorrect
+                                ? 'bg-rose-100 border-rose-300 text-rose-800'
+                                : picked
+                                  ? 'bg-slate-900 border-slate-900 text-white'
+                                  : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selfAnsweredQuiz && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-700">
+                      <span>{quiz.question.explanation}</span>
+                      <button
+                        type="button"
+                        onClick={() => sendWs({ type: 'mode:start', mode: 'quiz-relay' })}
+                        className="min-h-[38px] lg:min-h-[30px] px-3 rounded-lg bg-slate-900 text-white font-bold text-[11px]"
+                      >
+                        Next Question
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => sendWs({ type: 'mode:start', mode: 'spatial-gather' })}
-                  className="min-h-[32px] px-3 rounded-lg bg-slate-900 text-white text-[11px] font-bold"
-                >
-                  New Spot
-                </button>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* 3D Shared World Viewport */}
-          <div className="relative h-[330px] sm:h-[400px] lg:h-[450px]">
-            <CatMultiplayerStage
-              locationId={activeRoom.locationId}
-              themeId={activeThemeId}
-              selfPlayerId={selfPlayerId}
-              selfPersona={catPersona}
-              selfOutfits={equippedOutfits}
-              selfProfessorAccessories={professorAccessories}
-              players={players}
-              mutedPlayerIds={mutedPlayerIds}
-              chatBubblesByPlayer={chatBubblesByPlayer}
-              gatherSpot={gather?.spot ?? null}
-              gatherArrived={selfArrivedGather}
-              localEmoteRequest={localEmoteRequest}
-              reducedMotion={progress.reducedMotion}
-              touchVectorRef={touchVectorRef}
-              onEmitMove={handleEmitMove}
-              onReachGatherSpot={handleReachGatherSpot}
-              onCatTap={onMeow}
-              onCoHostTap={(_host) => {
-                onMeow();
-                sendWs({ type: 'topic:nudge_ai' });
-              }}
-            />
-
-            {connectionState === 'reconnecting' && (
-              <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-xs font-bold text-amber-900">
-                Reconnecting to room...
-              </div>
-            )}
-
-            {/* Touch D-Pad for Mobile/Pointer convenience */}
-            {showTouchPad && (
-              <div className="absolute bottom-3 left-3 grid grid-cols-3 gap-1 bg-white/90 p-1.5 rounded-2xl border border-slate-200 shadow-md">
-                <div />
-                <button
-                  type="button"
-                  aria-label="Walk forward"
-                  onPointerDown={() => setTouchVector(0, -1)}
-                  onPointerUp={() => setTouchVector(0, 0)}
-                  onPointerLeave={() => setTouchVector(0, 0)}
-                  className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+              {gather && activity && (
+                <div
+                  data-testid="multiplayer-gather-panel"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 flex flex-wrap items-center justify-between gap-2"
                 >
-                  <ArrowUp className="w-4 h-4" />
-                </button>
-                <div />
-                <button
-                  type="button"
-                  aria-label="Walk left"
-                  onPointerDown={() => setTouchVector(-1, 0)}
-                  onPointerUp={() => setTouchVector(0, 0)}
-                  onPointerLeave={() => setTouchVector(0, 0)}
-                  className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Walk backward"
-                  onPointerDown={() => setTouchVector(0, 1)}
-                  onPointerUp={() => setTouchVector(0, 0)}
-                  onPointerLeave={() => setTouchVector(0, 0)}
-                  className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Walk right"
-                  onPointerDown={() => setTouchVector(1, 0)}
-                  onPointerUp={() => setTouchVector(0, 0)}
-                  onPointerLeave={() => setTouchVector(0, 0)}
-                  className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Emote & Action Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleTriggerEmote('jump')}
-                className="min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                Jump
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTriggerEmote('wave')}
-                className="min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
-              >
-                <Hand className="w-3.5 h-3.5 text-emerald-600" />
-                Wave
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTriggerEmote('sit')}
-                className="min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
-              >
-                Sit
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTriggerEmote('dance')}
-                className="min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
-              >
-                <Music className="w-3.5 h-3.5 text-emerald-600" />
-                Dance
-              </button>
-              <button
-                type="button"
-                data-testid="multiplayer-meow-btn"
-                onClick={() => handleTriggerEmote('meow')}
-                className="min-h-[34px] px-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-900 inline-flex items-center gap-1.5"
-              >
-                <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                Meow!
-              </button>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                      {gather.spot.prompt}
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Walk or click inside the glowing green ring! Arrived:{' '}
+                      <strong>
+                        {gather.arrivedPlayerIds.length}/{Math.max(1, players.length)}
+                      </strong>
+                      {selfArrivedGather && (
+                        <span className="ml-2 text-emerald-700 font-bold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          You arrived! (+10 Coins)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => sendWs({ type: 'mode:start', mode: 'spatial-gather' })}
+                    className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 text-white text-[11px] font-bold"
+                  >
+                    New Spot
+                  </button>
+                </div>
+              )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowTouchPad((s) => !s)}
-              className="min-h-[34px] px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900"
-            >
-              {showTouchPad ? 'Hide D-Pad' : 'D-Pad'}
-            </button>
           </div>
         </div>
 
         {/* Right Column: Speaking Club Chat & Roster */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col h-[540px] lg:h-[760px]">
-          {/* Tabs */}
-          <div className="grid grid-cols-2 border-b border-slate-200 bg-slate-50/80">
+        <div
+          className={`${
+            mobileRoomTab === 'chat' || mobileRoomTab === 'players' ? 'flex' : 'hidden lg:flex'
+          } lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex-col h-[calc(100dvh-235px)] min-h-[340px] max-h-[540px] lg:h-[760px] lg:max-h-none`}
+        >
+          {/* Desktop Tabs (mobile uses unified 3-tab bar above) */}
+          <div className="hidden lg:grid grid-cols-2 border-b border-slate-200 bg-slate-50/80">
             <button
               type="button"
               data-testid="multiplayer-tab-chat"
@@ -1796,14 +2016,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <>
               {/* Subtle Coach Hints Toggle Bar */}
               <div className="px-3.5 py-2 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-500">
-                  Click any English word in chat to inspect it
+                <span className="text-slate-500 truncate">
+                  Tap any English word to inspect it
                 </span>
                 <button
                   type="button"
                   data-testid="meowhub-coach-hints-toggle"
                   onClick={() => setShowCoachHints((v) => !v)}
-                  className={`px-2 py-0.5 rounded-md font-bold border transition-colors ${
+                  className={`min-h-[30px] px-2.5 py-0.5 rounded-md font-bold border transition-colors shrink-0 ${
                     showCoachHints
                       ? 'bg-amber-50 border-amber-200 text-amber-900'
                       : 'bg-white border-slate-200 text-slate-500'
@@ -1820,7 +2040,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               >
                 {visibleChat.length === 0 && (
                   <p className="text-xs text-slate-400 text-center py-6">
-                    Share your answer above or tap Ask Co-Host to kick off the discussion!
+                    Share your answer below or tap Ask Co-Host to kick off the discussion!
                   </p>
                 )}
 
@@ -1865,7 +2085,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             type="button"
                             aria-label={`Read ${msg.nickname}'s reply aloud`}
                             onClick={() => onSpeak(msg.text)}
-                            className="p-1 rounded text-amber-800 hover:bg-amber-100"
+                            className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded text-amber-800 hover:bg-amber-100"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
                           </button>
@@ -1909,9 +2129,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                               aria-label={`Mute ${msg.nickname}`}
                               title="Mute player"
                               onClick={() => toggleMutePlayer(msg.playerId)}
-                              className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                              className="p-1.5 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100"
                             >
-                              <VolumeX className="w-3 h-3" />
+                              <VolumeX className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
@@ -1925,9 +2145,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                                   reason: 'User reported chat message',
                                 })
                               }
-                              className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                             >
-                              <Flag className="w-3 h-3" />
+                              <Flag className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         )}
@@ -1951,31 +2171,53 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </div>
               )}
 
-              <form
-                onSubmit={handleSendChat}
-                className="p-3 border-t border-slate-200 flex items-center gap-2 bg-slate-50"
-              >
-                <input
-                  ref={chatInputRef}
-                  type="text"
-                  data-testid="multiplayer-chat-input"
-                  aria-label="Send room chat message"
-                  maxLength={MAX_CHAT_LENGTH}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Share your opinion in English..."
-                  className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
-                />
-                <button
-                  type="submit"
-                  data-testid="multiplayer-chat-send-btn"
-                  aria-label="Send chat"
-                  className="min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              <div className="sticky bottom-0 z-10 border-t border-slate-200 bg-slate-50">
+                <div className="lg:hidden px-3 pt-2 flex items-center gap-1.5 overflow-x-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
+                      chatInputRef.current?.focus();
+                    }}
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
+                  >
+                    Use Starter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sendWs({ type: 'topic:nudge_ai' })}
+                    className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Ask Co-Host
+                  </button>
+                </div>
+                <form
+                  onSubmit={handleSendChat}
+                  className="p-2.5 sm:p-3 flex items-center gap-2"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  Send
-                </button>
-              </form>
+                  <input
+                    ref={chatInputRef}
+                    type="text"
+                    data-testid="multiplayer-chat-input"
+                    aria-label="Send room chat message"
+                    maxLength={MAX_CHAT_LENGTH}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Share your opinion in English..."
+                    className="flex-1 min-w-0 min-h-[44px] lg:min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="multiplayer-chat-send-btn"
+                    aria-label="Send chat"
+                    className="min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </div>
             </>
           ) : (
             <div

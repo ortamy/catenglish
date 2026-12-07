@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Captions,
+  ChevronDown,
   Clapperboard,
   Film,
   Maximize2,
@@ -12,6 +13,7 @@ import {
   Search,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
   X,
@@ -68,6 +70,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
   const [replayNonce, setReplayNonce] = useState(0);
   const [reactionNonce, setReactionNonce] = useState(0);
   const [reactionType, setReactionType] = useState<'happy' | 'oops' | 'pet'>('happy');
+  const [playerControlsOpen, setPlayerControlsOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
 
   const pausedByLookupRef = useRef(false);
   const wasLookupOpenRef = useRef(false);
@@ -275,14 +279,14 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search shows, genres, or featured words..."
-                className="w-full min-h-[40px] pl-10 pr-9 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                className="w-full min-h-[44px] sm:min-h-[40px] pl-10 pr-10 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear cinema search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[30px] min-h-[30px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -305,7 +309,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       aria-selected={active}
                       data-testid={`cinema-level-${opt.id}`}
                       onClick={() => setLevelFilter(opt.id)}
-                      className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -322,7 +326,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 data-testid="cinema-genre-select"
                 value={genreFilter}
                 onChange={(e) => setGenreFilter(e.target.value)}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-500"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-500"
               >
                 <option value="all">All Genres</option>
                 {genres.map((g) => (
@@ -340,7 +344,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     setGenreFilter('all');
                     setSearchQuery('');
                   }}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-2 whitespace-nowrap"
+                  className="min-h-[40px] text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-2.5 whitespace-nowrap"
                 >
                   Reset
                 </button>
@@ -441,7 +445,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             type="button"
             data-testid="cinema-back-catalog-btn"
             onClick={() => setScreenMode('catalog')}
-            className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Meowscreeny
@@ -506,12 +510,12 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-3">
               <button
                 type="button"
                 data-testid="cinema-watch-btn"
                 onClick={() => handleStartWatching(selectedEpisode, 0)}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
               >
                 <Play className="w-4 h-4 fill-current" />
                 Watch {selectedEpisode.title.split('·')[0].trim()}
@@ -560,7 +564,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedEpisodeId(ep.id)}
-                      className={`text-xs font-semibold ${
+                      className={`min-h-[40px] px-2 text-xs font-semibold ${
                         isSelected ? 'text-emerald-800' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -570,7 +574,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       type="button"
                       data-testid={`cinema-play-ep-${ep.id}`}
                       onClick={() => handleStartWatching(ep, 0)}
-                      className="min-h-[36px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-[42px] sm:min-h-[38px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       Watch
@@ -602,53 +606,85 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
       <div
         className={
           isTheaterMode
-            ? 'px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0'
-            : 'bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5'
+            ? 'px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0'
+            : 'bg-white rounded-2xl border border-slate-200 px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2'
         }
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            data-testid="cinema-player-back-btn"
-            onClick={() => {
-              setIsPlaying(false);
-              if (isTheaterMode) {
-                setIsTheaterMode(false);
-              } else {
-                setScreenMode('details');
-              }
-            }}
-            className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              isTheaterMode
-                ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            {isTheaterMode ? 'Exit Theater' : 'Title Info'}
-          </button>
+        <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              data-testid="cinema-player-back-btn"
+              onClick={() => {
+                setIsPlaying(false);
+                if (isTheaterMode) {
+                  setIsTheaterMode(false);
+                } else {
+                  setScreenMode('details');
+                }
+              }}
+              className={`min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isTheaterMode
+                  ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {isTheaterMode ? 'Exit Theater' : 'Title Info'}
+              </span>
+              <span className="sm:hidden">{isTheaterMode ? 'Exit' : 'Back'}</span>
+            </button>
 
-          <div className="min-w-0">
-            <p
-              className={`text-[11px] font-semibold truncate ${
-                isTheaterMode ? 'text-emerald-300' : 'text-emerald-700'
+            <div className="min-w-0">
+              <p
+                className={`text-[11px] font-semibold truncate ${
+                  isTheaterMode ? 'text-emerald-300' : 'text-emerald-700'
+                }`}
+              >
+                {selectedShow.title} · {selectedShow.level}
+              </p>
+              <h1
+                className={`font-display text-xs sm:text-base font-bold truncate ${
+                  isTheaterMode ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {selectedEpisode.title}
+              </h1>
+            </div>
+          </div>
+
+          {/* Mobile compact settings toggle + Full Screen trigger */}
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="cinema-mobile-menu-toggle"
+              onClick={() => setPlayerControlsOpen((v) => !v)}
+              aria-expanded={playerControlsOpen}
+              aria-label="Episode and subtitle settings"
+              className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ${
+                playerControlsOpen
+                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                  : isTheaterMode
+                    ? 'border-slate-700 bg-slate-800 text-slate-200'
+                    : 'border-slate-200 bg-slate-50 text-slate-700'
               }`}
             >
-              {selectedShow.title} · {selectedShow.level}
-            </p>
-            <h1
-              className={`font-display text-sm sm:text-base font-bold truncate ${
-                isTheaterMode ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              {selectedEpisode.title}
-            </h1>
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+        {/* Settings Strip (collapsible drawer on <md, inline on md+) + Full Screen CTA */}
+        <div
+          className={`${
+            playerControlsOpen ? 'flex' : 'hidden md:flex'
+          } w-full md:w-auto flex-wrap items-center justify-between md:justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 ${
+            isTheaterMode ? 'border-slate-800' : 'border-slate-100'
+          }`}
+        >
           {/* Episode quick switcher */}
-          <div className="inline-flex items-center gap-1 mr-1">
+          <div className="inline-flex flex-wrap items-center gap-1 mr-1">
             {selectedShow.episodes.map((ep) => {
               const active = ep.id === selectedEpisode.id;
               return (
@@ -656,7 +692,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   key={ep.id}
                   type="button"
                   onClick={() => handleStartWatching(ep, 0)}
-                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`min-h-[38px] md:min-h-[32px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-[#6ED3A7] text-slate-950'
                       : isTheaterMode
@@ -670,75 +706,77 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             })}
           </div>
 
-          <button
-            type="button"
-            data-testid="cinema-ru-toggle"
-            aria-pressed={progress.showRussian}
-            onClick={onToggleRussian}
-            className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
-              progress.showRussian
-                ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                : isTheaterMode
-                  ? 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
-            } ${!isTheaterMode && progress.showRussian ? '!text-emerald-800 !bg-emerald-50' : ''}`}
-            title="Toggle Russian subtitles"
-          >
-            <Captions className="w-3.5 h-3.5" />
-            RU
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="cinema-ru-toggle"
+              aria-pressed={progress.showRussian}
+              onClick={onToggleRussian}
+              className={`min-h-[38px] md:min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                progress.showRussian
+                  ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                  : isTheaterMode
+                    ? 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
+              } ${!isTheaterMode && progress.showRussian ? '!text-emerald-800 !bg-emerald-50' : ''}`}
+              title="Toggle Russian subtitles"
+            >
+              <Captions className="w-3.5 h-3.5" />
+              RU
+            </button>
 
-          <button
-            type="button"
-            data-testid="cinema-voice-toggle"
-            aria-pressed={localVoiceOn}
-            onClick={() => setLocalVoiceOn((v) => !v)}
-            aria-label={localVoiceOn ? 'Mute line voiceover' : 'Enable line voiceover'}
-            className={`min-w-[34px] min-h-[34px] px-2 rounded-lg border inline-flex items-center justify-center ${
-              isTheaterMode
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            {localVoiceOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          </button>
+            <button
+              type="button"
+              data-testid="cinema-voice-toggle"
+              aria-pressed={localVoiceOn}
+              onClick={() => setLocalVoiceOn((v) => !v)}
+              aria-label={localVoiceOn ? 'Mute line voiceover' : 'Enable line voiceover'}
+              className={`min-w-[38px] min-h-[38px] md:min-w-[34px] md:min-h-[34px] px-2 rounded-lg border inline-flex items-center justify-center ${
+                isTheaterMode
+                  ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {localVoiceOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setPlaybackSpeed((s) => (s === 1 ? 0.85 : 1))}
-            className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-bold tabular-nums whitespace-nowrap ${
-              isTheaterMode
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            }`}
-            title="Toggle subtitle pacing"
-          >
-            {playbackSpeed === 1 ? '1x' : '0.85x'}
-          </button>
+            <button
+              type="button"
+              onClick={() => setPlaybackSpeed((s) => (s === 1 ? 0.85 : 1))}
+              className={`min-h-[38px] md:min-h-[34px] px-2.5 rounded-lg border text-xs font-bold tabular-nums whitespace-nowrap ${
+                isTheaterMode
+                  ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+              title="Toggle subtitle pacing"
+            >
+              {playbackSpeed === 1 ? '1x' : '0.85x'}
+            </button>
 
-          <button
-            type="button"
-            data-testid="cinema-theater-toggle"
-            aria-pressed={isTheaterMode}
-            onClick={() => setIsTheaterMode((prev) => !prev)}
-            className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              isTheaterMode
-                ? 'bg-[#6ED3A7] text-slate-950 hover:bg-[#5bc294]'
-                : 'bg-slate-900 text-white hover:bg-slate-800'
-            }`}
-          >
-            {isTheaterMode ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5" />
-                Exit Full Screen
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5" />
-                Full Screen
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              data-testid="cinema-theater-toggle"
+              aria-pressed={isTheaterMode}
+              onClick={() => setIsTheaterMode((prev) => !prev)}
+              className={`min-h-[38px] md:min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isTheaterMode
+                  ? 'bg-[#6ED3A7] text-slate-950 hover:bg-[#5bc294]'
+                  : 'bg-slate-900 text-white hover:bg-slate-800'
+              }`}
+            >
+              {isTheaterMode ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  Exit Full Screen
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  Full Screen
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -754,8 +792,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         <div
           className={
             isTheaterMode
-              ? 'flex-1 min-h-[220px] w-full bg-[#eef4f0]'
-              : 'h-[260px] sm:h-[360px] lg:h-[430px] w-full bg-[#eef4f0]'
+              ? 'flex-1 min-h-[200px] w-full bg-[#eef4f0]'
+              : 'h-[235px] sm:h-[360px] lg:h-[430px] w-full bg-[#eef4f0]'
           }
         >
           <CatStage
@@ -784,22 +822,22 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         {/* Bottom Synchronized Clickable Subtitles & Transport Bar */}
         <div
           data-testid="cinema-subtitle-bar"
-          className="bg-slate-900 text-white px-4 sm:px-6 py-4 space-y-3 border-t border-slate-800 shrink-0"
+          className="bg-slate-900 text-white px-3.5 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3 border-t border-slate-800 shrink-0"
         >
           {/* Speaker + Line Progress Indicator */}
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#6ED3A7] uppercase tracking-wide">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-bold text-[#6ED3A7] uppercase tracking-wide shrink-0">
                 {currentLine.speaker}
               </span>
-              <span className="text-slate-400">·</span>
-              <span className="text-slate-300 text-[11px]">
+              <span className="hidden sm:inline text-slate-400">·</span>
+              <span className="hidden sm:inline text-slate-300 text-[11px] truncate">
                 Tap any word to pause &amp; translate
               </span>
             </div>
             <span
               data-testid="cinema-line-counter"
-              className="text-slate-300 font-semibold tabular-nums"
+              className="text-slate-300 font-semibold tabular-nums shrink-0"
             >
               Line {playbackState.lineIndex + 1} / {playbackState.totalLines}
             </span>
@@ -808,7 +846,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
           {/* Clickable English Subtitle */}
           <p
             data-testid="cinema-subtitle-text"
-            className="text-base sm:text-xl font-semibold leading-relaxed text-white"
+            className="text-sm sm:text-xl font-semibold leading-relaxed text-white"
           >
             <InteractiveText
               text={currentLine.textEn}
@@ -830,7 +868,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
           )}
 
           {/* Scrubber Bar */}
-          <div className="flex items-center gap-1.5 pt-1">
+          <div className="flex items-center gap-1 pt-0.5">
             {selectedEpisode.lines.map((line, idx) => {
               const active = idx === playbackState.lineIndex;
               const passed = idx < playbackState.lineIndex;
@@ -840,28 +878,32 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   type="button"
                   aria-label={`Jump to line ${idx + 1}`}
                   onClick={() => handleStepLine(idx)}
-                  className={`h-2 flex-1 rounded-full transition-colors ${
-                    active
-                      ? 'bg-[#6ED3A7]'
-                      : passed
-                        ? 'bg-emerald-700'
-                        : 'bg-slate-700 hover:bg-slate-600'
-                  }`}
-                />
+                  className="flex-1 min-h-[24px] flex items-center group"
+                >
+                  <span
+                    className={`h-2 w-full rounded-full transition-colors ${
+                      active
+                        ? 'bg-[#6ED3A7]'
+                        : passed
+                          ? 'bg-emerald-700'
+                          : 'bg-slate-700 group-hover:bg-slate-600'
+                    }`}
+                  />
+                </button>
               );
             })}
           </div>
 
           {/* Transport Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 data-testid="cinema-prev-line-btn"
                 disabled={!playbackState.hasPrev}
                 onClick={() => handleStepLine(playbackState.prevIndex)}
                 aria-label="Previous line"
-                className="min-h-[40px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5"
+                className="min-w-[42px] min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <SkipBack className="w-4 h-4" />
                 <span className="hidden sm:inline">Prev</span>
@@ -871,7 +913,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 type="button"
                 data-testid="cinema-play-pause-btn"
                 onClick={handleTogglePlayPause}
-                className="min-h-[40px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5"
+                className="min-h-[42px] px-4 sm:px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5"
               >
                 {isPlaying ? (
                   <>
@@ -892,7 +934,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 disabled={!playbackState.hasNext}
                 onClick={() => handleStepLine(playbackState.nextIndex)}
                 aria-label="Next line"
-                className="min-h-[40px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5"
+                className="min-w-[42px] min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <span className="hidden sm:inline">Next</span>
                 <SkipForward className="w-4 h-4" />
@@ -903,61 +945,77 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               type="button"
               data-testid="cinema-replay-line-btn"
               onClick={handleReplayLine}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[42px] px-3 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Replay line
+              <span className="hidden sm:inline">Replay line</span>
+              <span className="sm:hidden">Replay</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Standard View Transcript List below player */}
+      {/* Standard View Transcript Accordion below player */}
       {!isTheaterMode && (
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
-              Episode Script
-            </h2>
-            <span className="text-xs text-slate-500">
-              Click a line to jump · Click a word to look up
-            </span>
-          </div>
+        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <button
+            type="button"
+            data-testid="cinema-script-accordion-toggle"
+            onClick={() => setScriptOpen((v) => !v)}
+            aria-expanded={scriptOpen}
+            className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left"
+          >
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
+                Episode Script ({selectedEpisode.lines.length} lines)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Tap to jump to any line or inspect dialogue
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+                scriptOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
 
-          <div className="space-y-2">
-            {selectedEpisode.lines.map((line, idx) => {
-              const active = idx === playbackState.lineIndex;
-              return (
-                <div
-                  key={line.id}
-                  onClick={() => handleStepLine(idx)}
-                  className={`rounded-xl border p-3 cursor-pointer transition-colors ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50/50'
-                      : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                    <span className="text-emerald-800">{line.speaker}</span>
-                    <span className="text-slate-400 tabular-nums">Line {idx + 1}</span>
+          {scriptOpen && (
+            <div className="space-y-2 pt-3 mt-3 border-t border-slate-100">
+              {selectedEpisode.lines.map((line, idx) => {
+                const active = idx === playbackState.lineIndex;
+                return (
+                  <div
+                    key={line.id}
+                    onClick={() => handleStepLine(idx)}
+                    className={`rounded-xl border p-3 cursor-pointer transition-colors ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-50/50'
+                        : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <span className="text-emerald-800">{line.speaker}</span>
+                      <span className="text-slate-400 tabular-nums">Line {idx + 1}</span>
+                    </div>
+                    <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed">
+                      <InteractiveText
+                        text={line.textEn}
+                        sentenceEn={line.textEn}
+                        sentenceRu={line.textRu}
+                        track={progress.track}
+                        onSpeak={onSpeak}
+                        onMeow={() => onMeow('curious')}
+                      />
+                    </p>
+                    {progress.showRussian && (
+                      <p className="text-xs text-slate-500 mt-1">{line.textRu}</p>
+                    )}
                   </div>
-                  <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed">
-                    <InteractiveText
-                      text={line.textEn}
-                      sentenceEn={line.textEn}
-                      sentenceRu={line.textRu}
-                      track={progress.track}
-                      onSpeak={onSpeak}
-                      onMeow={() => onMeow('curious')}
-                    />
-                  </p>
-                  {progress.showRussian && (
-                    <p className="text-xs text-slate-500 mt-1">{line.textRu}</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -747,5 +747,115 @@ test('Step 3 A1–B2 grammar prepositions, mini-locations, counts, and phantom f
   assert.equal(tbe1?.propCount, 2);
 });
 
+test('Step 3 A1–B2 global invariants: no studio-neutral idle, contextual idle, toy-back conflict, passive prepositions, or phantom furniture', () => {
+  const contextualStages = new Set<SceneId>([
+    'word-blocks',
+    'two-cats-exchange',
+    'rug-chair',
+    'calendar-clock',
+    'doorway',
+    'fence',
+    'box-place',
+    'table-counter',
+    'shop-counter',
+    'fish-meal',
+    'classroom-lecture',
+    'bird-perch',
+  ]);
+
+  const a1ToB2Lessons = CURRICULUM_LESSONS.filter((l) =>
+    ['A1', 'A2', 'B1', 'B2'].includes(l.estimatedLevel)
+  );
+
+  for (const lesson of a1ToB2Lessons) {
+    const entries: Array<[string, SceneSpec]> = [];
+    if (lesson.defaultScene) entries.push(['defaultScene', lesson.defaultScene]);
+    for (const opt of lesson.exploreOptions) entries.push([`explore:${opt.id}`, opt.scene]);
+    if (lesson.understand.contrastA?.scene) entries.push(['understandA', lesson.understand.contrastA.scene]);
+    if (lesson.understand.contrastB?.scene) entries.push(['understandB', lesson.understand.contrastB.scene]);
+    for (const ex of lesson.exercises) {
+      if (ex.scene) entries.push([`ex:${ex.id}`, ex.scene]);
+      for (const ch of ex.sceneChoices ?? []) {
+        entries.push([`ex:${ex.id}.choice:${ch.id}`, ch.scene]);
+      }
+      if (ex.contrastScenes) {
+        for (const [k, v] of Object.entries(ex.contrastScenes)) {
+          if (v?.scene) entries.push([`ex:${ex.id}.contrast:${k}`, v.scene]);
+        }
+      }
+    }
+
+    for (const [tag, scene] of entries) {
+      const label = `${lesson.id}:${tag}`;
+      assert.ok(
+        !(scene.sceneId === 'studio-neutral' && scene.action === 'idle'),
+        `${label}: studio-neutral + idle is forbidden`
+      );
+      if (contextualStages.has(scene.sceneId)) {
+        assert.notEqual(
+          scene.action,
+          'idle',
+          `${label}: contextual stage ${scene.sceneId} must not use bare idle`
+        );
+      }
+      const isIntentionalGhostMirror =
+        lesson.id === 'third-conditional' && tag === 'explore:tc-ghost-fork';
+      if (scene.showToyItem === true && scene.propItem && scene.propItem !== 'fish' && !isIntentionalGhostMirror) {
+        assert.fail(`${label}: showToyItem=true conflicts with propItem=${scene.propItem}`);
+      }
+      const txt = scene.accessibleText.toLowerCase();
+      if (scene.action === 'waitBeside') {
+        assert.ok(
+          !/\b(under|behind|inside)\b/.test(txt),
+          `${label}: waitBeside contradicts spatial preposition in "${scene.accessibleText}"`
+        );
+      }
+      if (scene.sceneId !== 'sofa') {
+        assert.ok(!/\bsofa\b/.test(txt), `${label}: phantom sofa on ${scene.sceneId}`);
+      }
+      if (scene.sceneId !== 'fence') {
+        assert.ok(!/\bfence\b/.test(txt), `${label}: phantom fence on ${scene.sceneId}`);
+      }
+      if (scene.sceneId !== 'stairs') {
+        assert.ok(!/\bstairs\b/.test(txt), `${label}: phantom stairs on ${scene.sceneId}`);
+      }
+    }
+  }
+
+  const byId = (id: string) => CURRICULUM_LESSONS.find((l) => l.id === id);
+
+  assert.equal(byId('win-beat')?.defaultScene.propItem, 'trophy');
+  assert.equal(byId('win-beat')?.defaultScene.stageTheme, 'arena');
+  assert.equal(byId('win-beat')?.exploreOptions.find((o) => o.id === 'wb-win')?.scene.gagEffect, 'sparkle');
+  assert.equal(byId('numbers-dates-seasons')?.defaultScene.propItem, 'flower');
+  assert.equal(byId('numbers-dates-seasons')?.exploreOptions.find((o) => o.id === 'nds-ordinals')?.scene.propItem, 'trophy');
+  assert.equal(byId('action-verbs-around-the-house')?.defaultScene.propItem, 'dish');
+  assert.equal(byId('action-verbs-around-the-house')?.defaultScene.propCount, 2);
+  assert.equal(byId('everybody-one-ones')?.understand.contrastA?.scene.showToyItem, false);
+  assert.equal(byId('everybody-one-ones')?.understand.contrastA?.scene.propItem, 'ball');
+  assert.equal(byId('both-either-neither')?.exercises.find((e) => e.id === 'ben-ex-1')?.scene.propItem, 'coat');
+  assert.equal(byId('both-either-neither')?.exercises.find((e) => e.id === 'ben-ex-1')?.scene.propCount, 2);
+  assert.equal(byId('hard-vs-hardly')?.exercises.find((e) => e.id === 'hh-ex-2')?.scene.propItem, 'umbrella');
+  assert.equal(byId('hard-vs-hardly')?.exercises.find((e) => e.id === 'hh-ex-2')?.scene.gagEffect, 'rain');
+  assert.equal(byId('phrasal-verbs-picture')?.exercises.find((e) => e.id === 'pv-choose-2')?.scene.action, 'waitBeside');
+  assert.equal(byId('b2-modal-perfects-blueprint')?.exercises.find((e) => e.id === 'b2mp-scene-2')?.scene.action, 'inspectClues');
+  assert.equal(byId('phrasal-carry-on-give-in')?.exercises.find((e) => e.id === 'pcg-1')?.scene.showToyItem, false);
+  assert.equal(byId('phrasal-carry-on-give-in')?.exercises.find((e) => e.id === 'pcg-1')?.scene.propItem, 'key');
+  assert.equal(byId('b1-a-number-of-vs-the-number-of')?.exercises.find((e) => e.id === 'anvtn-3')?.scene.propCount, 3);
+  assert.equal(byId('b1-indirect-yes-no-whether-if')?.exploreOptions.find((o) => o.id === 'iynwi-if-or-whether')?.scene.propItem, 'cake');
+  assert.equal(byId('b1-indirect-yes-no-whether-if')?.exercises.find((e) => e.id === 'iynwi-2')?.scene.action, 'inspectClues');
+  assert.equal(byId('come-across-turn-out')?.defaultScene.showToyItem, false);
+  assert.equal(byId('come-across-turn-out')?.defaultScene.propItem, 'trophy');
+  assert.equal(byId('b2-prevent-from-vs-avoid-doing')?.exploreOptions.find((o) => o.id === 'pfad-prevent')?.scene.action, 'calmDown');
+  assert.equal(byId('b2-prevent-from-vs-avoid-doing')?.understand.contrastB?.scene.action, 'calmDown');
+  assert.equal(byId('b2-notice-vs-realize-vs-recognize')?.exercises.find((e) => e.id === 'nrr-2')?.scene.action, 'inspectClues');
+  assert.equal(byId('b2-notice-vs-realize-vs-recognize')?.exercises.find((e) => e.id === 'nrr-2')?.scene.propCount, 2);
+  assert.equal(byId('b2-manage-to-vs-succeed-in')?.exercises.find((e) => e.id === 'mtsi-1')?.scene.showToyItem, false);
+  assert.equal(byId('b2-manage-to-vs-succeed-in')?.exercises.find((e) => e.id === 'mtsi-1')?.scene.propItem, 'key');
+  assert.equal(byId('b2-structuring-pros-cons')?.exploreOptions.find((o) => o.id === 'spc-two-pans')?.scene.propItem, 'sun');
+  assert.equal(byId('b2-causative-passive-vs-active')?.exploreOptions.find((o) => o.id === 'cpva-helper-vs-thing')?.scene.propItem, 'gift');
+});
+
+
 
 

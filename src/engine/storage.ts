@@ -179,6 +179,14 @@ export function loadProgress(): UserProgress {
       talkDifficultyPreference: sanitizeTalkDifficultyPreference(
         parsed.talkDifficultyPreference
       ),
+      profileTitle:
+        typeof parsed.profileTitle === 'string' && parsed.profileTitle.trim()
+          ? parsed.profileTitle.trim().slice(0, 48)
+          : undefined,
+      profileBio:
+        typeof parsed.profileBio === 'string'
+          ? parsed.profileBio.replace(/\s+/g, ' ').trim().slice(0, 120)
+          : '',
     };
   } catch {
     return createInitialProgress('teens');

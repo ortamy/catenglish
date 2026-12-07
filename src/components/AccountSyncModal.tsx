@@ -115,12 +115,12 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
       aria-modal="true"
       aria-label="Optional Account Sync"
       data-testid="account-sync-modal"
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/45 p-4"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/45 p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl p-5 space-y-4">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -135,7 +135,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close account sync modal"
-            className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -157,7 +157,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
             {statusMsg && (
               <p className="text-xs font-medium text-emerald-800">{statusMsg}</p>
             )}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
               <button
                 type="button"
                 disabled={busy}
@@ -167,7 +167,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   setBusy(false);
                   setStatusMsg(ok ? 'Synced latest progress & outfits!' : 'Could not sync right now.');
                 }}
-                className="min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Sync Progress Now
@@ -175,7 +175,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="min-h-[38px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center"
               >
                 Switch to Guest Mode
               </button>
@@ -192,7 +192,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   setError(null);
                   setStatusMsg(null);
                 }}
-                className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
+                className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
                   mode === 'link'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -208,7 +208,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   setError(null);
                   setStatusMsg(null);
                 }}
-                className={`min-h-[36px] rounded-lg text-xs font-bold transition-colors ${
+                className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
                   mode === 'login'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'

@@ -340,10 +340,11 @@ export const LESSONS_UPPER_LEVELS: Lesson[] = [
         contrastPair: 'calm down (drop energy ↓) vs. jump over (arc upward ⌒ over barrier)',
         scene: {
           sceneId: 'studio-neutral',
-          action: 'idle',
-          mood: 'idle',
+          action: 'waitBeside',
+          mood: 'curious',
           stageTheme: 'library',
-          accessibleText: 'Calm library stage waiting for choice.',
+          gagEffect: 'doubleTake',
+          accessibleText: 'Curious cat in a calm library stage ready to compare downward calm.',
           caption: 'Match the downward energy drop.',
         },
         sceneChoices: [

@@ -1,19 +1,53 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
+  Award,
+  Bot,
+  CheckCircle2,
+  Cloud,
+  Cpu,
   Eye,
+  EyeOff,
+  Glasses,
+  HardDrive,
+  KeyRound,
   Languages,
+  Loader2,
+  RotateCcw,
+  ShoppingBag,
   SlidersHorizontal,
-  User,
+  Sparkles,
   Volume2,
   VolumeX,
+  Wifi,
   X,
 } from 'lucide-react';
-import { AgeTrack, UserProgress } from '../types/learning';
+import {
+  CAT_PERSONA_CATALOG,
+  resolveEffectiveEquippedOutfits,
+} from '../engine/catOutfitShopEngine';
+import { DEFAULT_AI_PROVIDER_CONFIG } from '../engine/progressEngine';
+import {
+  AiConnectionTestResult,
+  testAiProviderConnection,
+} from '../engine/talkAiService';
+import {
+  AgeTrack,
+  AiProviderConfig,
+  AiProviderMode,
+  CatPersonaId,
+  TalkDifficultyPreference,
+  UserProgress,
+} from '../types/learning';
+import { LinkedAccountSummary } from '../types/multiplayer';
+
+type SettingsSectionTab = 'learning' | 'audio-3d' | 'ai' | 'account';
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   progress: UserProgress;
+  linkedAccount?: LinkedAccountSummary | null;
   onSelectTrack: (track: AgeTrack) => void;
   onToggleRussian: () => void;
   onSetDailyGoal: (dailyGoalXp: number) => void;
@@ -21,13 +55,42 @@ interface SettingsModalProps {
   onToggleVoice: () => void;
   onToggleReducedMotion: () => void;
   onToggleStaticSceneMode: () => void;
+  onToggleProfessor: () => void;
+  onSelectPersona?: (persona: CatPersonaId) => void;
+  onOpenOutfitShop?: () => void;
+  onUpdateAiConfig?: (config: AiProviderConfig) => void;
+  onSelectTalkDifficulty?: (pref: TalkDifficultyPreference) => void;
+  onOpenAccountSync?: () => void;
+  onResetProgress: () => void;
   onOpenProfile: () => void;
 }
 
-const TRACK_OPTIONS: { id: AgeTrack; label: string; ageNote: string }[] = [
-  { id: 'kids', label: 'Kids', ageNote: 'Ages 5–11' },
-  { id: 'teens', label: 'Teens', ageNote: 'Ages 12–17' },
-  { id: 'adults', label: 'Adults', ageNote: 'Ages 18+' },
+const SETTINGS_TABS: { id: SettingsSectionTab; label: string }[] = [
+  { id: 'learning', label: 'Learning' },
+  { id: 'audio-3d', label: 'Audio & 3D' },
+  { id: 'ai', label: 'PurrChat AI' },
+  { id: 'account', label: 'Account & Data' },
+];
+
+const TRACK_OPTIONS: { id: AgeTrack; label: string; ageNote: string; subtitle: string }[] = [
+  {
+    id: 'kids',
+    label: 'Kids',
+    ageNote: 'Ages 5–11',
+    subtitle: 'Friendly wording & gentle visual notes.',
+  },
+  {
+    id: 'teens',
+    label: 'Teens',
+    ageNote: 'Ages 12–17',
+    subtitle: 'Everyday contrasts & crisp explanations.',
+  },
+  {
+    id: 'adults',
+    label: 'Adults',
+    ageNote: 'Ages 18+',
+    subtitle: 'Direct structure summaries & daily transfer.',
+  },
 ];
 
 const DAILY_GOAL_PRESETS = [30, 60, 100];
@@ -36,6 +99,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   onClose,
   progress,
+  linkedAccount,
   onSelectTrack,
   onToggleRussian,
   onSetDailyGoal,
@@ -43,10 +107,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleVoice,
   onToggleReducedMotion,
   onToggleStaticSceneMode,
+  onToggleProfessor,
+  onSelectPersona,
+  onOpenOutfitShop,
+  onUpdateAiConfig,
+  onSelectTalkDifficulty,
+  onOpenAccountSync,
+  onResetProgress,
   onOpenProfile,
 }) => {
+  const [activeSection, setActiveSection] = useState<SettingsSectionTab>('learning');
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [showPaidApiKey, setShowPaidApiKey] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionResult, setConnectionResult] = useState<AiConnectionTestResult | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setConfirmingReset(false);
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
@@ -58,9 +138,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
+  const activePersona = progress.activeCatPersona ?? 'classic';
+  const equippedCount = resolveEffectiveEquippedOutfits(progress).length;
+  const aiConfig: AiProviderConfig = progress.aiProviderConfig ?? DEFAULT_AI_PROVIDER_CONFIG;
+  const talkLevelPref: TalkDifficultyPreference = progress.talkDifficultyPreference ?? 'auto';
+
+  const handleAiModeChange = (mode: AiProviderMode) => {
+    setConnectionResult(null);
+    onUpdateAiConfig?.({ ...aiConfig, mode });
+  };
+
+  const handleAiFieldChange = (patch: Partial<AiProviderConfig>) => {
+    setConnectionResult(null);
+    onUpdateAiConfig?.({ ...aiConfig, ...patch });
+  };
+
+  const handleRunConnectionTest = async () => {
+    setTestingConnection(true);
+    try {
+      const res = await testAiProviderConnection(aiConfig);
+      setConnectionResult(res);
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
@@ -71,18 +176,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
       }}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3">
           <div>
             <h2
               id="settings-modal-title"
               className="font-display text-lg font-bold text-slate-900"
             >
-              Learning Settings
+              System &amp; Learning Settings
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Customize your learning track, Russian hints, daily goal, and 3D preferences.
+              Configure track, Russian hints, daily goal, audio, 3D preferences, PurrChat AI, and account sync.
             </p>
           </div>
           <button
@@ -90,228 +195,756 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             data-testid="settings-modal-close-btn"
             onClick={onClose}
             aria-label="Close settings"
-            className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="p-5 overflow-y-auto space-y-5">
-          {/* Age / Learning Track */}
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <label className="text-xs font-bold text-slate-900">
-                Age / Learning Track
-              </label>
-              <span className="text-[11px] text-slate-500">
-                Tailors explanation tone &amp; vocabulary notes
-              </span>
-            </div>
-            <div
-              role="group"
-              aria-label="Age or learning track"
-              className="grid grid-cols-3 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200"
-            >
-              {TRACK_OPTIONS.map((opt) => {
-                const active = progress.track === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`settings-track-${opt.id}`}
-                    onClick={() => onSelectTrack(opt.id)}
-                    aria-pressed={active}
-                    className={`py-2 px-3 rounded-lg text-center transition-colors ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span className="block text-xs font-bold">{opt.label}</span>
-                    <span className="block text-[10px] text-slate-500 mt-0.5">
-                      {opt.ageNote}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* RU Hints Toggle */}
-          <button
-            type="button"
-            data-testid="settings-ru-hints-toggle"
-            onClick={onToggleRussian}
-            aria-pressed={progress.showRussian}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
+        {/* Section Tabs */}
+        <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-slate-100 bg-slate-50/70">
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                <Languages className="w-4 h-4 text-emerald-700" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900">RU Hints</p>
-                <p className="text-xs text-slate-500">
-                  Show Russian translations in lessons and clickable word popovers
-                </p>
-              </div>
-            </div>
-            <span
-              className={`shrink-0 min-w-[46px] px-2.5 py-1 rounded-lg text-center text-xs font-bold ${
-                progress.showRussian
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-200 text-slate-700'
-              }`}
-            >
-              {progress.showRussian ? 'On' : 'Off'}
-            </span>
-          </button>
-
-          {/* Daily XP Target */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-900 block">
-              Daily XP Goal
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {DAILY_GOAL_PRESETS.map((goal) => {
-                const active = progress.dailyGoalXp === goal;
-                return (
-                  <button
-                    key={goal}
-                    type="button"
-                    data-testid={`settings-goal-${goal}`}
-                    onClick={() => onSetDailyGoal(goal)}
-                    aria-pressed={active}
-                    className={`h-9 px-3 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
-                      active
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {goal} XP / day
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Audio & Scene Accessibility Toggles */}
-          <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-            <button
-              type="button"
-              onClick={onToggleSound}
-              aria-pressed={progress.soundEnabled}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                {progress.soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
-                )}
-                <span className="text-xs font-semibold text-slate-800">
-                  Sound Effects &amp; Cat Meows
-                </span>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                  progress.soundEnabled
-                    ? 'bg-emerald-100 text-emerald-900'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {progress.soundEnabled ? 'On' : 'Off'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleVoice}
-              aria-pressed={progress.voiceEnabled}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span className="text-xs font-semibold text-slate-800">
-                  English Voice Pronunciation
-                </span>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                  progress.voiceEnabled
-                    ? 'bg-emerald-100 text-emerald-900'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {progress.voiceEnabled ? 'On' : 'Off'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleReducedMotion}
-              aria-pressed={progress.reducedMotion}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <SlidersHorizontal className="w-4 h-4 text-slate-600 shrink-0" />
-                <span className="text-xs font-semibold text-slate-800">
-                  Reduced Motion Mode
-                </span>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                  progress.reducedMotion
-                    ? 'bg-emerald-100 text-emerald-900'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {progress.reducedMotion ? 'On' : 'Off'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleStaticSceneMode}
-              aria-pressed={progress.staticSceneMode}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2.5">
-                <Eye className="w-4 h-4 text-slate-600 shrink-0" />
-                <span className="text-xs font-semibold text-slate-800">
-                  Static 2D Scene Mode
-                </span>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                  progress.staticSceneMode
-                    ? 'bg-emerald-100 text-emerald-900'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {progress.staticSceneMode ? 'On' : 'Off'}
-              </span>
-            </button>
+            {SETTINGS_TABS.map((tab) => {
+              const active = activeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`settings-tab-${tab.id}`}
+                  aria-selected={active}
+                  onClick={() => setActiveSection(tab.id)}
+                  className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
+        {/* Scrollable Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
+          {activeSection === 'learning' && (
+            <div className="space-y-5" data-testid="settings-section-learning">
+              {/* Age / Learning Track */}
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-900">
+                    Audience / Learning Track
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    Independent from estimated CEFR level (A1–C2)
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Age or learning track"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                >
+                  {TRACK_OPTIONS.map((opt) => {
+                    const active = progress.track === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`settings-track-${opt.id}`}
+                        onClick={() => onSelectTrack(opt.id)}
+                        aria-pressed={active}
+                        className={`p-3 rounded-xl border text-left transition-colors ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-500 text-slate-900'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-1">
+                          <span className="text-xs font-bold">{opt.label}</span>
+                          <span className="text-[10px] font-medium text-slate-500">
+                            {opt.ageNote}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                          {opt.subtitle}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* RU Hints Toggle */}
+              <button
+                type="button"
+                data-testid="settings-ru-hints-toggle"
+                onClick={onToggleRussian}
+                aria-pressed={progress.showRussian}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    <Languages className="w-4 h-4 text-emerald-700" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">
+                      Russian Hints (EN + RU)
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Show Russian translations in lessons and clickable word popovers
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 min-w-[46px] px-2.5 py-1 rounded-lg text-center text-xs font-bold ${
+                    progress.showRussian
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {progress.showRussian ? 'On' : 'Off'}
+                </span>
+              </button>
+
+              {/* Daily XP Target */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-900 block">
+                  Daily XP Goal
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {DAILY_GOAL_PRESETS.map((goal) => {
+                    const active = progress.dailyGoalXp === goal;
+                    return (
+                      <button
+                        key={goal}
+                        type="button"
+                        data-testid={`settings-goal-${goal}`}
+                        onClick={() => onSetDailyGoal(goal)}
+                        aria-pressed={active}
+                        className={`min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                          active
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {goal} XP / day
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'audio-3d' && (
+            <div className="space-y-5" data-testid="settings-section-audio-3d">
+              {/* Audio & Scene Accessibility Toggles */}
+              <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+                <button
+                  type="button"
+                  data-testid="settings-sound-toggle"
+                  onClick={onToggleSound}
+                  aria-pressed={progress.soundEnabled}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {progress.soundEnabled ? (
+                      <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 block">
+                        Sound Effects &amp; Cat Meows
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Chimes and cat chirps during lessons
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      progress.soundEnabled
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {progress.soundEnabled ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="settings-voice-toggle"
+                  onClick={onToggleVoice}
+                  aria-pressed={progress.voiceEnabled}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 block">
+                        English Voice Pronunciation
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Plays when you tap Listen or Hear
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      progress.voiceEnabled
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {progress.voiceEnabled ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="settings-reduced-motion-toggle"
+                  onClick={onToggleReducedMotion}
+                  aria-pressed={progress.reducedMotion}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <SlidersHorizontal className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 block">
+                        Reduced Motion Mode
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Snap cat scenes directly to endpoint states
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      progress.reducedMotion
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {progress.reducedMotion ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="settings-static-scene-toggle"
+                  onClick={onToggleStaticSceneMode}
+                  aria-pressed={progress.staticSceneMode}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Eye className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 block">
+                        Static 2D Scene Mode
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Use lightweight 2D illustrations instead of interactive 3D
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      progress.staticSceneMode
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {progress.staticSceneMode ? 'On' : 'Off'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="settings-professor-toggle"
+                  onClick={onToggleProfessor}
+                  aria-pressed={progress.professorAccessories}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Glasses className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div>
+                      <span className="text-xs font-semibold text-slate-800 block">
+                        Professor Whiskers Outfit
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Keep glasses and bow tie on across scenes
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      progress.professorAccessories
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {progress.professorAccessories ? 'On' : 'Off'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Teacher Mascot Switcher */}
+              <div className="space-y-2.5" data-testid="settings-mascot-switcher">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Teacher Mascot</p>
+                    <p className="text-[11px] text-slate-500">
+                      Applied across lessons, Tinkerdeny, Meowbloxy, Arcade, and Meowland
+                    </p>
+                  </div>
+                  {onOpenOutfitShop && (
+                    <button
+                      type="button"
+                      data-testid="settings-open-outfit-shop"
+                      onClick={() => {
+                        onClose();
+                        onOpenOutfitShop();
+                      }}
+                      className="w-full sm:w-auto min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 shrink-0"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
+                      Outfit Shop ({equippedCount})
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {CAT_PERSONA_CATALOG.map((persona) => {
+                    const isSelected = activePersona === persona.id;
+                    return (
+                      <button
+                        key={persona.id}
+                        type="button"
+                        data-testid={`settings-persona-${persona.id}`}
+                        onClick={() => onSelectPersona?.(persona.id)}
+                        aria-pressed={isSelected}
+                        className={`rounded-xl border p-3 text-left transition-colors flex flex-col justify-between gap-1.5 ${
+                          isSelected
+                            ? 'border-emerald-500 bg-emerald-50/70'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center -space-x-1 shrink-0">
+                              <span
+                                className="w-4 h-4 rounded-full border border-slate-300"
+                                style={{ backgroundColor: persona.coatColors[0] }}
+                              />
+                              <span
+                                className="w-4 h-4 rounded-full border border-slate-300"
+                                style={{ backgroundColor: persona.coatColors[1] }}
+                              />
+                            </div>
+                            <span className="text-xs font-bold text-slate-900">
+                              {persona.name}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[11px] font-bold shrink-0 ${
+                              isSelected ? 'text-emerald-700' : 'text-slate-400'
+                            }`}
+                          >
+                            {isSelected ? 'Active' : 'Select'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 leading-snug">
+                          {persona.highlights.join(' · ')}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'ai' && (
+            <div className="space-y-4" data-testid="settings-ai-panel">
+              <div>
+                <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-emerald-600 shrink-0" />
+                  Cozy Lounge AI &amp; Conversation Level
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Choose the English level and AI backend used in PurrChat and voice challenges. Automatic local fallback keeps chat working offline.
+                </p>
+              </div>
+
+              {/* Conversation Difficulty Setting */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 block">
+                  Conversation Level (PurrChat &amp; Voice)
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { id: 'auto', label: 'Match Track' },
+                      { id: 'kids', label: 'Kids (A1)' },
+                      { id: 'easy-a2', label: 'Easy (A2)' },
+                      { id: 'natural-b1', label: 'Natural (B1)' },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = talkLevelPref === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`settings-talk-level-${opt.id}`}
+                        onClick={() => onSelectTalkDifficulty?.(opt.id)}
+                        aria-pressed={selected}
+                        className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold transition-colors ${
+                          selected
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* AI Provider Tier Selector */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-700 block">
+                  AI Model Provider
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        id: 'free',
+                        title: 'Free / Default',
+                        desc: 'Cloud free tier or built-in studio',
+                        icon: Sparkles,
+                      },
+                      {
+                        id: 'paid',
+                        title: 'Paid API',
+                        desc: 'OpenAI-compatible endpoint + key',
+                        icon: KeyRound,
+                      },
+                      {
+                        id: 'local',
+                        title: 'Local Model',
+                        desc: 'Ollama or local server URL',
+                        icon: Cpu,
+                      },
+                    ] as const
+                  ).map((tier) => {
+                    const Icon = tier.icon;
+                    const active = aiConfig.mode === tier.id;
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        data-testid={`settings-ai-mode-${tier.id}`}
+                        onClick={() => handleAiModeChange(tier.id)}
+                        aria-pressed={active}
+                        className={`rounded-xl border p-3 text-left transition-colors ${
+                          active
+                            ? 'border-emerald-500 bg-emerald-50/70'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                          <Icon
+                            className={`w-3.5 h-3.5 ${
+                              active ? 'text-emerald-700' : 'text-slate-500'
+                            }`}
+                          />
+                          {tier.title}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                          {tier.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {aiConfig.mode === 'paid' && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="settings-ai-paid-endpoint"
+                        className="text-[11px] font-semibold text-slate-700 block mb-1"
+                      >
+                        API Endpoint URL
+                      </label>
+                      <input
+                        id="settings-ai-paid-endpoint"
+                        type="url"
+                        data-testid="settings-paid-endpoint"
+                        value={aiConfig.paidEndpoint}
+                        onChange={(e) =>
+                          handleAiFieldChange({ paidEndpoint: e.target.value })
+                        }
+                        placeholder="https://api.openai.com/v1/chat/completions"
+                        className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="settings-ai-paid-model"
+                        className="text-[11px] font-semibold text-slate-700 block mb-1"
+                      >
+                        Model ID
+                      </label>
+                      <input
+                        id="settings-ai-paid-model"
+                        type="text"
+                        data-testid="settings-paid-model"
+                        value={aiConfig.paidModel}
+                        onChange={(e) =>
+                          handleAiFieldChange({ paidModel: e.target.value })
+                        }
+                        placeholder="gpt-4o-mini"
+                        className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="settings-ai-paid-key"
+                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                    >
+                      API Key (stored locally on this device only)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="settings-ai-paid-key"
+                        type={showPaidApiKey ? 'text' : 'password'}
+                        data-testid="settings-paid-key"
+                        value={aiConfig.paidApiKey}
+                        onChange={(e) =>
+                          handleAiFieldChange({ paidApiKey: e.target.value })
+                        }
+                        placeholder="sk-..."
+                        autoComplete="off"
+                        className="flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPaidApiKey((v) => !v)}
+                        aria-label={showPaidApiKey ? 'Hide API key' : 'Show API key'}
+                        className="min-w-[38px] min-h-[38px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                      >
+                        {showPaidApiKey ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {aiConfig.mode === 'local' && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="settings-ai-local-url"
+                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                    >
+                      Local Base URL
+                    </label>
+                    <input
+                      id="settings-ai-local-url"
+                      type="url"
+                      data-testid="settings-local-url"
+                      value={aiConfig.localBaseUrl}
+                      onChange={(e) =>
+                        handleAiFieldChange({ localBaseUrl: e.target.value })
+                      }
+                      placeholder="http://localhost:11434"
+                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="settings-ai-local-model"
+                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                    >
+                      Local Model ID
+                    </label>
+                    <input
+                      id="settings-ai-local-model"
+                      type="text"
+                      data-testid="settings-local-model"
+                      value={aiConfig.localModel}
+                      onChange={(e) =>
+                        handleAiFieldChange({ localModel: e.target.value })
+                      }
+                      placeholder="llama3.2"
+                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  data-testid="settings-test-ai-btn"
+                  onClick={handleRunConnectionTest}
+                  disabled={testingConnection}
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  {testingConnection ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                  ) : (
+                    <Wifi className="w-3.5 h-3.5 text-emerald-700" />
+                  )}
+                  {testingConnection ? 'Checking...' : 'Test Connection'}
+                </button>
+
+                {connectionResult && (
+                  <div
+                    data-testid="settings-ai-status-result"
+                    className={`flex items-center gap-1.5 text-xs ${
+                      connectionResult.ok ? 'text-emerald-800' : 'text-amber-800'
+                    }`}
+                  >
+                    {connectionResult.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    )}
+                    <span className="font-semibold">{connectionResult.statusLabel}:</span>
+                    <span className="text-slate-600">{connectionResult.detail}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'account' && (
+            <div className="space-y-4" data-testid="settings-section-account">
+              {onOpenAccountSync && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+                      {linkedAccount
+                        ? `Synced: ${linkedAccount.email}`
+                        : 'Save Across Devices (Optional)'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {linkedAccount
+                        ? 'Progress, outfits, and profile sync automatically.'
+                        : 'Link an email anytime to back up progress & purchases.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="settings-account-sync-btn"
+                    onClick={() => {
+                      onClose();
+                      onOpenAccountSync();
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center shrink-0"
+                  >
+                    {linkedAccount ? 'Manage' : 'Link Email'}
+                  </button>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600">
+                <HardDrive className="w-4 h-4 text-slate-400 shrink-0" />
+                <span>
+                  Progress and preferences are saved automatically on this device in local browser storage.
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-rose-200/80 bg-rose-50/30 p-4">
+                {!confirmingReset ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Reset Learning Progress
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Clear XP, badges, review queue, and completed lessons on this device.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="settings-reset-progress-btn"
+                      onClick={() => setConfirmingReset(true)}
+                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 inline-flex items-center justify-center gap-1.5 shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset Progress
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs font-medium text-slate-800">
+                      Clear all XP, review queue, badges, and completed lessons?
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingReset(false)}
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 inline-flex items-center justify-center"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="settings-confirm-reset-btn"
+                        onClick={() => {
+                          onResetProgress();
+                          setConfirmingReset(false);
+                          onClose();
+                        }}
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center"
+                      >
+                        Confirm Reset
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-3.5 sm:px-5 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
           <button
             type="button"
             data-testid="settings-open-profile-btn"
             onClick={onOpenProfile}
-            className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors"
           >
-            <User className="w-3.5 h-3.5" />
-            Profile, AI &amp; Badges
+            <Award className="w-3.5 h-3.5 text-emerald-600" />
+            View Profile &amp; Badges
           </button>
 
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center transition-colors"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center transition-colors"
           >
             Done
           </button>

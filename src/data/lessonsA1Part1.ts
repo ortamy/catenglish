@@ -102,8 +102,9 @@ export const LESSONS_A1_PART_1: Lesson[] = [
         note: 'Introduces one unit for the first time.',
         scene: {
           sceneId: 'word-blocks',
-          action: 'idle',
+          action: 'makeBuild',
           mood: 'curious',
+          stageTheme: 'classroom',
           wordBlocksLabels: ['a', 'small', 'box'],
           accessibleText: 'Word blocks showing a small box as a fresh unit.',
           caption: 'A / AN · Fresh single item',
@@ -1682,8 +1683,9 @@ export const LESSONS_A1_PART_1: Lesson[] = [
         note: 'Never say "Do you are hungry?".',
         scene: {
           sceneId: 'word-blocks',
-          action: 'idle',
+          action: 'makeBuild',
           mood: 'teaching',
+          stageTheme: 'classroom',
           wordBlocksLabels: ['ARE', 'YOU', 'READY?'],
           accessibleText: 'Word blocks snapping ARE directly into slot 1.',
           caption: 'No DO helper with BE',
@@ -2058,8 +2060,9 @@ export const LESSONS_A1_PART_1: Lesson[] = [
         contrastPair: 'Where does it sleep? vs. Where it sleeps?',
         scene: {
           sceneId: 'word-blocks',
-          action: 'idle',
+          action: 'inspectClues',
           mood: 'teaching',
+          stageTheme: 'classroom',
           wordBlocksLabels: ['WHERE', 'DOES', 'IT', 'SLEEP?'],
           accessibleText: 'Word blocks snapping WHERE + DOES + IT + SLEEP.',
           caption: 'Wh + Helper + Actor chain',

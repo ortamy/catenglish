@@ -13,11 +13,42 @@ import {
   Settings,
   ShoppingBag,
   Sparkles,
-  User,
   Users,
   Zap,
 } from 'lucide-react';
 import { CatBrandMark } from './CatBrandMark';
+
+const CatProfileIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    className={className}
+  >
+    <path
+      d="M5 9.5L4.5 4.2L9.2 6.8C10.1 6.5 11 6.3 12 6.3C13 6.3 13.9 6.5 14.8 6.8L19.5 4.2L19 9.5C19.6 10.6 20 11.9 20 13.3C20 17.5 16.4 20 12 20C7.6 20 4 17.5 4 13.3C4 11.9 4.4 10.6 5 9.5Z"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+    />
+    <circle cx="9.2" cy="12.6" r="1.1" fill="currentColor" />
+    <circle cx="14.8" cy="12.6" r="1.1" fill="currentColor" />
+    <path
+      d="M11 14.8L12 15.8L13 14.8"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M2.5 13H5.2M2.8 15.3L5.4 14.7M21.5 13H18.8M21.2 15.3L18.6 14.7"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  </svg>
+);
 
 export type AppTab =
   | 'dashboard'
@@ -454,7 +485,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <User className="w-4 h-4" />
+              <CatProfileIcon className="w-[18px] h-[18px]" />
             </button>
 
             <button
@@ -472,30 +503,33 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </header>
 
-      {/* Mobile Compact Top App Bar (single uncrowded row, uniform h-9 controls) */}
-      <header className="md:hidden sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2">
+      {/* Mobile Compact Top App Bar (fits 360px+ cleanly without horizontal clipping) */}
+      <header className="md:hidden sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-2.5 flex items-center justify-between gap-1.5">
         <button
           type="button"
           onClick={() => handleNavClick('dashboard')}
-          className="flex items-center gap-2 whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 min-h-[40px] whitespace-nowrap shrink-0"
         >
           <CatBrandMark className="w-6 h-6 shrink-0" />
-          <span className="font-display text-base font-bold tracking-tight text-slate-900">
+          <span className="font-display text-[15px] font-bold tracking-tight text-slate-900">
             Catenglish
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => handleNavClick('progress')}
             aria-label={`View progress: ${streakDays} day streak and ${xp} XP`}
-            className="h-9 px-2 rounded-lg border border-slate-200 bg-white inline-flex items-center gap-1 text-xs font-semibold text-slate-800 tabular-nums whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-2 rounded-lg border border-slate-200 bg-white inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 tabular-nums whitespace-nowrap shrink-0"
           >
             <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>{streakDays}d</span>
             <span className="text-slate-300" aria-hidden="true">·</span>
-            <span>{xp} XP</span>
+            <span>
+              {xp}
+              <span className="hidden min-[410px]:inline"> XP</span>
+            </span>
           </button>
 
           <button
@@ -506,7 +540,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               onOpenOutfitShop();
             }}
             aria-label={`Open Cat Outfit Shop (${coins} coins)`}
-            className="h-9 px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0"
           >
             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>{coins}</span>
@@ -521,7 +555,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             }}
             aria-label="Settings"
             title="Settings"
-            className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
+            className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
               settingsOpen
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                 : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
@@ -532,61 +566,110 @@ export const TopNav: React.FC<TopNavProps> = ({
 
           <button
             type="button"
+            data-testid="mobile-topnav-profile-btn"
             onClick={() => handleNavClick('profile')}
             aria-label="Learner profile"
             aria-current={activeTab === 'profile' ? 'page' : undefined}
-            className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
+            className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
               activeTab === 'profile'
                 ? 'border-emerald-500 text-emerald-700 bg-emerald-50'
                 : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
             }`}
           >
-            <User className="w-4 h-4" />
+            <CatProfileIcon className="w-[18px] h-[18px]" />
           </button>
         </div>
       </header>
 
-      {/* Mobile Bottom Thumb-Zone Navigation Bar (4 clean slots: 3 primary + More popover) */}
+      {/* Mobile Bottom Thumb-Zone Navigation Bar (4 clean slots: 3 primary + grouped More sheet) */}
       <div ref={mobileMenuRef} className="md:hidden">
         {mobileMoreOpen && (
           <div
             role="menu"
             aria-label="Worlds, chat, and study labs"
             data-testid="mobile-more-menu"
-            className="fixed bottom-16 right-3 left-3 z-50 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-2 space-y-1"
+            className="fixed bottom-16 right-3 left-3 z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-3 space-y-3"
           >
-            {MORE_LAB_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="menuitem"
-                  data-testid={`mobile-nav-tab-${item.id}`}
-                  onClick={() => handleNavClick(item.id)}
-                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl flex items-center gap-3 text-left transition-colors ${
-                    active
-                      ? 'bg-emerald-50 text-emerald-950'
-                      : 'hover:bg-slate-50 text-slate-800'
-                  }`}
-                >
-                  <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      active
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold leading-tight">{item.label}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{item.description}</p>
-                  </div>
-                </button>
-              );
-            })}
+            <div className="space-y-1.5">
+              <p className="px-1 text-xs font-semibold text-slate-500">
+                Worlds &amp; Speaking
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {MORE_LAB_ITEMS.slice(0, 3).map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      data-testid={`mobile-nav-tab-${item.id}`}
+                      onClick={() => handleNavClick(item.id)}
+                      className={`w-full min-h-[48px] px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-colors ${
+                        active
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                          : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          active
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-tight truncate">{item.label}</p>
+                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1 border-t border-slate-100">
+              <p className="px-1 text-xs font-semibold text-slate-500">
+                3D Labs &amp; Play
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {MORE_LAB_ITEMS.slice(3).map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      data-testid={`mobile-nav-tab-${item.id}`}
+                      onClick={() => handleNavClick(item.id)}
+                      className={`w-full min-h-[48px] px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-colors ${
+                        active
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                          : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          active
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-tight truncate">{item.label}</p>
+                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="button"
               role="menuitem"
@@ -594,7 +677,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 setMobileMoreOpen(false);
                 onQuickPractice();
               }}
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold text-center"
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold text-center transition-colors"
             >
               Start Daily Lesson
             </button>

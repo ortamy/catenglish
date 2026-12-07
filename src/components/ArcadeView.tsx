@@ -63,6 +63,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
   const [tuckUnderMode, setTuckUnderMode] = useState(false);
   const [challengeIdx, setChallengeIdx] = useState(0);
   const [showChallengeBar, setShowChallengeBar] = useState(true);
+  const [mobilePanelTab, setMobilePanelTab] = useState<'tray' | 'controls' | 'scene'>('tray');
 
   const selectedObject = useMemo(
     () => objects.find((o) => o.uid === selectedUid) ?? objects[0] ?? null,
@@ -223,7 +224,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   onClick={() =>
                     setChallengeIdx((i) => (i + 1) % ARCADE_CHALLENGES.length)
                   }
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <Shuffle className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   Next Prompt
@@ -231,7 +232,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowChallengeBar(false)}
-                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 whitespace-nowrap"
+                  className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 whitespace-nowrap"
                 >
                   Hide
                 </button>
@@ -245,7 +246,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowChallengeBar(true)}
-                className="self-start sm:self-auto text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+                className="self-start sm:self-auto min-h-[40px] sm:min-h-0 inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
               >
                 Show optional prompts
               </button>
@@ -254,10 +255,47 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         </section>
       </div>
 
-      {/* Right: Draggable Object Palette + Precision Height & Scene Controls */}
-      <div className="lg:col-span-4 space-y-4 min-w-0">
+      {/* Right: Mobile Panel Tabs (<lg) + Draggable Object Palette + Precision Height & Scene Controls */}
+      <div className="lg:col-span-4 space-y-3 sm:space-y-4 min-w-0">
+        <div
+          role="tablist"
+          aria-label="Arcade controls sections"
+          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 lg:hidden"
+        >
+          {(
+            [
+              { id: 'tray', label: 'Object Tray' },
+              { id: 'controls', label: 'Position & Y' },
+              { id: 'scene', label: `In Scene (${objects.length})` },
+            ] as const
+          ).map((tab) => {
+            const active = mobilePanelTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                data-testid={`arcade-mobile-tab-${tab.id}`}
+                aria-selected={active}
+                onClick={() => setMobilePanelTab(tab.id)}
+                className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap truncate ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Draggable Object Tray */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+        <section
+          className={`${
+            mobilePanelTab === 'tray' ? 'block' : 'hidden lg:block'
+          } bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="font-display text-base font-bold text-slate-900">
@@ -271,7 +309,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               type="button"
               data-testid="arcade-reset-scene"
               onClick={handleResetStarter}
-              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset
@@ -316,9 +354,9 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   type="button"
                   data-testid={`arcade-spawn-${prop.kind}`}
                   onClick={() => handleQuickSpawn(prop.kind)}
-                  className="w-full min-h-[32px] px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
+                  className="w-full min-h-[40px] sm:min-h-[36px] px-2 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                 >
-                  <Plus className="w-3 h-3 text-emerald-700 shrink-0" />
+                  <Plus className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   Drop in 3D
                 </button>
               </div>
@@ -327,7 +365,11 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         </section>
 
         {/* Selected Object Height, Under-Mode & Orientation Controls */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+        <section
+          className={`${
+            mobilePanelTab === 'controls' ? 'block' : 'hidden lg:block'
+          } bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold text-slate-900">
               Position &amp; Height Controls
@@ -337,7 +379,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               data-testid="arcade-tuck-under-toggle"
               onClick={() => setTuckUnderMode((v) => !v)}
               aria-pressed={tuckUnderMode}
-              className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-lg border text-xs sm:text-[11px] font-semibold transition-colors whitespace-nowrap ${
                 tuckUnderMode
                   ? 'bg-slate-900 border-slate-900 text-white'
                   : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -379,9 +421,9 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   type="button"
                   data-testid="arcade-snap-floor"
                   onClick={() => handleSetElevation(0)}
-                  className="min-h-[36px] px-1.5 sm:px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <ArrowDownToLine className="w-3 h-3 shrink-0" />
+                  <ArrowDownToLine className="w-3.5 h-3.5 shrink-0" />
                   Floor
                 </button>
                 <button
@@ -394,18 +436,18 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                       z: catState.position.z,
                     })
                   }
-                  className="min-h-[36px] px-1.5 sm:px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <ArrowUp className="w-3 h-3 text-emerald-700 shrink-0" />
+                  <ArrowUp className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   Above Cat
                 </button>
                 <button
                   type="button"
                   data-testid="arcade-rotate-btn"
                   onClick={handleRotateSelected}
-                  className="min-h-[36px] px-1.5 sm:px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <RotateCw className="w-3 h-3 shrink-0" />
+                  <RotateCw className="w-3.5 h-3.5 shrink-0" />
                   Rotate
                 </button>
               </div>
@@ -413,7 +455,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               <button
                 type="button"
                 onClick={handleSnapSelectedToSurface}
-                className="w-full min-h-[34px] px-3 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
               >
                 Auto-Snap to Underlying Surface / Floor
               </button>
@@ -426,7 +468,11 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         </section>
 
         {/* Placed Objects List */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+        <section
+          className={`${
+            mobilePanelTab === 'scene' ? 'block' : 'hidden lg:block'
+          } bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5`}
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold text-slate-900 tabular-nums">
               In Scene ({objects.length})
@@ -439,7 +485,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   setObjects([]);
                   setSelectedUid(null);
                 }}
-                className="text-xs font-semibold text-rose-700 hover:underline"
+                className="min-h-[40px] sm:min-h-0 px-2 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 inline-flex items-center"
               >
                 Clear all
               </button>
@@ -451,7 +497,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               The 3D studio floor is clear. Drop an object from the tray above.
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               {objects.map((obj) => {
                 const active = obj.uid === selectedObject?.uid;
                 return (
@@ -466,7 +512,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedUid(obj.uid)}
-                      className="min-w-0 flex-1 text-left"
+                      className="min-w-0 flex-1 min-h-[40px] text-left"
                     >
                       <p className="text-xs font-bold text-slate-900 truncate">
                         {obj.label}
@@ -481,9 +527,9 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                       type="button"
                       onClick={() => handleDeleteObject(obj.uid)}
                       aria-label={`Remove ${obj.label}`}
-                      className="min-w-[28px] min-h-[28px] rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center shrink-0"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center shrink-0"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
                 );

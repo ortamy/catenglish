@@ -44,7 +44,7 @@ export const PossessionRoleExplorer: React.FC<PossessionRoleExplorerProps> = ({
               data-testid={`role-tab-${opt.roleCue?.pronounKey ?? opt.id}`}
               onClick={() => onSelectIdx(idx)}
               aria-pressed={active}
-              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors flex items-center gap-2 ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors flex items-center gap-2 ${
                 active
                   ? 'bg-slate-900 border-slate-900 text-white'
                   : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
@@ -150,7 +150,7 @@ export const PossessionRoleExplorer: React.FC<PossessionRoleExplorerProps> = ({
                 data-testid="explore-slowmo-toggle"
                 aria-pressed={slowMoEnabled}
                 onClick={onToggleSlowMo}
-                className={`min-h-[36px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[40px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors ${
                   slowMoEnabled
                     ? 'bg-amber-50 border-amber-400 text-amber-950'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -164,7 +164,7 @@ export const PossessionRoleExplorer: React.FC<PossessionRoleExplorerProps> = ({
               type="button"
               data-testid="explore-replay-btn"
               onClick={onReplay}
-              className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 transition-colors"
+              className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 transition-colors"
             >
               <Play className="w-3 h-3 fill-current" />
               Replay

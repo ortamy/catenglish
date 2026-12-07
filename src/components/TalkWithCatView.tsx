@@ -11,6 +11,7 @@ import {
   Mic,
   MicOff,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   XCircle,
@@ -149,6 +150,8 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   const [chatInput, setChatInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micStatusNote, setMicStatusNote] = useState<string | null>(null);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [mobilePromptsOpen, setMobilePromptsOpen] = useState(false);
 
   const activeTargets = useMemo(
     () => extractActiveTargetWords(progress, claimedTargets, 2),
@@ -480,23 +483,47 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
       className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden"
       data-testid="talk-with-cat-view"
     >
-      {/* Clean Header: Title, Level from Settings, AI Tier & Subtle Focus Selector */}
-      <div className="px-4 py-3 border-b border-slate-200 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Clean Header: Title, Level from Settings, AI Tier & Collapsible Controls on <lg */}
+      <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
-              <MessageCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-              Cozy Lounge · PurrChat
+            <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2 truncate">
+              <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+              <span className="truncate">Cozy Lounge · PurrChat</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
-              Level: {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
+              {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
             </p>
           </div>
 
+          <button
+            type="button"
+            data-testid="talk-mobile-tools-toggle"
+            onClick={() => setMobileToolsOpen((v) => !v)}
+            aria-expanded={mobileToolsOpen}
+            className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+              mobileToolsOpen
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <span>
+              {FOCUS_OPTIONS.find((f) => f.id === focusMode)?.label.split(' ')[0] ?? 'Mode'}
+              {activeTargets.length > 0 ? ` · ${activeTargets.length}` : ''}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${mobileToolsOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+
+        {/* Mode Switcher + Target Words (collapsible drawer on <lg, always visible on lg+) */}
+        <div className={`${mobileToolsOpen ? 'block' : 'hidden lg:block'} space-y-2.5 pt-0.5`}>
           <div
             role="group"
             aria-label="Companion focus"
-            className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200"
+            className="grid grid-cols-3 lg:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 w-full lg:w-auto"
           >
             {FOCUS_OPTIONS.map((opt) => {
               const active = focusMode === opt.id;
@@ -507,7 +534,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                   data-testid={`talk-focus-${opt.id}`}
                   onClick={() => setFocusMode(opt.id)}
                   aria-pressed={active}
-                  className={`min-h-[30px] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`min-h-[38px] lg:min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -518,44 +545,44 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
               );
             })}
           </div>
-        </div>
 
-        {/* Active Target Words from Recent Lessons for Bonus XP */}
-        {activeTargets.length > 0 && (
-          <div
-            data-testid="talk-target-words-bar"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3 py-2 text-xs"
-          >
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-              <span className="font-semibold text-emerald-950">Target Words (+8 XP):</span>
-              {activeTargets.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  onClick={() => {
-                    setChatInput((prev) =>
-                      prev.trim() ? `${prev.trim()} ${target.word}` : target.word
-                    );
-                    inputRef.current?.focus();
-                  }}
-                  title={`${target.meaning} (${target.sourceLabel})`}
-                  className="px-2 py-0.5 rounded-md bg-white border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-100/60 transition-colors"
-                >
-                  {target.word}
-                </button>
-              ))}
+          {/* Active Target Words from Recent Lessons for Bonus XP */}
+          {activeTargets.length > 0 && (
+            <div
+              data-testid="talk-target-words-bar"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3 py-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span className="font-semibold text-emerald-950">Target Words (+8 XP):</span>
+                {activeTargets.map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    onClick={() => {
+                      setChatInput((prev) =>
+                        prev.trim() ? `${prev.trim()} ${target.word}` : target.word
+                      );
+                      inputRef.current?.focus();
+                    }}
+                    title={`${target.meaning} (${target.sourceLabel})`}
+                    className="min-h-[36px] lg:min-h-0 px-2.5 py-1 lg:py-0.5 rounded-lg lg:rounded-md bg-white border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-100/60 transition-colors"
+                  >
+                    {target.word}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-emerald-800/85 hidden sm:inline">
+                Use naturally in your reply
+              </span>
             </div>
-            <span className="text-[11px] text-emerald-800/85 hidden sm:inline">
-              Use naturally in your reply
-            </span>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Conversation Stream */}
       <div
-        className="px-4 py-3.5 space-y-3.5 h-[320px] sm:h-[360px] overflow-y-auto bg-[#fafcfb]"
+        className="px-3 sm:px-4 py-3 space-y-3 min-h-[230px] max-h-[44dvh] sm:max-h-[48dvh] lg:h-[360px] lg:max-h-none overflow-y-auto bg-[#fafcfb]"
         data-testid="talk-message-list"
       >
         {messages.map((msg) => {
@@ -583,12 +610,16 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
               )}
 
               <div
-                className={`flex flex-col max-w-[85%] ${
-                  isCat ? 'items-start' : 'items-end'
-                }`}
+                className={`flex flex-col min-w-0 ${
+                  msg.quickCheck
+                    ? 'flex-1 max-w-full sm:max-w-[90%]'
+                    : 'max-w-[88%] sm:max-w-[85%]'
+                } ${isCat ? 'items-start' : 'items-end'}`}
               >
                 <div
                   className={`rounded-2xl px-3.5 py-2.5 text-sm ${
+                    msg.quickCheck ? 'w-full' : ''
+                  } ${
                     isCat
                       ? 'bg-white border border-slate-200 text-slate-900 rounded-tl-sm shadow-2xs'
                       : 'bg-slate-900 text-white rounded-tr-sm'
@@ -609,7 +640,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                           type="button"
                           onClick={() => triggerSpeakMessage(msg.id, msg.text, true)}
                           aria-label="Listen to cat reply"
-                          className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 flex items-center justify-center shrink-0"
+                          className="min-w-[36px] min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 flex items-center justify-center shrink-0"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
                         </button>
@@ -628,9 +659,9 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                         return (
                           <div
                             data-testid={`talk-quick-check-${qc.id}`}
-                            className="mt-1 rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2"
                           >
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
                               <span className="text-xs font-bold text-slate-900">
                                 {qc.prompt}
                               </span>
@@ -652,7 +683,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                       data-testid="talk-quick-check-option"
                                       disabled={Boolean(state?.passed)}
                                       onClick={() => handleSubmitQuickCheck(qc, option)}
-                                      className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                                      className={`w-full min-h-[40px] text-left px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
                                         isRight
                                           ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
                                           : isWrong
@@ -673,7 +704,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                   e.preventDefault();
                                   handleSubmitQuickCheck(qc, quickDraftInputs[qc.id] ?? '');
                                 }}
-                                className="flex items-center gap-1.5"
+                                className="flex flex-col sm:flex-row sm:items-center gap-2"
                               >
                                 <input
                                   type="text"
@@ -687,7 +718,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                     }))
                                   }
                                   placeholder={qc.hint ?? 'Type your answer...'}
-                                  className="flex-1 min-w-0 min-h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                                  className="w-full sm:flex-1 min-w-0 min-h-[40px] px-3 rounded-lg border border-slate-300 bg-white text-sm sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                                 />
                                 <button
                                   type="submit"
@@ -695,7 +726,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                     Boolean(state?.passed) ||
                                     !(quickDraftInputs[qc.id] ?? '').trim()
                                   }
-                                  className="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold shrink-0"
+                                  className="w-full sm:w-auto min-h-[40px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold shrink-0"
                                 >
                                   Check
                                 </button>
@@ -912,10 +943,46 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
         <div ref={scrollEndRef} />
       </div>
 
-      {/* Composer + Smart Intent Nudges */}
-      <div className="px-4 pt-2.5 pb-3 border-t border-slate-200 bg-white space-y-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0 flex items-center gap-1">
+      {/* Sticky Bottom Composer + Collapsible Smart Intent Prompts */}
+      <div className="sticky bottom-0 z-10 px-3 sm:px-4 pt-2 pb-2.5 sm:pb-3 border-t border-slate-200 bg-white space-y-2">
+        <div
+          className={`${
+            micStatusNote || !micSupported ? 'flex' : 'flex lg:hidden'
+          } items-center justify-between gap-2`}
+        >
+          <button
+            type="button"
+            data-testid="talk-mobile-prompts-toggle"
+            onClick={() => setMobilePromptsOpen((v) => !v)}
+            aria-expanded={mobilePromptsOpen}
+            className="lg:hidden min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+            <span>{mobilePromptsOpen ? 'Hide prompt ideas' : 'Prompt ideas'}</span>
+            <ChevronDown
+              className={`w-3 h-3 transition-transform ${mobilePromptsOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {(micStatusNote || !micSupported) && (
+            <p
+              data-testid="talk-mic-status"
+              className={`text-[11px] leading-snug truncate lg:whitespace-normal ${
+                isListening ? 'text-emerald-700 font-semibold' : 'text-slate-500'
+              }`}
+            >
+              {micStatusNote ??
+                'Write naturally in English below or tap a prompt idea to get started.'}
+            </p>
+          )}
+        </div>
+
+        <div
+          className={`${
+            mobilePromptsOpen ? 'flex flex-wrap' : 'hidden lg:flex'
+          } items-center gap-1.5 lg:overflow-x-auto pb-0.5`}
+        >
+          <span className="hidden lg:flex text-[11px] font-semibold text-slate-500 whitespace-nowrap shrink-0 items-center gap-1">
             <Lightbulb className="w-3 h-3 text-amber-500" />
             Prompts:
           </span>
@@ -924,26 +991,17 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
               key={chip.id}
               type="button"
               data-testid={`talk-intent-${chip.id}`}
-              onClick={() => handleIntentChipClick(chip.id)}
+              onClick={() => {
+                handleIntentChipClick(chip.id);
+                setMobilePromptsOpen(false);
+              }}
               title={chip.description}
-              className="min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50/60 text-[11px] font-medium text-slate-700 whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[36px] lg:min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50/60 text-[11px] font-medium text-slate-700 whitespace-nowrap shrink-0 transition-colors"
             >
               {chip.label}
             </button>
           ))}
         </div>
-
-        {(micStatusNote || !micSupported) && (
-          <p
-            data-testid="talk-mic-status"
-            className={`text-[11px] leading-snug ${
-              isListening ? 'text-emerald-700 font-semibold' : 'text-slate-500'
-            }`}
-          >
-            {micStatusNote ??
-              'Write naturally in English below or tap a prompt idea to get started.'}
-          </p>
-        )}
 
         <form
           onSubmit={(e) => {
@@ -964,7 +1022,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                   : 'Speak in English'
                 : 'Speech recognition unavailable in this browser'
             }
-            className={`min-w-[42px] min-h-[42px] rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+            className={`min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
               isListening
                 ? 'border-rose-500 bg-rose-50 text-rose-700'
                 : micSupported
@@ -983,17 +1041,17 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Write a message in English..."
             aria-label="Message to your cat"
-            className="flex-1 min-w-0 min-h-[42px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+            className="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
           />
 
           <button
             type="submit"
             data-testid="talk-send-btn"
             disabled={!chatInput.trim() || isReplying}
-            className="min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+            className="min-h-[44px] px-3.5 sm:px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
           >
             <Send className="w-3.5 h-3.5" />
-            {isReplying ? 'Sending...' : 'Send'}
+            <span>{isReplying ? '...' : 'Send'}</span>
           </button>
         </form>
       </div>

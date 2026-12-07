@@ -1403,9 +1403,12 @@ export const LESSONS_A2_PART_5: Lesson[] = [
         vectorFormula: '[rained] + [really HARD ⚡ 100%]',
         scene: {
           sceneId: 'doorway',
-          action: 'waitBeside',
+          action: 'calmDown',
           mood: 'curious',
-          accessibleText: 'Cat safely inside while heavy storm beats down outside.',
+          propItem: 'umbrella',
+          stageTheme: 'rainy',
+          gagEffect: 'rain',
+          accessibleText: 'Cat safely inside under an umbrella while heavy storm beats down outside.',
           caption: '100% force: rained hard',
         },
         options: [

@@ -91,7 +91,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
-  const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [hudCollapsed, setHudCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 1024
+  );
   const [verticalDragMode, setVerticalDragMode] = useState(false);
   const [isPointerDragging, setIsPointerDragging] = useState(false);
 
@@ -817,7 +819,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       </span>
 
       {/* Unobstructed 3D Viewport Area (fixed aspect height on mobile, full container height on sm+) */}
-      <div className="relative w-full h-[285px] sm:h-full shrink-0">
+      <div className="relative w-full h-[240px] sm:h-full shrink-0">
         {/* WebGL Canvas Mount or Graceful Fallback */}
         {!webglFallback ? (
           <div
@@ -854,7 +856,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
             onClick={() => setVerticalDragMode((v) => !v)}
             aria-pressed={verticalDragMode}
             title="Switch between Floor XZ drag and Vertical Y lift"
-            className={`min-h-[36px] px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               verticalDragMode
                 ? 'bg-slate-900 border-slate-900 text-white'
                 : 'bg-white/95 border-slate-200 text-slate-700 hover:bg-white'
@@ -876,9 +878,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 onClick={() => onMoveCat({ x: 0, y: 0, z: 0 })}
                 aria-label="Recenter cat at origin"
                 title="Center cat at (0, 0, 0)"
-                className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white text-xs font-semibold"
+                className="min-w-[40px] min-h-[40px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white text-xs font-semibold"
               >
-                <Crosshair className="w-3.5 h-3.5" />
+                <Crosshair className="w-4 h-4" />
               </button>
             )}
 
@@ -888,9 +890,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               onClick={handleResetView}
               aria-label="Reset 3D camera view"
               title="Reset camera"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-4 h-4" />
             </button>
           )}
         </div>
@@ -925,7 +927,11 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               data-testid="arcade-hud-object-name"
               className="text-xs font-bold text-slate-900 truncate"
             >
-              {spatialAnalysis ? spatialAnalysis.objectLabel : 'No object selected'}
+              {spatialAnalysis
+                ? hudCollapsed
+                  ? `${spatialAnalysis.objectLabel} · ${spatialAnalysis.primaryPreposition}`
+                  : spatialAnalysis.objectLabel
+                : 'No object selected'}
             </p>
           </div>
 
@@ -937,9 +943,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 onClick={() => onSpeak(spatialAnalysis.summarySentence)}
                 aria-label="Speak live spatial sentence"
                 title="Speak sentence"
-                className="min-w-[30px] min-h-[30px] rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 flex items-center justify-center transition-colors"
+                className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 flex items-center justify-center transition-colors"
               >
-                <Volume2 className="w-3.5 h-3.5" />
+                <Volume2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
             )}
             {selectedObject && (
@@ -949,9 +955,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 onClick={() => onDeleteObject(selectedObject.uid)}
                 aria-label={`Remove ${selectedObject.label}`}
                 title="Remove selected object"
-                className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-700 flex items-center justify-center transition-colors"
+                className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-700 flex items-center justify-center transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
             )}
             <button
@@ -960,12 +966,12 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               onClick={() => setHudCollapsed((c) => !c)}
               aria-expanded={!hudCollapsed}
               aria-label={hudCollapsed ? 'Expand spatial HUD' : 'Collapse spatial HUD'}
-              className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center transition-colors"
+              className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center transition-colors"
             >
               {hudCollapsed ? (
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               ) : (
-                <ChevronUp className="w-3.5 h-3.5" />
+                <ChevronUp className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               )}
             </button>
           </div>

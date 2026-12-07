@@ -1249,6 +1249,7 @@ export const LESSONS_EXPANDED: Lesson[] = [
           mood: 'curious',
           showToyItem: false,
           propItem: 'key',
+          propCount: 2,
           stageTheme: 'detective',
           accessibleText: 'Cat searching carefully for lost house keys.',
           caption: 'REPAIR · "...lose your house keys"',

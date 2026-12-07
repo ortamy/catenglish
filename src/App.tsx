@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
 import { playCatChirp, playCatMeow, speakEnglish } from './audio/soundEffects';
 import { AccountSyncModal } from './components/AccountSyncModal';
 import { ArcadeView } from './components/ArcadeView';
@@ -191,6 +192,9 @@ export default function App() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [mobileStageMode, setMobileStageMode] = useState<'compact' | 'expanded' | 'collapsed'>(
+    'compact'
+  );
 
   const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
@@ -202,6 +206,75 @@ export default function App() {
       : !showVocabDeck && activeTab === 'alphabet'
         ? kidsWordAssembly
         : undefined;
+
+  const mobileStageHeightClass =
+    mobileStageMode === 'collapsed'
+      ? 'h-[1px] overflow-hidden opacity-0 pointer-events-none lg:h-[540px] lg:overflow-visible lg:opacity-100 lg:pointer-events-auto'
+      : mobileStageMode === 'expanded'
+        ? 'h-[275px] sm:h-[320px] lg:h-[540px]'
+        : slowMoEnabled || activeWordAssembly
+          ? 'h-[215px] sm:h-[250px] lg:h-[540px]'
+          : 'h-[172px] sm:h-[215px] lg:h-[540px]';
+
+  const renderMobileStageBar = () => (
+    <div
+      data-testid="mobile-stage-controls"
+      className="lg:hidden mb-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5"
+    >
+      <span className="text-xs font-semibold text-slate-700 truncate">
+        3D Stage ·{' '}
+        {mobileStageMode === 'collapsed'
+          ? 'Hidden'
+          : mobileStageMode === 'expanded'
+            ? 'Expanded'
+            : 'Compact'}
+      </span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        {mobileStageMode !== 'collapsed' && (
+          <button
+            type="button"
+            data-testid="mobile-stage-toggle-size"
+            onClick={() =>
+              setMobileStageMode((prev) => (prev === 'expanded' ? 'compact' : 'expanded'))
+            }
+            className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            {mobileStageMode === 'expanded' ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5" />
+                Compact
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5" />
+                Larger 3D
+              </>
+            )}
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="mobile-stage-toggle-collapse"
+          onClick={() =>
+            setMobileStageMode((prev) => (prev === 'collapsed' ? 'compact' : 'collapsed'))
+          }
+          className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+        >
+          {mobileStageMode === 'collapsed' ? (
+            <>
+              <ChevronDown className="w-3.5 h-3.5" />
+              Show 3D Stage
+            </>
+          ) : (
+            <>
+              <ChevronUp className="w-3.5 h-3.5" />
+              Hide 3D
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
 
   const handleToggleSlowMo = useCallback(() => {
     setSlowMoEnabled((prev) => !prev);
@@ -871,45 +944,28 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'profile' ? (
           <ProfileView
             progress={progress}
-            linkedAccount={linkedAccount}
-            onSelectTrack={handleSelectTrack}
-            onSetDailyGoal={(dailyGoalXp) =>
-              setProgress((p) => ({ ...p, dailyGoalXp }))
+            guestNickname={guestProfile.nickname}
+            onChangeGuestNickname={handleChangeGuestNickname}
+            onUpdateProfileTitle={(profileTitle) =>
+              setProgress((p) => ({ ...p, profileTitle }))
             }
-            onToggleSound={() =>
-              setProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+            onUpdateProfileBio={(profileBio) =>
+              setProgress((p) => ({ ...p, profileBio }))
             }
-            onToggleVoice={() =>
-              setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+            onStartLesson={handleStartLesson}
+            onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
+            onResolveReviewItem={(reviewId) =>
+              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
-            onToggleRussian={() =>
-              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-            }
-            onToggleProfessor={handleToggleProfessorSync}
-            onToggleReducedMotion={() =>
-              setProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
-            }
-            onToggleStaticSceneMode={() =>
-              setProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
-            }
-            onResetProgress={() => {
-              setProgress(clearProgress());
-              setStageScene(DEFAULT_HOME_SCENE);
-            }}
+            onSelectTab={handleTabSelect}
             onBadgeAction={handleBadgeAction}
             onOpenOutfitShop={handleOpenOutfitShop}
-            onSelectPersona={handleSelectPersona}
-            onOpenAccountSync={() => setShowAccountSyncModal(true)}
-            onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>
-              setProgress((p) => ({ ...p, aiProviderConfig }))
-            }
-            onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
-              setProgress((p) => ({ ...p, talkDifficultyPreference }))
-            }
+            onCatTap={handleCatTap}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
           <CatTownView
             progress={progress}
+            guestNickname={guestProfile.nickname}
             onSpeak={handleSpeak}
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
@@ -1050,28 +1106,31 @@ export default function App() {
               />
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-                <div className="lg:col-span-6 lg:sticky lg:top-22 h-[265px] sm:h-[310px] lg:h-[540px]">
-                  <CatStage
-                    scene={stageScene}
-                    professorAccessories={progress.professorAccessories}
-                    catPersona={activeCatPersona}
-                    equippedOutfits={equippedOutfits}
-                    reactionNonce={reactionNonce}
-                    reactionType={reactionType}
-                    replayNonce={replayNonce}
-                    slowMoActive={slowMoEnabled}
-                    playbackRate={effectivePlaybackRate}
-                    physicsOverride={labSubMode === 'puzzles' ? puzzleOverride : undefined}
-                    onTelemetrySample={
-                      labSubMode === 'puzzles' ? setPuzzleTelemetry : undefined
-                    }
-                    onToggleSlowMo={handleToggleSlowMo}
-                    onChangePlaybackRate={handleChangePlaybackRate}
-                    reducedMotion={progress.reducedMotion}
-                    staticSceneMode={progress.staticSceneMode}
-                    onReplay={handleReplayScene}
-                    onCatTap={handleCatTap}
-                  />
+                <div className="lg:col-span-6 lg:sticky lg:top-22 min-w-0">
+                  {renderMobileStageBar()}
+                  <div className={mobileStageHeightClass}>
+                    <CatStage
+                      scene={stageScene}
+                      professorAccessories={progress.professorAccessories}
+                      catPersona={activeCatPersona}
+                      equippedOutfits={equippedOutfits}
+                      reactionNonce={reactionNonce}
+                      reactionType={reactionType}
+                      replayNonce={replayNonce}
+                      slowMoActive={slowMoEnabled}
+                      playbackRate={effectivePlaybackRate}
+                      physicsOverride={labSubMode === 'puzzles' ? puzzleOverride : undefined}
+                      onTelemetrySample={
+                        labSubMode === 'puzzles' ? setPuzzleTelemetry : undefined
+                      }
+                      onToggleSlowMo={handleToggleSlowMo}
+                      onChangePlaybackRate={handleChangePlaybackRate}
+                      reducedMotion={progress.reducedMotion}
+                      staticSceneMode={progress.staticSceneMode}
+                      onReplay={handleReplayScene}
+                      onCatTap={handleCatTap}
+                    />
+                  </div>
                 </div>
 
                 <div className="lg:col-span-6 min-w-0">
@@ -1111,47 +1170,40 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-            {/* Interactive Cat Stage: expands comfortably when Slow-Mo HUD or 3D Word Assembly is active */}
-            <div
-              className={`lg:col-span-6 lg:sticky lg:top-22 ${
-                activeWordAssembly
-                  ? 'h-[270px] sm:h-[310px] lg:h-[540px]'
-                  : activeLesson || showVocabDeck
-                    ? slowMoEnabled
-                      ? 'h-[255px] sm:h-[285px] lg:h-[540px]'
-                      : 'h-[200px] sm:h-[250px] lg:h-[540px]'
-                    : 'h-[265px] sm:h-[310px] lg:h-[540px]'
-              }`}
-            >
-              <CatStage
-                scene={stageScene}
-                professorAccessories={progress.professorAccessories}
-                catPersona={activeCatPersona}
-                equippedOutfits={equippedOutfits}
-                reactionNonce={reactionNonce}
-                reactionType={reactionType}
-                replayNonce={replayNonce}
-                slowMoActive={slowMoEnabled}
-                playbackRate={effectivePlaybackRate}
-                wordAssembly={activeWordAssembly}
-                onToggleSlowMo={handleToggleSlowMo}
-                onChangePlaybackRate={handleChangePlaybackRate}
-                showVoiceControl={activeTab === 'talk' && !activeLesson && !showVocabDeck}
-                voiceEnabled={progress.voiceEnabled}
-                onToggleVoice={() =>
-                  setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
-                }
-                onMeow={() => handleMeow('happy')}
-                thinkingBubble={
-                  activeTab === 'talk' && !activeLesson && !showVocabDeck
-                    ? talkThinkingBubble
-                    : null
-                }
-                reducedMotion={progress.reducedMotion}
-                staticSceneMode={progress.staticSceneMode}
-                onReplay={handleReplayScene}
-                onCatTap={handleCatTap}
-              />
+            {/* Interactive Cat Stage: compact/collapsible on <lg, sticky 540px on desktop */}
+            <div className="lg:col-span-6 lg:sticky lg:top-22 min-w-0">
+              {renderMobileStageBar()}
+              <div className={mobileStageHeightClass}>
+                <CatStage
+                  scene={stageScene}
+                  professorAccessories={progress.professorAccessories}
+                  catPersona={activeCatPersona}
+                  equippedOutfits={equippedOutfits}
+                  reactionNonce={reactionNonce}
+                  reactionType={reactionType}
+                  replayNonce={replayNonce}
+                  slowMoActive={slowMoEnabled}
+                  playbackRate={effectivePlaybackRate}
+                  wordAssembly={activeWordAssembly}
+                  onToggleSlowMo={handleToggleSlowMo}
+                  onChangePlaybackRate={handleChangePlaybackRate}
+                  showVoiceControl={activeTab === 'talk' && !activeLesson && !showVocabDeck}
+                  voiceEnabled={progress.voiceEnabled}
+                  onToggleVoice={() =>
+                    setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+                  }
+                  onMeow={() => handleMeow('happy')}
+                  thinkingBubble={
+                    activeTab === 'talk' && !activeLesson && !showVocabDeck
+                      ? talkThinkingBubble
+                      : null
+                  }
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  onReplay={handleReplayScene}
+                  onCatTap={handleCatTap}
+                />
+              </div>
             </div>
 
             {/* Interactive 3D Workspace Deck */}
@@ -1267,6 +1319,7 @@ export default function App() {
         isOpen={showSettingsModal}
         onClose={() => setShowSettingsModal(false)}
         progress={progress}
+        linkedAccount={linkedAccount}
         onSelectTrack={handleSelectTrack}
         onToggleRussian={() =>
           setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
@@ -1286,6 +1339,20 @@ export default function App() {
         onToggleStaticSceneMode={() =>
           setProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
         }
+        onToggleProfessor={handleToggleProfessorSync}
+        onSelectPersona={handleSelectPersona}
+        onOpenOutfitShop={handleOpenOutfitShop}
+        onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>
+          setProgress((p) => ({ ...p, aiProviderConfig }))
+        }
+        onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
+          setProgress((p) => ({ ...p, talkDifficultyPreference }))
+        }
+        onOpenAccountSync={() => setShowAccountSyncModal(true)}
+        onResetProgress={() => {
+          setProgress(clearProgress());
+          setStageScene(DEFAULT_HOME_SCENE);
+        }}
         onOpenProfile={() => {
           setShowSettingsModal(false);
           handleTabSelect('profile');

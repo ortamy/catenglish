@@ -1155,7 +1155,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         onClick={() => {
           stateRef.current.cameraResetRequested = true;
         }}
-        className="absolute bottom-3 right-3 z-10 w-9 h-9 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+        className="absolute bottom-3 right-3 z-10 w-10 h-10 lg:w-9 lg:h-9 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
         title="Center camera"
       >
         <Crosshair className="w-4 h-4" />

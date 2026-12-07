@@ -1391,14 +1391,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       {/* Compact Top-Left Location & Physics Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
       {!isFullscreen && (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
-          <span className="font-bold text-slate-900">{locSpec.shortName}</span>
-          <span className="text-slate-300" aria-hidden="true">·</span>
-          <span className="font-mono text-[11px] text-slate-600 tabular-nums">
+        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-116px)] rounded-xl border border-slate-200 bg-white/95 px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
+          <span className="font-bold text-slate-900 truncate">{locSpec.shortName}</span>
+          <span className="text-slate-300 hidden lg:inline" aria-hidden="true">·</span>
+          <span className="hidden lg:inline font-mono text-[11px] text-slate-600 tabular-nums">
             ({hudCoords.x.toFixed(1)}, {hudCoords.y.toFixed(1)}, {hudCoords.z.toFixed(1)})
           </span>
           <span className="text-slate-300 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700">
+          <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700 truncate">
             {!hudPhysics.grounded
               ? 'Airborne'
               : hudPhysics.surfaceLabel
@@ -1409,7 +1409,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       )}
 
       {/* Compact Top-Right Camera Controls */}
-      <div className={`absolute right-3 z-10 flex items-center gap-1.5 ${isFullscreen ? 'top-24 sm:top-16' : 'top-3'}`}>
+      <div className={`absolute right-3 z-10 flex items-center gap-1.5 ${isFullscreen ? 'top-14 sm:top-16' : 'top-3'}`}>
         <button
           type="button"
           data-testid="town-recenter-cat"
@@ -1418,9 +1418,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }}
           title="Center camera on cat"
           aria-label="Center camera on cat"
-          className="min-w-[34px] min-h-[34px] px-2.5 rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 text-xs font-semibold inline-flex items-center gap-1 shadow-xs whitespace-nowrap"
+          className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] px-2.5 rounded-xl lg:rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
         >
-          <Crosshair className="w-3.5 h-3.5 text-emerald-700" />
+          <Crosshair className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-emerald-700" />
           <span className="hidden sm:inline">Center Cat</span>
         </button>
         <button
@@ -1442,9 +1442,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }}
           title="Reset cat to entrance"
           aria-label="Reset cat to entrance"
-          className="min-w-[34px] min-h-[34px] rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 flex items-center justify-center shadow-xs"
+          className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] rounded-xl lg:rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 flex items-center justify-center shadow-xs"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
         </button>
       </div>
 

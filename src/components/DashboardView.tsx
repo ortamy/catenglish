@@ -5,13 +5,11 @@ import {
   BookOpen,
   Box,
   Check,
-  CheckCircle2,
   Clock,
   Compass,
   Flame,
   HardDrive,
   Layers,
-  Lock,
   MessageCircle,
   Play,
   RotateCw,
@@ -30,11 +28,8 @@ import {
 import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
-  computeCefrMatrixSummary,
   computeDailyGoalState,
-  computeNextBadgeMilestone,
   computeProficiencyRecommendations,
-  computeWeeklyMomentum,
   DASHBOARD_QUICK_CHECKS,
   getDailyGrammarNugget,
   getInitialQuickCheckIndex,
@@ -62,7 +57,6 @@ import {
 import { CatStage } from '../three/CatStage';
 import { CefrLevel, Lesson, UserProgress } from '../types/learning';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
-import { GrammarRadarChart } from './GrammarRadarChart';
 import { AppTab } from './TopNav';
 
 interface DashboardViewProps {
@@ -77,7 +71,7 @@ interface DashboardViewProps {
   onOpenTown?: () => void;
   onOpenOutfitShop?: () => void;
   onSetDailyGoal: (xp: number) => void;
-  onResolveReviewItem: (reviewId: string) => void;
+  onResolveReviewItem?: (reviewId: string) => void;
   onSpeak: (text: string) => void;
   onCatTap?: () => void;
   onRecordSpatialQuizResult?: (isCorrect: boolean) => void;
@@ -109,7 +103,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenTown,
   onOpenOutfitShop,
   onSetDailyGoal,
-  onResolveReviewItem,
   onSpeak,
   onCatTap,
   onRecordSpatialQuizResult,
@@ -156,17 +149,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     () => getRecommendedNextAction(progress, CURRICULUM_LESSONS),
     [progress]
   );
-  const cefrMatrix = useMemo(
-    () => computeCefrMatrixSummary(progress, CURRICULUM_LESSONS, CURRICULUM_ROADMAP),
-    [progress]
-  );
   const dailyGoal = useMemo(
     () => computeDailyGoalState(progress, vocabStats, todayIso),
     [progress, vocabStats, todayIso]
-  );
-  const weekly = useMemo(
-    () => computeWeeklyMomentum(progress, todayIso),
-    [progress, todayIso]
   );
   const radarAxes = useMemo(
     () => computeGrammarRadarProfile(progress, CURRICULUM_LESSONS),
@@ -181,10 +166,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         3
       ),
     [progress, radarAxes]
-  );
-  const nextMilestone = useMemo(
-    () => computeNextBadgeMilestone(progress, BADGE_DEFINITIONS),
-    [progress]
   );
 
   const completedLessonsCount = Object.keys(progress.lessonRecords).length;
@@ -1080,139 +1061,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Row 3: Balanced 6/6 Split — CEFR Path & 7-Day Activity (left) + Grammar Proficiency Radar (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-6 flex flex-col gap-5">
-          {/* CEFR A1-C2 Mastery Matrix */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                  CEFR Learning Path (A1–C2)
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => onOpenLessonsAtLevel('roadmap')}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap shrink-0"
-                >
-                  Full roadmap
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Select a level to filter interactive lessons and roadmap topics.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {cefrMatrix.map((entry) => (
-                <button
-                  key={entry.level}
-                  type="button"
-                  data-testid={`cefr-tile-${entry.level}`}
-                  onClick={() => onOpenLessonsAtLevel(entry.level)}
-                  className="text-left rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 p-3.5 transition-colors flex flex-col justify-between gap-2.5"
-                >
-                  <div className="flex items-baseline justify-between gap-1.5">
-                    <span className="font-display text-lg font-bold text-slate-900">
-                      {entry.level}
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-500 text-right leading-tight">
-                      {entry.label}
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-xs text-slate-700 tabular-nums mb-1.5">
-                      <span className="font-semibold">
-                        {entry.readyCompleted}/{entry.readyTotal} ready
-                      </span>
-                      <span className="text-slate-500">{entry.percent}%</span>
-                    </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[#6ED3A7] transition-all duration-300"
-                        style={{ width: `${entry.percent}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 tabular-nums leading-snug">
-                    {entry.roadmapTotal} roadmap topics
-                    {entry.avgAccuracy !== null ? ` · ${entry.avgAccuracy}% avg` : ''}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* 7-Day Study Momentum */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                  7-Day Study Activity
-                </h2>
-                <span className="text-xs font-medium text-slate-500 tabular-nums">
-                  Goal: {progress.dailyGoalXp} XP/day ({weekly.goalDaysMet}/7 met)
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 tabular-nums leading-relaxed">
-                {weekly.totalXp} XP earned · {weekly.totalLessons} lessons · {weekly.activeDays}/7 active days
-              </p>
-            </div>
-
-            <div className="grid grid-cols-7 gap-2 items-stretch flex-1 min-h-[172px] pt-2">
-              {weekly.days.map((day) => {
-                const heightPct =
-                  day.xp > 0
-                    ? Math.max(14, Math.round((day.xp / weekly.maxDayXp) * 100))
-                    : 6;
-                return (
-                  <div
-                    key={day.dateIso}
-                    className="flex flex-col items-center gap-1.5 h-full justify-end"
-                  >
-                    <span className="text-[11px] font-medium text-slate-500 tabular-nums min-h-[16px]">
-                      {day.xp > 0 ? day.xp : ''}
-                    </span>
-                    <div className="w-full max-w-[38px] flex-1 min-h-[100px] bg-slate-50 border border-slate-100 rounded-lg flex items-end overflow-hidden">
-                      <div
-                        className={`w-full rounded-md transition-all duration-300 ${
-                          day.metGoal
-                            ? 'bg-emerald-500'
-                            : day.xp > 0
-                              ? 'bg-[#6ED3A7]'
-                              : 'bg-slate-200'
-                        }`}
-                        style={{ height: day.xp > 0 ? `${heightPct}%` : '4px' }}
-                      />
-                    </div>
-                    <span
-                      className={`text-xs font-semibold ${
-                        day.isToday ? 'text-emerald-700' : 'text-slate-600'
-                      }`}
-                    >
-                      {day.isToday ? 'Today' : day.dayShort}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        {/* Right Column (6 cols): D3 Grammar Proficiency Radar */}
-        <div className="lg:col-span-6">
-          <GrammarRadarChart
-            axes={radarAxes}
-            lessons={CURRICULUM_LESSONS}
-            reducedMotion={progress.reducedMotion}
-            onPracticeLesson={onStartLesson}
-          />
-        </div>
-      </div>
-
-      {/* Row 4: Balanced 6/6 Split — Quick English Check (left) + Daily Grammar Nugget (right) */}
+      {/* Row 3: Balanced 6/6 Split — Quick English Check (left) + Daily Grammar Nugget (right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Interactive Quick English Check (Zero 3D!) */}
         <section
@@ -1492,105 +1341,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </section>
 
-          {/* Review Queue & Next Badge Milestone */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
+          {/* Profile Analytics & Badges Shortcut Card */}
+          <section
+            data-testid="dashboard-profile-analytics-card"
+            className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                  Mistakes & Milestones
+                  CEFR Path, Grammar Radar &amp; Badges
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('progress')}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap"
-                >
-                  Full analytics
-                </button>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                  {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length} badges
+                </span>
               </div>
-
-              {progress.reviewQueue.length > 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-amber-800">
-                    {progress.reviewQueue.length} item
-                    {progress.reviewQueue.length === 1 ? '' : 's'} due for review
-                  </p>
-                  {progress.reviewQueue.slice(0, 2).map((item) => {
-                    const targetLesson = CURRICULUM_LESSONS.find(
-                      (l) => l.id === item.lessonId
-                    );
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 leading-snug">
-                            {item.prompt}
-                          </p>
-                          <p className="text-xs text-slate-600 mt-0.5">
-                            Target: {item.correctAnswer}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {targetLesson && (
-                            <button
-                              type="button"
-                              onClick={() => onStartLesson(targetLesson)}
-                              className="min-h-[34px] px-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold"
-                            >
-                              Practice
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onResolveReviewItem(item.id)}
-                            className="min-h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold"
-                          >
-                            Clear
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5 text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200 leading-relaxed">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Review queue is clear. Missed exercise items appear here.</span>
-                </div>
-              )}
+              <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
+                {completedLessonsCount}/{CURRICULUM_LESSONS.length} lessons completed ·{' '}
+                {progress.reviewQueue.length} item
+                {progress.reviewQueue.length === 1 ? '' : 's'} in review queue · Level{' '}
+                {levelInfo.level} ({levelInfo.title}).
+              </p>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex items-center justify-between text-xs gap-2">
-                <span className="font-semibold text-slate-900 flex items-center gap-1.5 min-w-0">
-                  {nextMilestone ? (
-                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  ) : (
-                    <Award className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {nextMilestone ? `Next Badge: ${nextMilestone.badge.title}` : 'All Badges Unlocked'}
-                  </span>
-                </span>
-                <span className="text-slate-500 tabular-nums shrink-0">
-                  {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length}
-                </span>
-              </div>
-
-              {nextMilestone && (
-                <>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#6ED3A7] transition-all duration-300"
-                      style={{ width: `${nextMilestone.percent}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    {nextMilestone.badge.description} · {nextMilestone.remainingLabel}
-                  </p>
-                </>
-              )}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                data-testid="dashboard-open-profile-analytics"
+                onClick={() => onSelectTab('profile')}
+                className="min-h-[38px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                View full CEFR path, grammar radar &amp; badges in Profile
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </section>
         </div>
