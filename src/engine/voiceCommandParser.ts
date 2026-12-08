@@ -178,7 +178,9 @@ const VALID_AI_TARGETS = new Set<VoiceLandmarkTarget>([
   'plaza-bench',
   'lantern',
   'cafe',
+  'cafe-counter',
   'cafe-table',
+  'bistro-table',
   'sofa',
   'umbrella',
   'park',
@@ -217,6 +219,8 @@ const TARGET_PATTERNS: {
   { id: 'fountain', patterns: [/\bfountain\b/, /\bwater\b/, /\bsquare\b/] },
   { id: 'lantern', locationHint: 'plaza', patterns: [/\blantern\b/, /\bplanter\b/] },
   { id: 'sofa', patterns: [/\bsofa\b/, /\bcouch\b/] },
+  { id: 'cafe-counter', patterns: [/\bcafe\s*counter\b/, /\bcounter\b/, /\bmenu\b/, /\bespresso\b/, /\blatte\b/, /\bcroissant\b/, /\bpastry\b/, /\border\b/, /\bbarista\b/] },
+  { id: 'bistro-table', patterns: [/\bbistro(?:\s*table)?\b/] },
   { id: 'cafe-table', patterns: [/\bcafe\s*table\b/, /\btable\b/, /\bmug\b/, /\btea\b/] },
   { id: 'umbrella', patterns: [/\bumbrella\b/, /\bparasol\b/] },
   { id: 'cafe', patterns: [/\bcafe\b/, /\bkiosk\b/, /\bcoffee\s*shop\b/, /\bpatio\b/] },
@@ -519,12 +523,21 @@ function resolveTargetCatalog(
     };
   }
 
-  if (prop.id === 'crate' || prop.id === 'cafe-table' || prop.id === 'sofa' || prop.id === 'bench' || prop.id === 'plaza-bench' || prop.id === 'parapet') {
+  if (
+    prop.id === 'crate' ||
+    prop.id === 'cafe-table' ||
+    prop.id === 'cafe-counter' ||
+    prop.id === 'bistro-table' ||
+    prop.id === 'sofa' ||
+    prop.id === 'bench' ||
+    prop.id === 'plaza-bench' ||
+    prop.id === 'parapet'
+  ) {
     const allowed: VoicePreposition[] = ['onto', 'on', 'on top of', 'to', 'near', 'beside', 'next to', 'around', 'at', 'behind', 'in front of'];
     if (prop.id === 'bench' || prop.id === 'plaza-bench' || prop.id === 'crate' || prop.id === 'sofa' || prop.id === 'parapet') {
       allowed.push('over');
     }
-    if (prop.id === 'cafe-table') {
+    if (prop.id === 'cafe-table' || prop.id === 'bistro-table') {
       allowed.push('under');
     }
     return {
@@ -535,8 +548,15 @@ function resolveTargetCatalog(
       radius: Math.max(prop.halfExtents.hx, prop.halfExtents.hz),
       topSurfaceY: prop.topSurfaceY,
       allowedPreps: allowed,
-      preferredPreps: prop.id === 'sofa' ? ['behind', 'on', 'onto'] : prop.id === 'bench' ? ['over', 'onto', 'on'] : ['onto', 'on'],
-      preferredVerb: prop.id === 'sofa' ? 'sit' : 'jump',
+      preferredPreps:
+        prop.id === 'sofa'
+          ? ['behind', 'on', 'onto']
+          : prop.id === 'bench'
+            ? ['over', 'onto', 'on']
+            : prop.id === 'cafe-counter'
+              ? ['to', 'at', 'near']
+              : ['onto', 'on'],
+      preferredVerb: prop.id === 'sofa' ? 'sit' : prop.id === 'cafe-counter' ? 'walk' : 'jump',
       surfaceIds: [prop.id],
       preferredSurfaceId: prop.id,
       approachPoint: baseApproach,

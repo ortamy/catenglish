@@ -101,6 +101,8 @@ const TARGET_SYNONYMS: {
   { id: 'plaza-bench', locationHint: 'plaza', patterns: [/\bplaza\s*bench\b/, /\bbench\b/, /\bseat\b/] },
   { id: 'lantern', locationHint: 'plaza', patterns: [/\blantern\b/, /\bplanter\b/] },
   { id: 'sofa', patterns: [/\bsofa\b/, /\bcouch\b/, /\blounge\b/] },
+  { id: 'cafe-counter', patterns: [/\bcafe\s*counter\b/, /\bcounter\b/, /\bmenu\b/, /\bespresso\b/, /\blatte\b/, /\bcroissant\b/, /\bpastry\b/, /\border\b/, /\bbarista\b/] },
+  { id: 'bistro-table', patterns: [/\bbistro(?:\s*table)?\b/] },
   { id: 'cafe-table', patterns: [/\btable\b/, /\bmug\b/, /\bcup\b/, /\btea\b/, /\bcoffee\b/] },
   { id: 'umbrella', patterns: [/\bumbrella\b/, /\bparasol\b/] },
   { id: 'cafe', patterns: [/\bcafe\b/, /\bcoffee\s*shop\b/, /\bpatio\b/, /\bkiosk\b/] },
@@ -123,7 +125,7 @@ const TARGET_SYNONYMS: {
   { id: 'dome', patterns: [/\bdome\b/, /\bobservatory\b/, /\brooftop\b/] },
   { id: 'star-lantern', locationHint: 'observatory', patterns: [/\blantern\b/, /\bstar\b/] },
   { id: 'parapet', patterns: [/\bparapet\b/, /\bwall\b/, /\bledge\b/, /\brailing\b/] },
-  { id: 'park', patterns: [/\bpark\b/, /\blawn\b/] },
+  { id: 'park', patterns: [/\bpark\b/, /\blawn\b/, /\bpergola\b/, /\bgazebo\b/] },
 ];
 
 function cleanInputText(raw: string): string {
@@ -250,7 +252,9 @@ function buildPlanFromStructured(params: {
     const matchedHotspot =
       locationId === 'park'
         ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-park-box-ball')
-        : undefined;
+        : locationId === 'grand-world'
+          ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-park-box')
+          : undefined;
     return {
       recognized: true,
       source,
@@ -812,11 +816,13 @@ function buildPlanFromStructured(params: {
   const matchedHotspot =
     targetId === 'fountain' && (verb === 'sit' || preposition === 'next to' || preposition === 'beside')
       ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-fountain-sit')
-      : targetId === 'bus-stop' && (verb === 'wait' || verb === 'stand' || preposition === 'at' || preposition === 'under')
-        ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-stop')
-        : targetId === 'telescope'
-          ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-obs-telescope')
-          : undefined;
+      : targetId === 'cafe-counter' && locationId === 'grand-world'
+        ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-cafe-order')
+        : targetId === 'bus-stop' && (verb === 'wait' || verb === 'stand' || preposition === 'at' || preposition === 'under')
+          ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-stop')
+          : targetId === 'telescope'
+            ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-obs-telescope')
+            : undefined;
 
   return {
     recognized: true,

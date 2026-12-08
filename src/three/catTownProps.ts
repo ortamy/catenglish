@@ -106,8 +106,8 @@ export function getLocationLightingMood(locationId: TownLocationId): LocationLig
   return {
     skyHex: 0xeef5f1,
     fogHex: 0xeef5f1,
-    fogNear: 24,
-    fogFar: 54,
+    fogNear: locationId === 'grand-world' ? 38 : 24,
+    fogFar: locationId === 'grand-world' ? 88 : 54,
     hemiSkyHex: 0xf0f9ff,
     hemiGroundHex: 0xcbd5e1,
     hemiIntensity: 0.7,
@@ -265,7 +265,10 @@ export function buildCatTownEnvironment(
   );
 
   // Extended surrounding backdrop ground (no floating void!)
-  const outerGround = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(46, 44)), outerLawnMat);
+  const outerGround = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(locationId === 'grand-world' ? 74 : 46, 44)),
+    outerLawnMat
+  );
   outerGround.rotation.x = -Math.PI / 2;
   outerGround.position.y = -0.02;
   outerGround.receiveShadow = true;
@@ -1073,68 +1076,73 @@ export function buildCatTownEnvironment(
   }
 
   // =========================================================================
-  // 8. CAT TOWN · GRAND OPEN WORLD (UNIFIED NEIGHBORHOOD)
+  // 8. CAT TOWN · GRAND OPEN WORLD (4-DISTRICT CONNECTED 3D CITY)
   // =========================================================================
   if (locationId === 'grand-world') {
     addLowBorderCurbs(mats.podiumWhite);
 
-    const plazaDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(4.1, 40)), stoneTileMat);
+    const plazaDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(4.8, 44)), stoneTileMat);
     plazaDisc.rotation.x = -Math.PI / 2;
     plazaDisc.position.set(0, 0.008, -0.4);
     plazaDisc.receiveShadow = true;
     root.add(plazaDisc);
 
-    // Connecting stone boulevards linking Plaza <-> Café, Park/Ruins, Post Promenade & South Crosswalk
-    const avenueEW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(25.5, 2.1)), stoneTileMat);
+    // Connecting wide stone boulevards linking Plaza <-> Cat Café Quarter, Sunny Park, Post Promenade & Crosswalk
+    const avenueEW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(40.0, 2.5)), stoneTileMat);
     avenueEW.rotation.x = -Math.PI / 2;
     avenueEW.position.set(0, 0.006, -0.4);
     avenueEW.receiveShadow = true;
-    const avenueNS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.3, 22.8)), stoneTileMat);
+    const avenueNS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.6, 31.0)), stoneTileMat);
     avenueNS.rotation.x = -Math.PI / 2;
     avenueNS.position.set(0, 0.006, 0.2);
     avenueNS.receiveShadow = true;
-    root.add(avenueEW, avenueNS);
+    // Secondary promenade linking Post Promenade <-> Roman Ruins <-> Café Quarter
+    const northPromenade = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(33.0, 2.2)), stoneTileMat);
+    northPromenade.rotation.x = -Math.PI / 2;
+    northPromenade.position.set(-1.5, 0.006, -8.4);
+    northPromenade.receiveShadow = true;
+    root.add(avenueEW, avenueNS, northPromenade);
 
-    // Cozy Cat Café District Deck (West Wing)
-    const cafeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.2, 0.05, 9.6)), mats.woodWarm);
-    cafeDeck.position.set(-10.2, 0.025, -2.5);
+    // District 2: Cozy Cat Café Quarter Wooden Terrace Deck (West Wing)
+    const cafeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(13.6, 0.05, 14.4)), mats.woodWarm);
+    cafeDeck.position.set(-13.8, 0.025, -1.8);
     cafeDeck.receiveShadow = true;
     root.add(cafeDeck);
 
-    // Sunny Park Lawn Zone (Southeast Wing)
+    // District 3: Sunny Park Meadow Lawn (East / Southeast Wing)
     const parkLawn = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(9.2, 8.6)),
+      trackGeo(new THREE.PlaneGeometry(15.2, 14.4)),
       trackMat(new THREE.MeshStandardMaterial({ color: 0xbbe8cd, roughness: 0.92, metalness: 0.01 }))
     );
     parkLawn.rotation.x = -Math.PI / 2;
-    parkLawn.position.set(9.8, 0.007, 5.2);
+    parkLawn.position.set(14.2, 0.007, 7.8);
     parkLawn.receiveShadow = true;
     root.add(parkLawn);
 
-    // Roman Ruins Mosaic Terrace (Northeast Wing)
+    // District 4: Arch & Promenade Mosaic Terrace (Northeast Wing)
     const ruinsTerraceMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0xede2cf, roughness: 0.88, metalness: 0.02 })
     );
-    const ruinsTerrace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(4.6, 36)), ruinsTerraceMat);
+    const ruinsTerrace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(6.2, 40)), ruinsTerraceMat);
     ruinsTerrace.rotation.x = -Math.PI / 2;
-    ruinsTerrace.position.set(9.8, 0.009, -5.2);
+    ruinsTerrace.position.set(9.8, 0.009, -5.6);
     ruinsTerrace.receiveShadow = true;
     root.add(ruinsTerrace);
 
-    // Post Promenade Paving Pad (North Center)
-    const postPad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.6, 3.8)), stoneTileMat);
+    // North Post Promenade Paving Pad
+    const postPad = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.6, 4.4)), stoneTileMat);
     postPad.rotation.x = -Math.PI / 2;
-    postPad.position.set(-0.4, 0.009, -8.2);
+    postPad.position.set(-1.8, 0.009, -11.2);
     postPad.receiveShadow = true;
     root.add(postPad);
 
-    // South Boulevard Roadway & Crosswalk
+    // South Boulevard Roadway & Zebra Crosswalk (spans whole city width)
     const roadMat = trackMat(
       new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.03 })
     );
-    const roadStrip = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(9.2, 2.9)), roadMat);
+    const roadStrip = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(42.0, 3.1)), roadMat);
     roadStrip.rotation.x = -Math.PI / 2;
-    roadStrip.position.set(0, 0.008, 9.4);
+    roadStrip.position.set(0, 0.008, 12.2);
     roadStrip.receiveShadow = true;
     root.add(roadStrip);
 
@@ -1142,7 +1150,7 @@ export function buildCatTownEnvironment(
     const cwGroup = new THREE.Group();
     cwGroup.position.set(cwSpec.center.x, 0.015, cwSpec.center.z);
     for (let i = -3; i <= 3; i++) {
-      const stripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 2.2)), mats.podiumWhite);
+      const stripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.46, 2.35)), mats.podiumWhite);
       stripe.rotation.x = -Math.PI / 2;
       stripe.position.set(i * 0.78, 0, 0);
       cwGroup.add(stripe);
@@ -1150,13 +1158,16 @@ export function buildCatTownEnvironment(
     registerClickableProp(cwGroup, 'crosswalk');
     root.add(cwGroup);
 
-    // South Boulevard Streetlamps
-    [
+    // Boulevard Streetlamps (matching cylinder colliders)
+    const lampCoords: [number, number, boolean][] = [
       [propById.streetlamp!.center.x, propById.streetlamp!.center.z, true],
-      [3.8, 8.8, false],
-    ].forEach(([lx, lz, interactive]) => {
+      [4.8, 10.6, false],
+      [-13.5, 10.6, false],
+      [13.5, 10.6, false],
+    ];
+    lampCoords.forEach(([lx, lz, interactive]) => {
       const sg = new THREE.Group();
-      sg.position.set(lx as number, 0, lz as number);
+      sg.position.set(lx, 0, lz);
       const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.25, 0.45, 12)), mats.glassesMetal);
       base.position.y = 0.225;
       const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.09, 2.75, 12)), mats.glassesMetal);
@@ -1172,7 +1183,7 @@ export function buildCatTownEnvironment(
       root.add(sg);
     });
 
-    // --- Central Fountain ---
+    // --- District 1: Central Fountain, Plaza Bench & Lantern ---
     const fSpec = propById.fountain!;
     const fGroup = new THREE.Group();
     fGroup.position.set(fSpec.center.x, 0, fSpec.center.z);
@@ -1204,7 +1215,6 @@ export function buildCatTownEnvironment(
     registerClickableProp(fGroup, 'fountain');
     root.add(fGroup);
 
-    // Plaza Bench & Lantern
     const pbSpec = propById['plaza-bench']!;
     const pbGroup = new THREE.Group();
     pbGroup.position.set(pbSpec.center.x, 0, pbSpec.center.z);
@@ -1241,30 +1251,62 @@ export function buildCatTownEnvironment(
     registerClickableProp(lanGroup, 'lantern');
     root.add(lanGroup);
 
-    // --- Cozy Cat Café Props (West Wing) ---
+    // --- District 2: Cat Café Quarter Props (Kiosk, Espresso Counter, Table, Bistro Table, Sofa, Umbrella) ---
     const kioskSpec = propById.cafe!;
     const cafeBuilding = new THREE.Group();
     cafeBuilding.position.set(kioskSpec.center.x, 0, kioskSpec.center.z);
-    const kioskBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 2.4, 1.4)), mats.creamPorcelain);
-    kioskBody.position.y = 1.2;
+    const kioskBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.0, 2.55, 1.7)), mats.creamPorcelain);
+    kioskBody.position.y = 1.275;
     kioskBody.castShadow = true;
-    const kioskWindow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 0.95, 0.08)), mats.glassSky);
-    kioskWindow.position.set(0, 1.45, 0.71);
-    const counterLedge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.12, 0.44)), mats.woodDark);
-    counterLedge.position.set(0, 0.96, 0.8);
+    const kioskRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.25, 0.2, 1.9)), mats.mintEdge);
+    kioskRoof.position.y = 2.6;
+    const kioskWindow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 1.0, 0.08)), mats.glassSky);
+    kioskWindow.position.set(0, 1.5, 0.86);
+    const counterLedge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.9, 0.12, 0.46)), mats.woodDark);
+    counterLedge.position.set(0, 0.96, 0.95);
     for (let i = 0; i < 6; i++) {
       const stripe = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.58, 0.12, 1.38)),
+        trackGeo(new THREE.BoxGeometry(0.66, 0.12, 1.48)),
         i % 2 === 0 ? awningCoralMat : mats.creamPorcelain
       );
-      stripe.position.set(-1.45 + i * 0.58, 2.3, 1.08);
+      stripe.position.set(-1.65 + i * 0.66, 2.35, 1.25);
       stripe.rotation.x = 0.28;
       stripe.castShadow = true;
       cafeBuilding.add(stripe);
     }
-    cafeBuilding.add(kioskBody, kioskWindow, counterLedge);
+    cafeBuilding.add(kioskBody, kioskRoof, kioskWindow, counterLedge);
     registerClickableProp(cafeBuilding, 'cafe');
     root.add(cafeBuilding);
+
+    // Interactive Café Espresso & Pastry Order Counter
+    const ccSpec = propById['cafe-counter'];
+    if (ccSpec) {
+      const ccGroup = new THREE.Group();
+      ccGroup.position.set(ccSpec.center.x, 0, ccSpec.center.z);
+      const ccBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.88, 1.15)), mats.woodWarm);
+      ccBody.position.y = 0.44;
+      ccBody.castShadow = true;
+      const ccTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.74, 0.1, 1.28)), mats.creamPorcelain);
+      ccTop.position.y = ccSpec.topSurfaceY - 0.05;
+      ccTop.castShadow = true;
+      const espressoBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, 0.48, 0.42)), mats.glassesMetal);
+      espressoBody.position.set(-0.65, ccSpec.topSurfaceY + 0.24, -0.1);
+      espressoBody.castShadow = true;
+      const clocheBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.34, 0.06, 18)), mats.woodDark);
+      clocheBase.position.set(0.35, ccSpec.topSurfaceY + 0.03, 0.05);
+      const croissant = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.11, 0.05, 8, 14, Math.PI * 1.25)), mats.brassGold);
+      croissant.position.set(0.35, ccSpec.topSurfaceY + 0.12, 0.05);
+      croissant.rotation.x = Math.PI / 2;
+      const orderMug = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.08, 0.18, 14)), mats.mintPrimary);
+      orderMug.position.set(-0.08, ccSpec.topSurfaceY + 0.09, 0.24);
+      const orderWisp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.05, 10, 8)), mats.steamWispMat);
+      orderWisp.position.set(-0.08, ccSpec.topSurfaceY + 0.28, 0.24);
+      orderWisp.userData.baseY = ccSpec.topSurfaceY + 0.28;
+      steamWisps.push(orderWisp);
+      ccGroup.add(ccBody, ccTop, espressoBody, clocheBase, croissant, orderMug, orderWisp);
+      registerClickableProp(ccGroup, 'cafe-counter');
+      root.add(ccGroup);
+    }
 
     const tSpec = propById['cafe-table']!;
     const tableGroup = new THREE.Group();
@@ -1304,6 +1346,30 @@ export function buildCatTownEnvironment(
     registerClickableProp(tableGroup, 'cafe-table');
     root.add(tableGroup);
 
+    // Terrace Round Bistro Table
+    const btSpec = propById['bistro-table'];
+    if (btSpec) {
+      const btGroup = new THREE.Group();
+      btGroup.position.set(btSpec.center.x, 0, btSpec.center.z);
+      const btBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.38, 0.08, 16)), mats.glassesMetal);
+      btBase.position.y = 0.04;
+      const btStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.07, btSpec.topSurfaceY - 0.08, 12)), mats.glassesMetal);
+      btStem.position.y = btSpec.topSurfaceY / 2;
+      const btTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 0.09, 24)), mats.creamPorcelain);
+      btTop.position.y = btSpec.topSurfaceY - 0.045;
+      btTop.castShadow = true;
+      const btCup = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.09, 0.075, 0.16, 12)), mats.mintPrimary);
+      btCup.position.set(0.18, btSpec.topSurfaceY + 0.08, 0.1);
+      [-0.95, 0.95].forEach((cz) => {
+        const chair = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.26, 0.22, 0.48, 14)), mats.woodWarm);
+        chair.position.set(0, 0.24, cz);
+        btGroup.add(chair);
+      });
+      btGroup.add(btBase, btStem, btTop, btCup);
+      registerClickableProp(btGroup, 'bistro-table');
+      root.add(btGroup);
+    }
+
     const sSpec = propById.sofa!;
     const sofaGroup = new THREE.Group();
     sofaGroup.position.set(sSpec.center.x, 0, sSpec.center.z);
@@ -1340,7 +1406,7 @@ export function buildCatTownEnvironment(
     registerClickableProp(umbGroup, 'umbrella');
     root.add(umbGroup);
 
-    // --- Sunny Park Props (Southeast Wing) ---
+    // --- District 3: Sunny Park & Tunnel Props (Bench, Tunnel, Box, Ball, Pergola) ---
     const bSpec = propById.bench!;
     const benchGroup = new THREE.Group();
     benchGroup.position.set(bSpec.center.x, 0, bSpec.center.z);
@@ -1417,7 +1483,37 @@ export function buildCatTownEnvironment(
     registerClickableProp(coralBallMesh, 'ball');
     root.add(coralBallMesh);
 
-    // --- Roman Ruins Props (Northeast Wing) ---
+    const parkPergolaSpec = propById.park;
+    if (parkPergolaSpec) {
+      const pg = new THREE.Group();
+      pg.position.set(parkPergolaSpec.center.x, 0, parkPergolaSpec.center.z);
+      const rug = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.5, 0.03, 2.5)), awningCoralMat);
+      rug.position.y = 0.025;
+      pg.add(rug);
+      const postGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 2.35, 12));
+      [
+        [-1.55, -1.55],
+        [1.55, -1.55],
+        [-1.55, 1.55],
+        [1.55, 1.55],
+      ].forEach(([px, pz]) => {
+        const post = new THREE.Mesh(postGeo, mats.woodWarm);
+        post.position.set(px, 1.175, pz);
+        post.castShadow = true;
+        pg.add(post);
+      });
+      const beamGeo = trackGeo(new THREE.BoxGeometry(3.45, 0.12, 0.14));
+      for (let b = -1.2; b <= 1.21; b += 0.8) {
+        const beam = new THREE.Mesh(beamGeo, mats.woodDark);
+        beam.position.set(0, 2.36, b);
+        beam.castShadow = true;
+        pg.add(beam);
+      }
+      registerClickableProp(pg, 'park');
+      root.add(pg);
+    }
+
+    // --- District 4: Arch & Promenade Props (Arch, Columns, Plinth, Urn, Postbox, Crate, Ramp) ---
     const archSpec = propById.arch!;
     const archGroup = new THREE.Group();
     archGroup.position.set(archSpec.center.x, 0, archSpec.center.z);
@@ -1443,7 +1539,7 @@ export function buildCatTownEnvironment(
     root.add(archGroup);
 
     const colSpec = propById.column!;
-    [colSpec.center.x, colSpec.center.x + 6.0].forEach((cx, idx) => {
+    [colSpec.center.x, colSpec.center.x + 6.8].forEach((cx, idx) => {
       const cg = new THREE.Group();
       cg.position.set(cx, 0, colSpec.center.z);
       const base = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.9, 0.24, 0.9)), stoneMarbleMat);
@@ -1493,7 +1589,6 @@ export function buildCatTownEnvironment(
     registerClickableProp(urnGroup, 'urn');
     root.add(urnGroup);
 
-    // --- North Post Promenade Props (Postbox, Crate, Ramp) ---
     const poBoxSpec = propById.postbox!;
     const postbox = new THREE.Group();
     postbox.position.set(poBoxSpec.center.x, 0, poBoxSpec.center.z);
@@ -1543,15 +1638,18 @@ export function buildCatTownEnvironment(
     registerClickableProp(rampGroup, 'ramp');
     root.add(rampGroup);
 
-    // --- Instanced Perimeter & District Trees (shared buffer geometry, clean disposal) ---
+    // --- Instanced Perimeter & District Trees (matching LOCATION_TREE_POSITIONS['grand-world']) ---
     const parkTrees: [number, number][] = [
-      [-5.0, 5.6],
-      [5.0, 5.6],
-      [-4.8, -5.8],
-      [4.8, -5.8],
-      [-14.6, -7.8],
-      [-14.6, 3.6],
-      [14.5, 8.6],
+      [-6.2, 6.2],
+      [6.2, 6.2],
+      [-6.2, -6.2],
+      [4.2, -6.2],
+      [-20.5, -11.5],
+      [-20.8, 6.2],
+      [-11.2, 8.2],
+      [20.2, 4.2],
+      [20.2, 13.8],
+      [6.8, 13.8],
     ];
     const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.15, 0.22, 1.1, 12));
     const crown1Geo = trackGeo(new THREE.SphereGeometry(0.72, 14, 12));
@@ -1565,7 +1663,7 @@ export function buildCatTownEnvironment(
 
     const dummy = new THREE.Object3D();
     parkTrees.forEach(([tx, tz], idx) => {
-      const s = 0.96;
+      const s = 1.0;
       dummy.position.set(tx, 0.55 * s, tz);
       dummy.scale.setScalar(s);
       dummy.updateMatrix();
@@ -1589,8 +1687,39 @@ export function buildCatTownEnvironment(
     instCrown2.computeBoundingSphere();
     root.add(instTrunks, instCrown1, instCrown2);
 
-    addVinylTree(14.5, -8.8, 1.0, true);
-    addVinylTree(6.4, -10.8, 1.0, true);
+    addVinylTree(18.8, -11.5, 1.0, true);
+    addVinylTree(9.8, -13.6, 1.0, true);
+    addVinylTree(3.6, -13.6, 1.0, true);
+
+    // Instanced outer skyline silhouettes outside bounds (depth & vista with minimal draw calls)
+    const skylineCoords: [number, number, number, number, number][] = [
+      [-28, -22, 4.2, 6.5, 4.0],
+      [-20, -24, 5.0, 9.2, 4.4],
+      [-9, -24, 4.5, 7.6, 4.2],
+      [2, -24, 5.2, 10.5, 4.6],
+      [14, -24, 4.8, 8.2, 4.2],
+      [25, -22, 4.4, 7.0, 4.0],
+      [-29, -8, 4.2, 8.0, 4.8],
+      [-29, 4, 4.5, 6.8, 4.6],
+      [-28, 16, 4.2, 7.4, 4.4],
+      [29, -6, 4.2, 7.5, 4.6],
+      [29, 8, 4.4, 6.2, 4.5],
+      [26, 20, 4.8, 7.8, 4.2],
+    ];
+    const skylineGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+    const skylineMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xdbe7e1, roughness: 0.94, metalness: 0.0 })
+    );
+    const instSkyline = new THREE.InstancedMesh(skylineGeo, skylineMat, skylineCoords.length);
+    skylineCoords.forEach(([sx, sz, sw, sh, sd], idx) => {
+      dummy.position.set(sx, sh * 0.5 - 0.05, sz);
+      dummy.scale.set(sw, sh, sd);
+      dummy.updateMatrix();
+      instSkyline.setMatrixAt(idx, dummy.matrix);
+    });
+    instSkyline.instanceMatrix.needsUpdate = true;
+    instSkyline.computeBoundingSphere();
+    root.add(instSkyline);
   }
 
   // =========================================================================

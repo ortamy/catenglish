@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div
             role="tablist"
             aria-label="Settings sections"
-            className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 p-1 bg-slate-100 rounded-xl border border-slate-200"
           >
             {SETTINGS_TABS.map((tab) => {
               const active = activeSection === tab.id;
@@ -218,7 +218,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid={`settings-tab-${tab.id}`}
                   aria-selected={active}
                   onClick={() => setActiveSection(tab.id)}
-                  className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                  className={`shrink-0 sm:shrink min-h-[40px] px-3 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition-colors ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -698,7 +698,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           handleAiFieldChange({ paidEndpoint: e.target.value })
                         }
                         placeholder="https://api.openai.com/v1/chat/completions"
-                        className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
@@ -717,7 +717,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           handleAiFieldChange({ paidModel: e.target.value })
                         }
                         placeholder="gpt-4o-mini"
-                        className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
@@ -739,13 +739,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }
                         placeholder="sk-..."
                         autoComplete="off"
-                        className="flex-1 min-w-0 min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="flex-1 min-w-0 min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPaidApiKey((v) => !v)}
                         aria-label={showPaidApiKey ? 'Hide API key' : 'Show API key'}
-                        className="min-w-[38px] min-h-[38px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                        className="min-w-[42px] min-h-[42px] sm:min-w-[38px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
                       >
                         {showPaidApiKey ? (
                           <EyeOff className="w-4 h-4" />
@@ -776,7 +776,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         handleAiFieldChange({ localBaseUrl: e.target.value })
                       }
                       placeholder="http://localhost:11434"
-                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <div>
@@ -795,7 +795,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         handleAiFieldChange({ localModel: e.target.value })
                       }
                       placeholder="llama3.2"
-                      className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -930,7 +930,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-4 py-3.5 sm:px-5 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 py-3.5 sm:px-5 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
           <button
             type="button"
             data-testid="settings-open-profile-btn"

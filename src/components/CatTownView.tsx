@@ -4,24 +4,33 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Award,
   Cat,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Coins,
   Compass,
+  Copy,
+  Flag,
   Gamepad2,
   Gauge,
+  Hand,
+  LogOut,
   MapPin,
   Maximize2,
   MessageSquare,
   Mic,
   MicOff,
   Minimize2,
+  Music,
+  Navigation,
   Send,
   ShoppingBag,
   Sparkles,
   Square,
+  Users,
   Volume2,
   X,
 } from 'lucide-react';
@@ -43,8 +52,11 @@ import {
 import {
   ALL_TOWN_HOTSPOTS,
   filterLocationsByLevel,
+  getGrandWorldDistrictAt,
   getLocationSpec,
+  GRAND_WORLD_DISTRICTS,
   GRAND_WORLD_SPEC,
+  GrandWorldDistrictSpec,
   TOWN_LEVEL_FILTERS,
   TOWN_LOCATIONS,
   TownCefrFilter,
@@ -53,6 +65,14 @@ import {
   TownTargetId,
   Vec3Town,
 } from '../engine/catTownWorld';
+import {
+  createInitialCityQuestState,
+  evaluateCityQuestProgress,
+  GRAND_WORLD_QUESTS,
+  GrandWorldQuestProgressState,
+  type CityQuestEvalInput,
+} from '../engine/grandWorldQuests';
+import { useGrandWorldMultiplayer } from '../engine/useGrandWorldMultiplayer';
 import {
   cycleSlowMoPlaybackRate,
   formatPlaybackRateLabel,
@@ -177,7 +197,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     typeof window === 'undefined' ? true : window.innerWidth >= 1024
   );
   const [mobileDpadOpen, setMobileDpadOpen] = useState(false);
-  const [mobileDrawerTab, setMobileDrawerTab] = useState<'hotspots' | 'coach' | null>(null);
+  const [mobileDrawerTab, setMobileDrawerTab] = useState<
+    'hotspots' | 'coach' | 'quests' | 'friends' | null
+  >(null);
   const [fullscreenDpadOpen, setFullscreenDpadOpen] = useState(false);
   const [fullscreenHotspotsOpen, setFullscreenHotspotsOpen] = useState(false);
   const [isListeningMic, setIsListeningMic] = useState(false);
@@ -185,9 +207,37 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [micFallbackNote, setMicFallbackNote] = useState<string | null>(null);
   const [fullscreenCoachNote, setFullscreenCoachNote] = useState<string | null>(null);
 
+  // Grand Open World: District Jump, City Quests & Multiplayer Friends
+  const [focusDestination, setFocusDestination] = useState<{
+    pos: Vec3Town;
+    yaw?: number;
+    nonce: number;
+  } | null>(null);
+  const [grandSidePanel, setGrandSidePanel] = useState<'quests' | 'friends' | null>(null);
+  const [friendChatInput, setFriendChatInput] = useState('');
+  const [copiedRoomCode, setCopiedRoomCode] = useState(false);
+  const [questToast, setQuestToast] = useState<string | null>(null);
+  const [cityQuests, setCityQuests] = useState<GrandWorldQuestProgressState>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('catenglish_gw_quests_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as GrandWorldQuestProgressState;
+          if (Array.isArray(parsed.completedStepIds) && Array.isArray(parsed.completedQuestIds)) {
+            return parsed;
+          }
+        }
+      } catch {
+        // Ignore storage error
+      }
+    }
+    return createInitialCityQuestState();
+  });
+
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const recognitionRef = useRef<TownSpeechRecognitionLike | null>(null);
   const runCommandRef = useRef<(rawText: string) => Promise<void>>(async () => {});
+  const lastDistrictSentRef = useRef<string | null>(null);
   const msgSeqRef = useRef(1);
   const nextMsgId = () => {
     msgSeqRef.current += 1;
@@ -211,6 +261,54 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
     [progress]
+  );
+
+  const mp = useGrandWorldMultiplayer({
+    enabled: selectedLocationId === 'grand-world',
+    nickname: guestNickname ?? 'CatExplorer',
+    catPersona: progress.activeCatPersona ?? 'classic',
+    equippedOutfits,
+    professorAccessories: Boolean(progress.professorAccessories),
+    onAwardMultiplayerReward: (_xp, coinsReward) => {
+      onCompleteTownChallenge(`gw-gather-${Date.now()}`, coinsReward);
+      onMeow('happy');
+    },
+  });
+
+  const advanceCityQuests = useCallback(
+    (input: CityQuestEvalInput) => {
+      if (selectedLocationId !== 'grand-world') return;
+      setCityQuests((prev) => {
+        const res = evaluateCityQuestProgress(prev, input);
+        if (
+          res.newlyCompletedSteps.length === 0 &&
+          res.newlyCompletedQuests.length === 0 &&
+          res.next.visitedDistrictIds.length === prev.visitedDistrictIds.length
+        ) {
+          return prev;
+        }
+        try {
+          window.localStorage.setItem('catenglish_gw_quests_v1', JSON.stringify(res.next));
+        } catch {
+          // Ignore storage error
+        }
+        if (res.newlyCompletedQuests.length > 0) {
+          const q = res.newlyCompletedQuests[0];
+          onCompleteTownChallenge(`gw-${q.id}`, q.coinReward);
+          onMeow('happy');
+          const msg = `City Quest Complete: ${q.title}! +${q.coinReward} Coins & +${q.xpReward} XP!`;
+          setQuestToast(msg);
+          setFullscreenCoachNote(msg);
+          window.setTimeout(() => setQuestToast(null), 4800);
+        } else if (res.newlyCompletedSteps.length > 0) {
+          const step = res.newlyCompletedSteps[0];
+          setQuestToast(`Quest step done: ${step.label}`);
+          window.setTimeout(() => setQuestToast(null), 3200);
+        }
+        return res.next;
+      });
+    },
+    [onCompleteTownChallenge, onMeow, selectedLocationId]
   );
 
   // Render 3D diorama thumbnails once for the Grand Open World + standalone Location Hub cards
@@ -341,6 +439,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       if (sample.companionPositions && sample.companionPositions.length > 0) {
         setCompanionPositions(sample.companionPositions);
       }
+      if (sample.locationId === 'grand-world') {
+        const curDistrict = getGrandWorldDistrictAt(sample.pos).id;
+        if (curDistrict !== lastDistrictSentRef.current) {
+          lastDistrictSentRef.current = curDistrict;
+          advanceCityQuests({ pos: sample.pos });
+        }
+      }
       if (sample.nearbyHotspotId && activeLocationSpec) {
         const hs = activeLocationSpec.hotspots.find((h) => h.id === sample.nearbyHotspotId);
         if (hs && hs.id !== activeHotspot?.id) {
@@ -348,12 +453,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         }
       }
     },
-    [activeHotspot?.id, activeLocationSpec]
+    [activeHotspot?.id, activeLocationSpec, advanceCityQuests]
   );
 
   const handlePhysicsEvent = useCallback(
     (events: CatPhysicsEvents) => {
       if (events.passedThroughPortalId) {
+        advanceCityQuests({ passedPortalId: events.passedThroughPortalId });
         const note = `Walked cleanly through ${events.passedThroughPortalLabel ?? events.passedThroughPortalId}.`;
         setPhysicsNote(note);
         setFullscreenCoachNote(note);
@@ -363,6 +469,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           );
           if (matchedHs) {
             const res = onCompleteTownChallenge(matchedHs.id, matchedHs.coinReward);
+            advanceCityQuests({ completedHotspotId: matchedHs.id });
             if (!res.alreadyCompleted && res.awardedCoins > 0) {
               onMeow('happy');
               const winMsg = `${note} +${res.awardedCoins} Coins!`;
@@ -375,6 +482,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       }
 
       if (events.justLanded && events.standingOnSurfaceId) {
+        advanceCityQuests({ standingOnSurfaceId: events.standingOnSurfaceId });
         const note = `Landed on ${events.standingOnLabel ?? events.standingOnSurfaceId}.`;
         setPhysicsNote(note);
         if (activeLocationSpec) {
@@ -385,6 +493,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           );
           if (matchedHs) {
             const res = onCompleteTownChallenge(matchedHs.id, matchedHs.coinReward);
+            advanceCityQuests({ completedHotspotId: matchedHs.id });
             if (!res.alreadyCompleted && res.awardedCoins > 0) {
               onMeow('happy');
               const winMsg = `${note} Challenge solved! +${res.awardedCoins} Coins.`;
@@ -400,7 +509,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         setPhysicsNote('Stepping around companion cat.');
       }
     },
-    [activeLocationSpec, onCompleteTownChallenge, onMeow]
+    [activeLocationSpec, advanceCityQuests, onCompleteTownChallenge, onMeow]
   );
 
   const handleSelectHotspot = useCallback(
@@ -413,13 +522,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handlePropClick = useCallback(
     (targetId: TownTargetId) => {
+      advanceCityQuests({ commandTargetId: targetId });
       if (!activeLocationSpec) return;
       const hs = activeLocationSpec.hotspots.find((h) => h.targetId === targetId);
       if (hs) {
         setActiveHotspot(hs);
       }
     },
-    [activeLocationSpec]
+    [activeLocationSpec, advanceCityQuests]
   );
 
   const handleNpcInteract = useCallback(
@@ -471,12 +581,30 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       const finalRewardId = matchingChallenge?.id ?? rewardId;
       let rewardText = '';
 
+      const firstStepTarget = plan.steps[0]?.targetId;
+      const commandTargetId =
+        firstStepTarget &&
+        firstStepTarget !== 'companion' &&
+        firstStepTarget !== 'tree' &&
+        firstStepTarget !== 'stop'
+          ? firstStepTarget
+          : null;
+
       if (finalRewardId) {
         const rewardCoins = matchingChallenge?.rewardCoins ?? plan.coinReward;
         const res = onCompleteTownChallenge(finalRewardId, rewardCoins);
+        advanceCityQuests({
+          completedHotspotId: finalRewardId,
+          commandTargetId,
+          passedPortalId: verification.passedPortalIds[0] ?? null,
+          standingOnSurfaceId:
+            verification.landedSurfaceIds[verification.landedSurfaceIds.length - 1] ?? null,
+        });
         if (!res.alreadyCompleted && (res.awardedCoins > 0 || res.awardedXp > 0)) {
           rewardText = ` · +${res.awardedXp} XP & +${res.awardedCoins} Coins!`;
         }
+      } else if (commandTargetId) {
+        advanceCityQuests({ commandTargetId });
       }
 
       onMeow('happy');
@@ -495,7 +623,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         },
       ]);
     },
-    [onCompleteTownChallenge, onMeow, voiceChallenges]
+    [advanceCityQuests, onCompleteTownChallenge, onMeow, voiceChallenges]
   );
 
   const handleRunCommand = async (rawText: string) => {
@@ -693,6 +821,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleCommandComplete = useCallback(
     (cmd: ParsedCatTownCommand) => {
+      advanceCityQuests({
+        completedHotspotId: cmd.completedChallengeId ?? null,
+        commandTargetId: cmd.targetId,
+      });
       if (!cmd.completedChallengeId) return;
       const hs = ALL_TOWN_HOTSPOTS.find((h) => h.id === cmd.completedChallengeId);
       const reward = hs?.coinReward ?? 15;
@@ -712,7 +844,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         ]);
       }
     },
-    [onCompleteTownChallenge, onMeow]
+    [advanceCityQuests, onCompleteTownChallenge, onMeow]
   );
 
   const setTouchMove = (x: number, z: number) => {
@@ -836,7 +968,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
             <div className="space-y-2.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 tabular-nums">
-                Featured Open World · 6 Districts · 6 Companion Cats
+                Expanded Open World · 4 Connected Districts · Quests &amp; Friends
               </p>
               <h2 className="font-display text-2xl sm:text-[26px] font-bold text-slate-900 leading-tight [text-wrap:balance]">
                 {GRAND_WORLD_SPEC.title}
@@ -845,7 +977,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 {GRAND_WORLD_SPEC.description}
               </p>
               <p className="text-xs font-medium text-slate-500 pt-0.5">
-                Central Plaza · Cozy Cat Café · Sunny Park · Roman Ruins · Post Promenade · Crosswalk
+                Fountain Plaza · Cat Café Quarter · Sunny Park &amp; Tunnel · Arch &amp; Promenade
               </p>
             </div>
 
@@ -1076,6 +1208,30 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     </div>
   );
 
+  const isGrandWorld = activeLocationSpec.id === 'grand-world';
+  const currentDistrict = isGrandWorld ? getGrandWorldDistrictAt(catPos) : null;
+  const completedQuestsCount = cityQuests.completedQuestIds.length;
+
+  const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
+    setFocusDestination((prev) => ({
+      pos: { ...district.spawnPoint },
+      yaw: district.spawnYaw,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setCatPos({ ...district.spawnPoint });
+    advanceCityQuests({ pos: district.spawnPoint });
+    onMeow('curious');
+    setPhysicsNote(`Entered ${district.title} — ${district.subtitle}.`);
+  };
+
+  const handleCopyInviteCode = () => {
+    if (!mp.activeRoomId || typeof navigator === 'undefined') return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(mp.activeRoomId)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedRoomCode(true);
+    window.setTimeout(() => setCopiedRoomCode(false), 2000);
+  };
+
   // Unified Standalone Location Split View + Full-Screen Immersive Mode (single CatTownStage mount)
   return (
     <div
@@ -1116,7 +1272,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               </div>
               <p className="hidden sm:block text-xs text-slate-500 mt-0.5 tabular-nums">
                 {guestNickname ? `${guestNickname} · ` : ''}
-                {solvedInActive}/{totalInActive} challenges solved here · {activeLocationSpec.focusLabel}
+                {solvedInActive}/{totalInActive} challenges solved here
+                {currentDistrict ? ` · ${currentDistrict.title}` : ` · ${activeLocationSpec.focusLabel}`}
               </p>
             </div>
           </div>
@@ -1129,6 +1286,48 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               <Coins className="w-3.5 h-3.5 text-amber-600" />
               {coins}
             </span>
+
+            {isGrandWorld && (
+              <>
+                <button
+                  type="button"
+                  data-testid="town-quests-toggle"
+                  onClick={() =>
+                    setGrandSidePanel((cur) => (cur === 'quests' ? null : 'quests'))
+                  }
+                  aria-expanded={grandSidePanel === 'quests'}
+                  className={`hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border text-xs font-semibold items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    grandSidePanel === 'quests'
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
+                  }`}
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="town-friends-toggle"
+                  onClick={() =>
+                    setGrandSidePanel((cur) => (cur === 'friends' ? null : 'friends'))
+                  }
+                  aria-expanded={grandSidePanel === 'friends'}
+                  className={`hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border text-xs font-semibold items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    grandSidePanel === 'friends' || mp.activeRoomId || mp.demoBuddyActive
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5 text-[#6ED3A7]" />
+                  <span>
+                    {mp.remotePlayers.length > 0
+                      ? `Friends · ${mp.remotePlayers.length}`
+                      : 'Play with Friends'}
+                  </span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -1162,6 +1361,50 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
             </button>
           </div>
         </header>
+      )}
+
+      {/* Grand Open World District Compass & Quick-Jump Strip */}
+      {!isFullscreen && isGrandWorld && (
+        <nav
+          data-testid="town-district-compass"
+          aria-label="City districts quick navigation"
+          className="bg-white rounded-2xl border border-slate-200 px-3 py-2 flex items-center gap-2 overflow-x-auto"
+        >
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1 shrink-0 pr-1">
+            <Navigation className="w-3.5 h-3.5 text-emerald-600" />
+            Districts
+          </span>
+          {GRAND_WORLD_DISTRICTS.map((d) => {
+            const active = currentDistrict?.id === d.id;
+            const visited = cityQuests.visitedDistrictIds.includes(d.id);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                data-testid={`town-district-${d.id}`}
+                onClick={() => handleJumpToDistrict(d)}
+                className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
+                }`}
+              >
+                <span>{d.shortName}</span>
+                {visited && !active && (
+                  <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+          {questToast && (
+            <span
+              data-testid="town-quest-toast"
+              className="ml-auto px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-900 whitespace-nowrap shrink-0"
+            >
+              {questToast}
+            </span>
+          )}
+        </nav>
       )}
 
       {/* Main Split View / Fullscreen Stage */}
@@ -1198,6 +1441,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               resetNonce={resetNonce}
               touchVectorRef={touchVectorRef}
               isFullscreen={isFullscreen}
+              focusDestination={focusDestination}
+              remotePlayers={isGrandWorld ? mp.remotePlayers : []}
+              chatBubblesByPlayer={isGrandWorld ? mp.chatBubblesByPlayer : {}}
+              gatherSpot={isGrandWorld ? mp.activeGatherSpot : null}
+              gatherArrived={isGrandWorld ? mp.gatherArrived : false}
+              onReachGatherSpot={isGrandWorld ? mp.reportGatherReached : undefined}
+              onEmitMultiplayerMove={isGrandWorld ? mp.sendMove : undefined}
               onSelectHotspot={handleSelectHotspot}
               onPropClick={handlePropClick}
               onNpcInteract={handleNpcInteract}
@@ -1428,8 +1678,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 )}
               </section>
 
-              {/* Mobile Collapsible Drawers Bar (<lg): D-Pad, Hotspots Guide, Coach Log */}
-              <div className="lg:hidden grid grid-cols-3 gap-2">
+              {/* Mobile Collapsible Drawers Bar (<lg): D-Pad, Tasks, Coach, plus Quests & Friends in Grand World */}
+              <div className={`lg:hidden grid gap-2 ${isGrandWorld ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-3'}`}>
                 <button
                   type="button"
                   data-testid="town-dpad-toggle"
@@ -1480,6 +1730,50 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <MessageSquare className="w-4 h-4 text-emerald-500 shrink-0" />
                   <span>Coach ({messages.length})</span>
                 </button>
+
+                {isGrandWorld && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="town-mobile-quests-toggle"
+                      onClick={() =>
+                        setMobileDrawerTab((cur) => (cur === 'quests' ? null : 'quests'))
+                      }
+                      aria-expanded={mobileDrawerTab === 'quests'}
+                      className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                        mobileDrawerTab === 'quests'
+                          ? 'bg-emerald-700 border-emerald-700 text-white'
+                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Award className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="truncate">
+                        Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-mobile-friends-toggle"
+                      onClick={() =>
+                        setMobileDrawerTab((cur) => (cur === 'friends' ? null : 'friends'))
+                      }
+                      aria-expanded={mobileDrawerTab === 'friends'}
+                      className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors col-span-2 sm:col-span-1 ${
+                        mobileDrawerTab === 'friends'
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Users className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="truncate">
+                        {mp.remotePlayers.length > 0
+                          ? `Friends (${mp.remotePlayers.length})`
+                          : 'Friends'}
+                      </span>
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Touch D-Pad + Trajectory Formula + Slow-Mo (collapsible on <lg, always open on lg+) */}
@@ -1779,9 +2073,337 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           </div>
         )}
 
-        {/* Right Side Panel: Location Hotspots + Inspector + Action Chat (normal mode) */}
+        {/* Right Side Panel: City Quests, Friends Multiplayer, Location Hotspots & Action Chat (normal mode) */}
         {!isFullscreen && (
           <div className="lg:col-span-4 space-y-4 min-w-0">
+            {/* Grand Open World: City Quests Panel */}
+            {isGrandWorld && (
+              <section
+                data-testid="town-city-quests-panel"
+                className={`${
+                  mobileDrawerTab === 'quests' || grandSidePanel === 'quests'
+                    ? 'block'
+                    : 'hidden'
+                } bg-white rounded-2xl border border-slate-200 overflow-hidden`}
+              >
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Award className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-slate-900">
+                        City Quests · {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
+                      </h2>
+                      <p className="text-[11px] text-slate-500">
+                        Explore all 4 districts &amp; earn bonus Coins + XP
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGrandSidePanel(null);
+                      if (mobileDrawerTab === 'quests') setMobileDrawerTab(null);
+                    }}
+                    aria-label="Close city quests"
+                    className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="p-3.5 space-y-3 max-h-[380px] overflow-y-auto">
+                  {GRAND_WORLD_QUESTS.map((quest) => {
+                    const done = cityQuests.completedQuestIds.includes(quest.id);
+                    const doneSteps = quest.steps.filter((s) =>
+                      cityQuests.completedStepIds.includes(s.id)
+                    ).length;
+                    return (
+                      <div
+                        key={quest.id}
+                        className={`rounded-xl border p-3 space-y-2 ${
+                          done
+                            ? 'bg-emerald-50/70 border-emerald-200'
+                            : 'bg-slate-50/70 border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900">
+                              {quest.title} · {quest.level}
+                            </p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">{quest.summary}</p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 ${
+                              done
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-amber-50 border border-amber-200 text-amber-900'
+                            }`}
+                          >
+                            {done ? 'Complete ✓' : `+${quest.coinReward}c`}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          {quest.steps.map((step) => {
+                            const stepDone = cityQuests.completedStepIds.includes(step.id);
+                            return (
+                              <div
+                                key={step.id}
+                                className={`rounded-lg px-2.5 py-1.5 text-[11px] flex items-start gap-2 ${
+                                  stepDone
+                                    ? 'bg-white text-emerald-900 border border-emerald-200'
+                                    : 'bg-white text-slate-700 border border-slate-200'
+                                }`}
+                              >
+                                <CheckCircle2
+                                  className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                                    stepDone ? 'text-emerald-600' : 'text-slate-300'
+                                  }`}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold">{step.label}</p>
+                                  <div className="text-slate-500">
+                                    <InteractiveText
+                                      text={step.cue}
+                                      showRussian={progress.showRussian}
+                                      onSpeak={onSpeak}
+                                      onMeow={() => onMeow('curious')}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                          Progress: {doneSteps}/{quest.steps.length} steps
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Grand Open World: Real-Time Play with Friends Multiplayer Panel */}
+            {isGrandWorld && (
+              <section
+                data-testid="town-friends-panel"
+                className={`${
+                  mobileDrawerTab === 'friends' || grandSidePanel === 'friends'
+                    ? 'block'
+                    : 'hidden'
+                } bg-white rounded-2xl border border-slate-200 overflow-hidden`}
+              >
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Users className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="min-w-0">
+                      <h2 className="font-display text-sm font-bold text-slate-900 truncate">
+                        Play with Friends
+                      </h2>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {mp.connectionState === 'connected'
+                          ? `Live Room: ${mp.activeRoomId} (${mp.remotePlayers.length + 1} cats)`
+                          : mp.demoBuddyActive
+                            ? 'Buddy Companion active (MochiFriend)'
+                            : 'Share a room code to explore together'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGrandSidePanel(null);
+                      if (mobileDrawerTab === 'friends') setMobileDrawerTab(null);
+                    }}
+                    aria-label="Close friends panel"
+                    className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="p-3.5 space-y-3 text-xs">
+                  {mp.roomError && (
+                    <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900">
+                      {mp.roomError}
+                    </p>
+                  )}
+
+                  {!mp.activeRoomId ? (
+                    <div className="space-y-2.5">
+                      <button
+                        type="button"
+                        data-testid="town-friends-create"
+                        onClick={() => mp.createFriendRoom()}
+                        className="w-full min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#6ED3A7]" />
+                        Create Friend Room
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          data-testid="town-friends-code-input"
+                          value={mp.roomCodeInput}
+                          onChange={(e) => mp.setRoomCodeInput(e.target.value)}
+                          placeholder="Room code (e.g. gw-cat1)"
+                          aria-label="Friend room code"
+                          className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          data-testid="town-friends-join"
+                          onClick={() => mp.joinFriendRoom()}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold shrink-0"
+                        >
+                          Join
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-emerald-900 truncate">
+                          Room Code: <span className="font-mono">{mp.activeRoomId}</span>
+                        </p>
+                        <p className="text-[11px] text-emerald-800">
+                          {mp.connectionState === 'connected'
+                            ? 'WebSocket live sync active'
+                            : mp.connectionState === 'connecting'
+                              ? 'Connecting...'
+                              : 'Offline practice buddy active'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid="town-friends-copy"
+                          onClick={handleCopyInviteCode}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-semibold inline-flex items-center gap-1"
+                        >
+                          {copiedRoomCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedRoomCode ? 'Copied' : 'Invite'}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="town-friends-leave"
+                          onClick={mp.leaveFriendRoom}
+                          aria-label="Leave friend room"
+                          className="min-h-[34px] px-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Practice Buddy Toggle + Gather Meetup Challenge + Emotes */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="town-friends-buddy-toggle"
+                      onClick={() => mp.setDemoBuddyActive((v) => !v)}
+                      className={`min-h-[36px] px-2.5 rounded-xl border font-semibold inline-flex items-center gap-1.5 ${
+                        mp.demoBuddyActive
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Cat className="w-3.5 h-3.5" />
+                      {mp.demoBuddyActive ? 'Buddy On' : 'Add Buddy'}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-friends-gather-btn"
+                      onClick={mp.startGatherChallenge}
+                      className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Flag className="w-3.5 h-3.5 text-amber-600" />
+                      District Meetup
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => mp.sendEmote('wave')}
+                      className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+                    >
+                      <Hand className="w-3.5 h-3.5 text-emerald-600" />
+                      Wave
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mp.sendEmote('dance')}
+                      className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+                    >
+                      <Music className="w-3.5 h-3.5 text-emerald-600" />
+                      Dance
+                    </button>
+                  </div>
+
+                  {mp.activeGatherSpot && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-950 flex items-center justify-between gap-2">
+                      <span>{mp.activeGatherSpot.prompt}</span>
+                      <span className="shrink-0">
+                        {mp.gatherArrived ? 'Arrived ✓' : 'Run to beacon!'}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Friend Chat Feed & Input */}
+                  <div className="max-h-[130px] overflow-y-auto space-y-1.5 pr-1">
+                    {mp.chatMessages.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        Say hello to nearby friends or turn on Practice Buddy!
+                      </p>
+                    ) : (
+                      mp.chatMessages.slice(-8).map((m) => (
+                        <div
+                          key={m.id}
+                          className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-800"
+                        >
+                          <span className="font-bold text-slate-900">{m.nickname}: </span>
+                          <span>{m.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!friendChatInput.trim()) return;
+                      mp.sendChat(friendChatInput);
+                      setFriendChatInput('');
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      data-testid="town-friends-chat-input"
+                      value={friendChatInput}
+                      onChange={(e) => setFriendChatInput(e.target.value)}
+                      placeholder="Chat with friends..."
+                      className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                    />
+                    <button
+                      type="submit"
+                      data-testid="town-friends-chat-send"
+                      disabled={!friendChatInput.trim()}
+                      aria-label="Send friend chat"
+                      className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                </div>
+              </section>
+            )}
+
             {/* Hotspots & Inspector (collapsible drawer on <lg, always visible on lg+) */}
             <div className={`${mobileDrawerTab === 'hotspots' ? 'block' : 'hidden lg:block'} space-y-3`}>
               {/* Location Hotspot Switcher */}

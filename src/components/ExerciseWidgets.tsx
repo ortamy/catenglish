@@ -485,6 +485,17 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
           value={typedAnswer}
           disabled={feedback !== 'idle'}
           onChange={(e) => onChangeTypedAnswer(e.target.value)}
+          onFocus={(e) => {
+            const el = e.currentTarget;
+            window.setTimeout(() => {
+              const checkBtn = document.querySelector('[data-testid="lesson-check-answer-btn"]');
+              if (checkBtn) {
+                checkBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              } else {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }, 220);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && typedAnswer.trim() && feedback === 'idle') {
               e.preventDefault();
@@ -495,7 +506,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50"
+          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-base sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50 scroll-mb-36"
         />
       </label>
       <p className="text-[11px] text-slate-500">

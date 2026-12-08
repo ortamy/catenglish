@@ -76,6 +76,7 @@ interface InternalRoom {
 }
 
 const VALID_LOCATIONS: TownLocationId[] = [
+  'grand-world',
   'plaza',
   'cafe',
   'park',

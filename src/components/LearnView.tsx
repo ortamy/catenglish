@@ -222,17 +222,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {/* Full-Width Continue Learning Banner */}
       <section
         data-testid="lessons-continue-banner"
-        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6"
+        className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-6"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-600 tabular-nums">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-5">
+          <div className="min-w-0 flex-1 space-y-2 sm:space-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-xs font-medium text-slate-600 tabular-nums">
               <span className="font-semibold text-slate-900">
-                {completedCount}/{lessons.length} lessons completed ({completedPercent}%)
+                {completedCount}/{lessons.length} lessons ({completedPercent}%)
               </span>
               <span className="text-slate-300" aria-hidden="true">·</span>
               <span>
-                Rank {levelInfo.level} · {levelInfo.title}
+                Rank {levelInfo.level}
               </span>
               <span className="text-slate-300" aria-hidden="true">·</span>
               <span className="text-emerald-700 font-semibold">
@@ -241,11 +241,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h1 className="font-display text-xl sm:text-3xl font-bold tracking-tight text-slate-900">
                 Continue Learning
               </h1>
 
-              <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+              <p className="hidden sm:block text-sm text-slate-600 max-w-2xl">
                 Browse all {lessons.length} interactive 3D cat lessons across A1–C2. Click any lesson card to launch its live 3D scene and exercises.
               </p>
             </div>
@@ -261,13 +261,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </div>
 
             {/* Secondary Quick-Access Actions (left side, below subtitle & progress bar) */}
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 pt-0.5">
               {dueLessons.length > 0 && (
                 <button
                   type="button"
                   data-testid="lessons-due-review-btn"
                   onClick={() => onStartLesson(dueLessons[0])}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   Review Due ({dueLessons.length})
@@ -278,7 +278,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 type="button"
                 data-testid="lessons-quick-detective-btn"
                 onClick={onOpenDetective}
-                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl bg-[#e8f8f0] border border-emerald-200 hover:border-emerald-400 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-[#e8f8f0] border border-emerald-200 hover:border-emerald-400 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Search className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
                 Sleuthpawy ({progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length})
@@ -288,10 +288,10 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 type="button"
                 data-testid="open-vocab-deck-btn"
                 onClick={onOpenVocabDeck}
-                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Layers className="w-3.5 h-3.5 text-[#6ED3A7] shrink-0" />
-                3D Vocab Deck ({vocabStats.dueCount} due)
+                Vocab Deck ({vocabStats.dueCount})
               </button>
             </div>
           </div>
@@ -302,7 +302,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               type="button"
               data-testid="lessons-continue-cta"
               onClick={() => onStartLesson(continueTarget.lesson)}
-              className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[48px] px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
             >
               <Play className="w-4 h-4 fill-current shrink-0" />
               <span className="truncate max-w-[260px] sm:max-w-[320px]">
@@ -346,7 +346,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }
               }}
               placeholder="Search titles, grammar topics, tags, or words inside lessons..."
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
             />
             {hasSearch && (
               <button
@@ -397,7 +397,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   data-testid="lessons-filters-panel"
                   role="region"
                   aria-label="Lesson filters"
-                  className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-[460px] md:w-[520px] max-h-[75dvh] overflow-y-auto z-40 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-5 space-y-4"
+                  className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[460px] md:w-[520px] max-h-[72dvh] overflow-y-auto z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
                 >
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2">

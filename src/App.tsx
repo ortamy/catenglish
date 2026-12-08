@@ -10,6 +10,7 @@ import { CatOutfitShopView } from './components/CatOutfitShopView';
 import { CatTownView } from './components/CatTownView';
 import { DashboardView } from './components/DashboardView';
 import { KidsAlphabetView } from './components/KidsAlphabetView';
+import { LandingView } from './components/LandingView';
 import { CatalogFilter, LearnView } from './components/LearnView';
 import {
   LessonCompleteOverlay,
@@ -21,6 +22,8 @@ import { PhysicsPuzzlesView } from './components/PhysicsPuzzlesView';
 import { ProfileView } from './components/ProfileView';
 import { ProgressView } from './components/ProgressView';
 import { SettingsModal } from './components/SettingsModal';
+import { SleuthpawyFullscreenShell } from './components/SleuthpawyFullscreenShell';
+import { SleuthpawyIntroView } from './components/SleuthpawyIntroView';
 import { AppTab, TopNav } from './components/TopNav';
 import { TalkWithCatView } from './components/TalkWithCatView';
 import { VocabDeckView } from './components/VocabDeckView';
@@ -72,7 +75,13 @@ import {
   toggleSaveVocabCardInProgress,
 } from './engine/vocabDeckEngine';
 import { WordLookupEntry } from './engine/wordLookupEngine';
-import { clearProgress, loadProgress, saveProgress } from './engine/storage';
+import {
+  clearProgress,
+  hasVisitedLanding,
+  loadProgress,
+  markLandingVisited,
+  saveProgress,
+} from './engine/storage';
 import {
   SlowMoPhysicsTelemetry,
   SlowMoPlaybackRate,
@@ -153,6 +162,26 @@ const DEFAULT_HOME_SCENE: SceneSpec = {
 
 export default function App() {
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const hasDeepLink = [
+        'multiplayer',
+        'gambit',
+        'autostart',
+        'alphabet',
+        'arcade',
+        'puzzles',
+        'town',
+        'talk',
+        'cinema',
+        'home',
+      ].some((key) => params.get(key) === '1');
+      if (hasDeepLink) return false;
+      if (params.get('landing') === '1') return true;
+    }
+    return !hasVisitedLanding();
+  });
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [showVocabDeck, setShowVocabDeck] = useState(false);
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
@@ -194,6 +223,9 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [mobileStageMode, setMobileStageMode] = useState<'compact' | 'expanded' | 'collapsed'>(
     'compact'
+  );
+  const [detectiveViewMode, setDetectiveViewMode] = useState<'intro' | 'quick' | 'fullscreen'>(
+    'intro'
   );
 
   const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
@@ -647,6 +679,9 @@ export default function App() {
       }
       if (tab !== 'detective') {
         setDetectiveWordAssembly(undefined);
+        setDetectiveViewMode('intro');
+      } else {
+        setDetectiveViewMode('intro');
       }
       if (tab !== 'alphabet') {
         setKidsWordAssembly(undefined);
@@ -672,6 +707,27 @@ export default function App() {
     },
     [activeCatPersona, equippedOutfits]
   );
+
+  const handleEnterFromLanding = useCallback(
+    (targetTab: AppTab = 'dashboard') => {
+      markLandingVisited();
+      setShowLanding(false);
+      handleTabSelect(targetTab);
+    },
+    [handleTabSelect]
+  );
+
+  const handleOpenLanding = useCallback(() => {
+    setShowSettingsModal(false);
+    setShowAccountSyncModal(false);
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setShowVocabDeck(false);
+    setShowLanding(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
 
   const handleOpenVocabDeck = useCallback(() => {
     setCompletionSummary(null);
@@ -858,6 +914,7 @@ export default function App() {
       }
       handleTabSelect('dashboard');
       if (target === 'spatial-quiz' && typeof document !== 'undefined') {
+        window.dispatchEvent(new Event('catenglish:focus-spatial-quiz'));
         setTimeout(() => {
           document
             .querySelector('[data-testid="dashboard-spatial-quiz"]')
@@ -890,6 +947,14 @@ export default function App() {
       onSpeak={handleSpeak}
       onMeow={() => handleMeow('curious')}
     >
+      {showLanding ? (
+        <LandingView
+          progress={progress}
+          onOpenHome={handleEnterFromLanding}
+          onMeow={handleMeow}
+          onSpeak={handleSpeak}
+        />
+      ) : (
       <div
         className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
         data-active-tab={showVocabDeck ? 'vocab' : activeTab}
@@ -906,6 +971,7 @@ export default function App() {
         onOpenSettings={() => setShowSettingsModal(true)}
         onOpenStreakDetails={() => handleTabSelect('progress')}
         onOpenXpRank={() => handleTabSelect('progress')}
+        onOpenLanding={handleOpenLanding}
         settingsOpen={showSettingsModal}
       />
 
@@ -1000,6 +1066,43 @@ export default function App() {
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
             onRecordRunFinish={handleRecordGambitRunFinish}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'detective' && detectiveViewMode === 'intro' ? (
+          <SleuthpawyIntroView
+            progress={progress}
+            onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
+            onOpenQuickView={() => setDetectiveViewMode('quick')}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'detective' && detectiveViewMode === 'fullscreen' ? (
+          <SleuthpawyFullscreenShell
+            progress={progress}
+            onSyncScene={handleSyncDetectiveScene}
+            onSyncWordAssembly={setDetectiveWordAssembly}
+            onSpeak={handleSpeak}
+            onSolveCase={handleSolveDetectiveCase}
+            onSwitchToQuickView={() => setDetectiveViewMode('quick')}
+            onExit={() => setDetectiveViewMode('intro')}
+            stageNode={
+              <CatStage
+                scene={stageScene}
+                professorAccessories={progress.professorAccessories}
+                catPersona={activeCatPersona}
+                equippedOutfits={equippedOutfits}
+                reactionNonce={reactionNonce}
+                reactionType={reactionType}
+                replayNonce={replayNonce}
+                slowMoActive={slowMoEnabled}
+                playbackRate={effectivePlaybackRate}
+                wordAssembly={activeWordAssembly}
+                onToggleSlowMo={handleToggleSlowMo}
+                onChangePlaybackRate={handleChangePlaybackRate}
+                reducedMotion={progress.reducedMotion}
+                staticSceneMode={progress.staticSceneMode}
+                onReplay={handleReplayScene}
+                onCatTap={handleCatTap}
+                className="h-full rounded-none border-0"
+              />
+            }
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'multiplayer' ? (
           <MultiplayerView
@@ -1276,6 +1379,8 @@ export default function App() {
                     setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                   }
                   onSolveCase={handleSolveDetectiveCase}
+                  onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
+                  onBackToIntro={() => setDetectiveViewMode('intro')}
                 />
               )}
             </div>
@@ -1393,7 +1498,21 @@ export default function App() {
           setAuthToken(null);
         }}
       />
+      <footer className="hidden md:block border-t border-slate-200/80 bg-white/70 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between text-xs text-slate-500">
+          <span>Catenglish · 3D English Playground</span>
+          <button
+            type="button"
+            data-testid="app-footer-landing-btn"
+            onClick={handleOpenLanding}
+            className="font-semibold text-slate-600 hover:text-emerald-700 transition-colors"
+          >
+            Landing Showcase
+          </button>
+        </div>
+      </footer>
       </div>
+      )}
     </WordLookupProvider>
   );
 }

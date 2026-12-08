@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Award,
   BookOpen,
   Box,
   Check,
+  Clapperboard,
   Clock,
   Compass,
   Flame,
@@ -19,6 +19,7 @@ import {
   Sparkles,
   Users,
   Volume2,
+  Zap,
 } from 'lucide-react';
 import {
   BADGE_DEFINITIONS,
@@ -108,6 +109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRecordSpatialQuizResult,
 }) => {
   const todayIso = getTodayIso();
+  const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
   );
@@ -117,6 +119,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     correct: 0,
   });
   const [nuggetOffset, setNuggetOffset] = useState<number>(0);
+
+  useEffect(() => {
+    const handleFocusSpatial = () => {
+      setPracticeTab('spatial');
+    };
+    window.addEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
+    return () => window.removeEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
+  }, []);
 
   // Spatial Quiz Mode state (deck-cycled so every 3D scene appears before repeating)
   const [spatialQuestion, setSpatialQuestion] = useState<SpatialQuizQuestion>(() =>
@@ -278,13 +288,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const coinBalance = progress.coins ?? 60;
 
   return (
-    <div className="space-y-6" data-testid="dashboard-view">
+    <div className="space-y-5 sm:space-y-6" data-testid="dashboard-view">
       {/* Study Dashboard Header Card */}
       <section
         aria-label="Study dashboard header"
-        className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs"
+        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs"
       >
-        <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+        <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
           <span>English Learning Overview</span>
           <span aria-hidden="true">·</span>
           <span>{progress.track} track</span>
@@ -302,7 +312,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Row 1: Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Primary Action Hero */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="font-semibold text-emerald-700">
@@ -322,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 text-balance">
+              <h2 className="font-display text-xl sm:text-3xl font-bold text-slate-900 text-balance">
                 {String(recommended.lesson.order).padStart(2, '0')}.{' '}
                 {recommended.lesson.title}
               </h2>
@@ -332,13 +342,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
               <button
                 type="button"
                 data-testid="dashboard-primary-cta"
                 onClick={() => onStartLesson(recommended.lesson)}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Play className="w-4 h-4 fill-current" />
                 {recommended.ctaLabel}
@@ -347,7 +357,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenLessonsAtLevel('all')}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 All {CURRICULUM_LESSONS.length} Lessons
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -358,7 +368,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   data-testid="dashboard-hero-alphabet"
                   onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                   Meowbloxy Cubes
@@ -369,7 +379,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenLessonsAtLevel('roadmap')}
-              className="min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap shrink-0"
+              className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
             >
               Explore {CURRICULUM_ROADMAP.length}-topic roadmap
             </button>
@@ -575,7 +585,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </div>
 
-      {/* Row 2B: Interactive Modes & Cat Shop Quick-Launch Strip */}
+      {/* Row 2B: Quick Launch — All 8 Interactive Modes + Puzzles & Cat Shop (1-tap access) */}
       <section
         aria-labelledby="interactive-modes-shop-heading"
         data-testid="dashboard-quick-launch"
@@ -587,50 +597,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               id="interactive-modes-shop-heading"
               className="font-display text-base sm:text-lg font-bold text-slate-900"
             >
-              Interactive Modes &amp; Cat Shop
+              Quick Launch · 3D Worlds &amp; Modes
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Jump into 3D worlds, live voice chat, physics experiments, or customize your cat.
+              1-tap access to all 8 interactive modes, 3D puzzles, and your cat’s wardrobe.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
           <button
             type="button"
             data-testid="dashboard-open-multiplayer"
             onClick={() => onSelectTab('multiplayer')}
-            className="group text-left rounded-2xl border border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 p-4 flex flex-col justify-between gap-3 transition-colors"
+            className="group text-left rounded-2xl border border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Meowhub</p>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Shared 3D rooms · Chat &amp; co-op play
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowhub</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+                Shared 3D rooms · Co-op play
               </p>
             </div>
           </button>
+
           <button
             type="button"
             data-testid="dashboard-open-town"
             onClick={() => (onOpenTown ? onOpenTown() : onSelectTab('town'))}
-            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-4 flex flex-col justify-between gap-3 transition-colors"
+            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
                 <Compass className="w-4 h-4" />
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Meowland</p>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                {(progress.townCompletedChallengeIds ?? []).length}/{ALL_TOWN_HOTSPOTS.length} hotspots · Grand World &amp; 7 zones
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowland</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+                {(progress.townCompletedChallengeIds ?? []).length}/{ALL_TOWN_HOTSPOTS.length} hotspots · 7 zones
               </p>
             </div>
           </button>
@@ -639,18 +650,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             data-testid="dashboard-open-talk"
             onClick={() => onSelectTab('talk')}
-            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-4 flex flex-col justify-between gap-3 transition-colors"
+            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
                 <MessageCircle className="w-4 h-4" />
               </div>
-              <ArrowRight className="w-4 h-4 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">PurrChat</p>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                {(progress.talkCompletedTaskIds ?? []).length}/6 tasks · Voice &amp; text chat
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">PurrChat</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+                {(progress.talkCompletedTaskIds ?? []).length}/6 tasks · Voice &amp; chat
               </p>
             </div>
           </button>
@@ -659,18 +670,118 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             data-testid="dashboard-open-lab"
             onClick={() => onSelectTab('lab')}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-4 flex flex-col justify-between gap-3 transition-colors"
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
                 <Box className="w-4 h-4" />
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Tinkerdeny &amp; Puzzles</p>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                {(progress.solvedPuzzleIds ?? []).length}/10 puzzles · Arcade &amp; Slow-Mo physics
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Tinkerdeny</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+                Verb Lab, Arcade &amp; Vectors
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dashboard-open-detective"
+            onClick={() => onSelectTab('detective')}
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+                <Search className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Sleuthpawy</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+                {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases · Roots &amp; clues
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dashboard-open-alphabet"
+            onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowbloxy</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+                {(progress.kidsAlphabetLetters ?? []).length}/26 cubes · Phonics
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dashboard-open-cinema"
+            onClick={() => onSelectTab('cinema')}
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+                <Clapperboard className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowscreeny</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+                3D mini-series &amp; subtitles
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dashboard-open-gambit"
+            onClick={() => onSelectTab('gambit')}
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+                <Zap className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowclawy</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+                Risk/reward rounds &amp; relics
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dashboard-open-puzzles"
+            onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
+            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+                <Layers className="w-4 h-4" />
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Physics Puzzles</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+                {(progress.solvedPuzzleIds ?? []).length}/10 solved · Slow-Mo arcs
               </p>
             </div>
           </button>
@@ -679,19 +790,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             data-testid="dashboard-open-shop"
             onClick={() => (onOpenOutfitShop ? onOpenOutfitShop() : onSelectTab('profile'))}
-            className="group text-left rounded-2xl border border-amber-200 bg-amber-50/50 hover:border-amber-400 hover:bg-amber-50 p-4 flex flex-col justify-between gap-3 transition-colors"
+            className="group text-left rounded-2xl border border-amber-200 bg-amber-50/50 hover:border-amber-400 hover:bg-amber-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
                 <ShoppingBag className="w-4 h-4" />
               </div>
-              <span className="text-xs font-bold text-amber-900 tabular-nums whitespace-nowrap">
+              <span className="text-[11px] font-bold text-amber-900 tabular-nums whitespace-nowrap">
                 {coinBalance} coins
               </span>
             </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Cat Outfit Shop</p>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Cat Outfit Shop</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
                 {activePersonaInfo.name} · {activeOutfitCount} equipped
               </p>
             </div>
@@ -844,259 +955,313 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Spatial Quiz Mode (Live 3D Random Scene Preposition Challenge) */}
+      {/* Unified Daily 2-Min Practice: 1-tap switcher across Spatial Quiz, Quick Check, and Grammar Nugget */}
       <section
-        aria-labelledby="spatial-quiz-heading"
-        data-testid="dashboard-spatial-quiz"
+        aria-labelledby="daily-practice-heading"
+        data-testid="dashboard-daily-practice"
         className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 scroll-mt-20"
       >
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-emerald-700 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span>Spatial Quiz Mode</span>
-              <span aria-hidden="true">·</span>
-              <span>Live 3D Scene</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-600">{spatialQuestion.landmarkLabel}</span>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <p className="text-xs font-semibold text-emerald-700">
+              Daily 2-Min Practice · 1-Tap Switcher
             </p>
-
-            {(spatialScore.answered > 0 || (progress.spatialQuizStats?.totalAnswered ?? 0) > 0) && (
-              <span
-                data-testid="spatial-quiz-score"
-                className="text-xs font-semibold text-slate-600 tabular-nums"
-              >
-                {progress.spatialQuizStats?.totalCorrect ?? spatialScore.correct}/
-                {progress.spatialQuizStats?.totalAnswered ?? spatialScore.answered} right ·{' '}
-                {progress.spatialQuizStats?.currentStreak ?? spatialScore.streak} streak
-                {progress.unlockedBadgeIds.includes('grammar-guru')
-                  ? ' · Grammar Guru unlocked'
-                  : ''}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
-              id="spatial-quiz-heading"
+              id="daily-practice-heading"
               className="font-display text-lg sm:text-xl font-bold text-slate-900"
             >
-              Describe the Cat’s 3D Position
+              {practiceTab === 'spatial'
+                ? 'Describe the Cat’s 3D Position'
+                : practiceTab === 'quick-check'
+                  ? 'Quick English Check'
+                  : 'Daily Grammar Nugget'}
             </h2>
+          </div>
 
+          <div
+            role="tablist"
+            aria-label="Daily 2-minute practice modes"
+            className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full md:w-auto shrink-0"
+          >
             <button
               type="button"
-              data-testid="spatial-quiz-randomize"
-              onClick={handleNextSpatialScene}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              role="tab"
+              aria-selected={practiceTab === 'spatial'}
+              data-testid="daily-practice-tab-spatial"
+              onClick={() => setPracticeTab('spatial')}
+              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                practiceTab === 'spatial'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              <Shuffle className="w-3.5 h-3.5 text-emerald-700" />
-              New Random Scene
+              Spatial Quiz
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={practiceTab === 'quick-check'}
+              data-testid="daily-practice-tab-quick-check"
+              onClick={() => setPracticeTab('quick-check')}
+              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                practiceTab === 'quick-check'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Quick Check
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={practiceTab === 'nugget'}
+              data-testid="daily-practice-tab-nugget"
+              onClick={() => setPracticeTab('nugget')}
+              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                practiceTab === 'nugget'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Grammar Tip
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left: Live 3D CatStage */}
-          <div className="lg:col-span-6 h-[250px] sm:h-[290px] lg:h-[310px]">
-            <CatStage
-              scene={spatialQuestion.scene}
-              professorAccessories={progress.professorAccessories}
-              catPersona={progress.activeCatPersona ?? 'classic'}
-              equippedOutfits={resolveEffectiveEquippedOutfits(progress)}
-              reactionNonce={spatialReactionNonce}
-              reactionType={spatialReactionType}
-              replayNonce={spatialReplayNonce}
-              reducedMotion={progress.reducedMotion}
-              staticSceneMode={progress.staticSceneMode}
-              hideActionLabel={selectedSpatialOption === null}
-              onReplay={() => setSpatialReplayNonce((n) => n + 1)}
-              onCatTap={onCatTap}
-            />
-          </div>
-
-          {/* Right: Prompt, Options & 3D Physics Feedback */}
-          <div className="lg:col-span-6 flex flex-col justify-between gap-4 min-w-0">
-            <div className="space-y-3">
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3.5 flex items-center justify-between gap-3">
-                <p
-                  data-testid="spatial-quiz-prompt"
-                  className="font-display text-base sm:text-lg font-semibold text-slate-900"
-                >
-                  {selectedSpatialOption ? (
-                    spatialQuestion.completedSentence
-                  ) : (
-                    <>
-                      {spatialQuestion.promptTemplate.split('___')[0]}
-                      <span className="inline-block min-w-[54px] border-b-2 border-emerald-500 text-emerald-700 text-center px-1 mx-0.5">
-                        ___
-                      </span>
-                      {spatialQuestion.promptTemplate.split('___')[1]}
-                    </>
-                  )}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => onSpeak(spatialQuestion.completedSentence)}
-                  aria-label="Listen to spatial sentence"
-                  className="min-w-[40px] min-h-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Spatial position choices">
-                {spatialOptions.map((opt) => {
-                  const isSelected = selectedSpatialOption === opt;
-                  const isCorrectOpt = opt === spatialQuestion.targetPreposition;
-                  const answered = selectedSpatialOption !== null;
-
-                  let btnClass =
-                    'bg-white border-slate-200 text-slate-800 hover:border-slate-400 hover:bg-slate-50';
-                  if (answered) {
-                    if (isCorrectOpt) {
-                      btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
-                    } else if (isSelected) {
-                      btnClass = 'bg-rose-50 border-rose-400 text-rose-900';
-                    } else {
-                      btnClass = 'bg-white border-slate-200 text-slate-400';
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      data-testid={`spatial-quiz-option-${opt.replace(/\s+/g, '-')}`}
-                      disabled={answered}
-                      onClick={() => handleAnswerSpatialQuiz(opt)}
-                      className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-semibold text-left transition-colors ${btnClass}`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedSpatialOption === null && (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowSpatialHint((prev) => !prev)}
-                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+        {practiceTab === 'spatial' && (
+          <div
+            role="tabpanel"
+            data-testid="dashboard-spatial-quiz"
+            className="space-y-4 scroll-mt-20"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-semibold text-emerald-700">
+                  Live 3D Scene · {spatialQuestion.landmarkLabel}
+                </span>
+                {(spatialScore.answered > 0 || (progress.spatialQuizStats?.totalAnswered ?? 0) > 0) && (
+                  <span
+                    data-testid="spatial-quiz-score"
+                    className="font-semibold text-slate-600 tabular-nums"
                   >
-                    {showSpatialHint ? 'Hide 3D Physics Hint' : 'Need a 3D Physics Hint?'}
-                  </button>
-                  {showSpatialHint && (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1">
-                      <p className="text-xs text-slate-700 leading-relaxed">
-                        {spatialQuestion.physicsCue}
-                      </p>
-                      {progress.showRussian && (
-                        <p className="text-xs text-emerald-800 leading-relaxed">
-                          {spatialQuestion.ruPhysicsCue}
-                        </p>
+                    · {progress.spatialQuizStats?.totalCorrect ?? spatialScore.correct}/
+                    {progress.spatialQuizStats?.totalAnswered ?? spatialScore.answered} right ·{' '}
+                    {progress.spatialQuizStats?.currentStreak ?? spatialScore.streak} streak
+                    {progress.unlockedBadgeIds.includes('grammar-guru')
+                      ? ' · Grammar Guru unlocked'
+                      : ''}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                data-testid="spatial-quiz-randomize"
+                onClick={handleNextSpatialScene}
+                className="w-full sm:w-auto min-h-[40px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5 text-emerald-700" />
+                New Random Scene
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+              {/* Left: Live 3D CatStage */}
+              <div className="lg:col-span-6 h-[210px] sm:h-[270px] lg:h-[300px]">
+                <CatStage
+                  scene={spatialQuestion.scene}
+                  professorAccessories={progress.professorAccessories}
+                  catPersona={progress.activeCatPersona ?? 'classic'}
+                  equippedOutfits={resolveEffectiveEquippedOutfits(progress)}
+                  reactionNonce={spatialReactionNonce}
+                  reactionType={spatialReactionType}
+                  replayNonce={spatialReplayNonce}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  hideActionLabel={selectedSpatialOption === null}
+                  onReplay={() => setSpatialReplayNonce((n) => n + 1)}
+                  onCatTap={onCatTap}
+                />
+              </div>
+
+              {/* Right: Prompt, Options & 3D Physics Feedback */}
+              <div className="lg:col-span-6 flex flex-col justify-between gap-4 min-w-0">
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+                    <p
+                      data-testid="spatial-quiz-prompt"
+                      className="font-display text-base sm:text-lg font-semibold text-slate-900"
+                    >
+                      {selectedSpatialOption ? (
+                        spatialQuestion.completedSentence
+                      ) : (
+                        <>
+                          {spatialQuestion.promptTemplate.split('___')[0]}
+                          <span className="inline-block min-w-[54px] border-b-2 border-emerald-500 text-emerald-700 text-center px-1 mx-0.5">
+                            ___
+                          </span>
+                          {spatialQuestion.promptTemplate.split('___')[1]}
+                        </>
+                      )}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => onSpeak(spatialQuestion.completedSentence)}
+                      aria-label="Listen to spatial sentence"
+                      className="min-w-[40px] min-h-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Spatial position choices">
+                    {spatialOptions.map((opt) => {
+                      const isSelected = selectedSpatialOption === opt;
+                      const isCorrectOpt = opt === spatialQuestion.targetPreposition;
+                      const answered = selectedSpatialOption !== null;
+
+                      let btnClass =
+                        'bg-white border-slate-200 text-slate-800 hover:border-slate-400 hover:bg-slate-50';
+                      if (answered) {
+                        if (isCorrectOpt) {
+                          btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                        } else if (isSelected) {
+                          btnClass = 'bg-rose-50 border-rose-400 text-rose-900';
+                        } else {
+                          btnClass = 'bg-white border-slate-200 text-slate-400';
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          data-testid={`spatial-quiz-option-${opt.replace(/\s+/g, '-')}`}
+                          disabled={answered}
+                          onClick={() => handleAnswerSpatialQuiz(opt)}
+                          className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-semibold text-left transition-colors ${btnClass}`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedSpatialOption === null && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSpatialHint((prev) => !prev)}
+                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                      >
+                        {showSpatialHint ? 'Hide 3D Physics Hint' : 'Need a 3D Physics Hint?'}
+                      </button>
+                      {showSpatialHint && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1">
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            {spatialQuestion.physicsCue}
+                          </p>
+                          {progress.showRussian && (
+                            <p className="text-xs text-emerald-800 leading-relaxed">
+                              {spatialQuestion.ruPhysicsCue}
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            {selectedSpatialOption !== null && (
-              <div
-                data-testid="spatial-quiz-feedback"
-                className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-900">
-                    {selectedSpatialOption === spatialQuestion.targetPreposition
-                      ? 'Spot on! Exact 3D match.'
-                      : `Best fit: “${spatialQuestion.targetPreposition}”`}
-                  </p>
-                  <code className="text-[11px] font-mono text-emerald-800 bg-white border border-slate-200 rounded-md px-2 py-0.5">
-                    {spatialQuestion.vectorFormula}
-                  </code>
-                </div>
+                {selectedSpatialOption !== null && (
+                  <div
+                    data-testid="spatial-quiz-feedback"
+                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-900">
+                        {selectedSpatialOption === spatialQuestion.targetPreposition
+                          ? 'Spot on! Exact 3D match.'
+                          : `Best fit: “${spatialQuestion.targetPreposition}”`}
+                      </p>
+                      <code className="text-[11px] font-mono text-emerald-800 bg-white border border-slate-200 rounded-md px-2 py-0.5">
+                        {spatialQuestion.vectorFormula}
+                      </code>
+                    </div>
 
-                <p className="text-xs text-slate-700 leading-relaxed">
-                  {spatialQuestion.physicsCue}
-                </p>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      {spatialQuestion.physicsCue}
+                    </p>
 
-                {progress.showRussian && (
-                  <p className="text-xs text-emerald-800 leading-relaxed">
-                    {spatialQuestion.ruPhysicsCue}
-                  </p>
+                    {progress.showRussian && (
+                      <p className="text-xs text-emerald-800 leading-relaxed">
+                        {spatialQuestion.ruPhysicsCue}
+                      </p>
+                    )}
+
+                    <p className="text-[11px] text-slate-500">
+                      Contrast: {spatialQuestion.contrastTip}
+                    </p>
+
+                    <div className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        data-testid="spatial-quiz-next"
+                        onClick={handleNextSpatialScene}
+                        className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                      >
+                        <Shuffle className="w-3.5 h-3.5" />
+                        Next Random Scene
+                      </button>
+
+                      {spatialRelatedLesson && (
+                        <button
+                          type="button"
+                          onClick={() => onStartLesson(spatialRelatedLesson)}
+                          className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                        >
+                          Practice in 3D Lesson
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
-
-                <p className="text-[11px] text-slate-500">
-                  Contrast: {spatialQuestion.contrastTip}
-                </p>
-
-                <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    data-testid="spatial-quiz-next"
-                    onClick={handleNextSpatialScene}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                  >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    Next Random Scene
-                  </button>
-
-                  {spatialRelatedLesson && (
-                    <button
-                      type="button"
-                      onClick={() => onStartLesson(spatialRelatedLesson)}
-                      className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                    >
-                      Practice in 3D Lesson
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
               </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Row 3: Balanced 6/6 Split — Quick English Check (left) + Daily Grammar Nugget (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Interactive Quick English Check (Zero 3D!) */}
-        <section
-          className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 h-full flex flex-col justify-between gap-4"
-          data-testid="dashboard-quick-check"
-        >
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-emerald-700 min-w-0">
-                  Quick English Check · {currentQuickCheck.level} · {currentQuickCheck.topic}
-                </p>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {quickQuizScore.answered > 0 && (
-                    <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                      {quickQuizScore.correct}/{quickQuizScore.answered}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleNextQuickCheck}
-                    aria-label="Next quick check question"
-                    className="min-h-[34px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
-                    Next
-                  </button>
-                </div>
-              </div>
-
-              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                {currentQuickCheck.prompt}
-              </h2>
             </div>
+          </div>
+        )}
+
+        {practiceTab === 'quick-check' && (
+          <div
+            role="tabpanel"
+            data-testid="dashboard-quick-check"
+            className="space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-emerald-700 min-w-0">
+                {currentQuickCheck.level} · {currentQuickCheck.topic}
+                {quickQuizScore.answered > 0 && (
+                  <span className="text-slate-500 font-semibold tabular-nums ml-2">
+                    · {quickQuizScore.correct}/{quickQuizScore.answered} right
+                  </span>
+                )}
+              </p>
+
+              <button
+                type="button"
+                onClick={handleNextQuickCheck}
+                aria-label="Next quick check question"
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                Next Question
+              </button>
+            </div>
+
+            <p className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
+              {currentQuickCheck.prompt}
+            </p>
 
             <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
               <p className="font-display text-base sm:text-lg font-semibold text-slate-900">
@@ -1115,14 +1280,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )
                 }
                 aria-label="Listen to example sentence"
-                className="min-w-[38px] min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
+                className="min-w-[40px] min-h-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
               >
                 <Volume2 className="w-4 h-4" />
               </button>
             </div>
-          </div>
 
-          <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               {currentQuickCheck.options.map((opt) => {
                 const isSelected = selectedQuickOption === opt;
@@ -1177,7 +1340,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onStartLesson(quickCheckLesson)}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     Practice in 3D Lesson
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1186,52 +1349,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             )}
           </div>
-        </section>
+        )}
 
-        {/* Daily Grammar Nugget (Level-matched, refreshes daily) */}
-        <section
-          aria-labelledby="daily-grammar-nugget-heading"
-          data-testid="daily-grammar-nugget"
-          className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 h-full flex flex-col justify-between gap-4"
-        >
-          <div className="space-y-3.5">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-emerald-700 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums min-w-0">
-                  <span>Daily Grammar Nugget</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{dailyNugget.level}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{dailyNugget.topic}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-slate-500 font-medium">
-                    {nuggetOffset === 0
-                      ? formattedTodayLabel
-                      : `Tip ${dailyNuggetState.dayIndex + 1}/${dailyNuggetState.dayPoolSize}`}
-                  </span>
-                </p>
+        {practiceTab === 'nugget' && (
+          <div
+            role="tabpanel"
+            data-testid="daily-grammar-nugget"
+            className="space-y-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <p className="text-xs font-semibold text-emerald-700 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums min-w-0">
+                <span>{dailyNugget.level}</span>
+                <span aria-hidden="true">·</span>
+                <span>{dailyNugget.topic}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-slate-500 font-medium">
+                  {nuggetOffset === 0
+                    ? formattedTodayLabel
+                    : `Tip ${dailyNuggetState.dayIndex + 1}/${dailyNuggetState.dayPoolSize}`}
+                </span>
+              </p>
 
-                <button
-                  type="button"
-                  data-testid="daily-grammar-nugget-next"
-                  onClick={() => setNuggetOffset((n) => n + 1)}
-                  aria-label="Show another grammar tip for your level"
-                  className="min-h-[34px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                  Another tip
-                </button>
-              </div>
-
-              <h2
-                id="daily-grammar-nugget-heading"
-                className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug"
+              <button
+                type="button"
+                data-testid="daily-grammar-nugget-next"
+                onClick={() => setNuggetOffset((n) => n + 1)}
+                aria-label="Show another grammar tip for your level"
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
-                {dailyNugget.title}
-              </h2>
+                <RotateCw className="w-3.5 h-3.5" />
+                Another tip
+              </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
+              <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                {dailyNugget.title}
+              </h3>
               <p className="text-sm text-slate-700 leading-relaxed">
                 {dailyNugget.tip}
               </p>
@@ -1241,9 +1395,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
               )}
             </div>
-          </div>
 
-          <div className="space-y-3.5">
             <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -1257,13 +1409,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={() => onSpeak(dailyNugget.exampleCorrect)}
                 aria-label="Listen to grammar nugget example"
-                className="min-w-[38px] min-h-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
+                className="min-w-[40px] min-h-[40px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 transition-colors"
               >
                 <Volume2 className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <span className="text-xs text-slate-500 tabular-nums">
                 Tailored to your {proficiencyRecs.activeCefrLevel} level · New tip daily
               </span>
@@ -1273,7 +1425,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   data-testid="daily-grammar-nugget-cta"
                   onClick={() => onStartLesson(nuggetLesson)}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   Practice {nuggetLesson.title}
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -1281,8 +1433,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
           </div>
-        </section>
-      </div>
+        )}
+      </section>
 
       {/* Row 5: Balanced 6/6 Split — Today's Routine & Mistakes/Milestones (left) + Cat Mood Diary (right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -1368,10 +1520,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 data-testid="dashboard-open-profile-analytics"
                 onClick={() => onSelectTab('profile')}
-                className="min-h-[38px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center transition-colors"
               >
                 View full CEFR path, grammar radar &amp; badges in Profile
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           </section>
@@ -1388,197 +1540,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           />
         </div>
       </div>
-
-      {/* Row 6: Balanced 2x4 Specialized Study Labs & Shortcuts */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-              Study Labs &amp; Skill Builders
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              Jump directly into structured 3D lessons, spatial challenges, phonics cubes, or spaced-repetition drills.
-            </p>
-          </div>
-          <span className="text-xs font-medium text-slate-500 tabular-nums">
-            8 study tools
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <button
-            type="button"
-            onClick={() => onOpenLessonsAtLevel('all')}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  3D Grammar &amp; Scene Lessons
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
-                  {CURRICULUM_LESSONS.length} interactive lessons · A1 to C2
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('detective')}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Search className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  Sleuthpawy
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                  Decode prefixes, roots, and context clues
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenVocabDeck}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  3D Vocabulary Flashcards
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
-                  {vocabStats.dueCount} due · spaced repetition deck
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-arcade"
-            onClick={() => (onOpenArcade ? onOpenArcade() : onSelectTab('lab'))}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  3D Spatial Arcade Mode
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                  Drag &amp; drop 3D props with live coordinates and preposition HUD
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-puzzles"
-            onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Compass className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  3D Physics Puzzles
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
-                  {(progress.solvedPuzzleIds ?? []).length}/10 solved · trajectories, vectors &amp; Slow-Mo timing
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('lab')}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Box className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  3D Cat Scene Sandbox
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                  Explore spatial prepositions, clauses, and poses freely
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-alphabet"
-            onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  Meowbloxy Letter Cubes
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
-                  {(progress.kidsAlphabetLetters ?? []).length}/26 letters · playful 3D phonics &amp; spelling
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-progress"
-            onClick={() => onSelectTab('progress')}
-            className="rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/30 p-3.5 flex items-start justify-between gap-3 text-left transition-colors group"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                <Award className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
-                  Study Progress &amp; Badges
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed mt-0.5 tabular-nums">
-                  {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length} badges · full history &amp; review queue
-                </p>
-              </div>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 mt-1 transition-colors" />
-          </button>
-        </div>
-      </section>
     </div>
   );
 };

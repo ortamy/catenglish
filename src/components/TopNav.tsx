@@ -76,6 +76,7 @@ interface TopNavProps {
   onOpenSettings: () => void;
   onOpenStreakDetails?: () => void;
   onOpenXpRank?: () => void;
+  onOpenLanding?: () => void;
   settingsOpen?: boolean;
 }
 
@@ -165,6 +166,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenSettings,
   onOpenStreakDetails,
   onOpenXpRank,
+  onOpenLanding,
   settingsOpen = false,
 }) => {
   const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
@@ -378,6 +380,20 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </div>
               )}
             </div>
+
+            {onOpenLanding && (
+              <button
+                type="button"
+                data-testid="topnav-showcase-btn"
+                onClick={() => {
+                  setDesktopMoreOpen(false);
+                  onOpenLanding();
+                }}
+                className="relative py-2 text-xs font-semibold text-slate-400 hover:text-slate-700 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded"
+              >
+                Showcase
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: Uniform h-9 (36px) Stat Pills, Outfit Shop, Settings, Profile & Primary CTA */}
@@ -398,7 +414,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="h-9 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>{streakDays}d streak</span>
+              <span>{streakDays}d</span>
             </button>
 
             <button
@@ -442,15 +458,16 @@ export const TopNav: React.FC<TopNavProps> = ({
                 setDesktopMoreOpen(false);
                 onOpenOutfitShop();
               }}
+              aria-label="Outfit Shop"
+              title="Outfit Shop"
               aria-current={activeTab === 'shop' ? 'page' : undefined}
-              className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`min-h-[40px] min-w-[40px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 activeTab === 'shop'
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-white text-emerald-600 hover:bg-slate-50'
               }`}
             >
-              <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Outfit Shop</span>
+              <ShoppingBag className="w-4 h-4 shrink-0" />
             </button>
 
             <button
@@ -495,9 +512,11 @@ export const TopNav: React.FC<TopNavProps> = ({
                 setDesktopMoreOpen(false);
                 onQuickPractice();
               }}
-              className="h-9 px-3.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl inline-flex items-center justify-center transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              aria-label="Daily Lesson"
+              title="Daily Lesson"
+              className="min-h-[40px] min-w-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              Daily Lesson
+              <BookOpen className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -681,6 +700,21 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               Start Daily Lesson
             </button>
+
+            {onOpenLanding && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="mobile-nav-open-landing"
+                onClick={() => {
+                  setMobileMoreOpen(false);
+                  onOpenLanding();
+                }}
+                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-semibold text-center transition-colors"
+              >
+                View Landing Showcase
+              </button>
+            )}
           </div>
         )}
 

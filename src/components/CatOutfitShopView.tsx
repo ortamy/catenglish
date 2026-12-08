@@ -156,7 +156,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           <div
             role="tablist"
             aria-label="Storefront section"
-            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 max-w-full overflow-x-auto no-scrollbar"
           >
             <button
               type="button"
@@ -164,7 +164,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               aria-selected={shopSection === 'wardrobe'}
               data-testid="shop-tab-wardrobe"
               onClick={() => setShopSection('wardrobe')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 shopSection === 'wardrobe'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -178,7 +178,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               aria-selected={shopSection === 'crypto'}
               data-testid="shop-tab-crypto-vault"
               onClick={() => setShopSection('crypto')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-lg text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
                 shopSection === 'crypto'
                   ? 'bg-slate-950 text-emerald-300 shadow-xs'
                   : 'text-slate-700 hover:text-slate-950'
@@ -191,7 +191,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
           <span
             data-testid="shop-coin-balance"
-            className="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
           >
             <Coins className="w-4 h-4 text-amber-600 shrink-0" />
             {coins} Coins
@@ -239,12 +239,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Showcase: Live Interactive 3D Cat + Persona Switcher */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+        <div className="contents lg:block lg:col-span-5 lg:sticky lg:top-20 lg:space-y-4">
           <div
             data-testid="shop-live-3d-preview"
-            className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+            className="sticky top-14 z-20 lg:static rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm lg:shadow-xs"
           >
-            <div className="h-[260px] sm:h-[320px] lg:h-[360px] w-full bg-[#f4f7f5]">
+            <div className="h-[132px] sm:h-[156px] lg:h-[360px] w-full bg-[#f4f7f5]">
               <CatStage
                 scene={SHOP_PREVIEW_SCENES[previewPose]}
                 professorAccessories={displayedOutfits.includes('professor-set')}
@@ -280,14 +280,14 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               </div>
             )}
 
-            <div className="px-3.5 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3 py-1.5 sm:py-2 lg:px-3.5 lg:py-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                   {activePersonaName}
                 </p>
-                <p className="text-[11px] text-slate-500 tabular-nums">
+                <p className="text-[11px] text-slate-500 tabular-nums truncate">
                   {effectiveEquipped.length}{' '}
-                  {effectiveEquipped.length === 1 ? 'item' : 'items'} equipped · Drag 360°
+                  {effectiveEquipped.length === 1 ? 'item' : 'items'} · Drag 360°
                 </p>
               </div>
 
@@ -298,7 +298,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   onClick={() =>
                     setCameraAngle((prev) => (prev === 'front' ? 'back' : 'front'))
                   }
-                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap"
+                  className="min-h-[34px] lg:min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <RotateCw className="w-3 h-3" />
                   {cameraAngle === 'front' ? 'Back View' : 'Front View'}
@@ -311,7 +311,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                     setPreviewPose(nextPose);
                     setPreviewReplayNonce((n) => n + 1);
                   }}
-                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap"
+                  className="min-h-[34px] lg:min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap"
                 >
                   {previewPose === 'wave' ? 'Jump Pose' : 'Wave Pose'}
                 </button>
@@ -439,7 +439,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       aria-selected={active}
                       data-testid={`shop-filter-${f.id}`}
                       onClick={() => setSlotFilter(f.id)}
-                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                      className={`min-h-[40px] sm:min-h-[32px] px-3 sm:px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'

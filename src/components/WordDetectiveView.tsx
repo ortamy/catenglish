@@ -1,13 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  GripHorizontal,
   Languages,
+  LocateFixed,
+  Maximize2,
   RotateCcw,
   Search,
   Sparkles,
@@ -16,6 +20,7 @@ import {
 } from 'lucide-react';
 import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
+import { useClampedCardDrag } from '../hooks/useClampedCardDrag';
 import { shuffleDeterministically } from '../engine/progressEngine';
 import { analyzeUnknownWord } from '../engine/wordDetectiveEngine';
 import { StageWordAssemblyConfig } from '../three/CatStage';
@@ -38,6 +43,8 @@ interface WordDetectiveViewProps {
     awardedCoins?: number;
     dailyGoalCoinsAwarded?: number;
   };
+  onPlayFullscreen?: () => void;
+  onBackToIntro?: () => void;
 }
 
 type DetectiveLevelFilter = 'all' | 'A2-B1' | 'B2' | 'C1-C2';
@@ -57,6 +64,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   onSpeak,
   onToggleRussian,
   onSolveCase,
+  onPlayFullscreen,
+  onBackToIntro,
 }) => {
   const [levelFilter, setLevelFilter] = useState<DetectiveLevelFilter>('all');
   const [activeCaseId, setActiveCaseId] = useState<string>(WORD_DETECTIVE_CASES[0].id);
@@ -78,6 +87,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   const [guideOpen, setGuideOpen] = useState(false);
   const [casePickerOpen, setCasePickerOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [clueCollapsed, setClueCollapsed] = useState(false);
+  const clueCardRef = useRef<HTMLDivElement | null>(null);
 
   // Interactive Custom Word Scanner state
   const [scanWord, setScanWord] = useState('unpredictable');
@@ -115,6 +126,17 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   );
 
   const isCaseSolved = progress.solvedDetectiveIds.includes(activeCase.id);
+
+  const {
+    offset: clueOffset,
+    isDragging: isClueDragging,
+    hasMoved: hasClueMoved,
+    resetPosition: resetCluePosition,
+    dragHandleProps: clueDragHandleProps,
+  } = useClampedCardDrag(clueCardRef, {
+    margin: 8,
+    reclampKey: `${activeCase.id}-${clueCollapsed}`,
+  });
 
   const activeAssemblyBlocks = useMemo(() => {
     if (stageSource === 'scanner' && scannerReport.cleanWord) {
@@ -374,7 +396,31 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {onBackToIntro && (
+              <button
+                type="button"
+                data-testid="detective-back-intro-btn"
+                onClick={onBackToIntro}
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Intro</span>
+              </button>
+            )}
+
+            {onPlayFullscreen && (
+              <button
+                type="button"
+                data-testid="detective-fullscreen-btn"
+                onClick={onPlayFullscreen}
+                className="min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Full Screen</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setGuideOpen((v) => !v)}
@@ -575,28 +621,98 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           </div>
         </div>
 
-        {/* Active Case Card */}
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold text-emerald-700">
-                {activeCase.clueStrategyLabel} · {activeCase.level}
-              </p>
-              <h3 className="font-display text-xl font-bold text-slate-900 mt-0.5">
-                Target: <span className="underline decoration-emerald-400 decoration-2 underline-offset-4">{activeCase.word}</span>
-              </h3>
+        {/* Active Case Card (Collapsible & Draggable) */}
+        <div
+          ref={clueCardRef}
+          data-testid="detective-clue-card"
+          style={
+            hasClueMoved
+              ? { transform: `translate3d(${clueOffset.x}px, ${clueOffset.y}px, 0)` }
+              : undefined
+          }
+          className={`rounded-2xl border bg-slate-50/95 p-3.5 sm:p-4 transition-shadow ${
+            isClueDragging
+              ? 'border-emerald-400 shadow-2xl z-40 relative'
+              : hasClueMoved
+                ? 'border-emerald-300 shadow-xl z-40 relative'
+                : 'border-slate-200'
+          } ${clueCollapsed ? 'space-y-0' : 'space-y-4'}`}
+        >
+          <div
+            data-testid="detective-clue-drag-handle"
+            {...clueDragHandleProps}
+            title="Drag to move clue card (double-click to reset)"
+            className="touch-none select-none cursor-grab active:cursor-grabbing flex items-start justify-between gap-2.5"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <GripHorizontal
+                aria-hidden="true"
+                className="w-4 h-4 text-slate-400 shrink-0 mt-1"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-emerald-700 truncate">
+                  {activeCase.clueStrategyLabel} · {activeCase.level}
+                </p>
+                <h3 className="font-display text-base sm:text-xl font-bold text-slate-900 mt-0.5 truncate">
+                  Target:{' '}
+                  <span className="underline decoration-emerald-400 decoration-2 underline-offset-4">
+                    {activeCase.word}
+                  </span>
+                  {clueCollapsed && (
+                    <span className="ml-2 text-xs font-semibold text-slate-500 no-underline">
+                      {isCaseSolved
+                        ? '· Solved'
+                        : `· ${activeCase.wordBlocks.length} blocks`}
+                    </span>
+                  )}
+                </h3>
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onSpeak(activeCase.sentence)}
-              className="shrink-0 min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-              <span className="hidden sm:inline">Hear sentence</span>
-              <span className="sm:hidden">Listen</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {hasClueMoved && (
+                <button
+                  type="button"
+                  data-testid="detective-clue-reset-pos"
+                  onClick={resetCluePosition}
+                  aria-label="Reset clue card position"
+                  title="Reset position"
+                  className="min-w-[36px] min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onSpeak(activeCase.sentence)}
+                className="shrink-0 min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+              >
+                <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="hidden sm:inline">Hear sentence</span>
+                <span className="sm:hidden">Listen</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="detective-clue-collapse-btn"
+                onClick={() => setClueCollapsed((v) => !v)}
+                aria-expanded={!clueCollapsed}
+                aria-label={clueCollapsed ? 'Expand clue card' : 'Collapse clue card'}
+                title={clueCollapsed ? 'Expand clue' : 'Collapse clue'}
+                className="min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 inline-flex items-center justify-center"
+              >
+                {clueCollapsed ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronUp className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
+
+          {!clueCollapsed && (
+            <>
 
           <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-1.5">
             <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
@@ -961,6 +1077,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 />
               </p>
             </div>
+          )}
+            </>
           )}
         </div>
       </section>

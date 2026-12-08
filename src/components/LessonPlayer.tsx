@@ -6,6 +6,7 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronDown,
   Languages,
   Lightbulb,
   Play,
@@ -74,6 +75,52 @@ const ALL_STAGE_LABELS: { id: LessonStage; short: string; title: string }[] = [
   { id: 'review', short: 'Review', title: 'Review Mistakes' },
 ];
 
+interface Why3DBreakdownAccordionProps {
+  resetKey: string;
+  children: React.ReactNode;
+}
+
+const Why3DBreakdownAccordion: React.FC<Why3DBreakdownAccordionProps> = ({
+  resetKey,
+  children,
+}) => {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [resetKey]);
+
+  return (
+    <div
+      data-testid="why-3d-breakdown-accordion"
+      className="mt-2 rounded-xl border border-slate-200 bg-white/95 overflow-hidden"
+    >
+      <button
+        type="button"
+        data-testid="why-3d-breakdown-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-50 transition-colors"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Lightbulb className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+          <span>Why? / 3D Breakdown</span>
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-500 transition-transform duration-200 shrink-0 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+      {open && (
+        <div className="px-3 pb-3 pt-1 border-t border-slate-100 space-y-2.5">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   lesson,
   track,
@@ -105,6 +152,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [feedbackText, setFeedbackText] = useState('');
   const [submittedLabel, setSubmittedLabel] = useState('');
   const [activeContrastSide, setActiveContrastSide] = useState<'correct' | 'incorrect' | null>(null);
+  const [contrastPairOpen, setContrastPairOpen] = useState(false);
   const [reactionNonce, setReactionNonce] = useState(0);
   const [reactionType, setReactionType] = useState<'happy' | 'oops'>('happy');
   const [replayNonce, setReplayNonce] = useState(0);
@@ -201,6 +249,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     setFeedbackText('');
     setSubmittedLabel('');
     setActiveContrastSide(null);
+    setContrastPairOpen(false);
   };
 
   // Sync 3D Cat Stage smoothly for every lesson stage
@@ -450,6 +499,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       }
 
       setActiveContrastSide('correct');
+      setContrastPairOpen(false);
       setFeedback('correct');
       setFeedbackText(currentExercise.explanation);
       setReactionType('happy');
@@ -476,6 +526,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         setReplayNonce((n) => n + 1);
       }
       setActiveContrastSide('incorrect');
+      setContrastPairOpen(true);
 
       const specificContrast =
         currentExercise.contrastFeedback?.[selectedLabel] ?? currentExercise.explanation;
@@ -674,7 +725,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         {currentExplore.ruExplanation}
                       </p>
                     )}
-                    {renderPhysicsBreakdown(currentExplore, 'neutral')}
+                    {(currentExplore.physicsCue ||
+                      currentExplore.vectorFormula ||
+                      currentExplore.contrastPair) && (
+                      <Why3DBreakdownAccordion
+                        resetKey={`explore-${lesson.id}-${exploreIdx}`}
+                      >
+                        {renderPhysicsBreakdown(currentExplore, 'neutral')}
+                      </Why3DBreakdownAccordion>
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-1.5 shrink-0">
@@ -739,7 +798,6 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 {lesson.understand.ruExplanation}
               </p>
             )}
-            {renderPhysicsBreakdown(lesson.understand, 'neutral')}
           </div>
 
           {/* Interactive Contrast Toggle Cards */}
@@ -771,11 +829,19 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             })}
           </div>
 
-          {lesson.understand.originLore && (
-            <OriginLoreAccordion
-              lore={lesson.understand.originLore}
-              showRussian={showRussian}
-            />
+          {(lesson.understand.physicsCue ||
+            lesson.understand.vectorFormula ||
+            lesson.understand.originLore) && (
+            <Why3DBreakdownAccordion resetKey={`understand-${lesson.id}`}>
+              {renderPhysicsBreakdown(lesson.understand, 'neutral')}
+              {lesson.understand.originLore && (
+                <OriginLoreAccordion
+                  lore={lesson.understand.originLore}
+                  showRussian={showRussian}
+                  defaultOpen={true}
+                />
+              )}
+            </Why3DBreakdownAccordion>
           )}
 
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
@@ -910,29 +976,49 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     {currentExercise.ruExplanation}
                   </p>
                 )}
-                {renderPhysicsBreakdown(
-                  currentExercise,
-                  feedback === 'correct' ? 'emerald' : 'rose'
+                {(currentExercise.physicsCue ||
+                  currentExercise.vectorFormula ||
+                  currentExercise.contrastPair) && (
+                  <Why3DBreakdownAccordion
+                    resetKey={`feedback-${currentExercise.id}-${feedback}`}
+                  >
+                    {renderPhysicsBreakdown(
+                      currentExercise,
+                      feedback === 'correct' ? 'emerald' : 'rose'
+                    )}
+                  </Why3DBreakdownAccordion>
                 )}
 
                 {resolvedContrast && (
                   <div
                     data-testid="real-world-contrast-pair"
-                    className={`pt-3 mt-2.5 border-t space-y-2.5 ${
+                    className={`pt-2.5 mt-2.5 border-t space-y-2.5 ${
                       feedback === 'correct' ? 'border-emerald-200/80' : 'border-rose-200/80'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                    <button
+                      type="button"
+                      data-testid="contrast-pair-toggle"
+                      aria-expanded={contrastPairOpen}
+                      onClick={() => setContrastPairOpen((v) => !v)}
+                      className="w-full min-h-[38px] flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 hover:bg-white/60 transition-colors"
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 min-w-0">
                         <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                         <span>Real-World Contrast Pair</span>
+                        <span className="text-[11px] font-medium text-slate-500 hidden sm:inline">
+                          · Compare 3D scenes
+                        </span>
                       </div>
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Tap either choice to play on 3D CatStage
-                      </span>
-                    </div>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                          contrastPairOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {contrastPairOpen && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <button
                         type="button"
                         data-testid="contrast-play-correct"
@@ -1035,58 +1121,62 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         </div>
                       </button>
                     </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
 
             {/* Action Buttons: Never allow skipping unanswered exercises */}
-            {feedback === 'idle' ? (
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={handleCheckAnswer}
-                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
-              >
-                Check Answer
-              </button>
-            ) : feedback === 'wrong' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.25rem)] lg:static z-20 bg-white/95 backdrop-blur-xs pt-2 pb-1 -mx-1 px-1 rounded-xl border-t border-slate-100 lg:border-t-0 lg:bg-transparent lg:p-0 lg:m-0">
+              {feedback === 'idle' ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    clearInputState();
-                  }}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                  data-testid="lesson-check-answer-btn"
+                  disabled={!canSubmit}
+                  onClick={handleCheckAnswer}
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  Try Again
+                  Check Answer
                 </button>
+              ) : feedback === 'wrong' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearInputState();
+                    }}
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Try Again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleContinueExercise}
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                  >
+                    {stage === 'review' ? 'Keep for later' : 'Review later'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={handleContinueExercise}
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
                 >
-                  {stage === 'review' ? 'Keep for later' : 'Review later'}
+                  {exerciseIdx < stageExercises.length - 1
+                    ? 'Continue'
+                    : stage === 'apply' && missedIds.length > 0
+                      ? `Review ${missedIds.length} Mistake${missedIds.length > 1 ? 's' : ''}`
+                      : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
+                        ? 'Finish Lesson'
+                        : 'Next Stage'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={handleContinueExercise}
-                className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
-              >
-                {exerciseIdx < stageExercises.length - 1
-                  ? 'Continue'
-                  : stage === 'apply' && missedIds.length > 0
-                    ? `Review ${missedIds.length} Mistake${missedIds.length > 1 ? 's' : ''}`
-                    : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
-                      ? 'Finish Lesson'
-                      : 'Next Stage'}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
+              )}
+            </div>
           </div>
         )}
 

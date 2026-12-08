@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  evaluateSmoothJumpOverPose,
+  evaluateSmoothRampLoopPose,
+  JUMP_OVER_LOOP_PERIOD,
+  RAMP_LOOP_PERIOD,
+} from './catNpcLoops.ts';
+import {
   CAT_PHYSICS_FIXED_DT,
   createCatPhysicsBody,
   DEFAULT_CAT_RADIUS,
@@ -272,7 +278,7 @@ test('Grand Open World exposes unified district colliders, portals, plinth, tree
   const grand = getLocationPhysicsLayout('grand-world');
   const trees = grand.cylinders.filter((c) => c.kind === 'tree');
   const columns = grand.cylinders.filter((c) => c.kind === 'column');
-  assert.equal(trees.length, 9);
+  assert.equal(trees.length, 13);
   assert.equal(columns.length, 2);
   assert.ok(grand.cylinders.some((c) => c.id === 'fountain'));
   assert.ok(grand.boxes.some((b) => b.id === 'sofa'));
@@ -316,6 +322,39 @@ test('Grand Open World exposes unified district colliders, portals, plinth, tree
       const dist = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
       assert.ok(dist >= DEFAULT_CAT_RADIUS + c.radius - 1e-4, `Clipped into ${c.id}`);
     }
+  }
+
+  // Jumping near Grand World fountain cannot clip inside the basin (fountain height blocks y = 0.72)
+  const fountainCyl = grand.cylinders.find((c) => c.id === 'fountain')!;
+  const pushedOut = resolveCatWorldCollisions(
+    { x: fountainCyl.x, y: 0.75, z: fountainCyl.z + 0.3 },
+    grand
+  );
+  assert.ok(
+    Math.hypot(pushedOut.x - fountainCyl.x, pushedOut.z - fountainCyl.z) >=
+      fountainCyl.radius + DEFAULT_CAT_RADIUS - 1e-4,
+    'Jumping cat must stay outside fountain water basin collider'
+  );
+});
+
+test('Smooth jumpOver and ramp loops wrap cleanly with zero teleports', () => {
+  const dt = 1 / 60;
+  const benchCenter = { x: 9.4, y: 0, z: 5.4 };
+  let prevJump = evaluateSmoothJumpOverPose(benchCenter, 0);
+  for (let i = 1; i <= Math.ceil(JUMP_OVER_LOOP_PERIOD / dt) + 5; i++) {
+    const cur = evaluateSmoothJumpOverPose(benchCenter, i * dt);
+    const delta = Math.hypot(cur.x - prevJump.x, cur.y - prevJump.y, cur.z - prevJump.z);
+    assert.ok(delta < 0.25, `Unexpected jumpOver discontinuity: ${delta}`);
+    prevJump = cur;
+  }
+
+  const rampSpec = { highX: -1.1, lowX: 1.0, highY: 0.92, lowY: 0, centerZ: -11.2 };
+  let prevRamp = evaluateSmoothRampLoopPose(rampSpec, 0);
+  for (let i = 1; i <= Math.ceil(RAMP_LOOP_PERIOD / dt) + 5; i++) {
+    const cur = evaluateSmoothRampLoopPose(rampSpec, i * dt);
+    const delta = Math.hypot(cur.x - prevRamp.x, cur.y - prevRamp.y, cur.z - prevRamp.z);
+    assert.ok(delta < 0.25, `Unexpected ramp loop discontinuity: ${delta}`);
+    prevRamp = cur;
   }
 });
 

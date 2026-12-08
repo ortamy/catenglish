@@ -244,7 +244,7 @@ test('adapts suggested voice challenges to Settings learner track & difficulty p
 test('Grand Open World supports "visit", scoped prop coordinates, and multi-step spatial physics', () => {
   const grandSpec = getLocationSpec('grand-world');
   const grandLayout = getLocationPhysicsLayout('grand-world');
-  assert.equal(grandSpec.hotspots.length, 6);
+  assert.equal(grandSpec.hotspots.length, 8);
 
   const visitPlan = parseVoiceCommand('Visit the companion cat', {
     locationId: 'grand-world',

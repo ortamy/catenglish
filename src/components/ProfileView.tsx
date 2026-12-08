@@ -73,6 +73,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [nicknameInput, setNicknameInput] = useState(guestNickname);
   const [bioInput, setBioInput] = useState(progress.profileBio ?? '');
   const [identitySavedNotice, setIdentitySavedNotice] = useState(false);
+  const [mobileSectionTab, setMobileSectionTab] = useState<'analytics' | 'mistakes' | 'badges'>('analytics');
 
   useEffect(() => {
     setNicknameInput(guestNickname);
@@ -143,7 +144,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* PILLAR 1: Interactive 3D Cat Avatar & Player Identity Card */}
       <section
         data-testid="profile-identity-card"
-        className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6"
+        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Interactive 3D Cat Avatar Preview */}
@@ -218,7 +219,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={nicknameInput}
                     onChange={(e) => setNicknameInput(e.target.value)}
                     placeholder="Choose your cat name"
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
@@ -234,7 +235,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     data-testid="profile-title-select"
                     value={activeTitle}
                     onChange={(e) => onUpdateProfileTitle(e.target.value)}
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
                   >
                     {titleOptions.map((opt) => (
                       <option key={opt.id} value={opt.label}>
@@ -261,7 +262,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={bioInput}
                     onChange={(e) => setBioInput(e.target.value)}
                     placeholder="e.g. Practicing B1 speaking & real estate vocabulary"
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
@@ -333,12 +334,69 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
+      {/* Mobile Section Tabs (<md): Switch between Analytics, Mistakes, and Badges cleanly */}
+      <div
+        role="tablist"
+        aria-label="Profile sections"
+        data-testid="profile-mobile-tabs"
+        className="md:hidden grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSectionTab === 'analytics'}
+          data-testid="profile-mobile-tab-analytics"
+          onClick={() => setMobileSectionTab('analytics')}
+          className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            mobileSectionTab === 'analytics'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Analytics
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSectionTab === 'mistakes'}
+          data-testid="profile-mobile-tab-mistakes"
+          onClick={() => setMobileSectionTab('mistakes')}
+          className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            mobileSectionTab === 'mistakes'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Mistakes{progress.reviewQueue.length > 0 ? ` (${progress.reviewQueue.length})` : ''}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileSectionTab === 'badges'}
+          data-testid="profile-mobile-tab-badges"
+          onClick={() => setMobileSectionTab('badges')}
+          className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            mobileSectionTab === 'badges'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Badges ({progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length})
+        </button>
+      </div>
+
       {/* PILLAR 2: Learning Progress & Analytics (Moved from Home) */}
       <div
         data-testid="profile-analytics-grid"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+        className={`${
+          mobileSectionTab === 'badges' ? 'hidden md:grid' : 'grid'
+        } grid-cols-1 lg:grid-cols-12 gap-5 items-stretch`}
       >
-        <div className="lg:col-span-6 flex flex-col gap-5">
+        <div
+          className={`${
+            mobileSectionTab === 'analytics' ? 'flex' : 'hidden md:flex'
+          } lg:col-span-6 flex-col gap-5`}
+        >
           {/* CEFR Learning Path (A1-C2) */}
           <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
             <div className="space-y-1">
@@ -460,14 +518,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {/* Right Column (6 cols): Grammar Proficiency Radar + Mistakes & Milestones */}
         <div className="lg:col-span-6 flex flex-col gap-5">
-          <GrammarRadarChart
-            axes={radarAxes}
-            lessons={CURRICULUM_LESSONS}
-            reducedMotion={progress.reducedMotion}
-            onPracticeLesson={onStartLesson}
-          />
+          <div className={mobileSectionTab === 'analytics' ? 'block' : 'hidden md:block'}>
+            <GrammarRadarChart
+              axes={radarAxes}
+              lessons={CURRICULUM_LESSONS}
+              reducedMotion={progress.reducedMotion}
+              onPracticeLesson={onStartLesson}
+            />
+          </div>
 
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+          <section
+            className={`${
+              mobileSectionTab === 'mistakes' ? 'flex' : 'hidden md:flex'
+            } bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex-col justify-between gap-4`}
+          >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
@@ -574,7 +638,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
 
       {/* PILLAR 3: Cat Badges Gallery */}
-      <BadgesGallery progress={progress} onActionTarget={onBadgeAction} />
+      <div className={mobileSectionTab === 'badges' ? 'block' : 'hidden md:block'}>
+        <BadgesGallery progress={progress} onActionTarget={onBadgeAction} />
+      </div>
     </div>
   );
 };

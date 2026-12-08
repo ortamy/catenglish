@@ -5,6 +5,7 @@ import { AiProviderConfig, TalkDifficultyPreference, UserProgress } from '../typ
 
 const STORAGE_KEY = 'catenglish_progress_v2';
 const LEGACY_KEY = 'catenglish_progress_v1';
+const LANDING_VISITED_KEY = 'catenglish_landing_visited_v1';
 
 export function loadProgress(): UserProgress {
   if (typeof window === 'undefined') {
@@ -245,4 +246,22 @@ export function clearProgress(): UserProgress {
   const fresh = createInitialProgress('teens');
   saveProgress(fresh);
   return fresh;
+}
+
+export function hasVisitedLanding(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(LANDING_VISITED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markLandingVisited(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LANDING_VISITED_KEY, '1');
+  } catch {
+    // Ignore storage quota errors
+  }
 }

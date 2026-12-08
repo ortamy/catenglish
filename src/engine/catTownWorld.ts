@@ -30,7 +30,9 @@ export type TownTargetId =
   | 'plaza-bench'
   | 'lantern'
   | 'cafe'
+  | 'cafe-counter'
   | 'cafe-table'
+  | 'bistro-table'
   | 'sofa'
   | 'umbrella'
   | 'park'
@@ -169,8 +171,8 @@ export const TOWN_LOCATIONS: TownLocationSpec[] = [
         locationId: 'plaza',
         label: 'Central Fountain',
         center: { x: 0, y: 0, z: -0.6 },
-        halfExtents: { hx: 1.85, hy: 1.6, hz: 1.85 },
-        topSurfaceY: 0.72,
+        halfExtents: { hx: 1.85, hy: 1.25, hz: 1.85 },
+        topSurfaceY: 0,
         approachOffset: { x: 0, y: 0, z: 2.35 },
         behindOffset: { x: 0, y: 0, z: -2.45 },
         solidCollision: true,
@@ -927,40 +929,120 @@ export const TOWN_LOCATIONS: TownLocationSpec[] = [
   },
 ];
 
+export type GrandWorldDistrictId =
+  | 'fountain-plaza'
+  | 'cat-cafe'
+  | 'sunny-park'
+  | 'arch-promenade';
+
+export interface GrandWorldDistrictSpec {
+  id: GrandWorldDistrictId;
+  title: string;
+  shortName: string;
+  subtitle: string;
+  accentHex: string;
+  center: Vec3Town;
+  spawnPoint: Vec3Town;
+  spawnYaw: number;
+  landmarks: TownTargetId[];
+}
+
+export const GRAND_WORLD_DISTRICTS: GrandWorldDistrictSpec[] = [
+  {
+    id: 'fountain-plaza',
+    title: 'Fountain Plaza',
+    shortName: 'Plaza',
+    subtitle: 'Central fountain, stone avenues, lantern corner & benches',
+    accentHex: '#10B981',
+    center: { x: 0, y: 0, z: 0 },
+    spawnPoint: { x: 0, y: 0, z: 5.4 },
+    spawnYaw: Math.PI,
+    landmarks: ['fountain', 'plaza-bench', 'lantern'],
+  },
+  {
+    id: 'cat-cafe',
+    title: 'Cat Café Quarter',
+    shortName: 'Café Quarter',
+    subtitle: 'Espresso order counter, pastry tables, mint sofa & terrace',
+    accentHex: '#F59E0B',
+    center: { x: -13.5, y: 0, z: -1.8 },
+    spawnPoint: { x: -10.4, y: 0, z: 3.4 },
+    spawnYaw: -Math.PI * 0.75,
+    landmarks: ['cafe', 'cafe-counter', 'cafe-table', 'bistro-table', 'sofa', 'umbrella'],
+  },
+  {
+    id: 'sunny-park',
+    title: 'Sunny Park & Tunnel',
+    shortName: 'Sunny Park',
+    subtitle: 'Mint arch tunnel, hurdle bench, coral ball, box & park pergola',
+    accentHex: '#059669',
+    center: { x: 13.5, y: 0, z: 7.4 },
+    spawnPoint: { x: 8.6, y: 0, z: 7.4 },
+    spawnYaw: Math.PI * 0.35,
+    landmarks: ['bench', 'tunnel', 'box', 'ball', 'park'],
+  },
+  {
+    id: 'arch-promenade',
+    title: 'Arch & Promenade',
+    shortName: 'Arch & Promenade',
+    subtitle: 'Roman stone arch, marble plinth, post ramp & boulevard crosswalk',
+    accentHex: '#6366F1',
+    center: { x: 5.5, y: 0, z: -7.5 },
+    spawnPoint: { x: 6.4, y: 0, z: -2.8 },
+    spawnYaw: Math.PI * 0.8,
+    landmarks: ['arch', 'plinth', 'column', 'urn', 'postbox', 'crate', 'ramp', 'crosswalk', 'streetlamp'],
+  },
+];
+
+export function getGrandWorldDistrictAt(pos: Vec3Town): GrandWorldDistrictSpec {
+  if (pos.x <= -6.8 && pos.z <= 8.8) {
+    return GRAND_WORLD_DISTRICTS[1]; // cat-cafe
+  }
+  if (pos.x >= 6.4 && pos.z >= 0.4) {
+    return GRAND_WORLD_DISTRICTS[2]; // sunny-park
+  }
+  if (pos.z <= -4.4 || (pos.x >= 6.4 && pos.z < 0.4) || pos.z >= 9.6) {
+    return GRAND_WORLD_DISTRICTS[3]; // arch-promenade
+  }
+  return GRAND_WORLD_DISTRICTS[0]; // fountain-plaza
+}
+
 export const GRAND_WORLD_SPEC: TownLocationSpec = {
   id: 'grand-world',
   title: 'Meowland · Grand Open World',
   shortName: 'Grand Open World',
   level: 'A1–B2',
   filterGroup: 'A1',
-  focusLabel: 'All neighborhoods connected: Plaza, Cat Café, Sunny Park, Roman Ruins & Post Promenade',
+  focusLabel: 'Four connected city districts: Fountain Plaza, Cat Café Quarter, Sunny Park & Arch Promenade',
   grammarTags: ['around', 'through', 'onto', 'behind', 'across', 'into'],
   description:
-    'One expansive walkable 3D neighborhood linking Central Plaza, Cozy Cat Café, Sunny Park, Roman Ruins, and the Post Promenade with 6 roaming companion cats.',
+    'An expansive 48×36m walkable 3D city connecting Fountain Plaza, Cat Café Quarter, Sunny Park & Tunnel, and Arch & Promenade with interactive café orders, smooth obstacle loops, city quests, and multiplayer friends.',
   atmosphere: 'day',
   accentHex: '#10B981',
-  bounds: { minX: -16, maxX: 16, minZ: -13, maxZ: 13 },
-  spawn: { position: { x: 0, y: 0, z: 5.5 }, yaw: Math.PI },
-  cameraOffset: { x: 6.2, y: 6.4, z: 7.8 },
+  bounds: { minX: -24, maxX: 24, minZ: -18, maxZ: 18 },
+  spawn: { position: { x: 0, y: 0, z: 6.2 }, yaw: Math.PI },
+  cameraOffset: { x: 6.8, y: 7.0, z: 8.6 },
   cameraTargetOffset: { x: 0, y: 0.9, z: -0.9 },
   suggestedCommands: [
     'Walk around the fountain',
-    'Walk through the arch, then jump onto the plinth',
-    'Run through the tunnel, then jump into the box',
+    'Walk to the cafe counter',
     'Hide behind the sofa',
+    'Run through the tunnel, then jump into the box',
+    'Walk through the arch, then jump onto the plinth',
     'Climb up the ramp',
+    'Walk across the crosswalk',
     'Visit the companion cat',
   ],
   props: [
-    // --- Central Plaza District ---
+    // --- District 1: Fountain Plaza (Center Hub) ---
     {
       id: 'fountain',
       locationId: 'grand-world',
       label: 'Central Fountain',
       center: { x: 0, y: 0, z: -0.4 },
-      halfExtents: { hx: 1.85, hy: 1.6, hz: 1.85 },
-      topSurfaceY: 0.72,
-      approachOffset: { x: 0, y: 0, z: 2.35 },
+      halfExtents: { hx: 1.85, hy: 1.25, hz: 1.85 },
+      topSurfaceY: 0,
+      approachOffset: { x: 0, y: 0, z: 2.45 },
       behindOffset: { x: 0, y: 0, z: -2.45 },
       solidCollision: true,
     },
@@ -968,7 +1050,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'plaza-bench',
       locationId: 'grand-world',
       label: 'Plaza Bench',
-      center: { x: -3.4, y: 0, z: 1.8 },
+      center: { x: -4.0, y: 0, z: 1.8 },
       halfExtents: { hx: 0.58, hy: 0.85, hz: 1.05 },
       topSurfaceY: 0.54,
       approachOffset: { x: 1.25, y: 0, z: 0 },
@@ -979,29 +1061,40 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'lantern',
       locationId: 'grand-world',
       label: 'Plaza Lantern',
-      center: { x: 3.3, y: 0, z: 1.6 },
+      center: { x: 4.0, y: 0, z: 1.6 },
       halfExtents: { hx: 0.42, hy: 2.4, hz: 0.42 },
       topSurfaceY: 0,
       approachOffset: { x: -0.95, y: 0, z: 0.65 },
       solidCollision: true,
     },
-    // --- Cozy Cat Café District (West Wing) ---
+    // --- District 2: Cat Café Quarter (West Wing) ---
     {
       id: 'cafe',
       locationId: 'grand-world',
       label: 'Cozy Café Patio',
-      center: { x: -11.4, y: 0, z: -5.4 },
-      halfExtents: { hx: 1.8, hy: 2.5, hz: 0.9 },
+      center: { x: -15.5, y: 0, z: -7.2 },
+      halfExtents: { hx: 2.1, hy: 2.6, hz: 1.0 },
       topSurfaceY: 0,
-      approachOffset: { x: 0.4, y: 0, z: 1.75 },
-      behindOffset: { x: 0, y: 0, z: -1.5 },
+      approachOffset: { x: 0.4, y: 0, z: 1.85 },
+      behindOffset: { x: 0, y: 0, z: -1.65 },
+      solidCollision: true,
+    },
+    {
+      id: 'cafe-counter',
+      locationId: 'grand-world',
+      label: 'Espresso & Pastry Counter',
+      center: { x: -11.4, y: 0, z: -6.4 },
+      halfExtents: { hx: 1.35, hy: 1.05, hz: 0.65 },
+      topSurfaceY: 0.96,
+      approachOffset: { x: 0, y: 0, z: 1.35 },
+      behindOffset: { x: 0, y: 0, z: -1.35 },
       solidCollision: true,
     },
     {
       id: 'cafe-table',
       locationId: 'grand-world',
       label: 'Café Table',
-      center: { x: -8.6, y: 0, z: -2.4 },
+      center: { x: -10.8, y: 0, z: -2.0 },
       halfExtents: { hx: 0.9, hy: 0.96, hz: 0.76 },
       topSurfaceY: 0.96,
       approachOffset: { x: 1.5, y: 0, z: 0.5 },
@@ -1009,10 +1102,21 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       solidCollision: true,
     },
     {
+      id: 'bistro-table',
+      locationId: 'grand-world',
+      label: 'Terrace Bistro Table',
+      center: { x: -15.8, y: 0, z: 3.8 },
+      halfExtents: { hx: 0.72, hy: 0.88, hz: 0.72 },
+      topSurfaceY: 0.88,
+      approachOffset: { x: 1.3, y: 0, z: 0.3 },
+      behindOffset: { x: -1.25, y: 0, z: 0 },
+      solidCollision: true,
+    },
+    {
       id: 'sofa',
       locationId: 'grand-world',
       label: 'Mint Sofa',
-      center: { x: -11.8, y: 0, z: 0.2 },
+      center: { x: -16.2, y: 0, z: -0.6 },
       halfExtents: { hx: 1.15, hy: 1.1, hz: 0.65 },
       topSurfaceY: 0.58,
       approachOffset: { x: 0, y: 0, z: 1.25 },
@@ -1023,29 +1127,29 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'umbrella',
       locationId: 'grand-world',
       label: 'Café Umbrella',
-      center: { x: -7.5, y: 0, z: 1.1 },
+      center: { x: -8.8, y: 0, z: 1.4 },
       halfExtents: { hx: 0.35, hy: 2.4, hz: 0.35 },
       topSurfaceY: 0,
       approachOffset: { x: -0.65, y: 0, z: 0.55 },
       solidCollision: false,
     },
-    // --- Sunny Park Sub-District (Southeast Wing) ---
+    // --- District 3: Sunny Park & Tunnel (East / Southeast Meadow) ---
     {
       id: 'bench',
       locationId: 'grand-world',
       label: 'Park Bench',
-      center: { x: 7.4, y: 0, z: 4.8 },
+      center: { x: 9.4, y: 0, z: 5.4 },
       halfExtents: { hx: 1.05, hy: 0.85, hz: 0.55 },
       topSurfaceY: 0.56,
-      approachOffset: { x: 0, y: 0, z: 1.25 },
-      behindOffset: { x: 0, y: 0, z: -1.15 },
+      approachOffset: { x: 0, y: 0, z: 1.35 },
+      behindOffset: { x: 0, y: 0, z: -1.3 },
       solidCollision: true,
     },
     {
       id: 'tunnel',
       locationId: 'grand-world',
       label: 'Mint Tunnel',
-      center: { x: 11.4, y: 0, z: 2.8 },
+      center: { x: 14.8, y: 0, z: 3.4 },
       halfExtents: { hx: 1.45, hy: 1.75, hz: 1.15 },
       topSurfaceY: 1.75,
       approachOffset: { x: -2.2, y: 0, z: 0 },
@@ -1055,7 +1159,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'box',
       locationId: 'grand-world',
       label: 'Mint Cardboard Box',
-      center: { x: 8.8, y: 0, z: 8.0 },
+      center: { x: 11.4, y: 0, z: 10.6 },
       halfExtents: { hx: 0.78, hy: 0.78, hz: 0.72 },
       topSurfaceY: 0.14,
       approachOffset: { x: -1.35, y: 0, z: 0.55 },
@@ -1066,13 +1170,23 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'ball',
       locationId: 'grand-world',
       label: 'Coral Ball',
-      center: { x: 6.9, y: 0, z: 7.8 },
+      center: { x: 8.8, y: 0, z: 10.2 },
       halfExtents: { hx: 0.35, hy: 0.5, hz: 0.35 },
       topSurfaceY: 0.3,
       approachOffset: { x: -0.7, y: 0, z: 0.5 },
       solidCollision: false,
     },
-    // --- Roman Ruins Sub-District (Northeast Wing) ---
+    {
+      id: 'park',
+      locationId: 'grand-world',
+      label: 'Sunny Park Pergola',
+      center: { x: 18.6, y: 0, z: 9.6 },
+      halfExtents: { hx: 1.8, hy: 2.35, hz: 1.8 },
+      topSurfaceY: 0,
+      approachOffset: { x: -2.35, y: 0, z: 0 },
+      solidCollision: false,
+    },
+    // --- District 4: Arch & Promenade (Northeast Ruins, North Post & South Boulevard) ---
     {
       id: 'arch',
       locationId: 'grand-world',
@@ -1088,7 +1202,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'column',
       locationId: 'grand-world',
       label: 'Marble Columns',
-      center: { x: 6.8, y: 0, z: -8.6 },
+      center: { x: 6.4, y: 0, z: -9.8 },
       halfExtents: { hx: 0.55, hy: 2.8, hz: 0.55 },
       topSurfaceY: 0,
       approachOffset: { x: 1.25, y: 0, z: 0.6 },
@@ -1115,12 +1229,11 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       approachOffset: { x: 1.05, y: 0, z: 0.45 },
       solidCollision: true,
     },
-    // --- North Post Promenade & South Crosswalk ---
     {
       id: 'postbox',
       locationId: 'grand-world',
       label: 'Red Postbox',
-      center: { x: -3.2, y: 0, z: -7.5 },
+      center: { x: -5.2, y: 0, z: -10.8 },
       halfExtents: { hx: 0.45, hy: 1.35, hz: 0.45 },
       topSurfaceY: 0,
       approachOffset: { x: 0.95, y: 0, z: 0.65 },
@@ -1130,7 +1243,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'crate',
       locationId: 'grand-world',
       label: 'Delivery Crate Deck',
-      center: { x: -1.2, y: 0, z: -8.4 },
+      center: { x: -1.8, y: 0, z: -11.4 },
       halfExtents: { hx: 0.85, hy: 0.95, hz: 0.85 },
       topSurfaceY: 0.95,
       approachOffset: { x: 1.35, y: 0, z: 0.75 },
@@ -1141,15 +1254,15 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'ramp',
       locationId: 'grand-world',
       label: 'Delivery Ramp',
-      center: { x: 0.95, y: 0, z: -8.4 },
+      center: { x: 0.35, y: 0, z: -11.4 },
       halfExtents: { hx: 1.35, hy: 1.05, hz: 0.65 },
       topSurfaceY: 0.95,
       approachOffset: { x: 1.75, y: 0, z: 0 },
       behindOffset: { x: -1.65, y: 0, z: 0 },
       solidCollision: false,
       rampSlope: {
-        highX: -0.35,
-        lowX: 2.25,
+        highX: -0.95,
+        lowX: 1.65,
         highY: 0.95,
         lowY: 0,
         halfZ: 0.65,
@@ -1159,7 +1272,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'crosswalk',
       locationId: 'grand-world',
       label: 'Zebra Crosswalk',
-      center: { x: 0, y: 0, z: 9.4 },
+      center: { x: 0, y: 0, z: 12.2 },
       halfExtents: { hx: 2.8, hy: 0.1, hz: 1.2 },
       topSurfaceY: 0,
       approachOffset: { x: -2.6, y: 0, z: 0 },
@@ -1170,7 +1283,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       id: 'streetlamp',
       locationId: 'grand-world',
       label: 'Boulevard Streetlamp',
-      center: { x: -3.8, y: 0, z: 8.8 },
+      center: { x: -4.8, y: 0, z: 10.6 },
       halfExtents: { hx: 0.36, hy: 3.2, hz: 0.36 },
       topSurfaceY: 0,
       approachOffset: { x: 0.9, y: 0, z: 0.7 },
@@ -1186,22 +1299,22 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       title: 'Central Plaza Stroll',
       verbTag: 'walk',
       prepositionTag: 'around',
-      markerPos: { x: 2.1, y: 0, z: 1.4 },
-      npcPos: { x: 2.55, y: 0, z: -0.4 },
+      markerPos: { x: 2.35, y: 0, z: 1.5 },
+      npcPos: { x: 2.95, y: 0, z: -0.4 },
       npcYaw: Math.PI,
       npcVariant: 'companionA',
       npcOutfits: ['pilot-goggles'],
       npcAction: 'waitBeside',
       npcName: 'Ginger Plaza Cat',
-      greetingLine: 'Ginger Plaza Cat says: "Try walking around the fountain or visiting the Cat Café to the west!"',
+      greetingLine: 'Ginger Plaza Cat says: "Walk around the fountain or visit the Cat Café Quarter to the west!"',
       patrolWaypoints: [
-        { x: 2.65, y: 0, z: -0.4 },
-        { x: 0, y: 0, z: -3.15 },
-        { x: -2.65, y: 0, z: -0.4 },
-        { x: 0, y: 0, z: 2.55 },
+        { x: 2.95, y: 0, z: -0.4 },
+        { x: 0, y: 0, z: -3.4 },
+        { x: -2.95, y: 0, z: -0.4 },
+        { x: 0, y: 0, z: 2.8 },
       ],
-      sentence: 'Walk around the central fountain to explore all four avenues.',
-      physicsCue: '"around" loops smoothly outside the circular fountain rim without clipping.',
+      sentence: 'Walk around the central fountain to explore all four city avenues.',
+      physicsCue: '"around" loops smoothly outside the solid fountain rim without ever entering the basin.',
       ruPhysicsCue: 'Предлог "around" ведёт кота по кругу вокруг внешнего края фонтана.',
       vectorFormula: '[Plaza] ──(ORBIT AROUND Rim)──▶ [Fountain Circle]',
       tryCommand: 'Walk around the fountain',
@@ -1212,23 +1325,46 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       locationId: 'grand-world',
       landmarkId: 'grand-world',
       targetId: 'sofa',
-      title: 'Cat Café Peek & Table',
+      title: 'Cat Café Peek & Sofa',
       verbTag: 'hide',
       prepositionTag: 'behind',
-      markerPos: { x: -11.8, y: 0, z: 1.75 },
-      npcPos: { x: -11.8, y: 0, z: -0.95 },
+      markerPos: { x: -16.2, y: 0, z: 1.15 },
+      npcPos: { x: -16.2, y: 0, z: -1.85 },
       npcYaw: 0.15,
       npcVariant: 'companionB',
       npcOutfits: ['beret'],
       npcAction: 'sitBehind',
       npcName: 'Barista Kitten',
-      greetingLine: 'Barista Kitten says: "Hide behind the mint sofa or jump onto the café table!"',
+      greetingLine: 'Barista Kitten says: "Hide behind the mint sofa or order an espresso at the café counter!"',
       sentence: 'Hide behind the mint sofa on the cozy café terrace.',
       physicsCue: '"behind" tucks the kitten on the far side of the solid sofa backrest.',
       ruPhysicsCue: 'Предлог "behind" прячет котёнка за спинкой мятного дивана.',
       vectorFormula: '[Terrace] ──▶ [Sofa Blocker] ──▶ [Hidden Cat]',
       tryCommand: 'Hide behind the sofa',
       coinReward: 15,
+    },
+    {
+      id: 'hs-grand-cafe-order',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'cafe-counter',
+      title: 'Espresso & Pastry Counter',
+      verbTag: 'walk',
+      prepositionTag: 'to',
+      markerPos: { x: -11.4, y: 0, z: -4.75 },
+      npcPos: { x: -9.55, y: 0, z: -5.35 },
+      npcYaw: -0.55,
+      npcVariant: 'companionA',
+      npcOutfits: ['chef-hat', 'mint-scarf'],
+      npcAction: 'waitBeside',
+      npcName: 'Pastry Chef Cat',
+      greetingLine: 'Pastry Chef Cat says: "Welcome to Cat Café Quarter! Walk to the café counter or jump onto the café table!"',
+      sentence: 'Walk to the espresso counter to pick up warm croissants.',
+      physicsCue: '"to" guides your cat cleanly up to the front ordering ledge without bumping the counter.',
+      ruPhysicsCue: 'Предлог "to" подводит кота прямо к стойке с эспрессо и круассанами.',
+      vectorFormula: '[Terrace Deck] ──(TO Counter Ledge)──▶ [Order Spot]',
+      tryCommand: 'Walk to the cafe counter',
+      coinReward: 20,
     },
     {
       id: 'hs-grand-tunnel',
@@ -1238,20 +1374,66 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       title: 'Sunny Park Tunnel Run',
       verbTag: 'run',
       prepositionTag: 'through',
-      markerPos: { x: 9.2, y: 0, z: 2.8 },
-      npcPos: { x: 11.4, y: 0, z: 2.8 },
+      markerPos: { x: 12.2, y: 0, z: 3.4 },
+      npcPos: { x: 14.8, y: 0, z: 3.4 },
       npcYaw: Math.PI / 2,
       npcVariant: 'companionA',
       npcOutfits: ['headphones'],
       npcAction: 'moveThrough',
       npcName: 'Park Runner Cat',
-      greetingLine: 'Park Runner Cat says: "Run through the mint tunnel, then jump into the cardboard box!"',
+      greetingLine: 'Park Runner Cat says: "Run through the mint tunnel, then drop the coral ball in the box!"',
       sentence: 'Run through the mint tunnel in Sunny Park.',
       physicsCue: '"through" threads between both solid tunnel side walls from entrance to exit.',
       ruPhysicsCue: 'Предлог "through" ведёт движение сквозь открытый проход тоннеля.',
       vectorFormula: '[West Entry] ──(THROUGH Tunnel)──▶ [East Exit]',
       tryCommand: 'Run through the tunnel',
       coinReward: 15,
+    },
+    {
+      id: 'hs-grand-park-bench',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'bench',
+      title: 'Park Bench Hurdle',
+      verbTag: 'jump',
+      prepositionTag: 'over',
+      markerPos: { x: 9.4, y: 0, z: 7.05 },
+      npcPos: { x: 9.4, y: 0, z: 5.4 },
+      npcYaw: 0,
+      npcVariant: 'companionB',
+      npcOutfits: ['star-crown'],
+      npcAction: 'jumpOver',
+      npcName: 'Stargazer Kitten',
+      greetingLine: 'Stargazer Kitten says: "Watch my smooth jump loop over the bench — now you try jumping over it!"',
+      sentence: 'Jump cleanly over the wooden park bench in Sunny Park.',
+      physicsCue: '"over" arcs above the bench collider without clipping the backrest.',
+      ruPhysicsCue: 'Предлог "over" поднимает траекторию прыжка над скамейкой.',
+      vectorFormula: '[South Lawn] ──(JUMP OVER y > 1.1)──▶ [North Lawn]',
+      tryCommand: 'Jump over the bench',
+      coinReward: 15,
+    },
+    {
+      id: 'hs-grand-park-box',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'box',
+      title: 'Park Ball & Box Challenge',
+      verbTag: 'put',
+      prepositionTag: 'in',
+      markerPos: { x: 9.8, y: 0, z: 11.4 },
+      npcPos: { x: 12.95, y: 0, z: 10.6 },
+      npcYaw: -Math.PI * 0.5,
+      npcVariant: 'companionA',
+      npcOutfits: ['propeller-beanie'],
+      npcAction: 'waitBeside',
+      npcName: 'Playful Tabby',
+      greetingLine: 'Playful Tabby says: "Try saying: Put the ball in the box, or jump into the cardboard box yourself!"',
+      sentence: 'Put the coral ball inside the mint cardboard box.',
+      physicsCue: '"in" carries the coral ball over the rim and settles it neatly inside all four walls.',
+      ruPhysicsCue: 'Предлог "in" помещает мячик внутрь картонной коробки через бортик.',
+      vectorFormula: '[Coral Ball] ──(CLEAR RIM)──▶ [Inside Box]',
+      tryCommand: 'Put the ball in the box',
+      coinReward: 20,
     },
     {
       id: 'hs-grand-arch',
@@ -1262,7 +1444,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       verbTag: 'walk',
       prepositionTag: 'through',
       markerPos: { x: 9.8, y: 0, z: -3.2 },
-      npcPos: { x: 8.1, y: 0, z: -2.2 },
+      npcPos: { x: 7.4, y: 0, z: -2.3 },
       npcYaw: 0.4,
       npcVariant: 'companionA',
       npcOutfits: ['roman-crest', 'superhero-cape'],
@@ -1270,10 +1452,10 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       npcName: 'Centurion Cat',
       greetingLine: 'Centurion Cat says: "Walk through the Roman arch, then jump onto the stepped plinth!"',
       patrolWaypoints: [
-        { x: 8.1, y: 0, z: -2.1 },
-        { x: 9.8, y: 0, z: -2.5 },
-        { x: 9.8, y: 0, z: -6.9 },
-        { x: 8.1, y: 0, z: -6.6 },
+        { x: 7.4, y: 0, z: -2.2 },
+        { x: 9.8, y: 0, z: -2.6 },
+        { x: 9.8, y: 0, z: -7.4 },
+        { x: 7.4, y: 0, z: -7.0 },
       ],
       sentence: 'Walk through the Roman stone arch and leap onto the plinth.',
       physicsCue: '"through" passes between the stone piers before "onto" lands at y = 0.78.',
@@ -1290,49 +1472,20 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       title: 'Post Promenade Ramp',
       verbTag: 'climb',
       prepositionTag: 'up',
-      markerPos: { x: 2.6, y: 0, z: -8.4 },
-      npcPos: { x: -2.4, y: 0, z: -6.2 },
-      npcYaw: 0.2,
+      markerPos: { x: 2.35, y: 0, z: -11.4 },
+      npcPos: { x: 0.35, y: 0.45, z: -11.4 },
+      npcYaw: Math.PI / 2,
       npcVariant: 'companionB',
       npcOutfits: ['explorer-pack'],
-      npcAction: 'waitBeside',
+      npcAction: 'slideDown',
       npcName: 'Courier Cat',
-      greetingLine: 'Courier Cat says: "Climb up the delivery ramp onto the crate or visit the red postbox!"',
-      patrolWaypoints: [
-        { x: -2.4, y: 0, z: -6.2 },
-        { x: 2.9, y: 0, z: -6.2 },
-        { x: 3.1, y: 0, z: -9.8 },
-        { x: -3.2, y: 0, z: -9.8 },
-      ],
+      greetingLine: 'Courier Cat says: "Watch me climb up and slide down the ramp — now climb up onto the crate deck!"',
       sentence: 'Climb up the delivery ramp onto the raised crate deck.',
       physicsCue: '"up" rises smoothly along the inclined ramp collider to y = 0.95.',
       ruPhysicsCue: 'Предлог "up" ведёт кота вверх по наклонной рампе на крышку ящика.',
       vectorFormula: '[Ground y=0] ──(CLIMB UP Slope)──▶ [Crate y=0.95]',
       tryCommand: 'Climb up the ramp',
-      coinReward: 15,
-    },
-    {
-      id: 'hs-grand-park-bench',
-      locationId: 'grand-world',
-      landmarkId: 'grand-world',
-      targetId: 'bench',
-      title: 'Park Bench Hurdle',
-      verbTag: 'jump',
-      prepositionTag: 'over',
-      markerPos: { x: 7.4, y: 0, z: 6.3 },
-      npcPos: { x: 7.4, y: 0, z: 4.8 },
-      npcYaw: 0,
-      npcVariant: 'companionB',
-      npcOutfits: ['star-crown'],
-      npcAction: 'jumpOver',
-      npcName: 'Stargazer Kitten',
-      greetingLine: 'Stargazer Kitten says: "Jump over the park bench or walk across the crosswalk!"',
-      sentence: 'Jump cleanly over the wooden park bench in Sunny Park.',
-      physicsCue: '"over" arcs above the bench collider without clipping the backrest.',
-      ruPhysicsCue: 'Предлог "over" поднимает траекторию прыжка над скамейкой.',
-      vectorFormula: '[South Lawn] ──(JUMP OVER y > 1.1)──▶ [North Lawn]',
-      tryCommand: 'Jump over the bench',
-      coinReward: 15,
+      coinReward: 20,
     },
   ],
 };
@@ -1348,9 +1501,12 @@ export const TOWN_BOUNDS: TownBounds = TOWN_LOCATIONS[0].bounds;
 export const TOWN_SPAWN = TOWN_LOCATIONS[0].spawn;
 export const TOWN_LANDMARKS = TOWN_LOCATIONS;
 
-export const TOWN_PROPS: Record<TownTargetId, TownPropSpec> = TOWN_LOCATIONS.reduce(
-  (acc, loc) => {
-    for (const prop of loc.props) {
+export const TOWN_PROPS: Record<TownTargetId, TownPropSpec> = [
+  ...TOWN_LOCATIONS.flatMap((loc) => loc.props),
+  ...GRAND_WORLD_SPEC.props.filter((gp) => !TOWN_LOCATIONS.some((loc) => loc.props.some((p) => p.id === gp.id))),
+].reduce(
+  (acc, prop) => {
+    if (!acc[prop.id]) {
       acc[prop.id] = prop;
     }
     return acc;
@@ -1366,19 +1522,23 @@ export const LOCATION_TREE_POSITIONS: Partial<
 > = {
   'grand-world': {
     coords: [
-      [-5.0, 5.6],
-      [5.0, 5.6],
-      [-4.8, -5.8],
-      [4.8, -5.8],
-      [-14.6, -7.8],
-      [-14.6, 3.6],
-      [14.5, 8.6],
+      [-6.2, 6.2],
+      [6.2, 6.2],
+      [-6.2, -6.2],
+      [4.2, -6.2],
+      [-20.5, -11.5],
+      [-20.8, 6.2],
+      [-11.2, 8.2],
+      [20.2, 4.2],
+      [20.2, 13.8],
+      [6.8, 13.8],
     ],
     cypressCoords: [
-      [14.5, -8.8],
-      [6.4, -10.8],
+      [18.8, -11.5],
+      [9.8, -13.6],
+      [3.6, -13.6],
     ],
-    scale: 0.96,
+    scale: 1.0,
   },
   plaza: {
     coords: [
@@ -1503,7 +1663,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
     }
 
     if (prop.id === 'column' && (loc.id === 'roman-ruins' || loc.id === 'grand-world')) {
-      const eastX = loc.id === 'grand-world' ? prop.center.x + 6.0 : -prop.center.x;
+      const eastX = loc.id === 'grand-world' ? prop.center.x + 6.8 : -prop.center.x;
       // Visual renders TWO marble columns
       cylinders.push(
         {
@@ -1754,6 +1914,71 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       continue;
     }
 
+    if (prop.id === 'bistro-table' && loc.id === 'grand-world') {
+      cylinders.push(
+        {
+          id: 'bistro-table',
+          label: prop.label,
+          x: prop.center.x,
+          z: prop.center.z,
+          radius: 0.72,
+          minY: 0,
+          maxY: prop.topSurfaceY,
+          topSurfaceY: prop.topSurfaceY,
+          stepUpTolerance: 0.14,
+          kind: 'prop',
+        },
+        {
+          id: 'bistro-stool-n',
+          label: 'Bistro Chair',
+          x: prop.center.x,
+          z: prop.center.z - 0.95,
+          radius: 0.26,
+          minY: 0,
+          maxY: 0.48,
+          topSurfaceY: 0.48,
+          stepUpTolerance: 0.12,
+          kind: 'prop',
+        },
+        {
+          id: 'bistro-stool-s',
+          label: 'Bistro Chair',
+          x: prop.center.x,
+          z: prop.center.z + 0.95,
+          radius: 0.26,
+          minY: 0,
+          maxY: 0.48,
+          topSurfaceY: 0.48,
+          stepUpTolerance: 0.12,
+          kind: 'prop',
+        }
+      );
+      continue;
+    }
+
+    if (prop.id === 'park' && loc.id === 'grand-world') {
+      const cx = prop.center.x;
+      const cz = prop.center.z;
+      [
+        [-1.55, -1.55],
+        [1.55, -1.55],
+        [-1.55, 1.55],
+        [1.55, 1.55],
+      ].forEach(([ox, oz], idx) => {
+        cylinders.push({
+          id: `park-pergola-post-${idx}`,
+          label: 'Park Pergola Post',
+          x: cx + ox,
+          z: cz + oz,
+          radius: 0.18,
+          minY: 0,
+          maxY: 2.35,
+          kind: 'prop',
+        });
+      });
+      continue;
+    }
+
     if (prop.id === 'umbrella' && (loc.id === 'cafe' || loc.id === 'grand-world')) {
       // Only center pole blocks ground movement; canopy sits at y = 2.38 so cats stand under it
       cylinders.push({
@@ -1813,30 +2038,30 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
     }
 
     if (prop.id === 'streetlamp' && (loc.id === 'bus-stop' || loc.id === 'grand-world')) {
-      const eastX = loc.id === 'grand-world' ? 3.8 : 4.2;
-      const eastZ = loc.id === 'grand-world' ? 8.8 : -1.6;
-      cylinders.push(
-        {
-          id: 'streetlamp',
-          label: prop.label,
-          x: prop.center.x,
-          z: prop.center.z,
+      const lamps: [string, string, number, number][] =
+        loc.id === 'grand-world'
+          ? [
+              ['streetlamp', prop.label, prop.center.x, prop.center.z],
+              ['streetlamp-east', 'East Streetlamp', 4.8, 10.6],
+              ['streetlamp-far-west', 'West Avenue Streetlamp', -13.5, 10.6],
+              ['streetlamp-far-east', 'East Avenue Streetlamp', 13.5, 10.6],
+            ]
+          : [
+              ['streetlamp', prop.label, prop.center.x, prop.center.z],
+              ['streetlamp-east', 'East Streetlamp', 4.2, -1.6],
+            ];
+      lamps.forEach(([id, label, lx, lz]) => {
+        cylinders.push({
+          id,
+          label,
+          x: lx,
+          z: lz,
           radius: 0.28,
           minY: 0,
           maxY: 2.9,
           kind: 'lamp',
-        },
-        {
-          id: 'streetlamp-east',
-          label: 'East Streetlamp',
-          x: eastX,
-          z: eastZ,
-          radius: 0.28,
-          minY: 0,
-          maxY: 2.9,
-          kind: 'lamp',
-        }
-      );
+        });
+      });
       continue;
     }
 
@@ -1902,10 +2127,22 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
                   ? 'lamp'
                   : 'prop',
       });
+      if (prop.id === 'fountain') {
+        cylinders.push({
+          id: 'fountain-tier',
+          label: 'Central Fountain Spire',
+          x: prop.center.x,
+          z: prop.center.z,
+          radius: 0.92,
+          minY: 0,
+          maxY: 2.2,
+          kind: 'fountain',
+        });
+      }
       continue;
     }
 
-    // Standard rectangular solid props (benches, buildings, crates)
+    // Standard rectangular solid props (benches, buildings, crates, counters)
     boxes.push({
       id: prop.id,
       label: prop.label,
@@ -1917,7 +2154,12 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       maxZ: prop.center.z + prop.halfExtents.hz,
       topSurfaceY: prop.topSurfaceY > 0 ? prop.topSurfaceY : undefined,
       stepUpTolerance: prop.topSurfaceY > 0 ? 0.14 : undefined,
-      kind: prop.id === 'crate' ? 'crate' : prop.id.includes('bench') ? 'furniture' : 'prop',
+      kind:
+        prop.id === 'crate'
+          ? 'crate'
+          : prop.id.includes('bench') || prop.id === 'cafe-counter'
+            ? 'furniture'
+            : 'prop',
     });
   }
 

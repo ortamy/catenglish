@@ -19,6 +19,11 @@ import {
   sanitizeNickname,
   sanitizeRoomId,
 } from './multiplayerEngine';
+import {
+  createInitialCityQuestState,
+  evaluateCityQuestProgress,
+  GRAND_WORLD_QUESTS,
+} from './grandWorldQuests';
 import { MultiplayerRoomManager } from './multiplayerRoomManager';
 import { createInitialProgress } from './progressEngine';
 import { ServerAccountStore } from './serverAccountStore';
@@ -238,6 +243,45 @@ test('MultiplayerRoomManager supports quiz-relay, spatial-gather, and chat moder
     manager.getRoomSummaries().some((r) => r.roomId === 'custom-study'),
     false
   );
+});
+
+test('Grand Open World supports multiplayer friend rooms across 48x36m bounds and city quests', () => {
+  const manager = new MultiplayerRoomManager();
+  const joinRes = manager.joinRoom({
+    type: 'room:join',
+    roomId: 'gw-cat-friends',
+    locationId: 'grand-world',
+    roomTitle: 'Grand Open World · Friends',
+    playerId: 'plyr_gw_host',
+    nickname: 'MochiHost',
+    catPersona: 'classic',
+    equippedOutfits: ['mint-scarf'],
+    professorAccessories: false,
+  });
+  assert.equal(joinRes.ok, true);
+  if (joinRes.ok) {
+    assert.equal(joinRes.welcome.room.locationId, 'grand-world');
+  }
+
+  const moved = manager.handleMove(
+    'gw-cat-friends',
+    'plyr_gw_host',
+    { type: 'player:move', pos: { x: -18, y: 0, z: -12 }, yaw: 0.4, action: 'walk' },
+    90_000
+  );
+  assert.ok(moved);
+  assert.ok(moved.pos.x <= -17, 'Grand Open World rooms must preserve 48x36m bounds');
+
+  const gather = manager.startMode('gw-cat-friends', 'spatial-gather', 91_000);
+  assert.ok(gather && gather.activity.gather);
+  assert.equal(gather.activity.gather.spot.locationId, 'grand-world');
+
+  // Verify city quest evaluation completes the 4-district tour cleanly
+  let qState = createInitialCityQuestState();
+  qState = evaluateCityQuestProgress(qState, { pos: { x: -12, y: 0, z: -2 } }).next;
+  qState = evaluateCityQuestProgress(qState, { pos: { x: 11, y: 0, z: 5 } }).next;
+  const finalTour = evaluateCityQuestProgress(qState, { pos: { x: 9.8, y: 0, z: -6 } });
+  assert.equal(finalTour.newlyCompletedQuests[0]?.id, GRAND_WORLD_QUESTS[0].id);
 });
 
 test('ServerAccountStore optionally links, authenticates, and syncs guest progress across devices', () => {

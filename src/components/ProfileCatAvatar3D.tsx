@@ -279,7 +279,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       onPointerLeave={handlePointerLeave}
       onClick={handleTap}
       aria-label="Interactive 3D cat avatar — click to pet"
-      className={`group relative w-full h-[230px] sm:h-[250px] rounded-2xl border overflow-hidden flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+      className={`group relative w-full h-[196px] sm:h-[240px] rounded-2xl border overflow-hidden flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
         persona === 'pink-teacher'
           ? 'bg-gradient-to-b from-rose-50 via-[#fff7fa] to-emerald-50/40 border-rose-200 hover:border-rose-300'
           : 'bg-gradient-to-b from-[#eef7f2] via-[#f6fbf8] to-slate-50 border-slate-200 hover:border-emerald-300'
