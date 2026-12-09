@@ -1,5 +1,14 @@
 import type { CatOutfitId, CatPersonaId, CefrLevel, UserProgress } from './learning.ts';
 import type { TownLocationId, Vec3Town } from '../engine/catTownWorld.ts';
+import type {
+  MeowlandFxKind,
+  MeowlandItemId,
+  MeowlandPlaceableId,
+} from '../engine/meowlandInventoryEngine.ts';
+import type {
+  CityQuestEvalInput,
+  GrandWorldQuestProgressState,
+} from '../engine/grandWorldQuests.ts';
 
 export type MultiplayerActionState =
   | 'idle'
@@ -69,6 +78,7 @@ export interface MultiplayerPlayerState {
   catPersona: CatPersonaId;
   equippedOutfits: CatOutfitId[];
   professorAccessories: boolean;
+  equippedItemId?: MeowlandItemId | null;
   pos: Vec3Town;
   yaw: number;
   action: MultiplayerActionState;
@@ -76,6 +86,31 @@ export interface MultiplayerPlayerState {
   score: number;
   joinedAt: number;
   isAccountLinked?: boolean;
+}
+
+export interface PlacedWorldProp {
+  id: string;
+  ownerId: string;
+  ownerNickname: string;
+  propType: MeowlandPlaceableId;
+  pos: Vec3Town;
+  yaw: number;
+  customText?: string;
+  placedAt: number;
+}
+
+export interface SocialInteractionEvent {
+  id: string;
+  actorId: string;
+  actorName: string;
+  targetId: string;
+  targetName: string;
+  itemId: MeowlandItemId | null;
+  actionLabel: string;
+  verb: string;
+  fxKind: MeowlandFxKind;
+  pos: Vec3Town;
+  createdAt: number;
 }
 
 export interface MultiplayerChatMessage {
@@ -169,6 +204,33 @@ export type ServerToClientEvent =
       chatHistory: MultiplayerChatMessage[];
       activity: MultiplayerActivityState;
       topic?: SpeakingClubTopicState;
+      placedProps?: PlacedWorldProp[];
+      coopQuests?: GrandWorldQuestProgressState;
+    }
+  | {
+      type: 'coop:quest_state';
+      coopQuests: GrandWorldQuestProgressState;
+      actorId?: string;
+      actorNickname?: string;
+      newlyCompletedSteps: string[];
+      newlyCompletedQuests: {
+        id: string;
+        title: string;
+        coinReward: number;
+        xpReward: number;
+      }[];
+    }
+  | {
+      type: 'prop:placed';
+      prop: PlacedWorldProp;
+    }
+  | {
+      type: 'prop:removed';
+      propId: string;
+    }
+  | {
+      type: 'social:interacted';
+      interaction: SocialInteractionEvent;
     }
   | {
       type: 'player:joined';
@@ -241,6 +303,7 @@ export type ClientToServerEvent =
       catPersona: CatPersonaId;
       equippedOutfits: CatOutfitId[];
       professorAccessories: boolean;
+      equippedItemId?: MeowlandItemId | null;
       isAccountLinked?: boolean;
     }
   | {
@@ -258,7 +321,29 @@ export type ClientToServerEvent =
       catPersona: CatPersonaId;
       equippedOutfits: CatOutfitId[];
       professorAccessories: boolean;
+      equippedItemId?: MeowlandItemId | null;
       isAccountLinked?: boolean;
+    }
+  | {
+      type: 'prop:place';
+      propType: MeowlandPlaceableId;
+      pos: Vec3Town;
+      yaw: number;
+      customText?: string;
+    }
+  | {
+      type: 'prop:remove';
+      propId: string;
+    }
+  | {
+      type: 'social:interact';
+      targetId: string;
+      targetName: string;
+      itemId: MeowlandItemId | null;
+      actionLabel: string;
+      verb: string;
+      fxKind: MeowlandFxKind;
+      pos: Vec3Town;
     }
   | {
       type: 'player:emote';
@@ -300,4 +385,8 @@ export type ClientToServerEvent =
     }
   | {
       type: 'topic:nudge_ai';
+    }
+  | {
+      type: 'quest:coop_action';
+      action: CityQuestEvalInput;
     };

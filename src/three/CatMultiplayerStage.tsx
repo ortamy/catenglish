@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Cat, Crosshair } from 'lucide-react';
+import { Cat, Crosshair, Maximize2, Minimize2 } from 'lucide-react';
 import {
   CatActorCollider,
   CatPhysicsBody,
@@ -183,6 +183,23 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const overlayRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [webglFallback, setWebglFallback] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const stateRef = useRef({
     locationId,
@@ -1062,7 +1079,11 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     <div
       data-testid="multiplayer-canvas-wrap"
       data-player-count={players.length + (clubSpec ? clubSpec.coHosts.length : 0)}
-      className={`relative w-full h-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 select-none ${className}`}
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
+          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
+      } overflow-hidden bg-slate-100 select-none`}
     >
       {webglFallback ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-emerald-50 to-slate-100">
@@ -1148,18 +1169,41 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         })}
       </div>
 
-      {/* Camera recenter button */}
-      <button
-        type="button"
-        aria-label="Center camera on my cat"
-        onClick={() => {
-          stateRef.current.cameraResetRequested = true;
-        }}
-        className="absolute bottom-3 right-3 z-10 w-10 h-10 lg:w-9 lg:h-9 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
-        title="Center camera"
-      >
-        <Crosshair className="w-4 h-4" />
-      </button>
+      {/* Top-Right Compact Stage Controls (Center Cat + Full Screen) */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        {!webglFallback && (
+          <button
+            type="button"
+            onClick={() => {
+              stateRef.current.cameraResetRequested = true;
+            }}
+            aria-label="Center Cat"
+            title="Center Cat"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+          >
+            <Crosshair className="w-4 h-4 text-emerald-700" />
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="meowhub-fullscreen-btn"
+          onClick={() => setIsFullscreen((v) => !v)}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+          title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+          className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
+            isFullscreen
+              ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+              : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+          }`}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="w-4 h-4" />
+          ) : (
+            <Maximize2 className="w-4 h-4" />
+          )}
+        </button>
+      </div>
     </div>
   );
 };

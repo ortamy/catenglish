@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Crosshair, Maximize2, Minimize2 } from 'lucide-react';
 import { GambitPhase, GambitScarId } from '../engine/catGambitEngine';
 import { CatOutfitId, CatPersonaId, SceneSpec } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
@@ -67,6 +68,23 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const stateRef = useRef({
     sceneSpec,
@@ -87,6 +105,7 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
     pulseTimer: 0,
     lastReactionNonce: reactionNonce,
     reactionType,
+    cameraResetRequested: false,
   });
 
   useEffect(() => {
@@ -550,8 +569,14 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
       const camZoomFactor = hasHyperPounce ? 0.8 : isCalm ? 1.08 : 0.96;
       _camOffset.subVectors(motion.camPos, motion.camTarget).multiplyScalar(camZoomFactor);
       _desiredCam.copy(motion.camTarget).add(_camOffset);
-      controls.target.lerp(motion.camTarget, s.reducedMotion ? 1 : Math.min(1, rawDt * 4.5));
-      camera.position.lerp(_desiredCam, s.reducedMotion ? 1 : Math.min(1, rawDt * 3.8));
+      if (s.cameraResetRequested) {
+        controls.target.copy(motion.camTarget);
+        camera.position.copy(_desiredCam);
+        s.cameraResetRequested = false;
+      } else {
+        controls.target.lerp(motion.camTarget, s.reducedMotion ? 1 : Math.min(1, rawDt * 4.5));
+        camera.position.lerp(_desiredCam, s.reducedMotion ? 1 : Math.min(1, rawDt * 3.8));
+      }
       controls.update();
 
       renderer.render(threeScene, camera);
@@ -605,10 +630,54 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
     };
   }, [staticSceneMode]);
 
+  const stageControls = (
+    <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+      {!staticSceneMode && !webglFallback && (
+        <button
+          type="button"
+          onClick={() => {
+            stateRef.current.cameraResetRequested = true;
+          }}
+          aria-label="Center Cat"
+          title="Center Cat"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+        >
+          <Crosshair className="w-4 h-4 text-emerald-700" />
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid="gambit-fullscreen-btn"
+        onClick={() => setIsFullscreen((v) => !v)}
+        aria-pressed={isFullscreen}
+        aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+        title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+        className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
+          isFullscreen
+            ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+            : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+        }`}
+      >
+        {isFullscreen ? (
+          <Minimize2 className="w-4 h-4" />
+        ) : (
+          <Maximize2 className="w-4 h-4" />
+        )}
+      </button>
+    </div>
+  );
+
   if (staticSceneMode || webglFallback) {
     return (
-      <div className={`relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 ${className}`}>
+      <div
+        className={`${
+          isFullscreen
+            ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
+            : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
+        } overflow-hidden bg-[#f3f7f4]`}
+      >
         <StaticSceneFallback scene={sceneSpec} />
+        {stageControls}
       </div>
     );
   }
@@ -616,9 +685,14 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
   return (
     <div
       data-testid="gambit-3d-stage"
-      className={`relative w-full h-full rounded-2xl overflow-hidden border border-slate-200 bg-[#f3f7f4] ${className}`}
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
+          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
+      } overflow-hidden bg-[#f3f7f4]`}
     >
       <div ref={mountRef} className="w-full h-full" />
+      {stageControls}
     </div>
   );
 };

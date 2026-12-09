@@ -203,6 +203,13 @@ const VALID_AI_TARGETS = new Set<VoiceLandmarkTarget>([
   'dome',
   'star-lantern',
   'parapet',
+  'noticeboard',
+  'bakery',
+  'market-stall',
+  'harbor-dock',
+  'clocktower',
+  'library',
+  'lectern',
   'tree',
   'companion',
   'stop',
@@ -215,6 +222,13 @@ const TARGET_PATTERNS: {
 }[] = [
   { id: 'companion', patterns: [/\bcompanion(?:\s+cat)?\b/, /\bginger\s+cat\b/, /\bkitten\b/, /\bfriend\s+cat\b/, /\bother\s+cat\b/] },
   { id: 'tree', patterns: [/\btrees?\b/, /\bcypress\b/, /\btrunk\b/] },
+  { id: 'noticeboard', patterns: [/\bnoticeboard\b/, /\bnotice\s*board\b/, /\bbulletin\b/] },
+  { id: 'bakery', patterns: [/\bbakery\b/, /\bpatisserie\b/, /\bbread\b/] },
+  { id: 'market-stall', patterns: [/\bmarket\s*stall\b/, /\bmarket\b/, /\bstall\b/] },
+  { id: 'harbor-dock', patterns: [/\bharbor\b/, /\bharbour\b/, /\bpier\b/, /\bdock\b/, /\bquay\b/, /\bboardwalk\b/] },
+  { id: 'clocktower', patterns: [/\bclock\s*tower\b/, /\bclocktower\b/, /\bclock\b/, /\btower\b/] },
+  { id: 'library', patterns: [/\blibrary\b/, /\bbooks\b/] },
+  { id: 'lectern', patterns: [/\blectern\b/, /\bpodium\b/] },
   { id: 'plaza-bench', locationHint: 'plaza', patterns: [/\bplaza\s*bench\b/, /\bbench\b/, /\bseat\b/] },
   { id: 'fountain', patterns: [/\bfountain\b/, /\bwater\b/, /\bsquare\b/] },
   { id: 'lantern', locationHint: 'plaza', patterns: [/\blantern\b/, /\bplanter\b/] },
@@ -642,6 +656,24 @@ function resolveTargetCatalog(
       allowedPreps: ['between', 'to', 'near', 'beside', 'next to', 'around', 'behind', 'in front of'],
       preferredPreps: ['between', 'near'],
       preferredVerb: 'stand',
+      approachPoint: baseApproach,
+      behindPoint,
+    };
+  }
+
+  if (prop.id === 'harbor-dock') {
+    return {
+      id: 'harbor-dock',
+      label: prop.label,
+      kind: 'surface',
+      center: { ...prop.center },
+      radius: 2.2,
+      topSurfaceY: prop.topSurfaceY,
+      allowedPreps: ['onto', 'on', 'across', 'to', 'near', 'at'],
+      preferredPreps: ['onto', 'across', 'to'],
+      preferredVerb: 'walk',
+      surfaceIds: ['harbor-dock'],
+      preferredSurfaceId: 'harbor-dock',
       approachPoint: baseApproach,
       behindPoint,
     };

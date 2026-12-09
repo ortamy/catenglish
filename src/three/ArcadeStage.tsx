@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronUp,
   Crosshair,
+  Maximize2,
+  Minimize2,
   Move,
   RotateCcw,
   Trash2,
@@ -96,6 +98,23 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
   );
   const [verticalDragMode, setVerticalDragMode] = useState(false);
   const [isPointerDragging, setIsPointerDragging] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const selectedObject = useMemo(
     () => objects.find((o) => o.uid === selectedUid) ?? objects[0] ?? null,
@@ -681,20 +700,34 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       catRig.leftEye.scale.y = eyeScaleY;
       catRig.rightEye.scale.y = eyeScaleY;
 
-      // Camera reset animation
+      // Camera center-on-cat animation
       if (s.cameraResetRequested) {
+        const catX = s.catState.position.x;
+        const catZ = s.catState.position.z;
+        const targetCamX = DEFAULT_ARCADE_CAM_POS.x + catX;
+        const targetCamY = DEFAULT_ARCADE_CAM_POS.y;
+        const targetCamZ = DEFAULT_ARCADE_CAM_POS.z + catZ;
+        const targetLookX = DEFAULT_ARCADE_CAM_TARGET.x + catX;
+        const targetLookY = DEFAULT_ARCADE_CAM_TARGET.y;
+        const targetLookZ = DEFAULT_ARCADE_CAM_TARGET.z + catZ;
         if (reduced) {
-          camera.position.copy(DEFAULT_ARCADE_CAM_POS);
-          controls.target.copy(DEFAULT_ARCADE_CAM_TARGET);
+          camera.position.set(targetCamX, targetCamY, targetCamZ);
+          controls.target.set(targetLookX, targetLookY, targetLookZ);
           s.cameraResetRequested = false;
         } else {
-          camera.position.x = THREE.MathUtils.damp(camera.position.x, DEFAULT_ARCADE_CAM_POS.x, 7, dt);
-          camera.position.y = THREE.MathUtils.damp(camera.position.y, DEFAULT_ARCADE_CAM_POS.y, 7, dt);
-          camera.position.z = THREE.MathUtils.damp(camera.position.z, DEFAULT_ARCADE_CAM_POS.z, 7, dt);
-          controls.target.x = THREE.MathUtils.damp(controls.target.x, DEFAULT_ARCADE_CAM_TARGET.x, 7, dt);
-          controls.target.y = THREE.MathUtils.damp(controls.target.y, DEFAULT_ARCADE_CAM_TARGET.y, 7, dt);
-          controls.target.z = THREE.MathUtils.damp(controls.target.z, DEFAULT_ARCADE_CAM_TARGET.z, 7, dt);
-          if (camera.position.distanceTo(DEFAULT_ARCADE_CAM_POS) < 0.03) {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamX, 7, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamY, 7, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamZ, 7, dt);
+          controls.target.x = THREE.MathUtils.damp(controls.target.x, targetLookX, 7, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, targetLookY, 7, dt);
+          controls.target.z = THREE.MathUtils.damp(controls.target.z, targetLookZ, 7, dt);
+          if (
+            Math.hypot(
+              camera.position.x - targetCamX,
+              camera.position.y - targetCamY,
+              camera.position.z - targetCamZ
+            ) < 0.03
+          ) {
             s.cameraResetRequested = false;
           }
         }
@@ -807,9 +840,13 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       onDragOver={handleCanvasDragOver}
       onDragLeave={handleCanvasDragLeave}
       onDrop={handleCanvasDrop}
-      className={`relative w-full sm:h-full overflow-hidden rounded-2xl border transition-colors bg-[#f4f7f5] select-none flex flex-col sm:block ${
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0 flex flex-col'
+          : `relative w-full sm:h-full rounded-2xl border flex flex-col sm:block ${className}`
+      } overflow-hidden transition-colors bg-[#f4f7f5] select-none ${
         isDraggingOver ? 'border-emerald-500 ring-2 ring-emerald-400/50' : 'border-slate-200'
-      } ${className}`}
+      }`}
     >
       {/* Screen-reader live spatial state */}
       <span className="sr-only" aria-live="polite">
@@ -818,8 +855,8 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
           : 'Arcade 3D sandbox ready. Drag or add an object to inspect coordinates and prepositions.'}
       </span>
 
-      {/* Unobstructed 3D Viewport Area (fixed aspect height on mobile, full container height on sm+) */}
-      <div className="relative w-full h-[240px] sm:h-full shrink-0">
+      {/* Unobstructed 3D Viewport Area (fixed aspect height on mobile, full container height on sm+ or fullscreen) */}
+      <div className={isFullscreen ? 'relative w-full flex-1 min-h-0' : 'relative w-full h-[240px] sm:h-full shrink-0'}>
         {/* WebGL Canvas Mount or Graceful Fallback */}
         {!webglFallback ? (
           <div
@@ -848,7 +885,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
           </div>
         )}
 
-        {/* Top-Right Compact Stage Controls (Axis Drag Toggle + Center Cat + Reset Camera) */}
+        {/* Top-Right Compact Stage Controls (Axis Drag Toggle + Reset Cat Origin + Center Cat + Full Screen) */}
         <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
           <button
             type="button"
@@ -876,11 +913,11 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               <button
                 type="button"
                 onClick={() => onMoveCat({ x: 0, y: 0, z: 0 })}
-                aria-label="Recenter cat at origin"
-                title="Center cat at (0, 0, 0)"
-                className="min-w-[40px] min-h-[40px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white text-xs font-semibold"
+                aria-label="Reset cat to origin"
+                title="Reset cat to (0, 0, 0)"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors"
               >
-                <Crosshair className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4" />
               </button>
             )}
 
@@ -888,13 +925,33 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
             <button
               type="button"
               onClick={handleResetView}
-              aria-label="Reset 3D camera view"
-              title="Reset camera"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white transition-colors"
+              aria-label="Center Cat"
+              title="Center Cat"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors"
             >
-              <RotateCcw className="w-4 h-4" />
+              <Crosshair className="w-4 h-4 text-emerald-700" />
             </button>
           )}
+
+          <button
+            type="button"
+            data-testid="arcade-fullscreen-btn"
+            onClick={() => setIsFullscreen((v) => !v)}
+            aria-pressed={isFullscreen}
+            aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border shadow-xs transition-colors ${
+              isFullscreen
+                ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+                : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+          </button>
         </div>
 
         {/* Bottom Subtle Interaction Helper */}

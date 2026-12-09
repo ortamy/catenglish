@@ -7,20 +7,43 @@ import type {
   MultiplayerChatMessage,
   MultiplayerGatherSpot,
   MultiplayerPlayerState,
+  PlacedWorldProp,
   ServerToClientEvent,
+  SocialInteractionEvent,
 } from '../types/multiplayer';
 import type { Vec3Town } from './catTownWorld';
+import type {
+  MeowlandFxKind,
+  MeowlandItemId,
+  MeowlandPlaceableId,
+} from './meowlandInventoryEngine';
 import {
   generateRandomGuestNickname,
   MULTIPLAYER_GATHER_SPOTS,
   sanitizeNickname,
   sanitizeRoomId,
 } from './multiplayerEngine';
+import type {
+  CityQuestEvalInput,
+  GrandWorldQuestProgressState,
+} from './grandWorldQuests';
 
 export interface GrandWorldBubble {
   text: string;
   kind: 'chat' | 'emote' | 'system';
   expiresAt: number;
+}
+
+export interface CoopQuestBroadcastPayload {
+  coopQuests: GrandWorldQuestProgressState;
+  actorNickname?: string;
+  newlyCompletedQuests: {
+    id: string;
+    title: string;
+    coinReward: number;
+    xpReward: number;
+  }[];
+  newlyCompletedSteps: string[];
 }
 
 export interface UseGrandWorldMultiplayerOptions {
@@ -29,7 +52,11 @@ export interface UseGrandWorldMultiplayerOptions {
   catPersona: CatPersonaId;
   equippedOutfits: CatOutfitId[];
   professorAccessories: boolean;
+  equippedItemId?: MeowlandItemId | null;
   onAwardMultiplayerReward?: (xp: number, coins: number) => void;
+  onCoopQuestUpdate?: (payload: CoopQuestBroadcastPayload) => void;
+  onIncomingSocialInteract?: (interaction: SocialInteractionEvent) => void;
+  onBuddyReachWaypoint?: (pos: Vec3Town) => void;
 }
 
 function generateGrandRoomCode(): string {
@@ -58,19 +85,33 @@ function getOrCreateLocalPlayerId(): string {
 const BUDDY_WAYPOINTS: Vec3Town[] = [
   { x: 2.2, y: 0, z: 2.5 }, // Fountain Plaza
   { x: -10.8, y: 0, z: -4.2 }, // Cat Cafe Counter
-  { x: -12.6, y: 0, z: 1.8 }, // Cafe Terrace
+  { x: -10.8, y: 0, z: 13.8 }, // Harbor Market Stall
   { x: 0.4, y: 0, z: 2.8 }, // Plaza Bridge
   { x: 10.6, y: 0, z: 3.4 }, // Sunny Park Tunnel
-  { x: 9.8, y: 0, z: -4.4 }, // Roman Arch Promenade
+  { x: 9.8, y: 0, z: -4.4 }, // Library & Clocktower Arch
 ];
 
 const BUDDY_LINES = [
-  'Meet me at the Cat Café Espresso Counter!',
+  'Meet me at the Cat Café & Bakery counter!',
   'Let’s race through the Sunny Park Mint Tunnel!',
-  'Can you jump onto the Roman stone plinth?',
-  'Check out the fountain plaza from all four sides!',
-  'Try saying: "Walk through the arch, then jump onto the plinth"!',
+  'Walk across the Harbor Pier and visit the Fish Market!',
+  'Try crafting B2 words beside the Clocktower & Library!',
+  'Equip a Brush or Treat and press [E] near any cat!',
 ];
+
+const LOCAL_PROPS_STORAGE_KEY = 'catenglish_meowland_placed_props_v1';
+
+function loadLocalPlacedProps(): PlacedWorldProp[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PROPS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function useGrandWorldMultiplayer({
   enabled,
@@ -78,16 +119,20 @@ export function useGrandWorldMultiplayer({
   catPersona,
   equippedOutfits,
   professorAccessories,
+  equippedItemId = null,
   onAwardMultiplayerReward,
+  onCoopQuestUpdate,
+  onIncomingSocialInteract,
+  onBuddyReachWaypoint,
 }: UseGrandWorldMultiplayerOptions) {
-  const [roomCodeInput, setRoomCodeInput] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      const param = new URLSearchParams(window.location.search).get('room');
-      const sanitized = param ? sanitizeRoomId(param) : null;
-      if (sanitized) return sanitized;
-    }
-    return generateGrandRoomCode();
+  const [inviteRoomFromUrl] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const param = new URLSearchParams(window.location.search).get('room');
+    return param ? sanitizeRoomId(param) : null;
   });
+  const [roomCodeInput, setRoomCodeInput] = useState<string>(
+    () => inviteRoomFromUrl ?? generateGrandRoomCode()
+  );
 
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<
@@ -96,6 +141,9 @@ export function useGrandWorldMultiplayer({
   const [roomError, setRoomError] = useState<string | null>(null);
   const [selfPlayerId, setSelfPlayerId] = useState<string>(() => getOrCreateLocalPlayerId());
   const [serverPlayers, setServerPlayers] = useState<MultiplayerPlayerState[]>([]);
+  const [placedProps, setPlacedProps] = useState<PlacedWorldProp[]>(() => loadLocalPlacedProps());
+  const [coopQuests, setCoopQuests] = useState<GrandWorldQuestProgressState | null>(null);
+  const [recentSocialFx, setRecentSocialFx] = useState<SocialInteractionEvent[]>([]);
   const [chatMessages, setChatMessages] = useState<MultiplayerChatMessage[]>([]);
   const [activity, setActivity] = useState<MultiplayerActivityState | null>(null);
   const [chatBubblesByPlayer, setChatBubblesByPlayer] = useState<
@@ -113,9 +161,24 @@ export function useGrandWorldMultiplayer({
   const targetRoomRef = useRef<string | null>(null);
   const lastMoveSentMsRef = useRef(0);
   const rewardedGatherRoundsRef = useRef<Set<string>>(new Set());
+  const rewardedCoopQuestsRef = useRef<Set<string>>(new Set());
+  const autoJoinedInviteRef = useRef(false);
   const buddyIdxRef = useRef(0);
   const buddyPosRef = useRef<Vec3Town>({ ...BUDDY_WAYPOINTS[0] });
   const fallbackNicknameRef = useRef<string>(generateRandomGuestNickname());
+
+  const selfPlayerIdRef = useRef(selfPlayerId);
+  selfPlayerIdRef.current = selfPlayerId;
+  const equippedItemIdRef = useRef(equippedItemId);
+  equippedItemIdRef.current = equippedItemId;
+  const onAwardMultiplayerRewardRef = useRef(onAwardMultiplayerReward);
+  onAwardMultiplayerRewardRef.current = onAwardMultiplayerReward;
+  const onCoopQuestUpdateRef = useRef(onCoopQuestUpdate);
+  onCoopQuestUpdateRef.current = onCoopQuestUpdate;
+  const onIncomingSocialInteractRef = useRef(onIncomingSocialInteract);
+  onIncomingSocialInteractRef.current = onIncomingSocialInteract;
+  const onBuddyReachWaypointRef = useRef(onBuddyReachWaypoint);
+  onBuddyReachWaypointRef.current = onBuddyReachWaypoint;
 
   const cleanNickname = useMemo(
     () => sanitizeNickname(nickname || fallbackNicknameRef.current),
@@ -156,6 +219,61 @@ export function useGrandWorldMultiplayer({
           setServerPlayers(event.players);
           setChatMessages(event.chatHistory);
           setActivity(event.activity);
+          if (Array.isArray(event.placedProps)) {
+            setPlacedProps(event.placedProps);
+          }
+          if (event.coopQuests) {
+            setCoopQuests(event.coopQuests);
+          }
+          break;
+        }
+        case 'coop:quest_state': {
+          setCoopQuests(event.coopQuests);
+          const freshQuests = event.newlyCompletedQuests.filter((q) => {
+            if (rewardedCoopQuestsRef.current.has(q.id)) return false;
+            rewardedCoopQuestsRef.current.add(q.id);
+            return true;
+          });
+          onCoopQuestUpdateRef.current?.({
+            coopQuests: event.coopQuests,
+            actorNickname: event.actorNickname,
+            newlyCompletedQuests: freshQuests,
+            newlyCompletedSteps: event.newlyCompletedSteps,
+          });
+          break;
+        }
+        case 'prop:placed': {
+          setPlacedProps((prev) => {
+            if (prev.some((p) => p.id === event.prop.id)) return prev;
+            return [...prev.slice(-15), event.prop];
+          });
+          break;
+        }
+        case 'prop:removed': {
+          setPlacedProps((prev) => prev.filter((p) => p.id !== event.propId));
+          break;
+        }
+        case 'social:interacted': {
+          setRecentSocialFx((prev) => [...prev.slice(-8), event.interaction]);
+          pushBubble(
+            event.interaction.actorId,
+            `${event.interaction.actionLabel}!`,
+            'emote',
+            2600
+          );
+          if (
+            event.interaction.targetId === selfPlayerIdRef.current &&
+            event.interaction.actorId !== selfPlayerIdRef.current
+          ) {
+            pushBubble(
+              selfPlayerIdRef.current,
+              `Purr~ ${event.interaction.actionLabel}!`,
+              'emote',
+              3000
+            );
+            onAwardMultiplayerRewardRef.current?.(10, 5);
+            onIncomingSocialInteractRef.current?.(event.interaction);
+          }
           break;
         }
         case 'player:joined': {
@@ -281,6 +399,7 @@ export function useGrandWorldMultiplayer({
             catPersona,
             equippedOutfits,
             professorAccessories,
+            equippedItemId: equippedItemIdRef.current,
           } satisfies ClientToServerEvent)
         );
       };
@@ -350,10 +469,19 @@ export function useGrandWorldMultiplayer({
     setActiveRoomId(null);
     setConnectionState('idle');
     setServerPlayers([]);
+    setCoopQuests(null);
     setActivity(null);
     setLocalGatherSpotIndex(null);
     setLocalGatherArrived(false);
   }, [sendWs]);
+
+  // Auto-join invite ?room=... link once when Grand Open World is entered
+  useEffect(() => {
+    if (enabled && inviteRoomFromUrl && !autoJoinedInviteRef.current && !activeRoomId) {
+      autoJoinedInviteRef.current = true;
+      connectToRoom(inviteRoomFromUrl);
+    }
+  }, [activeRoomId, connectToRoom, enabled, inviteRoomFromUrl]);
 
   // Close socket automatically when leaving Grand Open World
   useEffect(() => {
@@ -370,7 +498,17 @@ export function useGrandWorldMultiplayer({
     };
   }, []);
 
-  // Expire floating chat bubbles
+  // Persist solo local placed props when not connected to a live room
+  useEffect(() => {
+    if (connectionState === 'connected' || typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(LOCAL_PROPS_STORAGE_KEY, JSON.stringify(placedProps.slice(-12)));
+    } catch {
+      // ignore storage errors
+    }
+  }, [connectionState, placedProps]);
+
+  // Expire floating chat bubbles & 3D social interaction bursts
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = Date.now();
@@ -383,11 +521,15 @@ export function useGrandWorldMultiplayer({
         }
         return changed ? next : prev;
       });
-    }, 1000);
+      setRecentSocialFx((prev) => {
+        const filtered = prev.filter((fx) => now - fx.createdAt < 2400);
+        return filtered.length === prev.length ? prev : filtered;
+      });
+    }, 800);
     return () => window.clearInterval(timer);
   }, []);
 
-  // Sync local persona/outfit changes to WebSocket
+  // Sync local persona/outfit/held-item changes to WebSocket
   useEffect(() => {
     if (connectionState !== 'connected') return;
     sendWs({
@@ -396,8 +538,17 @@ export function useGrandWorldMultiplayer({
       catPersona,
       equippedOutfits,
       professorAccessories,
+      equippedItemId,
     });
-  }, [catPersona, cleanNickname, connectionState, equippedOutfits, professorAccessories, sendWs]);
+  }, [
+    catPersona,
+    cleanNickname,
+    connectionState,
+    equippedItemId,
+    equippedOutfits,
+    professorAccessories,
+    sendWs,
+  ]);
 
   // Simulated Friend Buddy movement loop when toggled on (or offline fallback)
   useEffect(() => {
@@ -445,6 +596,9 @@ export function useGrandWorldMultiplayer({
         }
         nextAction = 'wave';
         yaw = 0;
+        if (lineCounter % 12 === 0) {
+          onBuddyReachWaypointRef.current?.({ ...cur });
+        }
         if (lineCounter % 22 === 0) {
           const line = BUDDY_LINES[(lineCounter / 22) % BUDDY_LINES.length | 0];
           pushBubble(buddyId, line, 'chat', 4200);
@@ -617,7 +771,90 @@ export function useGrandWorldMultiplayer({
     return localGatherArrived;
   }, [activity, connectionState, localGatherArrived, selfPlayerId]);
 
+  const placeWorldProp = useCallback(
+    (propType: MeowlandPlaceableId, pos: Vec3Town, yaw: number, customText?: string) => {
+      if (connectionState === 'connected') {
+        sendWs({
+          type: 'prop:place',
+          propType,
+          pos,
+          yaw,
+          customText,
+        });
+      } else {
+        const localProp: PlacedWorldProp = {
+          id: `local_prop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          ownerId: selfPlayerId,
+          ownerNickname: cleanNickname,
+          propType,
+          pos,
+          yaw,
+          customText,
+          placedAt: Date.now(),
+        };
+        setPlacedProps((prev) => [...prev.slice(-11), localProp]);
+      }
+    },
+    [cleanNickname, connectionState, selfPlayerId, sendWs]
+  );
+
+  const removeWorldProp = useCallback(
+    (propId: string) => {
+      if (connectionState === 'connected') {
+        sendWs({ type: 'prop:remove', propId });
+      } else {
+        setPlacedProps((prev) => prev.filter((p) => p.id !== propId));
+      }
+    },
+    [connectionState, sendWs]
+  );
+
+  const sendSocialInteract = useCallback(
+    (params: {
+      targetId: string;
+      targetName: string;
+      itemId: MeowlandItemId | null;
+      actionLabel: string;
+      verb: string;
+      fxKind: MeowlandFxKind;
+      pos: Vec3Town;
+    }) => {
+      if (connectionState === 'connected') {
+        sendWs({
+          type: 'social:interact',
+          ...params,
+        });
+      } else {
+        const localFx: SocialInteractionEvent = {
+          id: `soc_local_${Date.now().toString(36)}`,
+          actorId: selfPlayerId,
+          actorName: cleanNickname,
+          ...params,
+          createdAt: Date.now(),
+        };
+        setRecentSocialFx((prev) => [...prev.slice(-8), localFx]);
+        pushBubble(selfPlayerId, `${params.actionLabel}!`, 'emote', 2500);
+        if (demoBuddyActive && params.targetId === 'gw_demo_buddy') {
+          setDemoBuddyPlayer((prev) =>
+            prev ? { ...prev, action: 'wave', emoteUntilMs: Date.now() + 2000 } : prev
+          );
+          pushBubble('gw_demo_buddy', `Purr~ Thanks for "${params.verb}"!`, 'chat', 3200);
+        }
+      }
+    },
+    [cleanNickname, connectionState, demoBuddyActive, pushBubble, selfPlayerId, sendWs]
+  );
+
+  const reportCoopQuestAction = useCallback(
+    (action: CityQuestEvalInput) => {
+      if (connectionState !== 'connected') return;
+      sendWs({ type: 'quest:coop_action', action });
+    },
+    [connectionState, sendWs]
+  );
+
   return {
+    inviteRoomFromUrl,
     roomCodeInput,
     setRoomCodeInput,
     activeRoomId,
@@ -625,6 +862,9 @@ export function useGrandWorldMultiplayer({
     roomError,
     selfPlayerId,
     remotePlayers,
+    placedProps,
+    coopQuests,
+    recentSocialFx,
     chatMessages,
     chatBubblesByPlayer,
     activeGatherSpot,
@@ -637,6 +877,10 @@ export function useGrandWorldMultiplayer({
     sendMove,
     sendChat,
     sendEmote,
+    placeWorldProp,
+    removeWorldProp,
+    sendSocialInteract,
+    reportCoopQuestAction,
     startGatherChallenge,
     reportGatherReached,
   };

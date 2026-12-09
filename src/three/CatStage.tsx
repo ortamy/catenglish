@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Cat, Gauge, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Cat, Crosshair, Gauge, Maximize2, Minimize2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   computeSlowMoTelemetry,
   getSlowMoBoundaryMeta,
@@ -55,13 +55,16 @@ export interface StageThinkingBubbleConfig {
   label?: string;
 }
 
+export type StageCameraAngle = 'front' | 'back' | 'left' | 'right' | 'wide' | 'closeup';
+export type StageReactionType = 'happy' | 'oops' | 'pet' | 'gasp' | 'investigate';
+
 interface CatStageProps {
   scene: SceneSpec;
   professorAccessories?: boolean;
   catPersona?: CatPersonaId;
   equippedOutfits?: CatOutfitId[];
   reactionNonce?: number;
-  reactionType?: 'happy' | 'oops' | 'pet';
+  reactionType?: StageReactionType;
   replayNonce?: number;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
@@ -80,7 +83,10 @@ interface CatStageProps {
   onChangePlaybackRate?: (rate: SlowMoPlaybackRate) => void;
   onReplay?: () => void;
   onCatTap?: () => void;
-  cameraAngle?: 'front' | 'back';
+  cameraAngle?: StageCameraAngle;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  fullscreenTestId?: string;
   className?: string;
 }
 function detectSoftwareWebGL(): boolean {
@@ -119,12 +125,19 @@ const TRAIL_BEAD_COUNT = 16;
 
 function computeDesiredCamPos(
   motion: ReturnType<typeof resolveStageMotion>,
-  cameraAngle: 'front' | 'back' | undefined,
+  cameraAngle: StageCameraAngle | undefined,
   out: THREE.Vector3
 ): THREE.Vector3 {
+  if (!cameraAngle || cameraAngle === 'front') {
+    return out.copy(motion.camPos);
+  }
+  const rawDx = motion.camPos.x - motion.camTarget.x;
+  const rawDz = motion.camPos.z - motion.camTarget.z;
+  const rawDy = motion.camPos.y - motion.camTarget.y;
+
   if (cameraAngle === 'back') {
-    const dx = (motion.camPos.x - motion.camTarget.x) * 1.24;
-    const dz = (motion.camPos.z - motion.camTarget.z) * 1.24;
+    const dx = rawDx * 1.24;
+    const dz = rawDz * 1.24;
     const rotAngle = Math.PI * 0.86;
     const cosA = Math.cos(rotAngle);
     const sinA = Math.sin(rotAngle);
@@ -134,7 +147,32 @@ function computeDesiredCamPos(
       motion.camTarget.z + dx * sinA + dz * cosA
     );
   }
-  return out.copy(motion.camPos);
+  if (cameraAngle === 'left' || cameraAngle === 'right') {
+    const rotAngle = cameraAngle === 'left' ? -Math.PI * 0.34 : Math.PI * 0.34;
+    const cosA = Math.cos(rotAngle);
+    const sinA = Math.sin(rotAngle);
+    const scaleXZ = 1.04;
+    return out.set(
+      motion.camTarget.x + (rawDx * cosA - rawDz * sinA) * scaleXZ,
+      motion.camPos.y - 0.06,
+      motion.camTarget.z + (rawDx * sinA + rawDz * cosA) * scaleXZ
+    );
+  }
+  if (cameraAngle === 'wide') {
+    return out.set(
+      motion.camTarget.x + rawDx * 1.28,
+      motion.camTarget.y + rawDy * 1.18 + 0.22,
+      motion.camTarget.z + rawDz * 1.28
+    );
+  }
+  // closeup: pull closer while staying safely inside OrbitControls minDistance (2.4m)
+  const dist = Math.hypot(rawDx, rawDy, rawDz);
+  const scale = dist > 0.1 ? Math.max(2.55 / dist, 0.72) : 0.72;
+  return out.set(
+    motion.camTarget.x + rawDx * scale,
+    motion.camTarget.y + rawDy * Math.max(0.7, scale) + 0.04,
+    motion.camTarget.z + rawDz * scale
+  );
 }
 
 export const CatStage: React.FC<CatStageProps> = ({
@@ -163,12 +201,37 @@ export const CatStage: React.FC<CatStageProps> = ({
   onReplay,
   onCatTap,
   cameraAngle = 'front',
+  isFullscreen: controlledFullscreen,
+  onToggleFullscreen,
+  fullscreenTestId,
   className = '',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const thinkingBubbleRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [localFullscreen, setLocalFullscreen] = useState(false);
   const forceRenderFrameRef = useRef<(() => void) | null>(null);
+
+  const isControlledFullscreen = typeof onToggleFullscreen === 'function';
+  const effectiveFullscreen = isControlledFullscreen
+    ? Boolean(controlledFullscreen)
+    : localFullscreen;
+
+  useEffect(() => {
+    if (isControlledFullscreen || !localFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLocalFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isControlledFullscreen, localFullscreen]);
 
   const wordPlan = useMemo(() => {
     if (!wordAssembly || wordAssembly.blocks.length === 0) return null;
@@ -238,6 +301,8 @@ export const CatStage: React.FC<CatStageProps> = ({
     actionTimer: reducedMotion ? 99 : 0,
     jumpTimer: 0,
     oopsTimer: 0,
+    gaspTimer: 0,
+    investigateTimer: 0,
     lastReactionNonce: reactionNonce,
     lastReplayNonce: replayNonce,
     lastFullSeqNonce: fullSeqNonce,
@@ -401,6 +466,10 @@ export const CatStage: React.FC<CatStageProps> = ({
       if (!reducedMotion) {
         if (reactionType === 'oops') {
           stateRef.current.oopsTimer = 0.65;
+        } else if (reactionType === 'gasp') {
+          stateRef.current.gaspTimer = 0.62;
+        } else if (reactionType === 'investigate') {
+          stateRef.current.investigateTimer = 0.85;
         } else {
           stateRef.current.jumpTimer = 0.72;
         }
@@ -1322,13 +1391,30 @@ export const CatStage: React.FC<CatStageProps> = ({
         }
       }
 
-      // Expressive kinematics (breathing, hop, headshake, mood, blink, listen bob, comic squash/wiggle)
+      // Expressive kinematics (breathing, hop, gasp, investigate, headshake, mood, blink, listen bob, comic squash/wiggle)
       const breath = reduced ? 0 : Math.sin(elapsed * 2.2) * 0.016;
       let hopY = 0;
       if (!reduced && s.jumpTimer > 0) {
         s.jumpTimer = Math.max(0, s.jumpTimer - dt);
         const jp = 1 - s.jumpTimer / 0.72;
         hopY = Math.sin(jp * Math.PI) * 0.3;
+      }
+      let gaspHop = 0;
+      let gaspPitch = 0;
+      if (!reduced && s.gaspTimer > 0) {
+        s.gaspTimer = Math.max(0, s.gaspTimer - dt);
+        const gp = 1 - s.gaspTimer / 0.62;
+        gaspHop = Math.sin(gp * Math.PI) * 0.16;
+        gaspPitch = -Math.sin(gp * Math.PI) * 0.14;
+      }
+      let investigateLean = 0;
+      let investigateRoll = 0;
+      if (!reduced && s.investigateTimer > 0) {
+        s.investigateTimer = Math.max(0, s.investigateTimer - dt);
+        const ip = 1 - s.investigateTimer / 0.85;
+        const env = Math.sin(ip * Math.PI);
+        investigateLean = env * 0.14;
+        investigateRoll = Math.sin(ip * Math.PI * 2) * 0.16;
       }
       let headShakeZ = 0;
       if (!reduced && s.oopsTimer > 0) {
@@ -1347,8 +1433,8 @@ export const CatStage: React.FC<CatStageProps> = ({
         ? 0.34 * Math.sin(Math.min(1, p * 1.15) * Math.PI)
         : isCrouched
           ? 0.24
-          : tiredPose.bodyPitchX;
-      primaryCat.bodyPivot.position.y = hopY + (isCrouched ? -0.07 : tiredPose.bodyDropY);
+          : tiredPose.bodyPitchX + gaspPitch + investigateLean;
+      primaryCat.bodyPivot.position.y = hopY + gaspHop + (isCrouched ? -0.07 : tiredPose.bodyDropY);
       primaryCat.bodyPivot.rotation.x = reduced
         ? targetBodyPitch
         : THREE.MathUtils.damp(primaryCat.bodyPivot.rotation.x, targetBodyPitch, 9, dt);
@@ -1415,7 +1501,7 @@ export const CatStage: React.FC<CatStageProps> = ({
           ? Math.sin(elapsed * 5.6) * 0.16
           : 0;
       const targetHeadRoll =
-        tiredPose.factor > 0.25 && spec.action === 'calmDown'
+        (tiredPose.factor > 0.25 && spec.action === 'calmDown'
           ? (catPose.roll ?? 0) + tiredPose.headRollZ
           : catPose.roll ??
             (spec.action === 'lookHungry'
@@ -1426,7 +1512,8 @@ export const CatStage: React.FC<CatStageProps> = ({
                   ? -0.08
                   : headShakeZ ||
                     doubleTakeRoll ||
-                    (spec.action === 'listenTo' && !reduced ? Math.sin(elapsed * 2.2) * 0.08 : 0));
+                    (spec.action === 'listenTo' && !reduced ? Math.sin(elapsed * 2.2) * 0.08 : 0))) +
+        investigateRoll;
 
       primaryCat.headGroup.rotation.x = reduced
         ? targetHeadPitch
@@ -1575,19 +1662,21 @@ export const CatStage: React.FC<CatStageProps> = ({
       const blinkCycle = elapsed % 4.2;
       const isBlinking = !reduced && blinkCycle > 4.02;
       const eyeScaleY =
-        tiredPose.factor > 0.05
-          ? tiredPose.eyeScaleY
-          : spec.mood === 'bored'
-            ? 0.3
-            : spec.action === 'eatFish'
-              ? 0.42
-              : isSqueezeImpact || spec.action === 'noticeSound' || spec.mood === 'surprised'
-                ? 1.32
-                : spec.action === 'searchFor'
-                  ? 0.74
-                  : isBlinking
-                    ? 0.12
-                    : 1.0;
+        s.gaspTimer > 0 && !reduced
+          ? 1.38
+          : tiredPose.factor > 0.05
+            ? tiredPose.eyeScaleY
+            : spec.mood === 'bored'
+              ? 0.3
+              : spec.action === 'eatFish'
+                ? 0.42
+                : isSqueezeImpact || spec.action === 'noticeSound' || spec.mood === 'surprised'
+                  ? 1.32
+                  : spec.action === 'searchFor'
+                    ? 0.74
+                    : isBlinking
+                      ? 0.12
+                      : 1.0;
       primaryCat.leftEye.scale.y = eyeScaleY;
       primaryCat.rightEye.scale.y = eyeScaleY;
 
@@ -1991,7 +2080,11 @@ export const CatStage: React.FC<CatStageProps> = ({
       data-word-assembly={wordPlan ? 'active' : 'off'}
       data-word-assembly-collected={wordPlan ? String(collectedIds.length) : undefined}
       data-word-assembly-total={wordPlan ? String(wordPlan.blocks.length) : undefined}
-      className={`relative w-full h-full overflow-hidden rounded-2xl border border-slate-200 bg-[#f4f7f5] select-none ${className}`}
+      className={`${
+        !isControlledFullscreen && localFullscreen
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
+          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
+      } overflow-hidden bg-[#f4f7f5] select-none`}
     >
       {/* Screen-reader live scene description */}
       <span className="sr-only" aria-live="polite">
@@ -2039,8 +2132,8 @@ export const CatStage: React.FC<CatStageProps> = ({
         </div>
       )}
 
-      {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Reset Camera */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+      {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Center Cat / Full Screen */}
+      <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
         <div className="inline-flex items-center rounded-lg bg-white/95 px-2.5 py-1.5 border border-slate-200 min-w-0">
           <span className="text-[11px] font-semibold tracking-tight text-slate-900 truncate">
             {wordPlan?.mode === 'alphabet-explore'
@@ -2053,7 +2146,7 @@ export const CatStage: React.FC<CatStageProps> = ({
           </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 shrink-0 max-w-full">
           {showVoiceControl && onToggleVoice && (
             <button
               type="button"
@@ -2131,13 +2224,38 @@ export const CatStage: React.FC<CatStageProps> = ({
             <button
               type="button"
               onClick={handleResetView}
-              aria-label="Reset 3D camera view"
-              title="Reset camera"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              aria-label="Center Cat"
+              title="Center Cat"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <Crosshair className="w-4 h-4 text-emerald-700" />
             </button>
           )}
+          <button
+            type="button"
+            data-testid={fullscreenTestId ?? 'stage-fullscreen-toggle'}
+            onClick={() => {
+              if (onToggleFullscreen) {
+                onToggleFullscreen();
+              } else {
+                setLocalFullscreen((v) => !v);
+              }
+            }}
+            aria-pressed={effectiveFullscreen}
+            aria-label={effectiveFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            title={effectiveFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              effectiveFullscreen
+                ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+                : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+            }`}
+          >
+            {effectiveFullscreen ? (
+              <Minimize2 className="w-4 h-4" />
+            ) : (
+              <Maximize2 className="w-4 h-4" />
+            )}
+          </button>
         </div>
       </div>
 

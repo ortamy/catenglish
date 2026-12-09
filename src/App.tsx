@@ -176,7 +176,7 @@ export default function App() {
         'talk',
         'cinema',
         'home',
-      ].some((key) => params.get(key) === '1');
+      ].some((key) => params.get(key) === '1') || Boolean(params.get('room'));
       if (hasDeepLink) return false;
       if (params.get('landing') === '1') return true;
     }
@@ -380,7 +380,7 @@ export default function App() {
     } else if (params.get('puzzles') === '1') {
       setActiveTab('lab');
       setLabSubMode('puzzles');
-    } else if (params.get('town') === '1') {
+    } else if (params.get('town') === '1' || Boolean(params.get('room'))) {
       setActiveTab('town');
     } else if (params.get('talk') === '1') {
       setActiveTab('talk');
@@ -1037,6 +1037,24 @@ export default function App() {
             onOpenOutfitShop={handleOpenOutfitShop}
             onCompleteTownChallenge={handleCompleteTownChallenge}
             onVisitLandmark={handleVisitLandmark}
+            onAwardBonusProgress={handleAwardMultiplayerReward}
+            onSpendCoins={(amount: number) => {
+              if (amount <= 0) return true;
+              const available = progress.coins ?? 60;
+              if (available < amount) return false;
+              setProgress((prev) => {
+                const c = prev.coins ?? 60;
+                if (c < amount) return prev;
+                return { ...prev, coins: c - amount };
+              });
+              return true;
+            }}
+            onStartLessonById={(lessonId: string) => {
+              const found = CURRICULUM_LESSONS.find((l) => l.id === lessonId);
+              if (found) {
+                handleStartLesson(found);
+              }
+            }}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
           <CatOutfitShopView
@@ -1098,6 +1116,9 @@ export default function App() {
                 onChangePlaybackRate={handleChangePlaybackRate}
                 reducedMotion={progress.reducedMotion}
                 staticSceneMode={progress.staticSceneMode}
+                isFullscreen={true}
+                onToggleFullscreen={() => setDetectiveViewMode('quick')}
+                fullscreenTestId="detective-fullscreen-btn"
                 onReplay={handleReplayScene}
                 onCatTap={handleCatTap}
                 className="h-full rounded-none border-0"
@@ -1303,6 +1324,21 @@ export default function App() {
                   }
                   reducedMotion={progress.reducedMotion}
                   staticSceneMode={progress.staticSceneMode}
+                  isFullscreen={
+                    activeTab === 'detective' && !activeLesson && !showVocabDeck
+                      ? false
+                      : undefined
+                  }
+                  onToggleFullscreen={
+                    activeTab === 'detective' && !activeLesson && !showVocabDeck
+                      ? () => setDetectiveViewMode('fullscreen')
+                      : undefined
+                  }
+                  fullscreenTestId={
+                    activeTab === 'detective' && !activeLesson && !showVocabDeck
+                      ? 'detective-fullscreen-btn'
+                      : undefined
+                  }
                   onReplay={handleReplayScene}
                   onCatTap={handleCatTap}
                 />

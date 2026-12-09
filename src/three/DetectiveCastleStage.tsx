@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Cat } from 'lucide-react';
+import { Cat, Crosshair, Maximize2, Minimize2 } from 'lucide-react';
 import {
   CatPhysicsBody,
   createCatPhysicsBody,
@@ -265,6 +265,23 @@ export const DetectiveCastleStage: React.FC<DetectiveCastleStageProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   const stateRef = useRef({
     catPersona,
@@ -289,6 +306,7 @@ export const DetectiveCastleStage: React.FC<DetectiveCastleStageProps> = ({
     keys: new Set<string>(),
     syncAppearanceNow: null as (() => void) | null,
     teleportNow: null as ((roomId: string) => void) | null,
+    cameraResetRequested: false,
   });
 
   useEffect(() => {
@@ -1252,16 +1270,22 @@ export const DetectiveCastleStage: React.FC<DetectiveCastleStageProps> = ({
       }
 
       // Smooth third-person chase camera tracking the cat
-      const prevTargetX = controls.target.x;
-      const prevTargetZ = controls.target.z;
       const desiredTargetX = catPos.x * 0.65;
       const desiredTargetY = catPos.y + 0.95;
       const desiredTargetZ = catPos.z - 0.85;
-      controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 6.5, rawDt);
-      controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 6.5, rawDt);
-      controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 6.5, rawDt);
-      camera.position.x += controls.target.x - prevTargetX;
-      camera.position.z += controls.target.z - prevTargetZ;
+      if (s.cameraResetRequested) {
+        controls.target.set(desiredTargetX, desiredTargetY, desiredTargetZ);
+        camera.position.set(desiredTargetX, desiredTargetY + 4.4, desiredTargetZ + 6.4);
+        s.cameraResetRequested = false;
+      } else {
+        const prevTargetX = controls.target.x;
+        const prevTargetZ = controls.target.z;
+        controls.target.x = THREE.MathUtils.damp(controls.target.x, desiredTargetX, 6.5, rawDt);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 6.5, rawDt);
+        controls.target.z = THREE.MathUtils.damp(controls.target.z, desiredTargetZ, 6.5, rawDt);
+        camera.position.x += controls.target.x - prevTargetX;
+        camera.position.z += controls.target.z - prevTargetZ;
+      }
       controls.update();
 
       renderer.render(threeScene, camera);
@@ -1312,17 +1336,57 @@ export const DetectiveCastleStage: React.FC<DetectiveCastleStageProps> = ({
     };
   }, []);
 
+  const stageControls = (
+    <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+      {!webglFallback && (
+        <button
+          type="button"
+          onClick={() => {
+            stateRef.current.cameraResetRequested = true;
+          }}
+          aria-label="Center Cat"
+          title="Center Cat"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+        >
+          <Crosshair className="w-4 h-4 text-emerald-700" />
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid="castle-fullscreen-btn"
+        onClick={() => setIsFullscreen((v) => !v)}
+        aria-pressed={isFullscreen}
+        aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+        title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+        className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
+          isFullscreen
+            ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+            : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+        }`}
+      >
+        {isFullscreen ? (
+          <Minimize2 className="w-4 h-4" />
+        ) : (
+          <Maximize2 className="w-4 h-4" />
+        )}
+      </button>
+    </div>
+  );
+
   if (webglFallback) {
     return (
       <div
         data-testid="detective-castle-stage"
-        className={`w-full h-full flex flex-col items-center justify-center bg-[#eaf2ee] p-6 text-center ${className}`}
+        className={`${
+          isFullscreen ? 'fixed inset-0 z-50 w-screen h-screen' : `relative w-full h-full ${className}`
+        } flex flex-col items-center justify-center bg-[#eaf2ee] p-6 text-center`}
       >
         <Cat className="w-9 h-9 text-emerald-600 mb-2" />
         <p className="text-sm font-bold text-slate-900">Detective Castle 3D Fallback</p>
         <p className="text-xs text-slate-500 mt-1 max-w-sm">
           Use the word blocks in your clue dock below to unlock all 4 castle gates.
         </p>
+        {stageControls}
       </div>
     );
   }
@@ -1330,9 +1394,12 @@ export const DetectiveCastleStage: React.FC<DetectiveCastleStageProps> = ({
   return (
     <div
       data-testid="detective-castle-stage"
-      className={`relative w-full h-full overflow-hidden bg-[#eaf2ee] ${className}`}
+      className={`${
+        isFullscreen ? 'fixed inset-0 z-50 w-screen h-screen' : `relative w-full h-full ${className}`
+      } overflow-hidden bg-[#eaf2ee]`}
     >
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      {stageControls}
     </div>
   );
 };

@@ -8,12 +8,15 @@ import { getActionMotion, resolveCompanionPoses } from '../three/sceneMotion';
 import { SceneSpec } from '../types/learning';
 import {
   filterCinemaShows,
+  formatEpisodeDurationLabel,
+  formatShowDurationLabel,
   getAvailableCinemaGenres,
   getCinemaPlaybackState,
   getEffectiveLineDurationMs,
+  getEpisodeScenes,
 } from './catCinemaEngine';
 
-test('CAT_CINEMA_SHOWS provides multi-level shows, episodes, bilingual subtitles, and valid filtering', () => {
+test('CAT_CINEMA_SHOWS provides multi-level shows, serialized episodes, bilingual subtitles, and valid filtering', () => {
   assert.ok(CAT_CINEMA_SHOWS.length >= 6);
 
   const genres = getAvailableCinemaGenres(CAT_CINEMA_SHOWS);
@@ -35,28 +38,47 @@ test('CAT_CINEMA_SHOWS provides multi-level shows, episodes, bilingual subtitles
   assert.equal(emptySearch.length, 0);
 });
 
-test('getCinemaPlaybackState clamps line indices, calculates progress, and scales line timing safely', () => {
+test('getCinemaPlaybackState clamps line indices, tracks multi-scene beats, and scales line timing safely', () => {
   const show = CAT_CINEMA_SHOWS[0];
   const episode = show.episodes[0];
-  assert.ok(episode.lines.length >= 4);
+  assert.ok(episode.lines.length >= 16);
+
+  const scenes = getEpisodeScenes(episode);
+  assert.ok(scenes.length >= 3);
+  assert.equal(scenes[0].startLineIndex, 0);
+  assert.equal(scenes[scenes.length - 1].endLineIndex, episode.lines.length - 1);
 
   const start = getCinemaPlaybackState(episode, -5);
   assert.equal(start.lineIndex, 0);
   assert.equal(start.hasPrev, false);
   assert.equal(start.hasNext, true);
+  assert.equal(start.isLastLine, false);
   assert.equal(start.nextIndex, 1);
+  assert.equal(start.sceneNumber, scenes[0].sceneNumber);
+  assert.equal(start.sceneCount, scenes.length);
+  assert.equal(start.currentSceneStartIndex, 0);
   assert.ok(start.progressPercent > 0);
+
+  const midScene = scenes[1];
+  const mid = getCinemaPlaybackState(episode, midScene.startLineIndex);
+  assert.equal(mid.sceneNumber, midScene.sceneNumber);
+  assert.equal(mid.sceneTitle, midScene.sceneTitle);
+  assert.equal(mid.currentSceneStartIndex, midScene.startLineIndex);
 
   const end = getCinemaPlaybackState(episode, 999);
   assert.equal(end.lineIndex, episode.lines.length - 1);
   assert.equal(end.hasPrev, true);
   assert.equal(end.hasNext, false);
+  assert.equal(end.isLastLine, true);
   assert.equal(end.progressPercent, 100);
 
   const fastMs = getEffectiveLineDurationMs(episode.lines[0], 2);
   const slowMs = getEffectiveLineDurationMs(episode.lines[0], 0.5);
   assert.ok(fastMs < slowMs);
   assert.ok(fastMs >= 1800);
+
+  assert.match(formatEpisodeDurationLabel(episode.lines), /^\d+ min$/);
+  assert.match(formatShowDurationLabel(show.episodes), /^\d+ min$/);
 });
 
 test('every Cat Cinema SceneSpec satisfies required flags and passes solid-prop collision checks', () => {
@@ -64,14 +86,31 @@ test('every Cat Cinema SceneSpec satisfies required flags and passes solid-prop 
 
   for (const show of CAT_CINEMA_SHOWS) {
     assert.ok(show.featuredWords.length >= 4, `${show.id} needs featured vocabulary`);
-    assert.ok(show.episodes.length >= 2, `${show.id} needs at least 2 episodes`);
+    assert.ok(show.episodes.length >= 3, `${show.id} needs at least 3 episodes`);
+    assert.match(show.durationLabel, /^\d+ min$/, `${show.id} needs valid durationLabel`);
     allTagged.push({ label: `${show.id}:thumbnail`, spec: show.thumbnailScene });
 
-    for (const ep of show.episodes) {
-      assert.ok(ep.lines.length >= 2, `${ep.id} needs scripted lines`);
+    for (let epIdx = 0; epIdx < show.episodes.length; epIdx++) {
+      const ep = show.episodes[epIdx];
+      assert.ok(
+        ep.lines.length >= 16 && ep.lines.length <= 24,
+        `${ep.id} has ${ep.lines.length} lines; expected 16-24`
+      );
+      const epScenes = getEpisodeScenes(ep);
+      assert.ok(epScenes.length >= 3, `${ep.id} needs at least 3 distinct scenes`);
+      assert.ok(ep.summary.trim().length > 0, `${ep.id} needs a summary`);
+      if (epIdx < show.episodes.length - 1) {
+        assert.ok(
+          Boolean(ep.cliffhangerTeaser && ep.cliffhangerTeaser.trim().length > 0),
+          `${ep.id} needs a cliffhangerTeaser`
+        );
+      }
+      assert.match(ep.durationLabel, /^\d+ min$/, `${ep.id} needs valid durationLabel`);
+
       for (const line of ep.lines) {
         assert.ok(line.textEn.trim().length > 0, `${line.id} empty English subtitle`);
         assert.ok(line.textRu.trim().length > 0, `${line.id} empty Russian subtitle`);
+        assert.ok(line.sceneTitle && line.sceneTitle.trim().length > 0, `${line.id} needs sceneTitle`);
         allTagged.push({ label: `${ep.id}:${line.id}`, spec: line.scene });
       }
     }

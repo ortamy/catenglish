@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Crosshair, Maximize2, Minimize2 } from 'lucide-react';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { CatHeadAvatar } from '../components/CatHeadAvatar';
 import { createCatMaterialLibrary } from './catMaterials';
@@ -65,6 +66,23 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     () => staticSceneMode || (typeof document !== 'undefined' && detectSoftwareWebGL())
   );
   const [contextLost, setContextLost] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (staticSceneMode) {
@@ -625,7 +643,11 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       onClick={onCatTap}
       role="img"
       aria-label="Interactive 3D Catenglish mascot standing in a miniature pastel Meowland plaza with a mint box and yarn ball"
-      className="relative w-full h-full cursor-pointer select-none overflow-hidden rounded-3xl bg-gradient-to-b from-[#eaf8f0] via-[#f2fbf6] to-[#ffffff]"
+      className={`${
+        isFullscreen
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none'
+          : 'relative w-full h-full rounded-3xl'
+      } cursor-pointer select-none overflow-hidden bg-gradient-to-b from-[#eaf8f0] via-[#f2fbf6] to-[#ffffff]`}
     >
       {useStaticFallback || contextLost ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-6 gap-4">
@@ -664,6 +686,44 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       ) : (
         <div ref={containerRef} className="w-full h-full" />
       )}
+
+      {/* Top-Right Compact Stage Controls (Center Cat + Full Screen) */}
+      <div
+        className="absolute top-3 right-3 z-10 flex items-center gap-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            pointerTargetRef.current = { x: 0, y: 0, active: false };
+            commandRef.current = { id: 'idle', timer: 0, duration: 1.4 };
+          }}
+          aria-label="Center Cat"
+          title="Center Cat"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+        >
+          <Crosshair className="w-4 h-4 text-emerald-700" />
+        </button>
+        <button
+          type="button"
+          data-testid="hero-fullscreen-btn"
+          onClick={() => setIsFullscreen((v) => !v)}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+          title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+          className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
+            isFullscreen
+              ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
+              : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+          }`}
+        >
+          {isFullscreen ? (
+            <Minimize2 className="w-4 h-4" />
+          ) : (
+            <Maximize2 className="w-4 h-4" />
+          )}
+        </button>
+      </div>
     </div>
   );
 };

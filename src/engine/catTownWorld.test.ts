@@ -16,14 +16,14 @@ import {
   TOWN_PROPS,
 } from './catTownWorld';
 
-test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 23 total hotspots', () => {
+test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 27 total hotspots', () => {
   assert.equal(GRAND_WORLD_SPEC.id, 'grand-world');
   assert.equal(GRAND_WORLD_SPEC.title, 'Meowland · Grand Open World');
-  assert.equal(GRAND_WORLD_SPEC.hotspots.length, 8);
-  assert.deepEqual(GRAND_WORLD_SPEC.bounds, { minX: -24, maxX: 24, minZ: -18, maxZ: 18 });
+  assert.equal(GRAND_WORLD_SPEC.hotspots.length, 12);
+  assert.deepEqual(GRAND_WORLD_SPEC.bounds, { minX: -32, maxX: 32, minZ: -26, maxZ: 26 });
   assert.equal(TOWN_LOCATIONS.length, 7);
   assert.equal(TOWN_HOTSPOTS.length, 15);
-  assert.equal(ALL_TOWN_HOTSPOTS.length, 23);
+  assert.equal(ALL_TOWN_HOTSPOTS.length, 27);
   assert.deepEqual(
     TOWN_LOCATIONS.map((l) => l.id),
     ['plaza', 'cafe', 'park', 'post-office', 'bus-stop', 'roman-ruins', 'observatory']
@@ -117,10 +117,11 @@ test('findNearestLocationHotspot detects nearby location hotspot within radius',
   assert.equal(far, null);
 });
 
-test('Grand Open World maps coordinates across all four districts cleanly', () => {
-  assert.equal(GRAND_WORLD_DISTRICTS.length, 4);
+test('Grand Open World maps coordinates across all five districts cleanly', () => {
+  assert.equal(GRAND_WORLD_DISTRICTS.length, 5);
   assert.equal(getGrandWorldDistrictAt({ x: 0, y: 0, z: 4 }).id, 'fountain-plaza');
   assert.equal(getGrandWorldDistrictAt({ x: -12, y: 0, z: -2 }).id, 'cat-cafe');
   assert.equal(getGrandWorldDistrictAt({ x: 11, y: 0, z: 5 }).id, 'sunny-park');
-  assert.equal(getGrandWorldDistrictAt({ x: 9.8, y: 0, z: -6 }).id, 'arch-promenade');
+  assert.equal(getGrandWorldDistrictAt({ x: -10.8, y: 0, z: 15 }).id, 'harbor-market');
+  assert.equal(getGrandWorldDistrictAt({ x: 9.8, y: 0, z: -6 }).id, 'library-clocktower');
 });

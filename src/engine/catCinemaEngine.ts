@@ -1,18 +1,31 @@
+import { StageCameraAngle, StageReactionType } from '../three/CatStage';
 import { CatOutfitId, CatPersonaId, SceneSpec } from '../types/learning';
 
 export type CinemaLevel = 'Kids' | 'A2' | 'B1' | 'B2';
 
 export type CinemaSpeaker = 'Cat' | 'Ginger' | 'Professor';
 
+export type CinemaDramaticBeat =
+  | 'setup'
+  | 'clue'
+  | 'tension'
+  | 'twist'
+  | 'cliffhanger'
+  | 'payoff';
+
 export interface CinemaLine {
   id: string;
   speaker: CinemaSpeaker;
+  characterName?: string;
+  sceneNumber?: number;
+  sceneTitle?: string;
+  dramaticBeat?: CinemaDramaticBeat;
   textEn: string;
   textRu: string;
   durationMs: number;
   scene: SceneSpec;
-  cameraAngle?: 'front' | 'back';
-  reaction?: 'happy' | 'oops' | 'pet';
+  cameraAngle?: StageCameraAngle;
+  reaction?: StageReactionType;
   meowMood?: 'friendly' | 'happy' | 'curious' | 'sleepy';
 }
 
@@ -22,6 +35,7 @@ export interface CinemaEpisode {
   title: string;
   durationLabel: string;
   summary: string;
+  cliffhangerTeaser?: string;
   lines: CinemaLine[];
 }
 
@@ -77,7 +91,12 @@ export function filterCinemaShows(
       show.genre,
       show.level,
       ...show.featuredWords,
-      ...show.episodes.flatMap((ep) => [ep.title, ep.summary]),
+      ...show.episodes.flatMap((ep) => [
+        ep.title,
+        ep.summary,
+        ep.cliffhangerTeaser ?? '',
+        ...ep.lines.map((l) => l.sceneTitle ?? ''),
+      ]),
     ]
       .join(' ')
       .toLowerCase();
@@ -93,15 +112,55 @@ export function getAvailableCinemaGenres(shows: CinemaShow[]): string[] {
   return Array.from(seen).sort();
 }
 
+export interface CinemaSceneBeat {
+  sceneNumber: number;
+  sceneTitle: string;
+  startLineIndex: number;
+  endLineIndex: number;
+  lineCount: number;
+}
+
+export function getEpisodeScenes(episode: CinemaEpisode): CinemaSceneBeat[] {
+  if (episode.lines.length === 0) return [];
+  const beats: CinemaSceneBeat[] = [];
+
+  episode.lines.forEach((line, idx) => {
+    const num = line.sceneNumber ?? 1;
+    const title = line.sceneTitle?.trim() || `Scene ${num}`;
+    const last = beats[beats.length - 1];
+    if (!last || last.sceneNumber !== num || last.sceneTitle !== title) {
+      beats.push({
+        sceneNumber: num,
+        sceneTitle: title,
+        startLineIndex: idx,
+        endLineIndex: idx,
+        lineCount: 1,
+      });
+    } else {
+      last.endLineIndex = idx;
+      last.lineCount += 1;
+    }
+  });
+
+  return beats;
+}
+
 export interface CinemaPlaybackState {
   lineIndex: number;
   totalLines: number;
   currentLine: CinemaLine;
   hasPrev: boolean;
   hasNext: boolean;
+  isLastLine: boolean;
   prevIndex: number;
   nextIndex: number;
   progressPercent: number;
+  scenes: CinemaSceneBeat[];
+  sceneIndex: number;
+  sceneNumber: number;
+  sceneCount: number;
+  sceneTitle: string;
+  currentSceneStartIndex: number;
 }
 
 export function getCinemaPlaybackState(
@@ -112,6 +171,18 @@ export function getCinemaPlaybackState(
   const lineIndex = Math.min(Math.max(0, rawLineIndex), totalLines - 1);
   const currentLine = episode.lines[lineIndex];
   const progressPercent = Math.round(((lineIndex + 1) / totalLines) * 100);
+  const scenes = getEpisodeScenes(episode);
+  const sceneIdx = Math.max(
+    0,
+    scenes.findIndex((s) => lineIndex >= s.startLineIndex && lineIndex <= s.endLineIndex)
+  );
+  const activeScene = scenes[sceneIdx] ?? {
+    sceneNumber: 1,
+    sceneTitle: 'Scene 1',
+    startLineIndex: 0,
+    endLineIndex: totalLines - 1,
+    lineCount: totalLines,
+  };
 
   return {
     lineIndex,
@@ -119,9 +190,16 @@ export function getCinemaPlaybackState(
     currentLine,
     hasPrev: lineIndex > 0,
     hasNext: lineIndex < totalLines - 1,
+    isLastLine: lineIndex === totalLines - 1,
     prevIndex: Math.max(0, lineIndex - 1),
     nextIndex: Math.min(totalLines - 1, lineIndex + 1),
     progressPercent,
+    scenes,
+    sceneIndex: sceneIdx,
+    sceneNumber: activeScene.sceneNumber,
+    sceneCount: Math.max(1, scenes.length),
+    sceneTitle: activeScene.sceneTitle,
+    currentSceneStartIndex: activeScene.startLineIndex,
   };
 }
 
@@ -129,3 +207,22 @@ export function getEffectiveLineDurationMs(line: CinemaLine, speedMultiplier = 1
   const safeSpeed = Math.max(0.5, Math.min(2, speedMultiplier));
   return Math.max(1800, Math.round(line.durationMs / safeSpeed));
 }
+
+export function estimateEpisodeInteractiveMinutes(lines: CinemaLine[]): number {
+  const totalMs = lines.reduce((acc, l) => acc + l.durationMs, 0);
+  // Accounts for subtitle reading + interactive word-lookup pacing (~3x raw line duration, rounded to nearest min)
+  return Math.max(2, Math.round((totalMs * 3.2) / 60000));
+}
+
+export function formatEpisodeDurationLabel(lines: CinemaLine[]): string {
+  return `${estimateEpisodeInteractiveMinutes(lines)} min`;
+}
+
+export function formatShowDurationLabel(episodes: CinemaEpisode[]): string {
+  const totalMin = episodes.reduce(
+    (sum, ep) => sum + estimateEpisodeInteractiveMinutes(ep.lines),
+    0
+  );
+  return `${Math.max(4, totalMin)} min`;
+}
+

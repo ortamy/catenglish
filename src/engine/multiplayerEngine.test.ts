@@ -245,7 +245,7 @@ test('MultiplayerRoomManager supports quiz-relay, spatial-gather, and chat moder
   );
 });
 
-test('Grand Open World supports multiplayer friend rooms across 48x36m bounds and city quests', () => {
+test('Grand Open World supports multiplayer friend rooms across 64x52m bounds, props, social FX, and co-op 5-district quests', () => {
   const manager = new MultiplayerRoomManager();
   const joinRes = manager.joinRoom({
     type: 'room:join',
@@ -257,29 +257,124 @@ test('Grand Open World supports multiplayer friend rooms across 48x36m bounds an
     catPersona: 'classic',
     equippedOutfits: ['mint-scarf'],
     professorAccessories: false,
+    equippedItemId: 'soft-brush',
   });
   assert.equal(joinRes.ok, true);
   if (joinRes.ok) {
     assert.equal(joinRes.welcome.room.locationId, 'grand-world');
+    assert.equal(joinRes.welcome.players[0]?.equippedItemId, 'soft-brush');
+    assert.ok(joinRes.welcome.coopQuests);
   }
+
+  const friendJoin = manager.joinRoom({
+    type: 'room:join',
+    roomId: 'gw-cat-friends',
+    locationId: 'grand-world',
+    playerId: 'plyr_gw_friend',
+    nickname: 'LunaBuddy',
+    catPersona: 'pink-teacher',
+    equippedOutfits: ['wizard-hat'],
+    professorAccessories: false,
+    equippedItemId: 'yarn-ball',
+  });
+  assert.equal(friendJoin.ok, true);
 
   const moved = manager.handleMove(
     'gw-cat-friends',
     'plyr_gw_host',
-    { type: 'player:move', pos: { x: -18, y: 0, z: -12 }, yaw: 0.4, action: 'walk' },
+    { type: 'player:move', pos: { x: -24, y: 0, z: -18 }, yaw: 0.4, action: 'walk' },
     90_000
   );
   assert.ok(moved);
-  assert.ok(moved.pos.x <= -17, 'Grand Open World rooms must preserve 48x36m bounds');
+  assert.ok(moved.pos.x <= -22, 'Grand Open World rooms must preserve 64x52m bounds');
+  const hostDistrictUpdates = manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+  assert.ok(
+    hostDistrictUpdates.some((e) => e.type === 'coop:quest_state' && e.newlyCompletedSteps.includes('step-visit-cafe'))
+  );
 
-  const gather = manager.startMode('gw-cat-friends', 'spatial-gather', 91_000);
+  // Place & remove prop (and advance shared blanket co-op step)
+  const placed = manager.handlePlaceProp('gw-cat-friends', 'plyr_gw_host', {
+    type: 'prop:place',
+    propType: 'message-sign',
+    pos: { x: 2.5, y: 0, z: 3.5 },
+    yaw: 0.2,
+    customText: '<b>Meow Plaza!</b>',
+  });
+  assert.ok(placed);
+  assert.equal(placed.prop.customText, 'bMeow Plaza!/b');
+  manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+
+  const removed = manager.handleRemoveProp('gw-cat-friends', 'plyr_gw_host', placed.prop.id);
+  assert.ok(removed);
+  assert.equal(removed.propId, placed.prop.id);
+
+  // Friend-to-friend social interaction awards both cats +10 score & advances brush quest step
+  const social = manager.handleSocialInteract('gw-cat-friends', 'plyr_gw_host', {
+    type: 'social:interact',
+    targetId: 'plyr_gw_friend',
+    targetName: 'LunaBuddy',
+    itemId: 'soft-brush',
+    actionLabel: 'Brush Cat',
+    verb: 'brush',
+    fxKind: 'hearts',
+    pos: { x: 1, y: 0, z: 2 },
+  });
+  assert.ok(social);
+  assert.equal(social.interactionEvent.interaction.verb, 'brush');
+  const socialCoopEvents = manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+  assert.ok(
+    socialCoopEvents.some((e) => e.type === 'coop:quest_state' && e.newlyCompletedSteps.includes('step-cafe-brush'))
+  );
+
+  // Friend completes Sunny Park & Harbor districts while Host visits Library -> shared quest completes!
+  manager.handleMove(
+    'gw-cat-friends',
+    'plyr_gw_friend',
+    { type: 'player:move', pos: { x: 11, y: 0, z: 5 }, yaw: 0, action: 'walk' },
+    91_000
+  );
+  manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+  manager.handleMove(
+    'gw-cat-friends',
+    'plyr_gw_friend',
+    { type: 'player:move', pos: { x: -10.8, y: 0, z: 15 }, yaw: 0, action: 'walk' },
+    92_000
+  );
+  manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+  manager.handleMove(
+    'gw-cat-friends',
+    'plyr_gw_host',
+    { type: 'player:move', pos: { x: 9.8, y: 0, z: -6 }, yaw: 0, action: 'walk' },
+    93_000
+  );
+  const tourCompleteBroadcasts = manager.consumeCoopQuestBroadcasts('gw-cat-friends');
+  assert.ok(
+    tourCompleteBroadcasts.some(
+      (e) =>
+        e.type === 'coop:quest_state' &&
+        e.newlyCompletedQuests.some((q) => q.id === GRAND_WORLD_QUESTS[0].id)
+    )
+  );
+
+  // Co-op quick check event syncs through handleCoopQuestAction
+  const quickCheckBroadcasts = manager.handleCoopQuestAction('gw-cat-friends', 'plyr_gw_friend', {
+    completedCheckId: 'chk-a2-do-make',
+  });
+  assert.ok(
+    quickCheckBroadcasts.some(
+      (e) => e.type === 'coop:quest_state' && e.newlyCompletedSteps.includes('step-park-check')
+    )
+  );
+
+  const gather = manager.startMode('gw-cat-friends', 'spatial-gather', 94_000);
   assert.ok(gather && gather.activity.gather);
   assert.equal(gather.activity.gather.spot.locationId, 'grand-world');
 
-  // Verify city quest evaluation completes the 4-district tour cleanly
+  // Verify pure city quest evaluation completes the 5-district tour cleanly
   let qState = createInitialCityQuestState();
   qState = evaluateCityQuestProgress(qState, { pos: { x: -12, y: 0, z: -2 } }).next;
   qState = evaluateCityQuestProgress(qState, { pos: { x: 11, y: 0, z: 5 } }).next;
+  qState = evaluateCityQuestProgress(qState, { pos: { x: -10.8, y: 0, z: 15 } }).next;
   const finalTour = evaluateCityQuestProgress(qState, { pos: { x: 9.8, y: 0, z: -6 } });
   assert.equal(finalTour.newlyCompletedQuests[0]?.id, GRAND_WORLD_QUESTS[0].id);
 });

@@ -4,6 +4,7 @@ import {
   type TownTargetId,
   type Vec3Town,
 } from './catTownWorld.ts';
+import type { MeowlandPlaceableId } from './meowlandInventoryEngine.ts';
 
 export interface CityQuestStep {
   id: string;
@@ -16,15 +17,30 @@ export interface CityQuestStep {
   matchSurfaceIds?: string[];
   matchPortalIds?: string[];
   matchTargetIds?: TownTargetId[];
+  matchInteractionVerbs?: string[];
+  matchPlacedPropTypes?: MeowlandPlaceableId[];
+  matchCheckId?: string;
+}
+
+export interface CityQuestQuickCheck {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+  targetStepId: string;
 }
 
 export interface CityQuestSpec {
   id: string;
   title: string;
   summary: string;
-  level: 'A1' | 'A2' | 'B1';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+  lessonId: string;
+  lessonTitle: string;
   coinReward: number;
   xpReward: number;
+  quickCheck?: CityQuestQuickCheck;
   steps: CityQuestStep[];
 }
 
@@ -37,11 +53,13 @@ export interface GrandWorldQuestProgressState {
 export const GRAND_WORLD_QUESTS: CityQuestSpec[] = [
   {
     id: 'quest-city-tour',
-    title: 'Four-District City Tour',
-    summary: 'Explore all four connected districts across Meowland City.',
+    title: 'Five-District City Tour',
+    summary: 'Explore all five connected districts across Meowland City.',
     level: 'A1',
-    coinReward: 40,
-    xpReward: 60,
+    lessonId: 'position-and-movement',
+    lessonTitle: 'Position & Movement',
+    coinReward: 50,
+    xpReward: 70,
     steps: [
       {
         id: 'step-visit-plaza',
@@ -52,68 +70,85 @@ export const GRAND_WORLD_QUESTS: CityQuestSpec[] = [
       },
       {
         id: 'step-visit-cafe',
-        label: 'Visit Cat Café Quarter',
-        cue: 'Head west across the wooden café terrace.',
+        label: 'Visit Cat Café & Bakery',
+        cue: 'Head west to the espresso terrace and bakery.',
         districtId: 'cat-cafe',
         matchDistrict: 'cat-cafe',
       },
       {
         id: 'step-visit-park',
-        label: 'Visit Sunny Park & Tunnel',
+        label: 'Visit Sunny Park & Trail',
         cue: 'Explore the sunny east meadow and park tunnel.',
         districtId: 'sunny-park',
         matchDistrict: 'sunny-park',
       },
       {
-        id: 'step-visit-promenade',
-        label: 'Visit Arch & Promenade',
-        cue: 'Walk north to the Roman arch and post promenade.',
-        districtId: 'arch-promenade',
-        matchDistrict: 'arch-promenade',
+        id: 'step-visit-harbor',
+        label: 'Visit Harbor & Market Row',
+        cue: 'Head south across the crosswalk to the harbor pier.',
+        districtId: 'harbor-market',
+        matchDistrict: 'harbor-market',
+      },
+      {
+        id: 'step-visit-library',
+        label: 'Visit Library & Clocktower',
+        cue: 'Walk north to the public library, clocktower, and arch.',
+        districtId: 'library-clocktower',
+        matchDistrict: 'library-clocktower',
       },
     ],
   },
   {
     id: 'quest-cafe-barista',
-    title: 'Café Barista & Peek',
-    summary: 'Order an espresso croissant and play hide-and-seek in Cat Café Quarter.',
+    title: 'Café & Kindness Helper',
+    summary: 'Brush a neighbor cat, visit the bakery, and set out a picnic blanket.',
     level: 'A1',
-    coinReward: 35,
-    xpReward: 45,
+    lessonId: 'in-on-at',
+    lessonTitle: 'Place & Time: In, On, At',
+    coinReward: 40,
+    xpReward: 50,
     steps: [
       {
         id: 'step-cafe-counter',
         label: 'Order at Espresso Counter',
         cue: 'Walk to the cafe counter to grab warm croissants.',
         districtId: 'cat-cafe',
-        matchHotspotIds: ['hs-grand-cafe-order'],
-        matchTargetIds: ['cafe-counter'],
+        matchHotspotIds: ['hs-grand-cafe-order', 'hs-grand-bakery'],
+        matchTargetIds: ['cafe-counter', 'bakery'],
       },
       {
-        id: 'step-cafe-table',
-        label: 'Perch on the Café Table',
-        cue: 'Jump onto the cafe table or bistro table.',
+        id: 'step-cafe-brush',
+        label: 'Brush or Greet a Cat Friend',
+        cue: 'Equip your Soft Brush and press [E] near any cat.',
         districtId: 'cat-cafe',
-        matchSurfaceIds: ['cafe-table', 'bistro-table'],
-        matchTargetIds: ['cafe-table', 'bistro-table'],
+        matchInteractionVerbs: ['brush', 'greet', 'serve'],
       },
       {
-        id: 'step-cafe-sofa',
-        label: 'Hide Behind the Mint Sofa',
-        cue: 'Hide behind the sofa beside Barista Kitten.',
-        districtId: 'cat-cafe',
-        matchHotspotIds: ['hs-grand-cafe'],
-        matchTargetIds: ['sofa'],
+        id: 'step-cafe-blanket',
+        label: 'Place a Picnic Blanket or Cushion',
+        cue: 'Open Quick Bar and place a blanket or cushion outdoors.',
+        districtId: 'fountain-plaza',
+        matchPlacedPropTypes: ['picnic-blanket', 'cozy-cushion'],
       },
     ],
   },
   {
     id: 'quest-sunny-agility',
-    title: 'Sunny Park Obstacle Course',
-    summary: 'Complete the tunnel sprint, bench hurdle, and ball-in-box challenge.',
+    title: 'Sunny Park & Yarn Play',
+    summary: 'Sprint through the tunnel, hurdle the bench, and share a treat or yarn toss.',
     level: 'A2',
-    coinReward: 40,
-    xpReward: 50,
+    lessonId: 'do-make',
+    lessonTitle: 'Do vs. Make Collocations',
+    coinReward: 45,
+    xpReward: 55,
+    quickCheck: {
+      id: 'chk-a2-do-make',
+      targetStepId: 'step-park-check',
+      prompt: 'Choose the natural English phrase for Sunny Park:',
+      options: ['do a favor for a friend', 'make a favor for a friend'],
+      correctAnswer: 'do a favor for a friend',
+      explanation: 'We "do a favor" and "make a wish" or "make a treat".',
+    },
     steps: [
       {
         id: 'step-park-tunnel',
@@ -132,28 +167,80 @@ export const GRAND_WORLD_QUESTS: CityQuestSpec[] = [
         matchSurfaceIds: ['bench'],
       },
       {
-        id: 'step-park-box',
-        label: 'Hop Into the Mint Box',
-        cue: 'Jump into the box or put the ball in the box.',
+        id: 'step-park-check',
+        label: 'Quick English Check (A2)',
+        cue: 'Answer the Sunny Park phrasing check.',
         districtId: 'sunny-park',
-        matchSurfaceIds: ['box-floor'],
-        matchHotspotIds: ['hs-grand-park-box'],
+        matchCheckId: 'chk-a2-do-make',
       },
     ],
   },
   {
-    id: 'quest-arch-ascent',
-    title: 'Roman Arch & Ramp Ascent',
-    summary: 'Master elevated landmarks along the Arch & Promenade boulevard.',
+    id: 'quest-harbor-phrasal',
+    title: 'Harbor Delivery & Phrasal Verbs',
+    summary: 'Explore the harbor pier, feed a harbor cat, and climb the cargo ramp.',
     level: 'B1',
-    coinReward: 45,
-    xpReward: 55,
+    lessonId: 'phrasal-verbs-picture',
+    lessonTitle: 'Phrasal Verbs in Motion',
+    coinReward: 50,
+    xpReward: 65,
+    quickCheck: {
+      id: 'chk-b1-phrasal',
+      targetStepId: 'step-harbor-check',
+      prompt: 'When a harbor courier hands cargo to you, they ___ the parcel:',
+      options: ['hand over', 'turn off', 'look down'],
+      correctAnswer: 'hand over',
+      explanation: '"Hand over" means transfer possession cleanly from one cat to another.',
+    },
+    steps: [
+      {
+        id: 'step-harbor-dock',
+        label: 'Step onto Harbor Timber Pier',
+        cue: 'Walk onto the harbor pier boardwalk or visit Market Stall.',
+        districtId: 'harbor-market',
+        matchSurfaceIds: ['harbor-dock', 'market-stall'],
+        matchHotspotIds: ['hs-grand-harbor-market'],
+      },
+      {
+        id: 'step-harbor-ramp',
+        label: 'Climb the Harbor Cargo Ramp',
+        cue: 'Ascend the ramp onto the raised wooden crate.',
+        districtId: 'harbor-market',
+        matchSurfaceIds: ['ramp', 'crate'],
+        matchHotspotIds: ['hs-grand-ramp'],
+      },
+      {
+        id: 'step-harbor-check',
+        label: 'Quick Phrasal Verb Check (B1)',
+        cue: 'Complete the harbor phrasal verb check.',
+        districtId: 'harbor-market',
+        matchCheckId: 'chk-b1-phrasal',
+      },
+    ],
+  },
+  {
+    id: 'quest-word-parts-craft',
+    title: 'Clocktower Affix & Deduction',
+    summary: 'Master un-/re-/mis- and -ful/-less/-able suffixes around the Arch & Plinth.',
+    level: 'B2',
+    lessonId: 'word-parts-noun-suffixes',
+    lessonTitle: 'Word Parts & Suffixes',
+    coinReward: 55,
+    xpReward: 70,
+    quickCheck: {
+      id: 'chk-b2-affix',
+      targetStepId: 'step-b2-affix',
+      prompt: 'Craft the word meaning "able to be rebuilt carefully":',
+      options: ['rebuildable', 'mishelpful', 'unrepaired'],
+      correctAnswer: 'rebuildable',
+      explanation: '"re-" (again) + "build" + "-able" (capable of) = rebuildable.',
+    },
     steps: [
       {
         id: 'step-promenade-arch',
         label: 'Pass Through the Roman Arch',
         cue: 'Walk through the arch between the marble piers.',
-        districtId: 'arch-promenade',
+        districtId: 'library-clocktower',
         matchPortalIds: ['arch'],
         matchHotspotIds: ['hs-grand-arch'],
       },
@@ -161,16 +248,90 @@ export const GRAND_WORLD_QUESTS: CityQuestSpec[] = [
         id: 'step-promenade-plinth',
         label: 'Climb onto the Stone Plinth',
         cue: 'Jump onto the stepped stone plinth (y = 0.78).',
-        districtId: 'arch-promenade',
+        districtId: 'library-clocktower',
         matchSurfaceIds: ['plinth'],
       },
       {
-        id: 'step-promenade-ramp',
-        label: 'Ascend the Delivery Ramp',
-        cue: 'Climb up the ramp onto the wooden crate deck.',
-        districtId: 'arch-promenade',
-        matchSurfaceIds: ['ramp', 'crate'],
-        matchHotspotIds: ['hs-grand-ramp'],
+        id: 'step-b2-affix',
+        label: 'Craft Clocktower Suffixes (B2)',
+        cue: 'Solve the morphology word-building puzzle.',
+        districtId: 'library-clocktower',
+        matchCheckId: 'chk-b2-affix',
+      },
+    ],
+  },
+  {
+    id: 'quest-library-inversion',
+    title: 'Library Salon: Inversion & Nuance',
+    summary: 'Step up to the library lectern and master negative inversion & formal register.',
+    level: 'C1',
+    lessonId: 'negative-inversion',
+    lessonTitle: 'Negative Inversion & Emphasis',
+    coinReward: 65,
+    xpReward: 85,
+    quickCheck: {
+      id: 'chk-c1-inversion',
+      targetStepId: 'step-c1-check',
+      prompt: 'Choose the inverted C1 opening for the Library notice:',
+      options: [
+        'Seldom have cats gathered in such silence.',
+        'Seldom cats have gathered in such silence.',
+      ],
+      correctAnswer: 'Seldom have cats gathered in such silence.',
+      explanation: 'Fronted negative adverbs ("Seldom", "Never") invert the auxiliary verb and subject.',
+    },
+    steps: [
+      {
+        id: 'step-c1-lectern',
+        label: 'Visit Library Grammar Lectern',
+        cue: 'Walk to the reading lectern in Library & Clocktower.',
+        districtId: 'library-clocktower',
+        matchHotspotIds: ['hs-grand-library-lectern'],
+        matchTargetIds: ['lectern', 'library'],
+      },
+      {
+        id: 'step-c1-check',
+        label: 'Solve Negative Inversion (C1)',
+        cue: 'Verify the inverted sentence at the Library.',
+        districtId: 'library-clocktower',
+        matchCheckId: 'chk-c1-inversion',
+      },
+    ],
+  },
+  {
+    id: 'quest-clocktower-subjunctive',
+    title: 'Grand Subjunctive Charter',
+    summary: 'Sign a community welcome charter using mandative subjunctive mastery.',
+    level: 'C2',
+    lessonId: 'c2-subjunctive-mood-blueprint',
+    lessonTitle: 'Subjunctive Mood Mastery',
+    coinReward: 75,
+    xpReward: 100,
+    quickCheck: {
+      id: 'chk-c2-subjunctive',
+      targetStepId: 'step-c2-check',
+      prompt: 'Complete the formal Meowland charter clause:',
+      options: [
+        'It is vital that every visitor be welcomed kindly.',
+        'It is vital that every visitor is welcomed kindly.',
+      ],
+      correctAnswer: 'It is vital that every visitor be welcomed kindly.',
+      explanation: 'Mandative "It is vital that..." selects the bare subjunctive "be" in C2 register.',
+    },
+    steps: [
+      {
+        id: 'step-c2-sign',
+        label: 'Set Up a Welcome Sign or Lantern',
+        cue: 'Place a Chalkboard Sign or Paper Lantern anywhere in town.',
+        districtId: 'fountain-plaza',
+        matchPlacedPropTypes: ['message-sign', 'paper-lantern'],
+      },
+      {
+        id: 'step-c2-check',
+        label: 'Verify Subjunctive Clause (C2)',
+        cue: 'Select the precise C2 mandative subjunctive.',
+        districtId: 'library-clocktower',
+        matchCheckId: 'chk-c2-subjunctive',
       },
     ],
   },
@@ -190,6 +351,9 @@ export interface CityQuestEvalInput {
   passedPortalId?: string | null;
   completedHotspotId?: string | null;
   commandTargetId?: TownTargetId | null;
+  interactionVerb?: string | null;
+  placedPropType?: MeowlandPlaceableId | null;
+  completedCheckId?: string | null;
 }
 
 export function evaluateCityQuestProgress(
@@ -201,9 +365,8 @@ export function evaluateCityQuestProgress(
   newlyCompletedQuests: CityQuestSpec[];
 } {
   const visitedDistricts = new Set<GrandWorldDistrictId>(prev.visitedDistrictIds);
-  let activeDistrict: GrandWorldDistrictId | null = null;
   if (event.pos) {
-    activeDistrict = getGrandWorldDistrictAt(event.pos).id;
+    const activeDistrict = getGrandWorldDistrictAt(event.pos).id;
     visitedDistricts.add(activeDistrict);
   }
 
@@ -247,6 +410,30 @@ export function evaluateCityQuestProgress(
         step.matchTargetIds &&
         event.commandTargetId &&
         step.matchTargetIds.includes(event.commandTargetId)
+      ) {
+        matched = true;
+      }
+      if (
+        !matched &&
+        step.matchInteractionVerbs &&
+        event.interactionVerb &&
+        step.matchInteractionVerbs.includes(event.interactionVerb)
+      ) {
+        matched = true;
+      }
+      if (
+        !matched &&
+        step.matchPlacedPropTypes &&
+        event.placedPropType &&
+        step.matchPlacedPropTypes.includes(event.placedPropType)
+      ) {
+        matched = true;
+      }
+      if (
+        !matched &&
+        step.matchCheckId &&
+        event.completedCheckId &&
+        step.matchCheckId === event.completedCheckId
       ) {
         matched = true;
       }

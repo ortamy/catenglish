@@ -163,6 +163,22 @@ export const MULTIPLAYER_GATHER_SPOTS: Record<TownLocationId, MultiplayerGatherS
       targetPos: { x: 9.8, y: 0, z: -5.2 },
       radius: 2.2,
     },
+    {
+      id: 'gather-grand-harbor',
+      locationId: 'grand-world',
+      title: 'Harbor Market Stall',
+      prompt: 'Gather beside the Harbor Market Stall!',
+      targetPos: { x: -10.8, y: 0, z: 13.8 },
+      radius: 2.2,
+    },
+    {
+      id: 'gather-grand-library',
+      locationId: 'grand-world',
+      title: 'Public Library Portico',
+      prompt: 'Meet at the Library Reading Lectern!',
+      targetPos: { x: 12.0, y: 0, z: -11.2 },
+      radius: 2.2,
+    },
   ],
   plaza: [
     {

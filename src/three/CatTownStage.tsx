@@ -5,7 +5,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   Cat,
   Crosshair,
+  Maximize2,
+  Minimize2,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import {
   CatActorCollider,
@@ -44,13 +47,27 @@ import { isPlayerWithinGatherRadius } from '../engine/multiplayerEngine';
 import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import {
+  findNearestInteractableCat,
+  MEOWLAND_WORLD_PICKUPS,
+  type InteractableCatTarget,
+  type MeowlandItemId,
+} from '../engine/meowlandInventoryEngine';
+import {
   MultiplayerActionState,
   MultiplayerGatherSpot,
   MultiplayerPlayerState,
+  type PlacedWorldProp,
+  type SocialInteractionEvent,
 } from '../types/multiplayer';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig } from './catModel';
 import { buildCatTownEnvironment } from './catTownProps';
+import {
+  createHeldItemAttachment,
+  createMeowlandDynamicLayer,
+  type HeldItemAttachment,
+  type MeowlandDynamicLayer,
+} from './meowlandDynamicProps';
 
 export interface CatTownStageSample {
   pos: Vec3Town;
@@ -76,6 +93,8 @@ interface CatTownStageProps {
   resetNonce?: number;
   touchVectorRef?: React.MutableRefObject<{ x: number; z: number }>;
   isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onExitWorld?: () => void;
   focusDestination?: { pos: Vec3Town; yaw?: number; nonce: number } | null;
   remotePlayers?: MultiplayerPlayerState[];
   chatBubblesByPlayer?: Record<
@@ -102,6 +121,13 @@ interface CatTownStageProps {
   ) => void;
   onCatTap?: () => void;
   onNpcInteract?: (hotspot: TownHotspot) => void;
+  equippedItemId?: MeowlandItemId | null;
+  pickupCooldownUntil?: Record<string, number>;
+  placedProps?: PlacedWorldProp[];
+  recentSocialFx?: SocialInteractionEvent[];
+  onCollectPickup?: (pickupId: string) => void;
+  onInteractRequested?: (target: InteractableCatTarget | null) => void;
+  onInteractTargetChange?: (target: InteractableCatTarget | null) => void;
   className?: string;
 }
 
@@ -197,6 +223,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   resetNonce = 0,
   touchVectorRef,
   isFullscreen = false,
+  onToggleFullscreen,
+  onExitWorld,
   focusDestination = null,
   remotePlayers = [],
   chatBubblesByPlayer = {},
@@ -213,6 +241,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onVoicePlanComplete,
   onCatTap,
   onNpcInteract,
+  equippedItemId = null,
+  pickupCooldownUntil = {},
+  placedProps = [],
+  recentSocialFx = [],
+  onCollectPickup,
+  onInteractRequested,
+  onInteractTargetChange,
   className = '',
 }) => {
   const locSpec = getLocationSpec(locationId);
@@ -291,8 +326,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onVoicePlanComplete,
     onCatTap,
     onNpcInteract,
+    equippedItemId,
+    pickupCooldownUntil,
+    placedProps,
+    recentSocialFx,
+    onCollectPickup,
+    onInteractRequested,
+    onInteractTargetChange,
+    lastNearInteractTargetId: null as string | null,
+    currentNearInteractTarget: null as InteractableCatTarget | null,
     syncAppearanceNow: null as (() => void) | null,
     syncRemotePlayersNow: null as (() => void) | null,
+    syncMeowlandDynamicNow: null as (() => void) | null,
   });
 
   useEffect(() => {
@@ -320,6 +365,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onVoicePlanComplete = onVoicePlanComplete;
     s.onCatTap = onCatTap;
     s.onNpcInteract = onNpcInteract;
+    s.equippedItemId = equippedItemId;
+    s.pickupCooldownUntil = pickupCooldownUntil;
+    s.placedProps = placedProps;
+    s.recentSocialFx = recentSocialFx;
+    s.onCollectPickup = onCollectPickup;
+    s.onInteractRequested = onInteractRequested;
+    s.onInteractTargetChange = onInteractTargetChange;
 
     if (focusDestination && focusDestination.nonce !== s.lastFocusDestNonce) {
       s.lastFocusDestNonce = focusDestination.nonce;
@@ -429,6 +481,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     s.syncAppearanceNow?.();
     s.syncRemotePlayersNow?.();
+    s.syncMeowlandDynamicNow?.();
   }, [
     locationId,
     catPersona,
@@ -459,6 +512,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onVoicePlanComplete,
     onCatTap,
     onNpcInteract,
+    equippedItemId,
+    pickupCooldownUntil,
+    placedProps,
+    recentSocialFx,
+    onCollectPickup,
+    onInteractRequested,
+    onInteractTargetChange,
   ]);
 
   useEffect(() => {
@@ -591,8 +651,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     threeScene.add(townEnv.root);
 
-    // Player Cat Rig + soft contact shadow disc
+    // Player Cat Rig + held-item attachment + soft contact shadow disc
     const playerCat = buildCatRig(mats, 'primary');
+    const playerHeldItem = createHeldItemAttachment();
+    playerCat.rightArm.add(playerHeldItem.group);
     playerCat.root.position.set(
       spec.spawn.position.x,
       spec.spawn.position.y,
@@ -658,7 +720,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     // Remote Multiplayer Friend Cats Pool
     interface RemoteFriendSlot {
       playerId: string;
+      nickname: string;
       rig: CatRig;
+      heldAttachment: HeldItemAttachment;
       shadow: THREE.Mesh;
       targetPos: Vec3Town;
       currentPos: Vec3Town;
@@ -669,8 +733,35 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       persona: CatPersonaId;
       outfitsKey: string;
       professorAccessories: boolean;
+      equippedItemId: MeowlandItemId | null;
+      socialWaveUntil: number;
     }
     const remoteSlots = new Map<string, RemoteFriendSlot>();
+
+    // Dynamic Meowland Layer (pickups, placed props, 3D interaction FX bursts)
+    const dynamicLayer: MeowlandDynamicLayer | null =
+      locationId === 'grand-world' ? createMeowlandDynamicLayer(threeScene) : null;
+    const seenSocialFxIds = new Set<string>();
+
+    const syncMeowlandDynamic = () => {
+      const s = stateRef.current;
+      playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
+      if (!dynamicLayer) return;
+      dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, Date.now());
+      dynamicLayer.syncPlacedProps(s.placedProps ?? []);
+      const perfNow = performance.now();
+      for (const fx of s.recentSocialFx ?? []) {
+        if (!seenSocialFxIds.has(fx.id)) {
+          seenSocialFxIds.add(fx.id);
+          dynamicLayer.spawnSocialBurst(fx.pos, fx.fxKind, perfNow);
+          const actorSlot = remoteSlots.get(fx.actorId);
+          if (actorSlot) actorSlot.socialWaveUntil = perfNow + 1800;
+          const targetSlot = remoteSlots.get(fx.targetId);
+          if (targetSlot) targetSlot.socialWaveUntil = perfNow + 1800;
+        }
+      }
+    };
+    stateRef.current.syncMeowlandDynamicNow = syncMeowlandDynamic;
 
     const applyPlayerAppearance = () => {
       const s = stateRef.current;
@@ -679,10 +770,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         equippedOutfits: s.equippedOutfits,
         sceneProfessorMode: s.professorAccessories,
       });
+      playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
       townEnv.setActiveHotspot(s.activeHotspotId);
     };
     stateRef.current.syncAppearanceNow = applyPlayerAppearance;
     applyPlayerAppearance();
+    syncMeowlandDynamic();
 
     // Pre-allocated collider pools (zero per-frame allocations)
     const npcColliderPool: CatActorCollider[] = npcSlots.map((slot, idx) => ({
@@ -717,6 +810,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       for (const [pid, slot] of remoteSlots.entries()) {
         if (!incomingIds.has(pid)) {
           threeScene.remove(slot.rig.root, slot.shadow);
+          slot.heldAttachment.dispose();
           slot.rig.dispose();
           remoteSlots.delete(pid);
         }
@@ -724,6 +818,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       for (const p of incoming) {
         const outfitsKey = p.equippedOutfits.join(',');
+        const itemId = p.equippedItemId ?? null;
         const existing = remoteSlots.get(p.playerId);
         if (!existing) {
           const rig = buildCatRig(mats, 'companionB');
@@ -733,6 +828,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             equippedOutfits: p.equippedOutfits,
             sceneProfessorMode: p.professorAccessories,
           });
+          const heldAttachment = createHeldItemAttachment();
+          heldAttachment.setEquippedItem(itemId);
+          rig.rightArm.add(heldAttachment.group);
           rig.root.position.set(p.pos.x, p.pos.y, p.pos.z);
           rig.root.rotation.y = p.yaw;
           const shadow = new THREE.Mesh(contactShadowGeo, mats.contactShadowMat);
@@ -741,7 +839,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           threeScene.add(rig.root, shadow);
           remoteSlots.set(p.playerId, {
             playerId: p.playerId,
+            nickname: p.nickname,
             rig,
+            heldAttachment,
             shadow,
             targetPos: { ...p.pos },
             currentPos: { ...p.pos },
@@ -752,13 +852,20 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             persona: p.catPersona,
             outfitsKey,
             professorAccessories: p.professorAccessories,
+            equippedItemId: itemId,
+            socialWaveUntil: 0,
           });
         } else {
+          existing.nickname = p.nickname;
           existing.targetPos.x = p.pos.x;
           existing.targetPos.y = p.pos.y;
           existing.targetPos.z = p.pos.z;
           existing.targetYaw = p.yaw;
           existing.action = p.action;
+          if (existing.equippedItemId !== itemId) {
+            existing.equippedItemId = itemId;
+            existing.heldAttachment.setEquippedItem(itemId);
+          }
           if (
             existing.persona !== p.catPersona ||
             existing.outfitsKey !== outfitsKey ||
@@ -802,11 +909,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.syncRemotePlayersNow = syncRemotePlayers;
     syncRemotePlayers();
 
-    // Keyboard Controls (WASD / Arrow keys / Spacebar jump; release on window blur)
+    // Keyboard Controls (WASD / Arrow keys / Spacebar jump / [E] social interact; release on window blur)
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const key = e.key.toLowerCase();
+      if (key === 'e') {
+        const st = stateRef.current;
+        if (st.currentNearInteractTarget && st.onInteractRequested) {
+          e.preventDefault();
+          st.onInteractRequested(st.currentNearInteractTarget);
+        }
+        return;
+      }
       if (
         ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)
       ) {
@@ -872,6 +987,21 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           stateRef.current.onSelectHotspot(slot.hs);
           stateRef.current.onNpcInteract?.(slot.hs);
           return;
+        }
+      }
+
+      if (dynamicLayer) {
+        const pickupHits = raycaster.intersectObjects(dynamicLayer.pickupHitMeshes, false);
+        if (pickupHits.length > 0) {
+          const pickupId = pickupHits[0].object.userData.pickupId as string | undefined;
+          if (pickupId) {
+            const nowWall = Date.now();
+            const readyAt = stateRef.current.pickupCooldownUntil?.[pickupId] ?? 0;
+            if (nowWall >= readyAt) {
+              stateRef.current.onCollectPickup?.(pickupId);
+              return;
+            }
+          }
         }
       }
 
@@ -1610,6 +1740,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       townEnv.updateIdle(elapsed, s.reducedMotion);
+      dynamicLayer?.update(elapsed, now, s.reducedMotion);
 
       // Smooth Orbit-preserving Camera Follow
       if (s.cameraResetRequested || s.cameraFocusTarget) {
@@ -1649,9 +1780,54 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      // Throttled HUD + callback telemetry (<= 8Hz) & proximity NPC greeting
+      // Throttled HUD + callback telemetry (<= 8Hz) & proximity NPC greeting / pickup / cat interact
       if (now - s.lastSampleMs >= 130) {
         s.lastSampleMs = now;
+        const nowWallMs = Date.now();
+
+        if (dynamicLayer && s.onCollectPickup) {
+          dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, nowWallMs);
+          for (const node of MEOWLAND_WORLD_PICKUPS) {
+            const readyAt = s.pickupCooldownUntil?.[node.id] ?? 0;
+            if (nowWallMs >= readyAt) {
+              const dPick = Math.hypot(s.catPos.x - node.pos.x, s.catPos.z - node.pos.z);
+              if (dPick <= 1.32) {
+                s.onCollectPickup(node.id);
+                break;
+              }
+            }
+          }
+        }
+
+        const npcTargets: InteractableCatTarget[] = npcSlots.map((slot, idx) => ({
+          id: `npc:${slot.hs.id}:${idx}`,
+          name: slot.hs.npcVariant === 'companionA' ? 'Ginger Buddy' : 'Mochi Cat',
+          kind: 'npc',
+          pos: {
+            x: slot.rig.root.position.x,
+            y: slot.rig.root.position.y,
+            z: slot.rig.root.position.z,
+          },
+          hotspotId: slot.hs.id,
+        }));
+        const friendTargets: InteractableCatTarget[] = [];
+        for (const rSlot of remoteSlots.values()) {
+          friendTargets.push({
+            id: rSlot.playerId,
+            name: rSlot.nickname,
+            kind: 'friend',
+            pos: { ...rSlot.currentPos },
+          });
+        }
+        const nearInteract = findNearestInteractableCat(s.catPos, npcTargets, friendTargets, 2.75);
+        const nearTarget = nearInteract?.target ?? null;
+        s.currentNearInteractTarget = nearTarget;
+        const nearTargetId = nearTarget?.id ?? null;
+        if (nearTargetId !== s.lastNearInteractTargetId) {
+          s.lastNearInteractTargetId = nearTargetId;
+          s.onInteractTargetChange?.(nearTarget);
+        }
+
         for (const slot of npcSlots) {
           const dNpc = Math.hypot(
             s.catPos.x - slot.rig.root.position.x,
@@ -1710,9 +1886,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         rSlot.rig.root.position.set(rSlot.currentPos.x, rSlot.currentPos.y, rSlot.currentPos.z);
         rSlot.rig.root.rotation.y = rSlot.currentYaw;
         rSlot.shadow.position.set(rSlot.currentPos.x, 0.018, rSlot.currentPos.z);
+        const effectiveAction =
+          movingRemote
+            ? 'walk'
+            : now < rSlot.socialWaveUntil
+              ? 'wave'
+              : rSlot.action;
         applyFriendRigPose(
           rSlot.rig,
-          movingRemote ? 'walk' : rSlot.action,
+          effectiveAction,
           rSlot.walkPhase,
           elapsed,
           rSlot.persona === 'pink-teacher'
@@ -1800,6 +1982,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       disposed = true;
       stateRef.current.syncAppearanceNow = null;
       stateRef.current.syncRemotePlayersNow = null;
+      stateRef.current.syncMeowlandDynamicNow = null;
       if (isSoftwareGl) {
         window.clearTimeout(frameId);
       } else {
@@ -1820,11 +2003,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       beaconCoreGeo.dispose();
       beaconCoreMat.dispose();
       for (const rSlot of remoteSlots.values()) {
+        rSlot.heldAttachment.dispose();
         rSlot.rig.dispose();
       }
       remoteSlots.clear();
+      playerHeldItem.dispose();
       playerCat.dispose();
       npcSlots.forEach((n) => n.rig.dispose());
+      dynamicLayer?.dispose();
       townEnv.dispose();
       mats.dispose();
       envTex.dispose();
@@ -1904,7 +2090,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       {/* Compact Top-Left Location & Physics Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
       {!isFullscreen && (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-116px)] rounded-xl border border-slate-200 bg-white/95 px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
+        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-164px)] rounded-xl border border-slate-200 bg-white/95 px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
           <span className="font-bold text-slate-900 truncate">{locSpec.shortName}</span>
           <span className="text-slate-300 hidden lg:inline" aria-hidden="true">·</span>
           <span className="hidden lg:inline font-mono text-[11px] text-slate-600 tabular-nums">
@@ -1921,20 +2107,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         </div>
       )}
 
-      {/* Compact Top-Right Camera Controls */}
-      <div className={`absolute right-3 z-10 flex items-center gap-1.5 ${isFullscreen ? 'top-14 sm:top-16' : 'top-3'}`}>
+      {/* Compact Top-Right Camera, Full Screen & Exit Controls */}
+      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
         <button
           type="button"
           data-testid="town-recenter-cat"
           onClick={() => {
             stateRef.current.cameraResetRequested = true;
           }}
-          title="Center camera on cat"
-          aria-label="Center camera on cat"
-          className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] px-2.5 rounded-xl lg:rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
+          title="Center Cat"
+          aria-label="Center Cat"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 inline-flex items-center justify-center shadow-xs transition-colors"
         >
-          <Crosshair className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-emerald-700" />
-          <span className="hidden sm:inline">Center Cat</span>
+          <Crosshair className="w-4 h-4 text-emerald-700" />
         </button>
         <button
           type="button"
@@ -1953,12 +2138,36 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             stateRef.current.lastPassedPortalId = null;
             stateRef.current.cameraFocusTarget = { ...locSpec.spawn.position };
           }}
-          title="Reset cat to entrance"
-          aria-label="Reset cat to entrance"
-          className="min-w-[40px] min-h-[40px] lg:min-w-[34px] lg:min-h-[34px] rounded-xl lg:rounded-lg bg-white/95 border border-slate-200 hover:bg-white text-slate-700 flex items-center justify-center shadow-xs"
+          title="Reset cat & view"
+          aria-label="Reset cat and view"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-xs transition-colors"
         >
-          <RotateCcw className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
+          <RotateCcw className="w-4 h-4" />
         </button>
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            data-testid="town-fullscreen-btn"
+            onClick={onToggleFullscreen}
+            aria-label={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
+            title={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-xs transition-colors"
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+        )}
+        {isFullscreen && onExitWorld && (
+          <button
+            type="button"
+            data-testid="town-exit-fullscreen-btn"
+            onClick={onExitWorld}
+            aria-label="Exit 3D World"
+            title="Exit 3D World"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-[#6ED3A7] flex items-center justify-center shadow-xs transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Bottom Controls Hint (only when not fullscreen so fullscreen HUD stays clean) */}

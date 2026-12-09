@@ -1,0 +1,1199 @@
+import React from 'react';
+import {
+  Award,
+  Backpack,
+  BookOpen,
+  Cat,
+  Check,
+  CheckCircle2,
+  Compass,
+  Copy,
+  Flag,
+  Gauge,
+  Hand,
+  LogOut,
+  MapPin,
+  MessageSquare,
+  Music,
+  Navigation,
+  Plus,
+  Send,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  Users,
+  Volume2,
+  X,
+} from 'lucide-react';
+import {
+  GRAND_WORLD_DISTRICTS,
+  GrandWorldDistrictSpec,
+  TownHotspot,
+  TownLocationSpec,
+  Vec3Town,
+  getGrandWorldDistrictAt,
+} from '../engine/catTownWorld';
+import {
+  GRAND_WORLD_QUESTS,
+  GrandWorldQuestProgressState,
+  type CityQuestEvalInput,
+} from '../engine/grandWorldQuests';
+import {
+  MEOWLAND_ITEMS,
+  MEOWLAND_PLACEABLES,
+  getPlaceableSpec,
+  type MeowlandItemId,
+  type MeowlandLocalInventoryState,
+  type MeowlandPlaceableId,
+} from '../engine/meowlandInventoryEngine';
+import { SlowMoPlaybackRate, formatPlaybackRateLabel } from '../engine/slowMoPhysicsEngine';
+import type { VoiceChallengePrompt } from '../engine/voiceCommandParser';
+import type { MultiplayerGatherSpot, MultiplayerPlayerState, PlacedWorldProp } from '../types/multiplayer';
+import { InteractiveText } from './InteractiveText';
+import { MeowlandMinimap } from './MeowlandMinimap';
+
+export type MeowlandToolSheet =
+  | 'districts'
+  | 'bag'
+  | 'quests'
+  | 'friends'
+  | 'hotspots'
+  | 'coach';
+
+export interface MeowlandChatMessageItem {
+  id: string;
+  role: 'user' | 'coach';
+  text: string;
+  formula?: string;
+  source?: 'local' | 'gemini';
+  rewardCoins?: number;
+}
+
+interface MeowlandWorldDrawersProps {
+  activeSheet: MeowlandToolSheet;
+  onClose: () => void;
+  isGrandWorld: boolean;
+  activeLocationSpec: TownLocationSpec;
+  catPos: Vec3Town;
+  playerYaw: number;
+  currentDistrict: GrandWorldDistrictSpec | null;
+  completedIds: string[];
+  showRussian: boolean;
+  geminiEnabled: boolean;
+  playbackRate: SlowMoPlaybackRate;
+  onCyclePlaybackRate: () => void;
+  onSpeak: (text: string) => void;
+  onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
+  onOpenOutfitShop: () => void;
+  onStartLessonById?: (lessonId: string) => void;
+  // Districts & Minimap
+  onJumpToDistrict: (district: GrandWorldDistrictSpec) => void;
+  // Bag & Props
+  inventoryState: MeowlandLocalInventoryState;
+  signCustomText: string;
+  onChangeSignText: (val: string) => void;
+  propFeedback: string | null;
+  onDismissPropFeedback: () => void;
+  onEquipItem: (itemId: MeowlandItemId) => void;
+  onBuyItem: (itemId: MeowlandItemId) => void;
+  onBuyPlaceable: (propId: MeowlandPlaceableId) => void;
+  onPlaceSelectedProp: () => void;
+  // Quests
+  effectiveCityQuests: GrandWorldQuestProgressState;
+  completedQuestsCount: number;
+  questCefrFilter: 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+  onChangeQuestCefrFilter: (lvl: 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2') => void;
+  quickCheckFeedback: Record<string, 'correct' | 'wrong'>;
+  onQuickCheckAnswer: (checkId: string, correct: boolean, answerText: string) => void;
+  onAdvanceCityQuests: (input: CityQuestEvalInput) => void;
+  // Multiplayer / Friends
+  mp: {
+    connectionState: string;
+    activeRoomId: string | null;
+    roomCodeInput: string;
+    setRoomCodeInput: (v: string) => void;
+    roomError: string | null;
+    selfPlayerId: string;
+    remotePlayers: MultiplayerPlayerState[];
+    placedProps: PlacedWorldProp[];
+    activeGatherSpot: MultiplayerGatherSpot | null;
+    gatherArrived: boolean;
+    demoBuddyActive: boolean;
+    setDemoBuddyActive: (fn: (prev: boolean) => boolean) => void;
+    chatMessages: Array<{ id: string; nickname: string; text: string; kind: string }>;
+    createFriendRoom: () => void;
+    joinFriendRoom: () => void;
+    leaveFriendRoom: () => void;
+    startGatherChallenge: () => void;
+    sendEmote: (emote: 'wave' | 'dance' | 'meow') => void;
+    sendChat: (text: string) => void;
+    removeWorldProp: (propId: string) => void;
+  };
+  copiedRoomCode: boolean;
+  onCopyInviteCode: () => void;
+  onJumpToFriend: (pos: Vec3Town, name: string) => void;
+  friendChatInput: string;
+  onChangeFriendChatInput: (v: string) => void;
+  onSwitchToQuests: () => void;
+  // Hotspots & Voice Challenge
+  activeHotspot: TownHotspot | null;
+  onSelectHotspot: (hs: TownHotspot) => void;
+  onRunCommand: (rawText: string) => Promise<void> | void;
+  voiceLevel: string;
+  activeVoiceChallenge: VoiceChallengePrompt | null;
+  showVoiceHints: boolean;
+  onToggleVoiceHints: () => void;
+  // Coach
+  coachPromptState: { prompt: string; quickChips: string[] };
+  messages: MeowlandChatMessageItem[];
+}
+
+const SHEET_META: Record<MeowlandToolSheet, { title: string; subtitle: string }> = {
+  districts: {
+    title: 'Districts & Minimap',
+    subtitle: 'Jump to any district or tap a city waypoint',
+  },
+  bag: {
+    title: 'Bag & Props',
+    subtitle: 'Equip paw tools or place props in the 3D city',
+  },
+  quests: {
+    title: 'City Quests (A1–C2)',
+    subtitle: 'Curriculum missions synced solo or with friends',
+  },
+  friends: {
+    title: 'Play with Friends',
+    subtitle: 'Share a room code, buddy up, or send emotes',
+  },
+  hotspots: {
+    title: 'Hotspots & Challenges',
+    subtitle: 'Inspect glowing world tasks and test English phrases',
+  },
+  coach: {
+    title: 'Action Chat & AI Coach',
+    subtitle: 'Command history, formulas, and quick action phrases',
+  },
+};
+
+export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
+  activeSheet,
+  onClose,
+  isGrandWorld,
+  activeLocationSpec,
+  catPos,
+  playerYaw,
+  currentDistrict,
+  completedIds,
+  showRussian,
+  geminiEnabled,
+  playbackRate,
+  onCyclePlaybackRate,
+  onSpeak,
+  onMeow,
+  onOpenOutfitShop,
+  onStartLessonById,
+  onJumpToDistrict,
+  inventoryState,
+  signCustomText,
+  onChangeSignText,
+  propFeedback,
+  onDismissPropFeedback,
+  onEquipItem,
+  onBuyItem,
+  onBuyPlaceable,
+  onPlaceSelectedProp,
+  effectiveCityQuests,
+  completedQuestsCount,
+  questCefrFilter,
+  onChangeQuestCefrFilter,
+  quickCheckFeedback,
+  onQuickCheckAnswer,
+  onAdvanceCityQuests,
+  mp,
+  copiedRoomCode,
+  onCopyInviteCode,
+  onJumpToFriend,
+  friendChatInput,
+  onChangeFriendChatInput,
+  onSwitchToQuests,
+  activeHotspot,
+  onSelectHotspot,
+  onRunCommand,
+  voiceLevel,
+  activeVoiceChallenge,
+  showVoiceHints,
+  onToggleVoiceHints,
+  coachPromptState,
+  messages,
+}) => {
+  const meta = SHEET_META[activeSheet];
+
+  return (
+    <div
+      data-testid="town-drawer-sheet"
+      className="bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[58vh] sm:max-h-[68vh]"
+    >
+      {/* Unified Drawer Header */}
+      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+        <div className="flex items-center gap-2 min-w-0">
+          {activeSheet === 'districts' && <Compass className="w-4 h-4 text-emerald-600 shrink-0" />}
+          {activeSheet === 'bag' && <Backpack className="w-4 h-4 text-emerald-600 shrink-0" />}
+          {activeSheet === 'quests' && <Award className="w-4 h-4 text-emerald-600 shrink-0" />}
+          {activeSheet === 'friends' && <Users className="w-4 h-4 text-emerald-600 shrink-0" />}
+          {activeSheet === 'hotspots' && <MapPin className="w-4 h-4 text-amber-500 shrink-0" />}
+          {activeSheet === 'coach' && <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0" />}
+
+          <div className="min-w-0">
+            <h2 className="font-display text-sm font-bold text-slate-900 truncate">
+              {meta.title}
+            </h2>
+            <p className="text-[11px] text-slate-500 truncate">
+              {activeSheet === 'coach'
+                ? geminiEnabled
+                  ? 'Gemini AI + Physics Engine'
+                  : 'Deterministic Physics Coach'
+                : meta.subtitle}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-testid="town-drawer-close-btn"
+          onClick={onClose}
+          aria-label={`Close ${meta.title}`}
+          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Scrollable Sheet Body */}
+      <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3.5 text-xs">
+        {/* 1. DISTRICTS & MINIMAP */}
+        {activeSheet === 'districts' && isGrandWorld && (
+          <div className="space-y-3.5">
+            <nav
+              data-testid="town-district-compass"
+              aria-label="City districts quick navigation"
+              className="space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-600 inline-flex items-center gap-1">
+                  <Navigation className="w-3.5 h-3.5 text-emerald-600" />
+                  5 City Districts
+                </span>
+                <span className="text-[11px] text-slate-500 tabular-nums">
+                  {effectiveCityQuests.visitedDistrictIds.length}/{GRAND_WORLD_DISTRICTS.length} visited
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {GRAND_WORLD_DISTRICTS.map((d) => {
+                  const active = currentDistrict?.id === d.id;
+                  const visited = effectiveCityQuests.visitedDistrictIds.includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      data-testid={`town-district-${d.id}`}
+                      onClick={() => onJumpToDistrict(d)}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
+                        active
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-emerald-50 hover:border-emerald-300'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold truncate">{d.shortName}</p>
+                        <p
+                          className={`text-[10px] truncate ${
+                            active ? 'text-emerald-100' : 'text-slate-500'
+                          }`}
+                        >
+                          {d.subtitle}
+                        </p>
+                      </div>
+                      {visited && !active && (
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+
+            <MeowlandMinimap
+              playerPos={catPos}
+              playerYaw={playerYaw}
+              remotePlayers={mp.remotePlayers}
+              placedProps={mp.placedProps}
+              pickupCooldownUntil={inventoryState.pickupCooldownUntil}
+              gatherSpot={mp.activeGatherSpot}
+              onJumpToDistrict={onJumpToDistrict}
+            />
+          </div>
+        )}
+
+        {/* 2. BAG & PROPS */}
+        {activeSheet === 'bag' && isGrandWorld && (
+          <section data-testid="town-bag-panel" className="space-y-3.5">
+            {/* Quick-Equip + Place Prop Controls */}
+            <div
+              data-testid="town-quick-equip-bar"
+              className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                {MEOWLAND_ITEMS.map((item) => {
+                  const count = inventoryState.ownedItemCounts[item.id] ?? 0;
+                  if (count <= 0) return null;
+                  const equipped = inventoryState.equippedItemId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`town-equip-${item.id}`}
+                      onClick={() => onEquipItem(item.id)}
+                      title={`${item.name} (${item.cefr}) — ${item.interactionLabel}`}
+                      className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                        equipped
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
+                      }`}
+                    >
+                      <span>{item.icon}</span>
+                      <span>{item.shortLabel}</span>
+                      <span
+                        className={`text-[10px] tabular-nums ${
+                          equipped ? 'text-emerald-100' : 'text-slate-500'
+                        }`}
+                      >
+                        ×{count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                {inventoryState.selectedPlaceableId === 'message-sign' && (
+                  <input
+                    type="text"
+                    data-testid="town-sign-text-input"
+                    value={signCustomText}
+                    onChange={(e) => onChangeSignText(e.target.value)}
+                    maxLength={42}
+                    placeholder="Sign text..."
+                    aria-label="Chalkboard sign message"
+                    className="flex-1 min-w-[120px] min-h-[38px] px-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                  />
+                )}
+                <button
+                  type="button"
+                  data-testid="town-place-prop-btn"
+                  onClick={onPlaceSelectedProp}
+                  className="min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#6ED3A7]" />
+                  Place {getPlaceableSpec(inventoryState.selectedPlaceableId).shortLabel}
+                </button>
+                <button
+                  type="button"
+                  data-testid="town-open-shop"
+                  onClick={onOpenOutfitShop}
+                  className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-700" />
+                  Outfit Shop
+                </button>
+              </div>
+            </div>
+
+            {propFeedback && (
+              <p
+                data-testid="town-prop-feedback"
+                className="text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+              >
+                <span>{propFeedback}</span>
+                <button
+                  type="button"
+                  onClick={onDismissPropFeedback}
+                  aria-label="Dismiss note"
+                  className="text-emerald-700 hover:text-emerald-950 font-bold"
+                >
+                  ×
+                </button>
+              </p>
+            )}
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold text-slate-600">
+                Carryable Items (Hold in Paw)
+              </p>
+              <div className="grid grid-cols-1 gap-1.5">
+                {MEOWLAND_ITEMS.map((item) => {
+                  const count = inventoryState.ownedItemCounts[item.id] ?? 0;
+                  const equipped = inventoryState.equippedItemId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">
+                          {item.icon} {item.name} · {item.cefr}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {item.interactionLabel} · {count} owned
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {count > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onEquipItem(item.id)}
+                            className={`min-h-[34px] px-2.5 rounded-lg font-semibold border ${
+                              equipped
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
+                            }`}
+                          >
+                            {equipped ? 'Equipped' : 'Equip'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onBuyItem(item.id)}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-bold tabular-nums"
+                        >
+                          +{item.price}c
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+              <p className="text-[11px] font-bold text-slate-600">
+                Placeable City Props ({mp.placedProps.length}/16 active)
+              </p>
+              <div className="grid grid-cols-1 gap-1.5">
+                {MEOWLAND_PLACEABLES.map((prop) => {
+                  const owned = inventoryState.ownedPlaceables.includes(prop.id);
+                  const selected = inventoryState.selectedPlaceableId === prop.id;
+                  return (
+                    <div
+                      key={prop.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">
+                          {prop.icon} {prop.name} · {prop.cefr}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">{prop.phrase}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onBuyPlaceable(prop.id)}
+                        className={`min-h-[34px] px-2.5 rounded-lg font-bold shrink-0 border ${
+                          owned
+                            ? selected
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
+                            : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                        }`}
+                      >
+                        {owned ? (selected ? 'Selected' : 'Select') : `Buy ${prop.price}c`}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {mp.placedProps.length > 0 && (
+                <div className="pt-2 space-y-1">
+                  <p className="text-[11px] font-semibold text-slate-500">Placed in City</p>
+                  {mp.placedProps.map((placed) => {
+                    const pSpec = getPlaceableSpec(placed.propType);
+                    const isOwn = placed.ownerId === mp.selfPlayerId;
+                    return (
+                      <div
+                        key={placed.id}
+                        className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                      >
+                        <span className="text-[11px] text-slate-700 truncate">
+                          {pSpec.icon} {pSpec.name}
+                          {placed.customText ? `: "${placed.customText}"` : ''} · by{' '}
+                          {placed.ownerNickname}
+                        </span>
+                        {isOwn && (
+                          <button
+                            type="button"
+                            onClick={() => mp.removeWorldProp(placed.id)}
+                            aria-label={`Remove ${pSpec.name}`}
+                            className="min-w-[28px] min-h-[28px] rounded-md border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 3. QUESTS */}
+        {activeSheet === 'quests' && isGrandWorld && (
+          <section data-testid="town-city-quests-panel" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-900 tabular-nums">
+                {completedQuestsCount}/{GRAND_WORLD_QUESTS.length} Quests Completed
+              </span>
+              {(mp.connectionState === 'connected' || mp.demoBuddyActive) && (
+                <span
+                  data-testid="town-coop-quest-badge"
+                  className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold"
+                >
+                  {mp.connectionState === 'connected' ? 'Co-Op Synced' : 'Buddy Co-Op'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              {(['all', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  data-testid={`town-quest-filter-${lvl}`}
+                  onClick={() => onChangeQuestCefrFilter(lvl)}
+                  className={`min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold shrink-0 ${
+                    questCefrFilter === lvl
+                      ? 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {lvl === 'all' ? 'All A1–C2' : lvl}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              {GRAND_WORLD_QUESTS.filter(
+                (q) => questCefrFilter === 'all' || q.level === questCefrFilter
+              ).map((quest) => {
+                const done = effectiveCityQuests.completedQuestIds.includes(quest.id);
+                const doneSteps = quest.steps.filter((s) =>
+                  effectiveCityQuests.completedStepIds.includes(s.id)
+                ).length;
+                const qc = quest.quickCheck;
+                const qcDone = qc
+                  ? effectiveCityQuests.completedStepIds.some((id) =>
+                      quest.steps.some((st) => st.id === id && st.matchCheckId === qc.id)
+                    )
+                  : false;
+
+                return (
+                  <div
+                    key={quest.id}
+                    className={`rounded-xl border p-3 space-y-2 ${
+                      done
+                        ? 'bg-emerald-50/70 border-emerald-200'
+                        : 'bg-slate-50/70 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900">
+                          {quest.title} · {quest.level}
+                        </p>
+                        <p className="text-[11px] text-slate-600 mt-0.5">{quest.summary}</p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 ${
+                          done
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-amber-50 border border-amber-200 text-amber-900'
+                        }`}
+                      >
+                        {done ? 'Complete ✓' : `+${quest.coinReward}c`}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      {quest.steps.map((step) => {
+                        const stepDone = effectiveCityQuests.completedStepIds.includes(step.id);
+                        return (
+                          <div
+                            key={step.id}
+                            className={`rounded-lg px-2.5 py-1.5 text-[11px] flex items-start gap-2 ${
+                              stepDone
+                                ? 'bg-white text-emerald-900 border border-emerald-200'
+                                : 'bg-white text-slate-700 border border-slate-200'
+                            }`}
+                          >
+                            <CheckCircle2
+                              className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                                stepDone ? 'text-emerald-600' : 'text-slate-300'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold">{step.label}</p>
+                              <div className="text-slate-500">
+                                <InteractiveText
+                                  text={step.cue}
+                                  showRussian={showRussian}
+                                  onSpeak={onSpeak}
+                                  onMeow={() => onMeow('curious')}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {qc && !qcDone && (
+                      <div className="rounded-lg bg-white border border-emerald-200 p-2.5 space-y-1.5">
+                        <p className="text-[11px] font-bold text-emerald-900">{qc.prompt}</p>
+                        <div className="flex flex-wrap gap-1">
+                          {qc.options.map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                const isRight = opt === qc.correctAnswer;
+                                onQuickCheckAnswer(qc.id, isRight, opt);
+                                if (isRight) {
+                                  onAdvanceCityQuests({ completedCheckId: qc.id });
+                                }
+                              }}
+                              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-400 text-[11px] font-semibold text-slate-800"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                        {quickCheckFeedback[qc.id] === 'wrong' && (
+                          <p className="text-[10px] font-medium text-amber-800">
+                            Hint: {qc.explanation}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <p className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                        {doneSteps}/{quest.steps.length} steps
+                      </p>
+                      {onStartLessonById && (
+                        <button
+                          type="button"
+                          onClick={() => onStartLessonById(quest.lessonId)}
+                          className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-400 text-[11px] font-semibold text-slate-800 inline-flex items-center gap-1"
+                        >
+                          <BookOpen className="w-3 h-3 text-emerald-600" />
+                          Lesson: {quest.lessonTitle}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 4. PLAY WITH FRIENDS */}
+        {activeSheet === 'friends' && isGrandWorld && (
+          <section data-testid="town-friends-panel" className="space-y-3">
+            {mp.roomError && (
+              <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900">
+                {mp.roomError}
+              </p>
+            )}
+
+            {!mp.activeRoomId ? (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  data-testid="town-friends-create"
+                  onClick={() => mp.createFriendRoom()}
+                  className="w-full min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#6ED3A7]" />
+                  Create Friend Room
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    data-testid="town-friends-code-input"
+                    value={mp.roomCodeInput}
+                    onChange={(e) => mp.setRoomCodeInput(e.target.value)}
+                    placeholder="Room code (e.g. gw-cat1)"
+                    aria-label="Friend room code"
+                    className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    data-testid="town-friends-join"
+                    onClick={() => mp.joinFriendRoom()}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold shrink-0"
+                  >
+                    Join
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-emerald-900 truncate">
+                    Room Code: <span className="font-mono">{mp.activeRoomId}</span>
+                  </p>
+                  <p className="text-[11px] text-emerald-800">
+                    {mp.connectionState === 'connected'
+                      ? 'WebSocket live sync active'
+                      : mp.connectionState === 'connecting'
+                        ? 'Connecting...'
+                        : 'Offline practice buddy active'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="town-friends-copy"
+                    onClick={onCopyInviteCode}
+                    className="min-h-[34px] px-2.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-semibold inline-flex items-center gap-1"
+                  >
+                    {copiedRoomCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedRoomCode ? 'Copied' : 'Invite'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="town-friends-leave"
+                    onClick={mp.leaveFriendRoom}
+                    aria-label="Leave friend room"
+                    className="min-h-[34px] px-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="town-friends-buddy-toggle"
+                onClick={() => mp.setDemoBuddyActive((v) => !v)}
+                className={`min-h-[36px] px-2.5 rounded-xl border font-semibold inline-flex items-center gap-1.5 ${
+                  mp.demoBuddyActive
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <Cat className="w-3.5 h-3.5" />
+                {mp.demoBuddyActive ? 'Buddy On' : 'Add Buddy'}
+              </button>
+
+              <button
+                type="button"
+                data-testid="town-friends-gather-btn"
+                onClick={mp.startGatherChallenge}
+                className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-semibold inline-flex items-center gap-1.5"
+              >
+                <Flag className="w-3.5 h-3.5 text-amber-600" />
+                District Meetup
+              </button>
+
+              <button
+                type="button"
+                data-testid="town-emote-wave"
+                onClick={() => mp.sendEmote('wave')}
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+              >
+                <Hand className="w-3.5 h-3.5 text-emerald-600" />
+                Wave
+              </button>
+              <button
+                type="button"
+                data-testid="town-emote-dance"
+                onClick={() => mp.sendEmote('dance')}
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+              >
+                <Music className="w-3.5 h-3.5 text-emerald-600" />
+                Dance
+              </button>
+              <button
+                type="button"
+                data-testid="town-emote-meow"
+                onClick={() => {
+                  mp.sendEmote('meow');
+                  onMeow('happy');
+                }}
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+              >
+                <Cat className="w-3.5 h-3.5 text-emerald-600" />
+                Meow
+              </button>
+            </div>
+
+            {(mp.connectionState === 'connected' || mp.demoBuddyActive) && (
+              <div
+                data-testid="town-friends-coop-status"
+                className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+              >
+                <span className="font-semibold text-emerald-950">
+                  Co-Op Quests · {completedQuestsCount}/{GRAND_WORLD_QUESTS.length} done together
+                </span>
+                <button
+                  type="button"
+                  onClick={onSwitchToQuests}
+                  className="font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0"
+                >
+                  View Quests
+                </button>
+              </div>
+            )}
+
+            {mp.remotePlayers.length > 0 && (
+              <div data-testid="town-friends-roster" className="space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-600">
+                  Cats Nearby ({mp.remotePlayers.length})
+                </p>
+                <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-0.5">
+                  {mp.remotePlayers.map((rp) => {
+                    const heldSpec = rp.equippedItemId
+                      ? MEOWLAND_ITEMS.find((i) => i.id === rp.equippedItemId)
+                      : null;
+                    const distSpec = getGrandWorldDistrictAt(rp.pos);
+                    return (
+                      <div
+                        key={rp.playerId}
+                        className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold text-slate-900 truncate">
+                            {rp.nickname}
+                            {heldSpec ? ` · ${heldSpec.icon}` : ''}
+                            {rp.equippedOutfits.length > 0
+                              ? ` · ${rp.equippedOutfits.length} outfit${rp.equippedOutfits.length > 1 ? 's' : ''}`
+                              : ''}
+                          </p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {distSpec.shortName} · {rp.score} pts
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`town-friend-meet-${rp.playerId}`}
+                          onClick={() => onJumpToFriend(rp.pos, rp.nickname)}
+                          className="min-h-[32px] px-2.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-[11px] font-semibold text-slate-800 shrink-0"
+                        >
+                          Meet
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {mp.activeGatherSpot && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-950 flex items-center justify-between gap-2">
+                <span>{mp.activeGatherSpot.prompt}</span>
+                <span className="shrink-0">
+                  {mp.gatherArrived ? 'Arrived ✓' : 'Run to beacon!'}
+                </span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-1">
+              {['Meet at Fountain!', 'Brush my cat!', "Let's do a quest!"].map((quickLine) => (
+                <button
+                  key={quickLine}
+                  type="button"
+                  onClick={() => mp.sendChat(quickLine)}
+                  className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-medium text-slate-700"
+                >
+                  {quickLine}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-[120px] overflow-y-auto space-y-1.5 pr-1">
+              {mp.chatMessages.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Say hello to nearby friends or turn on Practice Buddy!
+                </p>
+              ) : (
+                mp.chatMessages.slice(-8).map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                      m.kind === 'system'
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-950'
+                        : 'bg-slate-50 border border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <span className="font-bold text-slate-900">{m.nickname}: </span>
+                    <span>{m.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!friendChatInput.trim()) return;
+                mp.sendChat(friendChatInput);
+                onChangeFriendChatInput('');
+              }}
+              className="flex items-center gap-1.5"
+            >
+              <input
+                type="text"
+                data-testid="town-friends-chat-input"
+                value={friendChatInput}
+                onChange={(e) => onChangeFriendChatInput(e.target.value)}
+                placeholder="Chat with friends..."
+                className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+              />
+              <button
+                type="submit"
+                data-testid="town-friends-chat-send"
+                disabled={!friendChatInput.trim()}
+                aria-label="Send friend chat"
+                className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* 5. HOTSPOTS & VOICE CHALLENGE */}
+        {activeSheet === 'hotspots' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeLocationSpec.hotspots.map((hs) => {
+                const active = activeHotspot?.id === hs.id;
+                const solved = completedIds.includes(hs.id);
+                return (
+                  <button
+                    key={hs.id}
+                    type="button"
+                    data-testid={`town-hotspot-pill-${hs.id}`}
+                    onClick={() => onSelectHotspot(hs)}
+                    className={`min-h-[36px] px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                      active
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {solved ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    )}
+                    {hs.title}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeHotspot && (
+              <section
+                data-testid="town-hotspot-card"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold text-emerald-700">
+                      Physics Hotspot · {activeHotspot.verbTag} {activeHotspot.prepositionTag}
+                    </p>
+                    <h3 className="font-display text-sm font-bold text-slate-900 mt-0.5">
+                      {activeHotspot.title}
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSpeak(activeHotspot.sentence)}
+                      aria-label="Speak hotspot sentence"
+                      className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                    <span
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums ${
+                        completedIds.includes(activeHotspot.id)
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      {completedIds.includes(activeHotspot.id)
+                        ? 'Solved ✓'
+                        : `+${activeHotspot.coinReward}c`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900">
+                  <InteractiveText
+                    text={activeHotspot.sentence}
+                    showRussian={showRussian}
+                    onSpeak={onSpeak}
+                    onMeow={() => onMeow('curious')}
+                  />
+                  <p className="text-[11px] font-normal text-slate-500 mt-1">
+                    Tap any underlined word for dictionary &amp; context card.
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {showRussian ? activeHotspot.ruPhysicsCue : activeHotspot.physicsCue}
+                </p>
+
+                <button
+                  type="button"
+                  data-testid="town-try-hotspot-btn"
+                  onClick={() => void onRunCommand(activeHotspot.tryCommand)}
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap transition-colors"
+                >
+                  Try It Yourself
+                </button>
+              </section>
+            )}
+
+            {activeVoiceChallenge && (
+              <div className="space-y-2 pt-1 border-t border-slate-100">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-emerald-800">
+                    Voice Challenge · {voiceLevel}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="town-voice-hints-toggle"
+                    onClick={onToggleVoiceHints}
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                  >
+                    {showVoiceHints ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+
+                {showVoiceHints && (
+                  <div
+                    data-testid="town-voice-challenge"
+                    className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900">
+                        Say: &ldquo;{activeVoiceChallenge.prompt}&rdquo;
+                      </p>
+                      <p className="text-[11px] text-slate-600">{activeVoiceChallenge.hint}</p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="town-voice-try-challenge"
+                      onClick={() => void onRunCommand(activeVoiceChallenge.prompt)}
+                      className="w-full sm:w-auto min-h-[36px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                    >
+                      Run (+{activeVoiceChallenge.rewardCoins}c)
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 6. ACTION CHAT & AI COACH */}
+        {activeSheet === 'coach' && (
+          <section data-testid="town-chat-console" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                data-testid="town-meow-btn"
+                onClick={() => onMeow('friendly')}
+                className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+              >
+                <Cat className="w-3.5 h-3.5 text-emerald-700" />
+                Meow
+              </button>
+
+              <button
+                type="button"
+                data-testid="town-slowmo-btn"
+                onClick={onCyclePlaybackRate}
+                className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                  playbackRate < 1
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                    : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                <Gauge className="w-3.5 h-3.5 text-emerald-700" />
+                {formatPlaybackRateLabel(playbackRate)}
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-950">
+              <p className="font-semibold">{coachPromptState.prompt}</p>
+            </div>
+
+            <div
+              data-testid="town-chat-messages"
+              className="max-h-[180px] overflow-y-auto space-y-2 pr-1"
+            >
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                    m.role === 'user'
+                      ? 'bg-slate-900 text-white ml-6'
+                      : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'
+                  }`}
+                >
+                  <InteractiveText
+                    text={m.text}
+                    showRussian={showRussian}
+                    onSpeak={onSpeak}
+                    onMeow={() => onMeow('curious')}
+                  />
+                  {m.formula && (
+                    <code className="block mt-1 font-mono text-[10px] text-emerald-800">
+                      {m.formula}
+                    </code>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-slate-500">Quick Action Phrases</p>
+              <div className="flex flex-wrap gap-1.5">
+                {coachPromptState.quickChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    data-testid={`town-chip-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                    onClick={() => void onRunCommand(chip)}
+                    className="min-h-[34px] px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-medium text-slate-700 transition-colors"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -278,7 +278,7 @@ test('Grand Open World exposes unified district colliders, portals, plinth, tree
   const grand = getLocationPhysicsLayout('grand-world');
   const trees = grand.cylinders.filter((c) => c.kind === 'tree');
   const columns = grand.cylinders.filter((c) => c.kind === 'column');
-  assert.equal(trees.length, 13);
+  assert.equal(trees.length, 15);
   assert.equal(columns.length, 2);
   assert.ok(grand.cylinders.some((c) => c.id === 'fountain'));
   assert.ok(grand.boxes.some((b) => b.id === 'sofa'));

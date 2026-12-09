@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -95,6 +95,23 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   const [previewOutfitId, setPreviewOutfitId] = useState<CatOutfitId | null>(null);
   const [previewReactionNonce, setPreviewReactionNonce] = useState(0);
   const [previewReplayNonce, setPreviewReplayNonce] = useState(0);
+  const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!isPreviewFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPreviewFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isPreviewFullscreen]);
 
   const thumbnails = useMemo(() => getShopThumbnailSet(), []);
 
@@ -242,9 +259,19 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
         <div className="contents lg:block lg:col-span-5 lg:sticky lg:top-20 lg:space-y-4">
           <div
             data-testid="shop-live-3d-preview"
-            className="sticky top-14 z-20 lg:static rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm lg:shadow-xs"
+            className={
+              isPreviewFullscreen
+                ? 'fixed inset-0 z-50 bg-[#f4f7f5] flex flex-col overflow-hidden'
+                : 'sticky top-14 z-20 lg:static rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm lg:shadow-xs'
+            }
           >
-            <div className="h-[132px] sm:h-[156px] lg:h-[360px] w-full bg-[#f4f7f5]">
+            <div
+              className={
+                isPreviewFullscreen
+                  ? 'flex-1 min-h-0 w-full bg-[#f4f7f5]'
+                  : 'h-[132px] sm:h-[156px] lg:h-[360px] w-full bg-[#f4f7f5]'
+              }
+            >
               <CatStage
                 scene={SHOP_PREVIEW_SCENES[previewPose]}
                 professorAccessories={displayedOutfits.includes('professor-set')}
@@ -255,6 +282,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 reactionType="pet"
                 replayNonce={previewReplayNonce}
                 hideActionLabel={true}
+                isFullscreen={isPreviewFullscreen}
+                onToggleFullscreen={() => setIsPreviewFullscreen((v) => !v)}
+                fullscreenTestId="shop-fullscreen-btn"
                 reducedMotion={progress.reducedMotion}
                 staticSceneMode={progress.staticSceneMode}
                 onCatTap={() => {

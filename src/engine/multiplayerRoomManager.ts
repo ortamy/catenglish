@@ -31,6 +31,19 @@ import {
   SPEAKING_TIMER_DURATION_SEC,
 } from './speakingClubCatalog.ts';
 import type { CatOutfitId, CatPersonaId, CefrLevel } from '../types/learning.ts';
+import {
+  MEOWLAND_ITEMS,
+  MEOWLAND_PLACEABLES,
+  type MeowlandFxKind,
+  type MeowlandItemId,
+  type MeowlandPlaceableId,
+} from './meowlandInventoryEngine.ts';
+import {
+  createInitialCityQuestState,
+  evaluateCityQuestProgress,
+  type CityQuestEvalInput,
+  type GrandWorldQuestProgressState,
+} from './grandWorldQuests.ts';
 import type {
   AiCoHostPersona,
   ClientToServerEvent,
@@ -39,7 +52,9 @@ import type {
   MultiplayerCoopMode,
   MultiplayerPlayerState,
   MultiplayerRoomSummary,
+  PlacedWorldProp,
   ServerToClientEvent,
+  SocialInteractionEvent,
   SpeakingClubQuestion,
   SpeakingClubThemeId,
   SpeakingClubTopicState,
@@ -68,8 +83,11 @@ interface InternalRoom {
   maxCapacity: number;
   isCustom: boolean;
   players: Map<string, MultiplayerPlayerState>;
+  placedProps: Map<string, PlacedWorldProp>;
   chatHistory: MultiplayerChatMessage[];
   activity: MultiplayerActivityState;
+  coopQuests?: GrandWorldQuestProgressState;
+  pendingCoopBroadcasts?: ServerToClientEvent[];
   quizDeckCursor: number;
   gatherCursor: number;
   lastMoveAtByPlayer: Map<string, number>;
@@ -120,6 +138,29 @@ function sanitizePersona(raw: unknown): CatPersonaId {
   return raw === 'pink-teacher' ? 'pink-teacher' : 'classic';
 }
 
+const VALID_ITEM_IDS = new Set<string>(MEOWLAND_ITEMS.map((i) => i.id));
+const VALID_PLACEABLE_IDS = new Set<string>(MEOWLAND_PLACEABLES.map((p) => p.id));
+
+function sanitizeEquippedItemId(raw: unknown): MeowlandItemId | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw === 'string' && VALID_ITEM_IDS.has(raw)) {
+    return raw as MeowlandItemId;
+  }
+  return undefined;
+}
+
+function sanitizePlaceableId(raw: unknown): MeowlandPlaceableId | null {
+  if (typeof raw === 'string' && VALID_PLACEABLE_IDS.has(raw)) {
+    return raw as MeowlandPlaceableId;
+  }
+  return null;
+}
+
+function sanitizeFxKind(raw: unknown): MeowlandFxKind {
+  if (raw === 'sparkles' || raw === 'notes' || raw === 'camera') return raw;
+  return 'hearts';
+}
+
 function makeFreeRoamActivity(now = Date.now()): MultiplayerActivityState {
   return {
     mode: 'free-roam',
@@ -163,6 +204,7 @@ export class MultiplayerRoomManager {
         maxCapacity: preset.maxCapacity,
         isCustom: false,
         players: new Map(),
+        placedProps: new Map(),
         chatHistory: [],
         activity: themeSpec ? makeSpeakingClubActivity() : makeFreeRoamActivity(),
         quizDeckCursor: 0,
@@ -207,6 +249,80 @@ export class MultiplayerRoomManager {
     if (room.chatHistory.length > 50) {
       room.chatHistory.splice(0, room.chatHistory.length - 50);
     }
+  }
+
+  private evaluateCoopQuestsOnRoom(
+    room: InternalRoom,
+    actor: MultiplayerPlayerState | undefined,
+    input: CityQuestEvalInput,
+    now: number
+  ): void {
+    if (room.locationId !== 'grand-world') return;
+    if (!room.coopQuests) {
+      room.coopQuests = createInitialCityQuestState();
+    }
+    const prev = room.coopQuests;
+    const res = evaluateCityQuestProgress(prev, input);
+    if (
+      res.newlyCompletedSteps.length === 0 &&
+      res.newlyCompletedQuests.length === 0 &&
+      res.next.visitedDistrictIds.length === prev.visitedDistrictIds.length
+    ) {
+      return;
+    }
+
+    room.coopQuests = res.next;
+    const out = room.pendingCoopBroadcasts ?? [];
+
+    if (res.newlyCompletedQuests.length > 0) {
+      for (const member of room.players.values()) {
+        member.score += 25 * res.newlyCompletedQuests.length;
+      }
+      const firstQuest = res.newlyCompletedQuests[0];
+      const msg: MultiplayerChatMessage = {
+        id: `coop_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+        roomId: room.roomId,
+        playerId: 'system',
+        nickname: 'City Quest Co-Op',
+        tagSuffix: 'COOP',
+        catPersona: 'pink-teacher',
+        text: `${actor?.nickname ?? 'Friends'} completed co-op quest "${firstQuest.title}" (+${firstQuest.coinReward} Coins)!`,
+        kind: 'system',
+        createdAt: now,
+      };
+      this.appendChat(room, msg);
+      out.push({ type: 'chat:message', message: msg });
+    }
+
+    out.push({
+      type: 'coop:quest_state',
+      coopQuests: {
+        visitedDistrictIds: [...res.next.visitedDistrictIds],
+        completedStepIds: [...res.next.completedStepIds],
+        completedQuestIds: [...res.next.completedQuestIds],
+      },
+      actorId: actor?.playerId,
+      actorNickname: actor?.nickname,
+      newlyCompletedSteps: res.newlyCompletedSteps.map((s) => s.id),
+      newlyCompletedQuests: res.newlyCompletedQuests.map((q) => ({
+        id: q.id,
+        title: q.title,
+        coinReward: q.coinReward,
+        xpReward: q.xpReward,
+      })),
+    });
+
+    room.pendingCoopBroadcasts = out;
+  }
+
+  consumeCoopQuestBroadcasts(roomId: string): ServerToClientEvent[] {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.pendingCoopBroadcasts || room.pendingCoopBroadcasts.length === 0) {
+      return [];
+    }
+    const events = room.pendingCoopBroadcasts;
+    room.pendingCoopBroadcasts = [];
+    return events;
   }
 
   joinRoom(
@@ -269,11 +385,13 @@ export class MultiplayerRoomManager {
         maxCapacity: MAX_ROOM_CAPACITY,
         isCustom: true,
         players: new Map(),
+        placedProps: new Map(),
         chatHistory: [],
         activity:
           requestedTheme || matchedSpec
             ? makeSpeakingClubActivity(now)
             : makeFreeRoamActivity(now),
+        coopQuests: locId === 'grand-world' ? createInitialCityQuestState() : undefined,
         quizDeckCursor: 0,
         gatherCursor: 0,
         lastMoveAtByPlayer: new Map(),
@@ -321,6 +439,10 @@ export class MultiplayerRoomManager {
       catPersona: sanitizePersona(payload.catPersona),
       equippedOutfits: sanitizeOutfits(payload.equippedOutfits),
       professorAccessories: Boolean(payload.professorAccessories),
+      equippedItemId:
+        sanitizeEquippedItemId(payload.equippedItemId) ??
+        existingPlayer?.equippedItemId ??
+        null,
       pos: existingPlayer?.pos ?? initialPos,
       yaw: existingPlayer?.yaw ?? spawnBase.yaw,
       action: 'idle',
@@ -385,6 +507,14 @@ export class MultiplayerRoomManager {
         chatHistory: [...room.chatHistory],
         activity: room.activity,
         topic: liveTopic,
+        placedProps: Array.from(room.placedProps.values()),
+        coopQuests: room.coopQuests
+          ? {
+              visitedDistrictIds: [...room.coopQuests.visitedDistrictIds],
+              completedStepIds: [...room.coopQuests.completedStepIds],
+              completedQuestIds: [...room.coopQuests.completedQuestIds],
+            }
+          : undefined,
       },
       broadcastJoin: {
         type: 'player:joined',
@@ -490,6 +620,10 @@ export class MultiplayerRoomManager {
     player.yaw = yaw;
     player.action = action;
 
+    if (room.locationId === 'grand-world') {
+      this.evaluateCoopQuestsOnRoom(room, player, { pos: clamped }, now);
+    }
+
     return {
       type: 'player:moved',
       playerId,
@@ -513,12 +647,208 @@ export class MultiplayerRoomManager {
     player.catPersona = sanitizePersona(payload.catPersona);
     player.equippedOutfits = sanitizeOutfits(payload.equippedOutfits);
     player.professorAccessories = Boolean(payload.professorAccessories);
+    if (payload.equippedItemId !== undefined) {
+      player.equippedItemId = sanitizeEquippedItemId(payload.equippedItemId) ?? null;
+    }
     player.isAccountLinked = Boolean(payload.isAccountLinked);
 
     return {
       type: 'player:updated',
       player,
     };
+  }
+
+  handlePlaceProp(
+    roomId: string,
+    playerId: string,
+    payload: Extract<ClientToServerEvent, { type: 'prop:place' }>,
+    now = Date.now()
+  ): Extract<ServerToClientEvent, { type: 'prop:placed' }> | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    if (!player) return null;
+    const propType = sanitizePlaceableId(payload.propType);
+    if (!propType) return null;
+    if (
+      !payload.pos ||
+      !Number.isFinite(payload.pos.x) ||
+      !Number.isFinite(payload.pos.y) ||
+      !Number.isFinite(payload.pos.z)
+    ) {
+      return null;
+    }
+
+    const clamped = clampToLocationBounds(
+      {
+        x: Number(payload.pos.x.toFixed(2)),
+        y: Math.max(0, Math.min(2.5, Number(payload.pos.y.toFixed(2)))),
+        z: Number(payload.pos.z.toFixed(2)),
+      },
+      room.locationId
+    );
+    const yaw = Number.isFinite(payload.yaw) ? Number(payload.yaw.toFixed(3)) : 0;
+    const customText =
+      propType === 'message-sign' && typeof payload.customText === 'string'
+        ? payload.customText
+            .replace(/[<>]/g, '')
+            .replace(/[\u0000-\u001F\u007F]/g, ' ')
+            .trim()
+            .slice(0, 42) || 'Welcome to Meowland!'
+        : undefined;
+
+    if (room.placedProps.size >= 16) {
+      const oldestKey = room.placedProps.keys().next().value;
+      if (oldestKey) room.placedProps.delete(oldestKey);
+    }
+
+    const prop: PlacedWorldProp = {
+      id: `prop_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+      ownerId: player.playerId,
+      ownerNickname: player.nickname,
+      propType,
+      pos: clamped,
+      yaw,
+      customText,
+      placedAt: now,
+    };
+    room.placedProps.set(prop.id, prop);
+
+    if (room.locationId === 'grand-world') {
+      this.evaluateCoopQuestsOnRoom(room, player, { placedPropType: prop.propType }, now);
+    }
+
+    return {
+      type: 'prop:placed',
+      prop,
+    };
+  }
+
+  handleRemoveProp(
+    roomId: string,
+    playerId: string,
+    propId: string
+  ): Extract<ServerToClientEvent, { type: 'prop:removed' }> | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const existing = room.placedProps.get(propId);
+    if (!existing || existing.ownerId !== playerId) return null;
+    room.placedProps.delete(propId);
+    return {
+      type: 'prop:removed',
+      propId,
+    };
+  }
+
+  handleSocialInteract(
+    roomId: string,
+    playerId: string,
+    payload: Extract<ClientToServerEvent, { type: 'social:interact' }>,
+    now = Date.now()
+  ): {
+    interactionEvent: Extract<ServerToClientEvent, { type: 'social:interacted' }>;
+    chatEvent: Extract<ServerToClientEvent, { type: 'chat:message' }>;
+  } | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    if (!player) return null;
+
+    const targetName = sanitizeNickname(payload.targetName || 'Friend Cat');
+    const actionLabel = String(payload.actionLabel || 'High-Paw')
+      .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+      .trim()
+      .slice(0, 32);
+    const verb = String(payload.verb || 'greet')
+      .replace(/[^a-zA-Z-]/g, '')
+      .slice(0, 18) || 'greet';
+
+    const pos =
+      payload.pos &&
+      Number.isFinite(payload.pos.x) &&
+      Number.isFinite(payload.pos.y) &&
+      Number.isFinite(payload.pos.z)
+        ? clampToLocationBounds(payload.pos, room.locationId)
+        : player.pos;
+
+    const interaction: SocialInteractionEvent = {
+      id: `soc_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+      actorId: player.playerId,
+      actorName: player.nickname,
+      targetId: String(payload.targetId || '').slice(0, 48),
+      targetName,
+      itemId: sanitizeEquippedItemId(payload.itemId) ?? null,
+      actionLabel,
+      verb,
+      fxKind: sanitizeFxKind(payload.fxKind),
+      pos,
+      createdAt: now,
+    };
+
+    const msg: MultiplayerChatMessage = {
+      id: `socmsg_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
+      roomId: room.roomId,
+      playerId: player.playerId,
+      nickname: player.nickname,
+      tagSuffix: player.tagSuffix,
+      catPersona: player.catPersona,
+      text: `${actionLabel} -> ${targetName}!`,
+      kind: 'emote',
+      createdAt: now,
+    };
+    this.appendChat(room, msg);
+
+    const targetPlayer = room.players.get(interaction.targetId);
+    if (targetPlayer && targetPlayer.playerId !== player.playerId) {
+      player.score += 10;
+      targetPlayer.score += 10;
+    }
+
+    if (room.locationId === 'grand-world') {
+      this.evaluateCoopQuestsOnRoom(room, player, { interactionVerb: interaction.verb }, now);
+    }
+
+    return {
+      interactionEvent: { type: 'social:interacted', interaction },
+      chatEvent: { type: 'chat:message', message: msg },
+    };
+  }
+
+  handleCoopQuestAction(
+    roomId: string,
+    playerId: string,
+    rawAction: CityQuestEvalInput | undefined,
+    now = Date.now()
+  ): ServerToClientEvent[] {
+    const room = this.rooms.get(roomId);
+    if (!room || room.locationId !== 'grand-world' || !rawAction) return [];
+    const player = room.players.get(playerId);
+    if (!player) return [];
+
+    const cleanId = (v: unknown) =>
+      typeof v === 'string' ? v.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || null : null;
+
+    const sanitized: CityQuestEvalInput = {
+      completedHotspotId: cleanId(rawAction.completedHotspotId),
+      standingOnSurfaceId: cleanId(rawAction.standingOnSurfaceId),
+      passedPortalId: cleanId(rawAction.passedPortalId),
+      commandTargetId: cleanId(rawAction.commandTargetId) as CityQuestEvalInput['commandTargetId'],
+      completedCheckId: cleanId(rawAction.completedCheckId),
+      interactionVerb: cleanId(rawAction.interactionVerb),
+      placedPropType: sanitizePlaceableId(rawAction.placedPropType),
+    };
+
+    if (
+      rawAction.pos &&
+      Number.isFinite(rawAction.pos.x) &&
+      Number.isFinite(rawAction.pos.y) &&
+      Number.isFinite(rawAction.pos.z)
+    ) {
+      sanitized.pos = clampToLocationBounds(rawAction.pos, room.locationId);
+    }
+
+    this.evaluateCoopQuestsOnRoom(room, player, sanitized, now);
+    return this.consumeCoopQuestBroadcasts(roomId);
   }
 
   handleEmote(

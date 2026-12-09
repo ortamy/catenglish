@@ -11,7 +11,6 @@ import {
   GripHorizontal,
   Languages,
   LocateFixed,
-  Maximize2,
   RotateCcw,
   Search,
   Sparkles,
@@ -406,18 +405,6 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Intro</span>
-              </button>
-            )}
-
-            {onPlayFullscreen && (
-              <button
-                type="button"
-                data-testid="detective-fullscreen-btn"
-                onClick={onPlayFullscreen}
-                className="min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                <span>Full Screen</span>
               </button>
             )}
 

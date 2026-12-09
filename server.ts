@@ -77,7 +77,9 @@ const VALID_TARGETS = [
   'plaza-bench',
   'lantern',
   'cafe',
+  'cafe-counter',
   'cafe-table',
+  'bistro-table',
   'sofa',
   'umbrella',
   'park',
@@ -100,6 +102,13 @@ const VALID_TARGETS = [
   'dome',
   'star-lantern',
   'parapet',
+  'noticeboard',
+  'bakery',
+  'market-stall',
+  'harbor-dock',
+  'clocktower',
+  'library',
+  'lectern',
   'tree',
   'companion',
 ] as const;
@@ -852,6 +861,9 @@ async function startServer() {
           const moved = roomManager.handleMove(meta.roomId, meta.playerId, msg);
           if (moved) {
             broadcastToRoom(meta.roomId, moved, ws);
+            for (const coopEv of roomManager.consumeCoopQuestBroadcasts(meta.roomId)) {
+              broadcastToRoom(meta.roomId, coopEv);
+            }
           }
           break;
         }
@@ -859,6 +871,45 @@ async function startServer() {
           const updated = roomManager.handleUpdateAppearance(meta.roomId, meta.playerId, msg);
           if (updated) {
             broadcastToRoom(meta.roomId, updated);
+          }
+          break;
+        }
+        case 'prop:place': {
+          const placed = roomManager.handlePlaceProp(meta.roomId, meta.playerId, msg);
+          if (placed) {
+            broadcastToRoom(meta.roomId, placed);
+            for (const coopEv of roomManager.consumeCoopQuestBroadcasts(meta.roomId)) {
+              broadcastToRoom(meta.roomId, coopEv);
+            }
+          }
+          break;
+        }
+        case 'prop:remove': {
+          const removed = roomManager.handleRemoveProp(meta.roomId, meta.playerId, msg.propId);
+          if (removed) {
+            broadcastToRoom(meta.roomId, removed);
+          }
+          break;
+        }
+        case 'social:interact': {
+          const socialRes = roomManager.handleSocialInteract(meta.roomId, meta.playerId, msg);
+          if (socialRes) {
+            broadcastToRoom(meta.roomId, socialRes.interactionEvent);
+            broadcastToRoom(meta.roomId, socialRes.chatEvent);
+            for (const coopEv of roomManager.consumeCoopQuestBroadcasts(meta.roomId)) {
+              broadcastToRoom(meta.roomId, coopEv);
+            }
+          }
+          break;
+        }
+        case 'quest:coop_action': {
+          const coopEvents = roomManager.handleCoopQuestAction(
+            meta.roomId,
+            meta.playerId,
+            msg.action
+          );
+          for (const coopEv of coopEvents) {
+            broadcastToRoom(meta.roomId, coopEv);
           }
           break;
         }
