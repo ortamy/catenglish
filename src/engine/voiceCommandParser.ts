@@ -8,6 +8,7 @@ import {
 } from './catPhysicsEngine.ts';
 import {
   ALL_TOWN_HOTSPOTS,
+  getGrandWorldTerrainHeight,
   getLocationPhysicsLayout,
   getLocationSpec,
   TOWN_PROPS,
@@ -57,6 +58,7 @@ export type VoicePreposition =
   | 'up'
   | 'at'
   | 'around'
+  | 'along'
   | 'in front of';
 
 export type VoiceStepMotion =
@@ -210,6 +212,14 @@ const VALID_AI_TARGETS = new Set<VoiceLandmarkTarget>([
   'clocktower',
   'library',
   'lectern',
+  'beach',
+  'ocean-pier',
+  'lighthouse',
+  'surfboard',
+  'mountain-trail',
+  'campfire',
+  'waterfall',
+  'overlook',
   'tree',
   'companion',
   'stop',
@@ -222,6 +232,14 @@ const TARGET_PATTERNS: {
 }[] = [
   { id: 'companion', patterns: [/\bcompanion(?:\s+cat)?\b/, /\bginger\s+cat\b/, /\bkitten\b/, /\bfriend\s+cat\b/, /\bother\s+cat\b/] },
   { id: 'tree', patterns: [/\btrees?\b/, /\bcypress\b/, /\btrunk\b/] },
+  { id: 'lighthouse', patterns: [/\blighthouse\b/, /\bbeacon\b/, /\bbreakwater\b/] },
+  { id: 'ocean-pier', patterns: [/\bocean\s*pier\b/, /\blong\s*pier\b/] },
+  { id: 'surfboard', patterns: [/\bsurfboard\b/, /\bsurf\b/] },
+  { id: 'beach', patterns: [/\bbeach\b/, /\bcove\b/, /\bsand\b/, /\bshore\b/, /\bsea\b/, /\bocean\b/, /\bwaves\b/] },
+  { id: 'waterfall', patterns: [/\bwaterfall\b/, /\bcascade\b/, /\bfalls\b/] },
+  { id: 'campfire', patterns: [/\bcampfire\b/, /\bfirepit\b/, /\bcamp\b/, /\bfire\b/] },
+  { id: 'overlook', patterns: [/\boverlook\b/, /\bsummit\b/, /\bpeak\b/] },
+  { id: 'mountain-trail', patterns: [/\bmountain(?:\s*trail)?\b/, /\bstream\s*bridge\b/, /\bpine\s*peaks?\b/, /\btrail\b/, /\bbridge\b/, /\bhill\b/] },
   { id: 'noticeboard', patterns: [/\bnoticeboard\b/, /\bnotice\s*board\b/, /\bbulletin\b/] },
   { id: 'bakery', patterns: [/\bbakery\b/, /\bpatisserie\b/, /\bbread\b/] },
   { id: 'market-stall', patterns: [/\bmarket\s*stall\b/, /\bmarket\b/, /\bstall\b/] },
@@ -265,6 +283,7 @@ const PREPOSITION_ORDER: { prep: VoicePreposition; regex: RegExp }[] = [
   { prep: 'in front of', regex: /\bin\s+front\s+of\b/ },
   { prep: 'through', regex: /\b(?:through|thru)\b/ },
   { prep: 'across', regex: /\bacross\b/ },
+  { prep: 'along', regex: /\balong\b/ },
   { prep: 'between', regex: /\bbetween\b/ },
   { prep: 'behind', regex: /\bbehind\b/ },
   { prep: 'under', regex: /\b(?:under|underneath|beneath|below)\b/ },
@@ -661,20 +680,46 @@ function resolveTargetCatalog(
     };
   }
 
-  if (prop.id === 'harbor-dock') {
+  if (prop.id === 'harbor-dock' || prop.id === 'ocean-pier' || prop.id === 'mountain-trail') {
     return {
-      id: 'harbor-dock',
+      id: prop.id,
       label: prop.label,
       kind: 'surface',
       center: { ...prop.center },
-      radius: 2.2,
+      radius: Math.max(prop.halfExtents.hx, 2.2),
       topSurfaceY: prop.topSurfaceY,
-      allowedPreps: ['onto', 'on', 'across', 'to', 'near', 'at'],
-      preferredPreps: ['onto', 'across', 'to'],
+      allowedPreps: ['onto', 'on', 'across', 'along', 'to', 'near', 'at'],
+      preferredPreps: ['across', 'along', 'onto', 'to'],
       preferredVerb: 'walk',
-      surfaceIds: ['harbor-dock'],
-      preferredSurfaceId: 'harbor-dock',
-      approachPoint: baseApproach,
+      surfaceIds: [prop.id],
+      preferredSurfaceId: prop.id,
+      approachPoint: {
+        x: prop.center.x + prop.approachOffset.x,
+        y: prop.approachOffset.y,
+        z: prop.center.z + prop.approachOffset.z,
+      },
+      behindPoint,
+    };
+  }
+
+  if (prop.id === 'beach' || prop.id === 'overlook') {
+    return {
+      id: prop.id,
+      label: prop.label,
+      kind: prop.id === 'overlook' ? 'surface' : 'prop',
+      center: { ...prop.center },
+      radius: Math.max(prop.halfExtents.hx, prop.halfExtents.hz),
+      topSurfaceY: prop.topSurfaceY,
+      allowedPreps: ['to', 'on', 'onto', 'along', 'across', 'near', 'at', 'beside', 'around'],
+      preferredPreps: prop.id === 'beach' ? ['to', 'along', 'on'] : ['to', 'onto', 'at'],
+      preferredVerb: 'walk',
+      surfaceIds: prop.id === 'overlook' ? ['overlook'] : undefined,
+      preferredSurfaceId: prop.id === 'overlook' ? 'overlook' : undefined,
+      approachPoint: {
+        x: prop.center.x + prop.approachOffset.x,
+        y: prop.approachOffset.y,
+        z: prop.center.z + prop.approachOffset.z,
+      },
       behindPoint,
     };
   }
@@ -687,9 +732,16 @@ function resolveTargetCatalog(
     radius: Math.max(prop.halfExtents.hx, prop.halfExtents.hz),
     topSurfaceY: prop.topSurfaceY,
     allowedPreps: ['to', 'near', 'beside', 'next to', 'around', 'behind', 'in front of', 'at'],
-    preferredPreps: prop.id === 'fountain' || prop.id === 'dome' ? ['around', 'near', 'next to'] : ['to', 'near', 'beside'],
+    preferredPreps:
+      prop.id === 'fountain' || prop.id === 'dome' || prop.id === 'campfire' || prop.id === 'lighthouse'
+        ? ['around', 'near', 'to']
+        : ['to', 'near', 'beside'],
     preferredVerb: 'walk',
-    approachPoint: baseApproach,
+    approachPoint: {
+      x: prop.center.x + prop.approachOffset.x,
+      y: prop.approachOffset.y || (locationId === 'grand-world' ? getGrandWorldTerrainHeight(prop.center.x + prop.approachOffset.x, prop.center.z + prop.approachOffset.z) : 0),
+      z: prop.center.z + prop.approachOffset.z,
+    },
     behindPoint,
   };
 }
@@ -1208,7 +1260,7 @@ function compileActionStep(params: {
     };
   }
 
-  // 10. Standard navigation / visit to/near/beside/next to/at prop, tree, or companion cat
+  // 10. Standard navigation / visit to/near/beside/next to/at/along prop, tree, or companion cat
   const dx = startPos.x - target.center.x;
   const dz = startPos.z - target.center.z;
   const dist = Math.hypot(dx, dz) || 1;
@@ -1217,13 +1269,33 @@ function compileActionStep(params: {
       ? target.radius + DEFAULT_CAT_RADIUS + 0.45
       : target.radius + DEFAULT_CAT_RADIUS + 0.52;
 
+  const navX = target.center.x + (dx / dist) * safeOffset;
+  const navZ = target.center.z + (dz / dist) * safeOffset;
+  const navY =
+    locationId === 'grand-world'
+      ? target.id === 'lighthouse' || target.id === 'ocean-pier'
+        ? target.topSurfaceY
+        : getGrandWorldTerrainHeight(navX, navZ)
+      : 0;
+
   const destination =
-    target.id === 'bus-stop' || target.id === 'cafe-table' || target.id === 'fountain' || target.id === 'telescope'
+    target.id === 'bus-stop' ||
+    target.id === 'cafe-table' ||
+    target.id === 'fountain' ||
+    target.id === 'telescope' ||
+    target.id === 'lighthouse' ||
+    target.id === 'ocean-pier' ||
+    target.id === 'beach' ||
+    target.id === 'campfire' ||
+    target.id === 'overlook' ||
+    target.id === 'mountain-trail' ||
+    target.id === 'waterfall' ||
+    target.id === 'surfboard'
       ? target.approachPoint
       : {
-          x: target.center.x + (dx / dist) * safeOffset,
-          y: 0,
-          z: target.center.z + (dz / dist) * safeOffset,
+          x: navX,
+          y: navY,
+          z: navZ,
         };
 
   let matchedHotspotId: string | undefined;
@@ -1233,6 +1305,11 @@ function compileActionStep(params: {
     matchedHotspotId = 'hs-bus-stop';
   } else if (target.id === 'telescope' && locationId === 'observatory') {
     matchedHotspotId = 'hs-obs-telescope';
+  } else if (locationId === 'grand-world') {
+    if (target.id === 'lighthouse' || target.id === 'ocean-pier') matchedHotspotId = 'hs-grand-lighthouse';
+    else if (target.id === 'beach' || target.id === 'surfboard') matchedHotspotId = 'hs-grand-beach';
+    else if (target.id === 'campfire' || target.id === 'waterfall') matchedHotspotId = 'hs-grand-campfire';
+    else if (target.id === 'overlook') matchedHotspotId = 'hs-grand-overlook';
   }
 
   const isDirectVisit = verb === 'visit' && !params.preposition;

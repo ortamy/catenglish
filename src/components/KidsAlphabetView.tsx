@@ -16,6 +16,7 @@ import {
   playCubeTapPop,
   playWrongSound,
   speakEnglish,
+  stopSpeaking,
 } from '../audio/soundEffects';
 import {
   KIDS_ALPHABET_GROUPS,
@@ -158,10 +159,16 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
 
   const speakForKid = useCallback(
     (text: string) => {
-      speakEnglish(text, progress.voiceEnabled, 0.88, 1.08);
+      speakEnglish(text, progress.voiceEnabled, 0.88, 1.08, { role: 'kid' });
     },
     [progress.voiceEnabled]
   );
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   const handleSelectExploreLetter = useCallback(
     (letterChar: string, fromCubeTap = false) => {

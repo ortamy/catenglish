@@ -142,3 +142,42 @@ test('getContextualCoachPrompt picks unfinished challenge for the active standal
   assert.equal(ruinsPrompt.targetHotspot.locationId, 'roman-ruins');
   assert.ok(ruinsPrompt.quickChips.length >= 2);
 });
+
+test('parses Emerald Cove coastal and Pine Peaks mountain commands in Grand Open World', () => {
+  const grandSpawn = getLocationSpec('grand-world').spawn.position;
+
+  const lighthouseCmd = parseCatTownCommand('Walk to the lighthouse', {
+    catPos: grandSpawn,
+    locationId: 'grand-world',
+  });
+  assert.equal(lighthouseCmd.recognized, true);
+  assert.equal(lighthouseCmd.targetId, 'lighthouse');
+  assert.equal(lighthouseCmd.completedChallengeId, 'hs-grand-lighthouse');
+
+  const beachCmd = parseCatTownCommand('Walk along the beach', {
+    catPos: grandSpawn,
+    locationId: 'grand-world',
+  });
+  assert.equal(beachCmd.recognized, true);
+  assert.equal(beachCmd.preposition, 'along');
+  assert.equal(beachCmd.targetId, 'beach');
+  assert.equal(beachCmd.completedChallengeId, 'hs-grand-beach');
+
+  const campfireCmd = parseCatTownCommand('Walk to the campfire', {
+    catPos: grandSpawn,
+    locationId: 'grand-world',
+  });
+  assert.equal(campfireCmd.recognized, true);
+  assert.equal(campfireCmd.targetId, 'campfire');
+  assert.equal(campfireCmd.completedChallengeId, 'hs-grand-campfire');
+  assert.ok((campfireCmd.waypoints.at(-1)?.y ?? 0) > 2.5);
+
+  const overlookCmd = parseCatTownCommand('Climb up to the overlook', {
+    catPos: grandSpawn,
+    locationId: 'grand-world',
+  });
+  assert.equal(overlookCmd.recognized, true);
+  assert.equal(overlookCmd.targetId, 'overlook');
+  assert.equal(overlookCmd.completedChallengeId, 'hs-grand-overlook');
+  assert.ok((overlookCmd.waypoints.at(-1)?.y ?? 0) > 4.0);
+});

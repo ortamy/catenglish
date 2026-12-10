@@ -1054,6 +1054,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                               <InteractiveText
                                 text={kw}
                                 track={progress.track}
+                                sourceContext={{
+                                  originMode: 'multiplayer',
+                                  originLabel: 'Meowhub Plaza',
+                                  originDetail: room.title,
+                                  visualTag: 'Multiplayer Plaza',
+                                }}
                                 onSpeak={onSpeak}
                                 onMeow={onMeow}
                               />
@@ -1431,6 +1437,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <InteractiveText
                     text={activeQ.question.prompt}
                     track={progress.track}
+                    sourceContext={{
+                      originMode: 'multiplayer',
+                      originLabel: 'Meowhub Plaza',
+                      originDetail: 'Conversation Prompt',
+                      visualTag: 'Multiplayer Plaza',
+                    }}
                     onSpeak={onSpeak}
                     onMeow={onMeow}
                   />
@@ -1888,6 +1900,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     <InteractiveText
                       text={quiz.question.prompt}
                       track={progress.track}
+                      sourceContext={{
+                        originMode: 'multiplayer',
+                        originLabel: 'Meowhub Plaza',
+                        originDetail: `Grammar Relay · ${quiz.question.level}`,
+                        visualTag: 'Multiplayer Plaza',
+                      }}
                       onSpeak={onSpeak}
                       onMeow={onMeow}
                     />
@@ -2094,6 +2112,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           <InteractiveText
                             text={msg.text}
                             track={progress.track}
+                            sourceContext={{
+                              originMode: 'multiplayer',
+                              originLabel: 'Meowhub Plaza',
+                              originDetail: msg.nickname,
+                              visualTag: 'Multiplayer Plaza',
+                            }}
                             onSpeak={onSpeak}
                             onMeow={onMeow}
                           />
@@ -2156,6 +2180,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         <InteractiveText
                           text={msg.text}
                           track={progress.track}
+                          sourceContext={{
+                            originMode: 'multiplayer',
+                            originLabel: 'Meowhub Plaza',
+                            originDetail: msg.nickname,
+                            visualTag: 'Multiplayer Plaza',
+                          }}
                           onSpeak={onSpeak}
                           onMeow={onMeow}
                         />

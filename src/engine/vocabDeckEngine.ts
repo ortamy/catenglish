@@ -1,9 +1,12 @@
 import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
 import {
   CefrLevel,
+  SceneSpec,
   UserProgress,
+  VocabAnchorMode,
   VocabCardEntry,
   VocabCardProgress,
+  VocabMemoryAnchor,
   VocabSourceKind,
   VocabSrsRating,
 } from '../types/learning';
@@ -16,6 +19,21 @@ import {
 } from './progressEngine';
 import type { WordLookupEntry } from './wordLookupEngine';
 
+export interface VocabCaptureSourceContext {
+  originMode: VocabAnchorMode;
+  originLabel: string;
+  originDetail?: string;
+  visualTag?: string;
+  showId?: string;
+  episodeId?: string;
+  districtId?: string;
+  caseId?: string;
+  lessonId?: string;
+  ruContext?: string;
+  wordBlocks?: string[];
+  sceneOverride?: SceneSpec;
+}
+
 export interface HydratedVocabCard {
   entry: VocabCardEntry;
   srs: VocabCardProgress | null;
@@ -25,6 +43,7 @@ export interface HydratedVocabCard {
   isDue: boolean;
   isMastered: boolean;
   nextDueLabel: string;
+  memoryAnchor?: VocabMemoryAnchor;
 }
 
 export interface VocabDeckStats {
@@ -177,15 +196,24 @@ export function extractVocabularyDeck(
       fromMistake || (srs?.lapses ?? 0) > 0 || Boolean(srs?.flaggedChallenging);
     const isDue = isUnlocked && (!srs || srs.dueDateIso <= todayIso);
     const isMastered = Boolean(srs && srs.repetitions >= 2 && srs.intervalDays >= 6);
+    const capturedAnchor =
+      progress.memoryAnchorsByCardId?.[entry.id] ?? entry.memoryAnchor;
 
     return {
-      entry,
+      entry: capturedAnchor
+        ? {
+            ...entry,
+            memoryAnchor: capturedAnchor,
+            scene: capturedAnchor.capturedScene ?? entry.scene,
+          }
+        : entry,
       srs,
       sources,
       isUnlocked,
       isChallenging,
       isDue,
       isMastered,
+      memoryAnchor: capturedAnchor,
       nextDueLabel: isUnlocked
         ? formatSrsIntervalLabel(srs?.intervalDays ?? 0, srs?.dueDateIso ?? null, todayIso)
         : `Lesson: ${entry.sourceLessonTitle}`,
@@ -382,22 +410,90 @@ export function isLookupWordSavedInFlashcards(
   return Boolean(progress.vocabSrs[cardId]?.savedManually);
 }
 
+export function buildVocabMemoryAnchor(
+  entry: WordLookupEntry,
+  contextSentence?: string,
+  sourceContext?: VocabCaptureSourceContext
+): VocabMemoryAnchor {
+  const cleanSentence = contextSentence?.trim() || entry.example;
+  if (sourceContext) {
+    const visualTag =
+      sourceContext.visualTag?.trim() ||
+      sourceContext.sceneOverride?.caption?.trim() ||
+      `${sourceContext.originLabel} · ${entry.level}`;
+    return {
+      originMode: sourceContext.originMode,
+      originLabel: sourceContext.originLabel,
+      originDetail: sourceContext.originDetail,
+      visualTag,
+      showId: sourceContext.showId,
+      episodeId: sourceContext.episodeId,
+      districtId: sourceContext.districtId,
+      caseId: sourceContext.caseId,
+      lessonId: sourceContext.lessonId,
+      capturedSentence: cleanSentence,
+      ruContext: sourceContext.ruContext?.trim() || undefined,
+      wordBlocks:
+        sourceContext.wordBlocks && sourceContext.wordBlocks.length > 0
+          ? sourceContext.wordBlocks
+          : undefined,
+      capturedScene: sourceContext.sceneOverride,
+    };
+  }
+
+  return {
+    originMode: 'dictionary',
+    originLabel: 'Word Lookup',
+    visualTag: `${entry.level} · ${entry.partOfSpeech}`,
+    capturedSentence: cleanSentence,
+  };
+}
+
 export function toggleSaveLookupWordInProgress(
   prev: UserProgress,
   entry: WordLookupEntry,
   contextSentence?: string,
   todayIso = getTodayIso(),
-  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG
+  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG,
+  sourceContext?: VocabCaptureSourceContext
 ): { nextProgress: UserProgress; cardId: string; saved: boolean } {
   const cardId = getLookupFlashcardId(entry, catalog);
   const inMainCatalog = catalog.some((c) => c.id === cardId);
+  const existingAnchors = prev.memoryAnchorsByCardId ?? {};
 
   if (inMainCatalog) {
     const nextProgress = toggleSaveVocabCardInProgress(prev, cardId, todayIso);
+    const isNowSaved = Boolean(nextProgress.vocabSrs[cardId]?.savedManually);
+    if (isNowSaved && (sourceContext || contextSentence?.trim())) {
+      const anchor = buildVocabMemoryAnchor(entry, contextSentence, sourceContext);
+      return {
+        nextProgress: {
+          ...nextProgress,
+          memoryAnchorsByCardId: {
+            ...existingAnchors,
+            [cardId]: anchor,
+          },
+        },
+        cardId,
+        saved: true,
+      };
+    }
+    if (!isNowSaved && !nextProgress.vocabSrs[cardId] && existingAnchors[cardId]) {
+      const nextAnchors = { ...existingAnchors };
+      delete nextAnchors[cardId];
+      return {
+        nextProgress: {
+          ...nextProgress,
+          memoryAnchorsByCardId: nextAnchors,
+        },
+        cardId,
+        saved: false,
+      };
+    }
     return {
       nextProgress,
       cardId,
-      saved: Boolean(nextProgress.vocabSrs[cardId]?.savedManually),
+      saved: isNowSaved,
     };
   }
 
@@ -406,24 +502,71 @@ export function toggleSaveLookupWordInProgress(
   const existingCustom = prev.customVocabCards ?? [];
 
   if (!savedNow) {
-    // If SRS card entry was removed cleanly (never reviewed), also prune custom card list
+    // If SRS card entry was removed cleanly (never reviewed), also prune custom card list & anchor
     const stillHasSrs = Boolean(nextBase.vocabSrs[cardId]);
+    const nextAnchors = { ...existingAnchors };
+    if (!stillHasSrs) {
+      delete nextAnchors[cardId];
+    }
     return {
       nextProgress: {
         ...nextBase,
         customVocabCards: stillHasSrs
           ? existingCustom
           : existingCustom.filter((c) => c.id !== cardId),
+        memoryAnchorsByCardId: nextAnchors,
       },
       cardId,
       saved: false,
     };
   }
 
+  const anchor = buildVocabMemoryAnchor(entry, contextSentence, sourceContext);
+  const sceneForCard: SceneSpec = sourceContext?.sceneOverride ?? {
+    sceneId: 'word-blocks',
+    action: 'discover',
+    mood: 'curious',
+    wordBlocksLabels:
+      sourceContext?.wordBlocks && sourceContext.wordBlocks.length > 0
+        ? sourceContext.wordBlocks
+        : entry.word.split(/\s+/).slice(0, 3),
+    accessibleText: `The cat highlights saved word "${entry.word}" (${anchor.originLabel}).`,
+    caption: `${entry.word} · ${anchor.visualTag}`,
+  };
+
   const alreadyHasCard = existingCustom.some((c) => c.id === cardId);
   if (alreadyHasCard) {
-    return { nextProgress: nextBase, cardId, saved: true };
+    const updatedCustom = sourceContext
+      ? existingCustom.map((c) =>
+          c.id === cardId
+            ? {
+                ...c,
+                memoryAnchor: anchor,
+                example: anchor.capturedSentence || c.example,
+                scene: sourceContext.sceneOverride ?? c.scene,
+              }
+            : c
+        )
+      : existingCustom;
+    return {
+      nextProgress: {
+        ...nextBase,
+        customVocabCards: updatedCustom,
+        memoryAnchorsByCardId: {
+          ...existingAnchors,
+          [cardId]: anchor,
+        },
+      },
+      cardId,
+      saved: true,
+    };
   }
+
+  const originTags = sourceContext
+    ? [sourceContext.originMode, sourceContext.districtId, sourceContext.showId, sourceContext.lessonId].filter(
+        (t): t is string => Boolean(t)
+      )
+    : [];
 
   const newCustomCard: VocabCardEntry = {
     id: cardId,
@@ -431,30 +574,31 @@ export function toggleSaveLookupWordInProgress(
     phonetic: entry.phonetic,
     partOfSpeech: entry.partOfSpeech,
     level: entry.level,
-    sourceLessonId: 'word-lookup',
-    sourceLessonTitle: 'Word Lookup',
+    sourceLessonId: sourceContext?.lessonId ?? 'word-lookup',
+    sourceLessonTitle: anchor.originLabel,
+    sourceDetectiveId: sourceContext?.caseId,
     meaning: entry.definition,
     ruMeaning: entry.ruTranslation,
-    example: contextSentence?.trim() || entry.example,
+    example: anchor.capturedSentence || entry.example,
     memoryNote:
       entry.physicsTip ||
-      `Saved from Word Lookup (${entry.level} · ${entry.partOfSpeech})`,
+      (sourceContext
+        ? `Captured in ${anchor.originLabel}${anchor.originDetail ? ` · ${anchor.originDetail}` : ''}`
+        : `Saved from Word Lookup (${entry.level} · ${entry.partOfSpeech})`),
     physicsCue: entry.physicsTip,
-    reviewTags: ['word-lookup', entry.lemma],
-    scene: {
-      sceneId: 'word-blocks',
-      action: 'discover',
-      mood: 'curious',
-      wordBlocksLabels: entry.word.split(/\s+/).slice(0, 3),
-      accessibleText: `The cat highlights saved word "${entry.word}" on 3D blocks.`,
-      caption: `${entry.word} · ${entry.level} ${entry.partOfSpeech}`,
-    },
+    reviewTags: Array.from(new Set(['word-lookup', entry.lemma, ...originTags])),
+    scene: sceneForCard,
+    memoryAnchor: anchor,
   };
 
   return {
     nextProgress: {
       ...nextBase,
       customVocabCards: [newCustomCard, ...existingCustom],
+      memoryAnchorsByCardId: {
+        ...existingAnchors,
+        [cardId]: anchor,
+      },
     },
     cardId,
     saved: true,
@@ -489,6 +633,8 @@ export function savePhraseToVocabDeckInProgress(
     example: string;
     level?: CefrLevel;
     tip?: string;
+    ruMeaning?: string;
+    scene?: SceneSpec;
   },
   todayIso = getTodayIso()
 ): { nextProgress: UserProgress; cardId: string; saved: boolean } {
@@ -515,6 +661,26 @@ export function savePhraseToVocabDeckInProgress(
   const existingCustom = prev.customVocabCards ?? [];
   const alreadyPresent = existingCustom.some((c) => c.id === cardId);
 
+  const loungeScene: SceneSpec = payload.scene ?? {
+    sceneId: 'cozy-lounge',
+    action: 'speakTo',
+    mood: 'happy',
+    characterCount: 2,
+    highlight: 'speaker',
+    accessibleText: 'Two cats practice saved conversational phrases in the cozy lounge.',
+    caption: `${cleanPhrase}`,
+  };
+
+  const loungeAnchor: VocabMemoryAnchor = {
+    originMode: 'talk',
+    originLabel: 'PurrChat · Cozy Lounge',
+    originDetail: 'Natural Phrasing Upgrade',
+    visualTag: 'Cozy Lounge · Two-Cat Dialogue',
+    capturedSentence: payload.example.trim() || cleanPhrase,
+    ruContext: payload.ruMeaning?.trim() || undefined,
+    capturedScene: loungeScene,
+  };
+
   const newCard: VocabCardEntry = {
     id: cardId,
     word: cleanPhrase,
@@ -524,21 +690,14 @@ export function savePhraseToVocabDeckInProgress(
     sourceLessonId: 'talk-with-cat',
     sourceLessonTitle: 'Cozy Lounge Studio',
     meaning: payload.meaning.trim() || 'Natural conversational phrase saved from PurrChat.',
-    ruMeaning: 'Естественное разговорное выражение из Cozy Lounge.',
+    ruMeaning: payload.ruMeaning?.trim() || 'Разговорное выражение из Cozy Lounge.',
     example: payload.example.trim() || cleanPhrase,
     memoryNote:
       payload.tip?.trim() ||
       'Saved from your Cozy Lounge Writing Upgrade notes.',
     reviewTags: ['talk-with-cat', 'saved-phrase'],
-    scene: {
-      sceneId: 'cozy-lounge',
-      action: 'speakTo',
-      mood: 'happy',
-      characterCount: 2,
-      highlight: 'speaker',
-      accessibleText: 'Two cats practice saved conversational phrases in the cozy lounge.',
-      caption: `${cleanPhrase}`,
-    },
+    scene: loungeScene,
+    memoryAnchor: loungeAnchor,
   };
 
   return {
@@ -549,6 +708,10 @@ export function savePhraseToVocabDeckInProgress(
         [cardId]: nextSrs,
       },
       customVocabCards: alreadyPresent ? existingCustom : [newCard, ...existingCustom],
+      memoryAnchorsByCardId: {
+        ...(prev.memoryAnchorsByCardId ?? {}),
+        [cardId]: loungeAnchor,
+      },
     },
     cardId,
     saved: true,

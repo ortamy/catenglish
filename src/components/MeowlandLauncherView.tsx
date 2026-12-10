@@ -40,9 +40,9 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 const LAUNCHER_HIGHLIGHTS = [
   {
     id: 'districts',
-    title: '5 Connected Districts',
+    title: '7 Districts & Biomes',
     description:
-      'Roam Fountain Plaza, Cat Café, Sunny Park, Harbor Market, and the Library with solid 3D physics.',
+      'Explore Fountain Plaza, Cat Café, Sunny Park, Harbor Market, Library, Emerald Cove sea & lighthouse, and Pine Peaks mountains.',
     icon: Compass,
     accent: 'bg-emerald-50 border-emerald-200 text-emerald-700',
   },
@@ -178,11 +178,11 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
                 </div>
 
                 <p className="text-sm sm:text-base text-slate-600 leading-snug">
-                  Speak, walk, and interact across a living 5-district 3D cat city with quests and friends.
+                  Speak, walk, and interact across a living 3D city, sandy beach &amp; lighthouse seafront, and mountain peaks.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
-                  <span>5 Districts</span>
+                  <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; Biomes</span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {grandSolvedCount}/{grandTotalCount} Tasks Solved

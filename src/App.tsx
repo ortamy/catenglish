@@ -1,6 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
-import { playCatChirp, playCatMeow, speakEnglish } from './audio/soundEffects';
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, ChevronUp, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
+import { neuralTts } from './audio/neuralTtsService';
+import {
+  playCatChirp,
+  playCatMeow,
+  speakEnglish,
+  stopSpeaking,
+  warmupVoiceEngine,
+} from './audio/soundEffects';
+import type { SpeakOptions } from './audio/ttsVoices';
 import { AccountSyncModal } from './components/AccountSyncModal';
 import { ArcadeView } from './components/ArcadeView';
 import { CatCinemaView } from './components/CatCinemaView';
@@ -34,10 +42,14 @@ import {
   CURRICULUM_LESSONS,
   CURRICULUM_ROADMAP,
 } from './data/curriculum';
+import { VOCAB_DECK_CATALOG } from './data/vocabDeck';
 import { BadgeActionTarget } from './engine/badgesEngine';
+import { GrandWorldDistrictId } from './engine/catTownWorld';
 import {
   awardCoinsInProgress,
+  CatOutfitSetId,
   purchaseOutfitInProgress,
+  purchaseOutfitSetInProgress,
   resolveEffectiveEquippedOutfits,
   selectCatPersonaInProgress,
 } from './engine/catOutfitShopEngine';
@@ -53,6 +65,7 @@ import {
 import {
   awardTalkStudioXpAndCoinsInProgress,
   calculateLessonCompletionBonus,
+  completeCinemaEpisodeInProgress,
   completeLessonInProgress,
   getTodayIso,
   recordCatGambitRunInProgress,
@@ -73,7 +86,9 @@ import {
   seedStarterVocabDeckInProgress,
   toggleSaveLookupWordInProgress,
   toggleSaveVocabCardInProgress,
+  VocabCaptureSourceContext,
 } from './engine/vocabDeckEngine';
+import { WorldBridgeTarget } from './engine/worldBridgeEngine';
 import { WordLookupEntry } from './engine/wordLookupEngine';
 import {
   clearProgress,
@@ -227,6 +242,27 @@ export default function App() {
   const [detectiveViewMode, setDetectiveViewMode] = useState<'intro' | 'quick' | 'fullscreen'>(
     'intro'
   );
+  const [townTarget, setTownTarget] = useState<{
+    districtId?: GrandWorldDistrictId;
+    openQuests?: boolean;
+    nonce: number;
+  } | null>(null);
+  const [cinemaTarget, setCinemaTarget] = useState<{
+    showId?: string;
+    episodeId?: string;
+    nonce: number;
+  } | null>(null);
+  const [detectiveTarget, setDetectiveTarget] = useState<{
+    caseId: string;
+    nonce: number;
+  } | null>(null);
+  const [dismissedVoiceNotice, setDismissedVoiceNotice] = useState(false);
+
+  const ttsStatus = useSyncExternalStore(
+    neuralTts.subscribeStatus,
+    neuralTts.getStatus,
+    neuralTts.getStatus
+  );
 
   const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
@@ -328,6 +364,17 @@ export default function App() {
   useEffect(() => {
     saveGuestProfile(guestProfile);
   }, [guestProfile]);
+
+  useEffect(() => {
+    if (!progress.voiceEnabled) {
+      stopSpeaking();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      warmupVoiceEngine();
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [progress.voiceEnabled]);
 
   const syncLinkedAccountNow = useCallback(async () => {
     if (!authToken || !linkedAccount) return false;
@@ -435,6 +482,23 @@ export default function App() {
     [progress]
   );
 
+  const handlePurchaseOrToggleOutfitSet = useCallback(
+    (setId: CatOutfitSetId) => {
+      const outcome = purchaseOutfitSetInProgress(progress, setId);
+      setProgress(outcome.nextProgress);
+      if (outcome.purchased) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return {
+        purchased: outcome.purchased,
+        purchasedCount: outcome.purchasedCount,
+        coinsSpent: outcome.coinsSpent,
+        reason: outcome.reason,
+      };
+    },
+    [progress]
+  );
+
   const handleToggleProfessorSync = useCallback(() => {
     setProgress((prev) => {
       const nextVal = !prev.professorAccessories;
@@ -498,11 +562,33 @@ export default function App() {
       example: string;
       level?: CefrLevel;
       tip?: string;
+      scene?: SceneSpec;
     }) => {
       setProgress((prev) => savePhraseToVocabDeckInProgress(prev, payload).nextProgress);
       playCatMeow(progress.soundEnabled, 'happy');
     },
     [progress.soundEnabled]
+  );
+
+  const handleCompleteCinemaEpisode = useCallback(
+    (episodeId: string, _showTitle: string) => {
+      const result = completeCinemaEpisodeInProgress(progress, {
+        episodeId,
+        xpReward: 25,
+        coinReward: 10,
+      });
+      setProgress(result.nextProgress);
+      if (!result.alreadyCompleted) {
+        playCatMeow(progress.soundEnabled, 'happy');
+      }
+      return {
+        awardedXp: result.awardedXp,
+        awardedCoins: result.awardedCoins,
+        alreadyCompleted: result.alreadyCompleted,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [progress]
   );
 
   const handleRecordGambitRunFinish = useCallback(
@@ -562,13 +648,14 @@ export default function App() {
   }, []);
 
   const handleSpeak = useCallback(
-    (text: string) => {
-      speakEnglish(text, progress.voiceEnabled);
+    (text: string, options?: SpeakOptions) => {
+      speakEnglish(text, progress.voiceEnabled, undefined, undefined, options);
     },
     [progress.voiceEnabled]
   );
 
   const handleStartLesson = useCallback((lesson: Lesson) => {
+    stopSpeaking();
     setCompletionSummary(null);
     setShowVocabDeck(false);
     setLessonWordAssembly(undefined);
@@ -581,6 +668,20 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
+
+  const handleOpenLessonById = useCallback(
+    (lessonId: string) => {
+      const found = CURRICULUM_LESSONS.find((l) => l.id === lessonId);
+      if (found) {
+        handleStartLesson(found);
+      } else {
+        setActiveLesson(null);
+        setShowVocabDeck(false);
+        setActiveTab('learn');
+      }
+    },
+    [handleStartLesson]
+  );
 
   const handleQuickPractice = useCallback(() => {
     const due = CURRICULUM_LESSONS.find((l) => progress.lessonRecords[l.id]?.needsReview);
@@ -671,6 +772,7 @@ export default function App() {
 
   const handleTabSelect = useCallback(
     (tab: AppTab) => {
+      stopSpeaking();
       setActiveTab(tab);
       setShowVocabDeck(false);
       if (tab !== 'learn') {
@@ -718,6 +820,7 @@ export default function App() {
   );
 
   const handleOpenLanding = useCallback(() => {
+    stopSpeaking();
     setShowSettingsModal(false);
     setShowAccountSyncModal(false);
     setCompletionSummary(null);
@@ -730,6 +833,7 @@ export default function App() {
   }, []);
 
   const handleOpenVocabDeck = useCallback(() => {
+    stopSpeaking();
     setCompletionSummary(null);
     setActiveLesson(null);
     setLessonWordAssembly(undefined);
@@ -741,6 +845,7 @@ export default function App() {
   }, []);
 
   const handleOpenArcade = useCallback(() => {
+    stopSpeaking();
     setCompletionSummary(null);
     setActiveLesson(null);
     setLessonWordAssembly(undefined);
@@ -753,6 +858,7 @@ export default function App() {
   }, []);
 
   const handleOpenPuzzles = useCallback(() => {
+    stopSpeaking();
     setCompletionSummary(null);
     setActiveLesson(null);
     setLessonWordAssembly(undefined);
@@ -765,6 +871,7 @@ export default function App() {
   }, []);
 
   const handleOpenLessonsAtLevel = useCallback((filter: CatalogFilter) => {
+    stopSpeaking();
     setCompletionSummary(null);
     setActiveLesson(null);
     setLessonWordAssembly(undefined);
@@ -780,6 +887,7 @@ export default function App() {
   }, []);
 
   const handleOpenOutfitShop = useCallback(() => {
+    stopSpeaking();
     setCompletionSummary(null);
     setActiveLesson(null);
     setLessonWordAssembly(undefined);
@@ -925,15 +1033,66 @@ export default function App() {
     [handleOpenLessonsAtLevel, handleOpenVocabDeck, handleTabSelect]
   );
 
+  const handleOpenWorldBridge = useCallback(
+    (target: WorldBridgeTarget) => {
+      stopSpeaking();
+      setCompletionSummary(null);
+      setShowVocabDeck(false);
+      setActiveLesson(null);
+      setLessonWordAssembly(undefined);
+
+      if (target.kind === 'town') {
+        setActiveTab('town');
+        setTownTarget((prev) => ({
+          districtId: target.districtId,
+          openQuests: Boolean(target.questId),
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } else if (target.kind === 'cinema') {
+        setActiveTab('cinema');
+        setCinemaTarget((prev) => ({
+          showId: target.showId,
+          episodeId: target.episodeId,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } else if (target.kind === 'detective') {
+        setActiveTab('detective');
+        setDetectiveViewMode('quick');
+        if (target.caseId) {
+          setDetectiveTarget((prev) => ({
+            caseId: target.caseId!,
+            nonce: (prev?.nonce ?? 0) + 1,
+          }));
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    []
+  );
+
   const isLookupWordSaved = useCallback(
     (entry: WordLookupEntry) => isLookupWordSavedInFlashcards(progress, entry),
     [progress]
   );
 
   const handleToggleSaveLookupWord = useCallback(
-    (entry: WordLookupEntry, sentenceEn?: string) => {
+    (
+      entry: WordLookupEntry,
+      sentenceEn?: string,
+      sourceContext?: VocabCaptureSourceContext
+    ) => {
       setProgress((prev) =>
-        toggleSaveLookupWordInProgress(prev, entry, sentenceEn).nextProgress
+        toggleSaveLookupWordInProgress(
+          prev,
+          entry,
+          sentenceEn,
+          getTodayIso(),
+          VOCAB_DECK_CATALOG,
+          sourceContext
+        ).nextProgress
       );
     },
     []
@@ -1032,6 +1191,7 @@ export default function App() {
           <CatTownView
             progress={progress}
             guestNickname={guestProfile.nickname}
+            initialTarget={townTarget}
             onSpeak={handleSpeak}
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
@@ -1049,12 +1209,8 @@ export default function App() {
               });
               return true;
             }}
-            onStartLessonById={(lessonId: string) => {
-              const found = CURRICULUM_LESSONS.find((l) => l.id === lessonId);
-              if (found) {
-                handleStartLesson(found);
-              }
-            }}
+            onStartLessonById={handleOpenLessonById}
+            onOpenVocabDeck={handleOpenVocabDeck}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
           <CatOutfitShopView
@@ -1062,6 +1218,7 @@ export default function App() {
             linkedAccount={linkedAccount}
             onSelectPersona={handleSelectPersona}
             onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
+            onPurchaseOrToggleOutfitSet={handlePurchaseOrToggleOutfitSet}
             onUnlockCryptoItem={handleUnlockCryptoItem}
             onToggleEquipCryptoItem={handleToggleEquipCryptoItem}
             onMeow={() => handleMeow('happy')}
@@ -1071,11 +1228,15 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'cinema' ? (
           <CatCinemaView
             progress={progress}
+            initialTarget={cinemaTarget}
             onSpeak={handleSpeak}
             onMeow={handleMeow}
             onToggleRussian={() =>
               setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
             }
+            onCompleteEpisode={handleCompleteCinemaEpisode}
+            onOpenLessonById={handleOpenLessonById}
+            onOpenVocabDeck={handleOpenVocabDeck}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'gambit' ? (
           <CatGambitView
@@ -1094,12 +1255,14 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'detective' && detectiveViewMode === 'fullscreen' ? (
           <SleuthpawyFullscreenShell
             progress={progress}
+            initialCaseId={detectiveTarget}
             onSyncScene={handleSyncDetectiveScene}
             onSyncWordAssembly={setDetectiveWordAssembly}
             onSpeak={handleSpeak}
             onSolveCase={handleSolveDetectiveCase}
             onSwitchToQuickView={() => setDetectiveViewMode('quick')}
             onExit={() => setDetectiveViewMode('intro')}
+            onPracticeLesson={handleOpenLessonById}
             stageNode={
               <CatStage
                 scene={stageScene}
@@ -1147,6 +1310,7 @@ export default function App() {
             onStartLesson={handleStartLesson}
             onOpenDetective={() => handleTabSelect('detective')}
             onOpenVocabDeck={handleOpenVocabDeck}
+            onOpenWorldBridge={handleOpenWorldBridge}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'lab' ? (
           <div className="space-y-4">
@@ -1385,6 +1549,7 @@ export default function App() {
                   onRateCard={handleRateVocabCard}
                   onToggleSaveCard={handleToggleSaveVocabCard}
                   onSeedStarterDeck={handleSeedStarterDeck}
+                  onOpenWorldBridge={handleOpenWorldBridge}
                 />
               ) : activeTab === 'alphabet' ? (
                 <KidsAlphabetView
@@ -1408,6 +1573,7 @@ export default function App() {
               ) : (
                 <WordDetectiveView
                   progress={progress}
+                  initialCaseId={detectiveTarget}
                   onSyncScene={handleSyncDetectiveScene}
                   onSyncWordAssembly={setDetectiveWordAssembly}
                   onSpeak={handleSpeak}
@@ -1417,6 +1583,7 @@ export default function App() {
                   onSolveCase={handleSolveDetectiveCase}
                   onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
                   onBackToIntro={() => setDetectiveViewMode('intro')}
+                  onPracticeLesson={handleOpenLessonById}
                 />
               )}
             </div>
@@ -1453,6 +1620,7 @@ export default function App() {
             setStageScene(DEFAULT_HOME_SCENE);
           }}
           onOpenVocabDeck={handleOpenVocabDeck}
+          onOpenWorldBridge={handleOpenWorldBridge}
         />
       )}
 
@@ -1549,6 +1717,28 @@ export default function App() {
       </footer>
       </div>
       )}
+
+      {progress.voiceEnabled &&
+        ttsStatus.state === 'loading' &&
+        !dismissedVoiceNotice && (
+          <div
+            data-testid="tts-loading-tooltip"
+            className="fixed bottom-20 md:bottom-4 right-4 z-40 rounded-xl border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg px-3 py-2 flex items-center gap-2 text-xs text-slate-700"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 shrink-0" />
+            <span className="font-medium tabular-nums">
+              Preparing neural voice ({ttsStatus.progress}%)
+            </span>
+            <button
+              type="button"
+              onClick={() => setDismissedVoiceNotice(true)}
+              aria-label="Hide voice preparation notice"
+              className="w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
     </WordLookupProvider>
   );
 }

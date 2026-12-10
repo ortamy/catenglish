@@ -5,6 +5,8 @@ import {
   ContextLookupResult,
   tokenizeSentenceForLookup,
 } from '../engine/wordLookupEngine';
+import type { VocabCaptureSourceContext } from '../engine/vocabDeckEngine';
+import { SpeakOptions } from '../audio/ttsVoices';
 import { AgeTrack } from '../types/learning';
 import { LookupAnchorRect, WordLookupPopover } from './WordLookupPopover';
 
@@ -16,7 +18,8 @@ interface InteractiveTextProps {
   highlightTerms?: string[];
   track?: AgeTrack;
   showRussian?: boolean;
-  onSpeak?: (word: string) => void;
+  sourceContext?: VocabCaptureSourceContext;
+  onSpeak?: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
   className?: string;
 }
@@ -28,6 +31,7 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
   sentenceRu,
   highlightTerms,
   track,
+  sourceContext,
   onSpeak,
   onMeow,
   className = '',
@@ -95,6 +99,7 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
                       anchorEl: targetEl,
                       sentenceRu,
                       trackOverride: track,
+                      sourceContext,
                       onSpeakOverride: onSpeak,
                       onMeowOverride: onMeow,
                     });
@@ -145,6 +150,7 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
           result={localFallback.result}
           anchorRect={localFallback.anchorRect}
           track={effectiveTrack}
+          sourceContext={sourceContext}
           isSaved={localSaved}
           onToggleSave={() => setLocalSaved((s) => !s)}
           onClose={() => setLocalFallback(null)}

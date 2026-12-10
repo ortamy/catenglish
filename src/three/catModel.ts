@@ -58,6 +58,32 @@ export interface CatRig {
   pencilQuiverGroup: THREE.Group;
   sushiPillowGroup: THREE.Group;
   emblemCapeGroup: THREE.Group;
+  navyBeretGroup: THREE.Group;
+  sailorHatGroup: THREE.Group;
+  explorerHatGroup: THREE.Group;
+  detectiveCapGroup: THREE.Group;
+  necktieGroup: THREE.Group;
+  ruffleCollarGroup: THREE.Group;
+  sailorScarfGroup: THREE.Group;
+  pastelCardiganGroup: THREE.Group;
+  pastelCardiganSleeveL: THREE.Group;
+  pastelCardiganSleeveR: THREE.Group;
+  scholarBlazerGroup: THREE.Group;
+  scholarBlazerSleeveL: THREE.Group;
+  scholarBlazerSleeveR: THREE.Group;
+  sailorJacketGroup: THREE.Group;
+  sailorJacketSleeveL: THREE.Group;
+  sailorJacketSleeveR: THREE.Group;
+  mountainVestGroup: THREE.Group;
+  mountainVestSleeveL: THREE.Group;
+  mountainVestSleeveR: THREE.Group;
+  detectiveTrenchGroup: THREE.Group;
+  detectiveTrenchSleeveL: THREE.Group;
+  detectiveTrenchSleeveR: THREE.Group;
+  pawCuffsLeftGroup: THREE.Group;
+  pawCuffsRightGroup: THREE.Group;
+  pastelCuffsLeftGroup: THREE.Group;
+  pastelCuffsRightGroup: THREE.Group;
   pinkBlushGroup: THREE.Group;
   pinkBowGroup: THREE.Group;
   eyelashGroup: THREE.Group;
@@ -382,21 +408,87 @@ export function buildCatRig(
     });
   });
 
-  // 9. Mint Headphones Group (for hear vs listen)
+  // 9. Studio Cat Headphones (padded headband, sliders, plush cushions, mint shells & cat-ear accents)
   const headphonesGroup = new THREE.Group();
   headphonesGroup.visible = false;
-  const bandGeo = trackGeo(new THREE.TorusGeometry(0.51, 0.032, 10, 28, Math.PI));
+  const bandGeo = trackGeo(new THREE.TorusGeometry(0.515, 0.034, 12, 30, Math.PI));
   const headband = new THREE.Mesh(bandGeo, mats.headphoneDark);
   headband.position.set(0, 0.03, 0.0);
-  headphonesGroup.add(headband);
+  headband.castShadow = true;
+  const headbandPad = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.49, 0.024, 10, 24, Math.PI * 0.68)),
+    mats.headphonePlushMat
+  );
+  headbandPad.rotation.z = Math.PI * 0.16;
+  headbandPad.position.set(0, 0.03, 0.0);
+  headphonesGroup.add(headband, headbandPad);
 
-  const cupGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.09, 18));
-  const leftCup = new THREE.Mesh(cupGeo, mats.mintPrimary);
-  leftCup.rotation.z = Math.PI / 2;
-  leftCup.position.set(-0.52, 0.01, 0.0);
-  const rightCup = leftCup.clone();
-  rightCup.position.set(0.52, 0.01, 0.0);
-  headphonesGroup.add(leftCup, rightCup);
+  const hpEarShape = new THREE.Shape();
+  hpEarShape.moveTo(-0.072, 0);
+  hpEarShape.quadraticCurveTo(-0.02, 0.14, 0, 0.145);
+  hpEarShape.quadraticCurveTo(0.02, 0.14, 0.072, 0);
+  hpEarShape.closePath();
+  const hpEarGeo = trackGeo(
+    new THREE.ExtrudeGeometry(hpEarShape, {
+      depth: 0.034,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 3,
+    })
+  );
+  hpEarGeo.translate(0, 0, -0.017);
+  const hpEarInnerGeo = trackGeo(new THREE.ConeGeometry(0.04, 0.095, 10));
+  [-1, 1].forEach((side) => {
+    const earAccent = new THREE.Group();
+    earAccent.position.set(side * 0.225, 0.455, 0.0);
+    earAccent.rotation.z = -side * 0.4;
+    const shellEar = new THREE.Mesh(hpEarGeo, mats.headphoneShellMat);
+    shellEar.castShadow = true;
+    const innerEarAccent = new THREE.Mesh(hpEarInnerGeo, mats.creamPorcelain);
+    innerEarAccent.position.set(0, 0.055, 0.016);
+    innerEarAccent.scale.set(1.0, 1.0, 0.35);
+    earAccent.add(shellEar, innerEarAccent);
+    headphonesGroup.add(earAccent);
+  });
+
+  const hpSliderGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.11, 0.044));
+  const hpCushionGeo = trackGeo(new THREE.TorusGeometry(0.125, 0.038, 12, 24));
+  const hpCupDomeGeo = trackGeo(
+    new THREE.SphereGeometry(0.148, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56)
+  );
+  const hpAccentRingGeo = trackGeo(new THREE.TorusGeometry(0.11, 0.014, 8, 22));
+  const hpLogoCapGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18));
+
+  [-1, 1].forEach((side) => {
+    const cup = new THREE.Group();
+    cup.position.set(side * 0.505, 0.01, 0.0);
+
+    const slider = new THREE.Mesh(hpSliderGeo, mats.jetpackSilverMat);
+    slider.position.set(side * 0.014, 0.135, 0);
+    slider.rotation.z = side * 0.1;
+
+    const cushion = new THREE.Mesh(hpCushionGeo, mats.headphonePlushMat);
+    cushion.rotation.y = Math.PI / 2;
+    cushion.position.set(-side * 0.018, 0, 0);
+
+    const dome = new THREE.Mesh(hpCupDomeGeo, mats.headphoneShellMat);
+    dome.rotation.z = -side * Math.PI / 2;
+    dome.scale.set(1.0, 0.62, 1.0);
+    dome.position.set(side * 0.008, 0, 0);
+    dome.castShadow = true;
+
+    const ring = new THREE.Mesh(hpAccentRingGeo, mats.brassGold);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(side * 0.065, 0, 0);
+
+    const logoCap = new THREE.Mesh(hpLogoCapGeo, mats.creamPorcelain);
+    logoCap.rotation.z = Math.PI / 2;
+    logoCap.position.set(side * 0.088, 0, 0);
+
+    cup.add(slider, cushion, dome, ring, logoCap);
+    headphonesGroup.add(cup);
+  });
   headGroup.add(headphonesGroup);
 
   // 10. Professor Whiskers Accessories (glasses + bow tie + mint pointer stick)
@@ -485,29 +577,55 @@ export function buildCatRig(
   });
   rightArm.add(pawBrushGroup);
 
-  // 12. Jaunty Beret Hat (for 'hat' scenes)
-  const hatGroup = new THREE.Group();
-  hatGroup.visible = false;
-  hatGroup.position.set(0.08, 0.44, 0.02);
-  hatGroup.rotation.z = -0.18;
-  const hatBrim = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.24, 0.038, 10, 22)),
-    mats.plumAccent
-  );
-  hatBrim.rotation.x = Math.PI / 2;
-  const hatCrown = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.28, 18, 14)),
-    mats.mintPrimary
-  );
-  hatCrown.scale.set(1.12, 0.46, 1.08);
-  hatCrown.position.y = 0.07;
-  hatCrown.castShadow = true;
-  const hatPom = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.055, 10, 10)),
+  // Helper for sculpted draped felt berets
+  const beretProfile = [
+    new THREE.Vector2(0.215, 0.0),
+    new THREE.Vector2(0.275, 0.025),
+    new THREE.Vector2(0.325, 0.068),
+    new THREE.Vector2(0.31, 0.118),
+    new THREE.Vector2(0.205, 0.148),
+    new THREE.Vector2(0.065, 0.136),
+    new THREE.Vector2(0.0, 0.142),
+  ];
+  const beretCrownGeo = trackGeo(new THREE.LatheGeometry(beretProfile, 28));
+  const beretBandGeo = trackGeo(new THREE.TorusGeometry(0.222, 0.026, 10, 26));
+  const beretStemGeo = trackGeo(new THREE.CylinderGeometry(0.013, 0.021, 0.062, 10));
+  const beretPinGeo = trackGeo(new THREE.SphereGeometry(0.026, 10, 10));
+
+  const buildBeretAssembly = (
+    crownMat: THREE.Material,
+    bandMat: THREE.Material,
+    stemMat: THREE.Material,
+    pinMat: THREE.Material
+  ) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    grp.position.set(0.09, 0.415, 0.01);
+    grp.rotation.set(0.04, 0, -0.22);
+
+    const band = new THREE.Mesh(beretBandGeo, bandMat);
+    band.rotation.x = Math.PI / 2;
+    const crown = new THREE.Mesh(beretCrownGeo, crownMat);
+    crown.scale.set(1.04, 1.0, 1.08);
+    crown.castShadow = true;
+    const stem = new THREE.Mesh(beretStemGeo, stemMat);
+    stem.position.set(-0.015, 0.16, 0);
+    stem.rotation.z = 0.24;
+    const pin = new THREE.Mesh(beretPinGeo, pinMat);
+    pin.position.set(0.18, 0.045, 0.205);
+    pin.scale.set(1.0, 1.0, 0.55);
+
+    grp.add(band, crown, stem, pin);
+    return grp;
+  };
+
+  // 12. Sculpted Mint Artist Beret (for 'beret' & 'hat' scenes — keeps Pink Cat ear bow clear)
+  const hatGroup = buildBeretAssembly(
+    mats.mintFeltMat,
+    mats.plumAccent,
+    mats.plumAccent,
     mats.coralToy
   );
-  hatPom.position.set(0, 0.2, 0);
-  hatGroup.add(hatBrim, hatCrown, hatPom);
   headGroup.add(hatGroup);
 
   // 13. Overhead Anime Low-Battery Indicator (floats above ears/hats with zero clipping)
@@ -1710,6 +1828,684 @@ export function buildCatRig(
   emblemCapeGroup.add(miniCapeMesh, miniCapeCord, miniClaspL, miniClaspR, crestGroup);
   bodyPivot.add(emblemCapeGroup);
 
+  // 39. Navy Felt Beret (Headwear — scholar & classic French artist beret)
+  const navyBeretGroup = buildBeretAssembly(
+    mats.navyFeltMat,
+    mats.cuffCreamMat,
+    mats.navyFeltMat,
+    mats.brassGold
+  );
+  headGroup.add(navyBeretGroup);
+
+  // 40. Harbor Sailor Cap (Crisp canvas crown + upturned rolled brim + navy ribbon band + anchor badge)
+  const sailorHatGroup = new THREE.Group();
+  sailorHatGroup.visible = false;
+  sailorHatGroup.position.set(0, 0.405, 0.03);
+  sailorHatGroup.rotation.x = 0.06;
+  const sailorCrown = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.228, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52)),
+    mats.sailorCanvasMat
+  );
+  sailorCrown.scale.set(1.06, 0.72, 1.06);
+  sailorCrown.castShadow = true;
+  const sailorCuffProfile = [
+    new THREE.Vector2(0.215, -0.02),
+    new THREE.Vector2(0.262, 0.015),
+    new THREE.Vector2(0.258, 0.068),
+    new THREE.Vector2(0.226, 0.072),
+    new THREE.Vector2(0.222, 0.025),
+  ];
+  const sailorCuff = new THREE.Mesh(
+    trackGeo(new THREE.LatheGeometry(sailorCuffProfile, 28)),
+    mats.sailorCanvasMat
+  );
+  sailorCuff.castShadow = true;
+  const sailorRibbon = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.246, 0.018, 8, 28)),
+    mats.navyFeltMat
+  );
+  sailorRibbon.rotation.x = Math.PI / 2;
+  sailorRibbon.position.y = 0.015;
+  const sailorTailGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.11, 0.01));
+  [-0.024, 0.024].forEach((tx, idx) => {
+    const tail = new THREE.Mesh(sailorTailGeo, mats.navyFeltMat);
+    tail.position.set(tx, -0.04, -0.245);
+    tail.rotation.z = idx === 0 ? 0.16 : -0.16;
+    tail.rotation.x = 0.2;
+    sailorHatGroup.add(tail);
+  });
+  const anchorCrest = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 14)),
+    mats.brassGold
+  );
+  anchorCrest.rotation.x = Math.PI / 2;
+  anchorCrest.position.set(0, 0.042, 0.258);
+  sailorHatGroup.add(sailorCrown, sailorCuff, sailorRibbon, anchorCrest);
+  headGroup.add(sailorHatGroup);
+
+  // 41. Highland Explorer Hat (Wavy safari brim + pinched crown + leather hatband + brass compass pin)
+  const explorerHatGroup = new THREE.Group();
+  explorerHatGroup.visible = false;
+  explorerHatGroup.position.set(0, 0.42, 0.01);
+  explorerHatGroup.rotation.x = -0.05;
+  const expBrimProfile = [
+    new THREE.Vector2(0.19, 0.01),
+    new THREE.Vector2(0.28, -0.005),
+    new THREE.Vector2(0.36, -0.022),
+    new THREE.Vector2(0.37, -0.01),
+    new THREE.Vector2(0.2, 0.022),
+  ];
+  const expBrim = new THREE.Mesh(
+    trackGeo(new THREE.LatheGeometry(expBrimProfile, 28)),
+    mats.explorerFeltMat
+  );
+  expBrim.scale.set(0.92, 1.0, 1.08);
+  expBrim.castShadow = true;
+  const expCrown = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.165, 0.21, 0.16, 22)),
+    mats.explorerFeltMat
+  );
+  expCrown.position.y = 0.085;
+  expCrown.scale.set(0.9, 1.0, 1.08);
+  expCrown.castShadow = true;
+  const expBand = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.205, 0.016, 8, 26)),
+    mats.goggleLeatherMat
+  );
+  expBand.rotation.x = Math.PI / 2;
+  expBand.scale.set(0.9, 1.08, 1.0);
+  expBand.position.y = 0.024;
+  const expBadge = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 12)),
+    mats.brassGold
+  );
+  expBadge.rotation.x = Math.PI / 2;
+  expBadge.position.set(0, 0.036, 0.218);
+  explorerHatGroup.add(expBrim, expCrown, expBand, expBadge);
+  headGroup.add(explorerHatGroup);
+
+  // 42. Sleuth Deerstalker Cap (Checkered tweed crown + twin front/back visors + tied ear flaps)
+  const detectiveCapGroup = new THREE.Group();
+  detectiveCapGroup.visible = false;
+  detectiveCapGroup.position.set(0, 0.39, 0.01);
+  const detCrown = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.24, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+    mats.detectiveTweedMat
+  );
+  detCrown.scale.set(1.02, 0.78, 1.12);
+  detCrown.castShadow = true;
+  const detButton = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.026, 10, 8)),
+    mats.goggleLeatherMat
+  );
+  detButton.position.set(0, 0.19, 0);
+  const detVisorGeo = trackGeo(
+    new THREE.CylinderGeometry(0.22, 0.25, 0.022, 18, 1, false, -0.78, 1.56)
+  );
+  const detFrontVisor = new THREE.Mesh(detVisorGeo, mats.detectiveTweedMat);
+  detFrontVisor.position.set(0, 0.015, 0.09);
+  detFrontVisor.rotation.x = 0.22;
+  detFrontVisor.scale.set(0.95, 1.0, 1.25);
+  const detBackVisor = new THREE.Mesh(detVisorGeo, mats.detectiveTweedMat);
+  detBackVisor.position.set(0, 0.015, -0.09);
+  detBackVisor.rotation.y = Math.PI;
+  detBackVisor.rotation.x = 0.22;
+  detBackVisor.scale.set(0.95, 1.0, 1.25);
+  const flapGeo = trackGeo(new THREE.BoxGeometry(0.028, 0.14, 0.11));
+  [-1, 1].forEach((side) => {
+    const flap = new THREE.Mesh(flapGeo, mats.detectiveTweedMat);
+    flap.position.set(side * 0.215, 0.075, 0);
+    flap.rotation.z = side * 0.36;
+    detectiveCapGroup.add(flap);
+  });
+  const flapTie = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8)),
+    mats.goggleLeatherMat
+  );
+  flapTie.rotation.z = Math.PI / 2;
+  flapTie.position.set(0, 0.192, 0);
+  detectiveCapGroup.add(detCrown, detButton, detFrontVisor, detBackVisor, flapTie);
+  headGroup.add(detectiveCapGroup);
+
+  // 43. Scholar Striped Necktie (Winged white shirt collar + Windsor knot + tapered regimental tie blade)
+  const necktieGroup = new THREE.Group();
+  necktieGroup.visible = false;
+  const shirtCollarBand = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.305, 0.032, 10, 26)),
+    mats.cuffCreamMat
+  );
+  shirtCollarBand.rotation.x = Math.PI / 2;
+  shirtCollarBand.scale.set(1.04, 0.94, 1.0);
+  shirtCollarBand.position.set(0, 0.855, 0.02);
+  const collarTipShape = new THREE.Shape();
+  collarTipShape.moveTo(0, 0);
+  collarTipShape.lineTo(0.115, 0.025);
+  collarTipShape.lineTo(0.075, -0.085);
+  collarTipShape.closePath();
+  const collarTipGeo = trackGeo(
+    new THREE.ExtrudeGeometry(collarTipShape, {
+      depth: 0.016,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 1,
+    })
+  );
+  const collarTipL = new THREE.Mesh(collarTipGeo, mats.cuffCreamMat);
+  collarTipL.position.set(-0.02, 0.83, 0.325);
+  collarTipL.rotation.y = Math.PI - 0.38;
+  collarTipL.rotation.x = -0.18;
+  const collarTipR = new THREE.Mesh(collarTipGeo, mats.cuffCreamMat);
+  collarTipR.position.set(0.02, 0.83, 0.325);
+  collarTipR.rotation.y = 0.38;
+  collarTipR.rotation.x = 0.18;
+
+  const tieKnot = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.046, 0.032, 0.062, 6)),
+    mats.necktieSilkMat
+  );
+  tieKnot.position.set(0, 0.79, 0.368);
+  tieKnot.scale.set(1.05, 1.0, 0.62);
+  tieKnot.castShadow = true;
+
+  const tieBladeShape = new THREE.Shape();
+  tieBladeShape.moveTo(-0.024, 0);
+  tieBladeShape.lineTo(0.024, 0);
+  tieBladeShape.lineTo(0.048, -0.22);
+  tieBladeShape.lineTo(0, -0.285);
+  tieBladeShape.lineTo(-0.048, -0.22);
+  tieBladeShape.closePath();
+  const tieBladeGeo = trackGeo(
+    new THREE.ExtrudeGeometry(tieBladeShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 1,
+    })
+  );
+  const tieBlade = new THREE.Mesh(tieBladeGeo, mats.necktieSilkMat);
+  tieBlade.position.set(0, 0.77, 0.358);
+  tieBlade.rotation.x = -0.21;
+  tieBlade.castShadow = true;
+
+  const tieBar = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.088, 0.014, 0.024)),
+    mats.brassGold
+  );
+  tieBar.position.set(0, 0.64, 0.402);
+  tieBar.rotation.x = -0.21;
+
+  necktieGroup.add(shirtCollarBand, collarTipL, collarTipR, tieKnot, tieBlade, tieBar);
+  bodyPivot.add(necktieGroup);
+
+  // 44. Velvet Ruffle Collar (14 pleated pastel ruffles + velvet neck band + pearl brooch)
+  const ruffleCollarGroup = new THREE.Group();
+  ruffleCollarGroup.visible = false;
+  ruffleCollarGroup.position.set(0, 0.835, 0.025);
+  const ruffleRibbon = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.305, 0.024, 10, 28)),
+    mats.pinkBowRibbonMat
+  );
+  ruffleRibbon.rotation.x = Math.PI / 2;
+  ruffleRibbon.scale.set(1.04, 0.94, 1.0);
+  ruffleCollarGroup.add(ruffleRibbon);
+
+  const pleatGeo = trackGeo(new THREE.SphereGeometry(0.068, 12, 10));
+  const pleatCount = 14;
+  for (let i = 0; i < pleatCount; i++) {
+    const ang = (i / pleatCount) * Math.PI * 2;
+    const pleat = new THREE.Mesh(
+      pleatGeo,
+      i % 2 === 0 ? mats.ruffleVelvetMat : mats.cuffCreamMat
+    );
+    pleat.position.set(Math.cos(ang) * 0.345, -0.024, Math.sin(ang) * 0.315);
+    pleat.scale.set(0.9, 0.46, 1.35);
+    pleat.rotation.y = -ang + Math.PI / 2;
+    pleat.rotation.x = 0.35;
+    pleat.castShadow = true;
+    ruffleCollarGroup.add(pleat);
+  }
+  const cameoRim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.034, 0.008, 8, 16)),
+    mats.starGoldMat
+  );
+  cameoRim.position.set(0, -0.02, 0.352);
+  const cameoPearl = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.028, 12, 10)),
+    mats.pearlWhiteMat
+  );
+  cameoPearl.scale.set(0.95, 1.15, 0.58);
+  cameoPearl.position.set(0, -0.02, 0.356);
+  ruffleCollarGroup.add(cameoRim, cameoPearl);
+  bodyPivot.add(ruffleCollarGroup);
+
+  // 45. Harbor Neckerchief (Navy sailor back collar flap with cream stripes + knotted front kerchief)
+  const sailorScarfGroup = new THREE.Group();
+  sailorScarfGroup.visible = false;
+  const sailorBackFlapShape = new THREE.Shape();
+  sailorBackFlapShape.moveTo(-0.24, 0);
+  sailorBackFlapShape.lineTo(0.24, 0);
+  sailorBackFlapShape.lineTo(0.27, -0.26);
+  sailorBackFlapShape.lineTo(-0.27, -0.26);
+  sailorBackFlapShape.closePath();
+  const sailorBackFlap = new THREE.Mesh(
+    trackGeo(
+      new THREE.ExtrudeGeometry(sailorBackFlapShape, {
+        depth: 0.018,
+        bevelEnabled: true,
+        bevelThickness: 0.005,
+        bevelSize: 0.005,
+        bevelSegments: 2,
+      })
+    ),
+    mats.navyFeltMat
+  );
+  sailorBackFlap.position.set(0, 0.85, -0.27);
+  sailorBackFlap.rotation.x = 0.36;
+  sailorBackFlap.castShadow = true;
+  const sailorStripeBar = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.47, 0.024, 0.024)),
+    mats.cuffCreamMat
+  );
+  sailorStripeBar.position.set(0, 0.64, -0.355);
+  sailorStripeBar.rotation.x = 0.36;
+  const sailorCollarWrap = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.32, 0.036, 10, 26)),
+    mats.navyFeltMat
+  );
+  sailorCollarWrap.rotation.x = Math.PI / 2;
+  sailorCollarWrap.scale.set(1.06, 0.96, 1.0);
+  sailorCollarWrap.position.set(0, 0.84, 0.02);
+  const kerchiefKnot = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.052, 12, 10)),
+    mats.cuffCreamMat
+  );
+  kerchiefKnot.scale.set(1.1, 0.95, 0.72);
+  kerchiefKnot.position.set(0, 0.77, 0.372);
+  const kerchiefTailGeo = trackGeo(new THREE.BoxGeometry(0.056, 0.16, 0.022));
+  [-0.032, 0.032].forEach((kx, idx) => {
+    const tail = new THREE.Mesh(kerchiefTailGeo, mats.cuffCreamMat);
+    tail.position.set(kx, 0.68, 0.39);
+    tail.rotation.z = idx === 0 ? -0.18 : 0.18;
+    tail.rotation.x = -0.22;
+    sailorScarfGroup.add(tail);
+  });
+  sailorScarfGroup.add(sailorBackFlap, sailorStripeBar, sailorCollarWrap, kerchiefKnot);
+  bodyPivot.add(sailorScarfGroup);
+
+  // Helper: Tailored Torso Coat Shell + Articulated Arm Sleeves (tracks torso LatheGeometry tightly with zero tail/arm clipping)
+  const createTailoredCoatShellGeo = (
+    radialOffset: number,
+    yMin: number,
+    phiHalfOpening: number
+  ) => {
+    const pts = [
+      new THREE.Vector2(0.46 + radialOffset, yMin),
+      new THREE.Vector2(0.49 + radialOffset, 0.34),
+      new THREE.Vector2(0.45 + radialOffset, 0.58),
+      new THREE.Vector2(0.38 + radialOffset, 0.78),
+      new THREE.Vector2(0.305 + radialOffset, 0.875),
+    ];
+    return trackGeo(
+      new THREE.LatheGeometry(
+        pts,
+        28,
+        phiHalfOpening,
+        Math.PI * 2 - phiHalfOpening * 2
+      )
+    );
+  };
+
+  const makeNotchedLapelGeo = () => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.lineTo(0.085, 0.03);
+    s.lineTo(0.055, -0.09);
+    s.lineTo(0.082, -0.115);
+    s.lineTo(0.015, -0.28);
+    s.lineTo(-0.01, -0.27);
+    s.closePath();
+    return trackGeo(
+      new THREE.ExtrudeGeometry(s, {
+        depth: 0.018,
+        bevelEnabled: true,
+        bevelThickness: 0.005,
+        bevelSize: 0.004,
+        bevelSegments: 2,
+      })
+    );
+  };
+  const sharedLapelGeo = makeNotchedLapelGeo();
+
+  const armSleeveGeo = trackGeo(new THREE.CylinderGeometry(0.116, 0.124, 0.21, 18));
+  const armSleeveCapGeo = trackGeo(
+    new THREE.SphereGeometry(0.12, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)
+  );
+  const armSleeveCuffGeo = trackGeo(new THREE.TorusGeometry(0.122, 0.016, 8, 20));
+  const buildArmSleeve = (
+    side: -1 | 1,
+    sleeveMat: THREE.Material,
+    trimMat: THREE.Material,
+    addCuffButton = false
+  ) => {
+    const g = new THREE.Group();
+    g.visible = false;
+    g.position.set(side * 0.04, -0.14, 0.05);
+    g.rotation.set(-0.2, 0, -side * 0.25);
+
+    const tube = new THREE.Mesh(armSleeveGeo, sleeveMat);
+    tube.position.set(0, 0.035, 0);
+    tube.castShadow = true;
+
+    const shoulderCap = new THREE.Mesh(armSleeveCapGeo, sleeveMat);
+    shoulderCap.position.set(0, 0.135, 0);
+    shoulderCap.castShadow = true;
+
+    const cuffTrim = new THREE.Mesh(armSleeveCuffGeo, trimMat);
+    cuffTrim.rotation.x = Math.PI / 2;
+    cuffTrim.position.set(0, -0.068, 0);
+
+    g.add(tube, shoulderCap, cuffTrim);
+    if (addCuffButton) {
+      const btn = new THREE.Mesh(
+        trackGeo(new THREE.SphereGeometry(0.015, 8, 8)),
+        mats.brassGold
+      );
+      btn.position.set(side * 0.125, -0.04, 0.02);
+      g.add(btn);
+    }
+    return g;
+  };
+
+  // 46. Pastel Cozy Cardigan (Top — sage knit cardigan shell + cream placket + pockets + wooden buttons + synced sleeves)
+  const pastelCardiganGroup = new THREE.Group();
+  pastelCardiganGroup.visible = false;
+  const cardShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.028, 0.22, 0.24),
+    mats.pastelCardiganMat
+  );
+  cardShell.scale.set(1.02, 1.0, 0.92);
+  cardShell.castShadow = true;
+  pastelCardiganGroup.add(cardShell);
+
+  const cardPlacketGeo = trackGeo(new THREE.BoxGeometry(0.056, 0.44, 0.028));
+  [-1, 1].forEach((side) => {
+    const placket = new THREE.Mesh(cardPlacketGeo, mats.cuffCreamMat);
+    placket.position.set(side * 0.09, 0.53, 0.435);
+    placket.rotation.x = -0.17;
+    placket.rotation.y = side * 0.16;
+    pastelCardiganGroup.add(placket);
+
+    const pocket = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.11, 0.11, 0.024)),
+      mats.cuffCreamMat
+    );
+    pocket.position.set(side * 0.23, 0.34, 0.41);
+    pocket.rotation.y = side * 0.45;
+    pocket.rotation.x = 0.06;
+    pastelCardiganGroup.add(pocket);
+  });
+  const woodBtnGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 12));
+  [0.64, 0.51, 0.38].forEach((by, idx) => {
+    const btn = new THREE.Mesh(woodBtnGeo, mats.woodWarm);
+    btn.rotation.x = Math.PI / 2 - 0.12;
+    btn.position.set(0.088, by, 0.432 + idx * 0.022);
+    pastelCardiganGroup.add(btn);
+  });
+  bodyPivot.add(pastelCardiganGroup);
+  const pastelCardiganSleeveL = buildArmSleeve(-1, mats.pastelCardiganMat, mats.cuffCreamMat);
+  const pastelCardiganSleeveR = buildArmSleeve(1, mats.pastelCardiganMat, mats.cuffCreamMat);
+  leftArm.add(pastelCardiganSleeveL);
+  rightArm.add(pastelCardiganSleeveR);
+
+  // 47. Oxford Scholar Blazer (Top — navy wool blazer + notched lapels + crest pocket + brass buttons + sleeves)
+  const scholarBlazerGroup = new THREE.Group();
+  scholarBlazerGroup.visible = false;
+  const blazerShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.03, 0.22, 0.22),
+    mats.scholarBlazerMat
+  );
+  blazerShell.scale.set(1.02, 1.0, 0.92);
+  blazerShell.castShadow = true;
+  scholarBlazerGroup.add(blazerShell);
+
+  [-1, 1].forEach((side) => {
+    const lapel = new THREE.Mesh(sharedLapelGeo, mats.navyFeltMat);
+    lapel.position.set(side * 0.08, 0.84, 0.365);
+    lapel.rotation.x = -0.22;
+    lapel.rotation.y = side === 1 ? 0.22 : Math.PI - 0.22;
+    scholarBlazerGroup.add(lapel);
+  });
+  const blazerChestPocket = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.095, 0.085, 0.02)),
+    mats.navyFeltMat
+  );
+  blazerChestPocket.position.set(0.22, 0.62, 0.39);
+  blazerChestPocket.rotation.y = 0.48;
+  blazerChestPocket.rotation.x = -0.18;
+  const blazerCrestPin = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 12)),
+    mats.starGoldMat
+  );
+  blazerCrestPin.rotation.x = Math.PI / 2;
+  blazerCrestPin.position.set(0.228, 0.625, 0.402);
+  const brassBtnGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.014, 14));
+  [0.54, 0.42, 0.31].forEach((by, idx) => {
+    const btn = new THREE.Mesh(brassBtnGeo, mats.brassGold);
+    btn.rotation.x = Math.PI / 2 - 0.06;
+    btn.position.set(0, by, 0.456 + (idx === 1 ? 0.022 : idx === 2 ? 0.018 : 0));
+    scholarBlazerGroup.add(btn);
+  });
+  scholarBlazerGroup.add(blazerChestPocket, blazerCrestPin);
+  bodyPivot.add(scholarBlazerGroup);
+  const scholarBlazerSleeveL = buildArmSleeve(-1, mats.scholarBlazerMat, mats.brassGold, true);
+  const scholarBlazerSleeveR = buildArmSleeve(1, mats.scholarBlazerMat, mats.brassGold, true);
+  leftArm.add(scholarBlazerSleeveL);
+  rightArm.add(scholarBlazerSleeveR);
+
+  // 48. Harbor Sailor Jacket (Top — double-breasted navy pea coat + cream lapel trim + 4 anchor buttons + sleeves)
+  const sailorJacketGroup = new THREE.Group();
+  sailorJacketGroup.visible = false;
+  const sailorShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.03, 0.22, 0.2),
+    mats.sailorJacketMat
+  );
+  sailorShell.scale.set(1.02, 1.0, 0.92);
+  sailorShell.castShadow = true;
+  sailorJacketGroup.add(sailorShell);
+
+  [-1, 1].forEach((side) => {
+    const lapel = new THREE.Mesh(sharedLapelGeo, mats.sailorJacketMat);
+    lapel.position.set(side * 0.075, 0.84, 0.365);
+    lapel.rotation.x = -0.22;
+    lapel.rotation.y = side === 1 ? 0.22 : Math.PI - 0.22;
+    sailorJacketGroup.add(lapel);
+
+    [0.54, 0.4].forEach((by) => {
+      const btn = new THREE.Mesh(brassBtnGeo, mats.brassGold);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(side * 0.075, by, 0.462);
+      sailorJacketGroup.add(btn);
+    });
+  });
+  const sailorHemTrim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.495, 0.016, 8, 28, Math.PI * 1.72)),
+    mats.cuffCreamMat
+  );
+  sailorHemTrim.rotation.x = Math.PI / 2;
+  sailorHemTrim.rotation.z = Math.PI * 0.64;
+  sailorHemTrim.scale.set(1.02, 0.92, 1.0);
+  sailorHemTrim.position.y = 0.23;
+  sailorJacketGroup.add(sailorHemTrim);
+  bodyPivot.add(sailorJacketGroup);
+  const sailorJacketSleeveL = buildArmSleeve(-1, mats.sailorJacketMat, mats.cuffCreamMat, true);
+  const sailorJacketSleeveR = buildArmSleeve(1, mats.sailorJacketMat, mats.cuffCreamMat, true);
+  leftArm.add(sailorJacketSleeveL);
+  rightArm.add(sailorJacketSleeveR);
+
+  // 49. Mountain Explorer Jacket (Top — terracotta field jacket + slate yoke + chest bellows pockets + utility belt)
+  const mountainVestGroup = new THREE.Group();
+  mountainVestGroup.visible = false;
+  const fieldShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.032, 0.22, 0.22),
+    mats.mountainVestMat
+  );
+  fieldShell.scale.set(1.02, 1.0, 0.92);
+  fieldShell.castShadow = true;
+  const shoulderYoke = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.038, 0.68, 0.28),
+    mats.packNavyMat
+  );
+  shoulderYoke.scale.set(1.02, 1.0, 0.92);
+  const fieldCollar = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.32, 0.036, 10, 24, Math.PI * 1.6)),
+    mats.packNavyMat
+  );
+  fieldCollar.rotation.x = Math.PI / 2;
+  fieldCollar.rotation.z = Math.PI * 0.7;
+  fieldCollar.scale.set(1.03, 0.93, 1.0);
+  fieldCollar.position.y = 0.87;
+  mountainVestGroup.add(fieldShell, shoulderYoke, fieldCollar);
+
+  [-1, 1].forEach((side) => {
+    const chestPocket = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.11, 0.12, 0.028)),
+      mats.explorerFeltMat
+    );
+    chestPocket.position.set(side * 0.21, 0.56, 0.415);
+    chestPocket.rotation.y = side * 0.44;
+    chestPocket.rotation.x = -0.14;
+    const snap = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.014, 8, 8)),
+      mats.brassGold
+    );
+    snap.position.set(side * 0.22, 0.595, 0.428);
+    mountainVestGroup.add(chestPocket, snap);
+  });
+  bodyPivot.add(mountainVestGroup);
+  const mountainVestSleeveL = buildArmSleeve(-1, mats.mountainVestMat, mats.explorerFeltMat);
+  const mountainVestSleeveR = buildArmSleeve(1, mats.mountainVestMat, mats.explorerFeltMat);
+  leftArm.add(mountainVestSleeveL);
+  rightArm.add(mountainVestSleeveR);
+
+  // 50. Sleuth Trench Coat (Top — camel gabardine coat + storm lapels + belted brass buckle + sleeves)
+  const detectiveTrenchGroup = new THREE.Group();
+  detectiveTrenchGroup.visible = false;
+  const trenchShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.032, 0.2, 0.2),
+    mats.trenchGabardineMat
+  );
+  trenchShell.scale.set(1.02, 1.0, 0.92);
+  trenchShell.castShadow = true;
+  detectiveTrenchGroup.add(trenchShell);
+
+  [-1, 1].forEach((side) => {
+    const lapel = new THREE.Mesh(sharedLapelGeo, mats.trenchGabardineMat);
+    lapel.position.set(side * 0.085, 0.84, 0.368);
+    lapel.rotation.x = -0.22;
+    lapel.rotation.y = side === 1 ? 0.22 : Math.PI - 0.22;
+    detectiveTrenchGroup.add(lapel);
+  });
+  const trenchBelt = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.515, 0.024, 10, 28)),
+    mats.goggleLeatherMat
+  );
+  trenchBelt.rotation.x = Math.PI / 2;
+  trenchBelt.scale.set(1.02, 0.92, 1.0);
+  trenchBelt.position.y = 0.42;
+  const trenchBuckle = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.075, 0.068, 0.026)),
+    mats.brassGold
+  );
+  trenchBuckle.position.set(0, 0.42, 0.478);
+  const trenchButtonCol = [0.6, 0.51, 0.31];
+  trenchButtonCol.forEach((by) => {
+    [-0.07, 0.07].forEach((bx) => {
+      const btn = new THREE.Mesh(brassBtnGeo, mats.goggleLeatherMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(bx, by, 0.464);
+      detectiveTrenchGroup.add(btn);
+    });
+  });
+  detectiveTrenchGroup.add(trenchBelt, trenchBuckle);
+  bodyPivot.add(detectiveTrenchGroup);
+  const detectiveTrenchSleeveL = buildArmSleeve(
+    -1,
+    mats.trenchGabardineMat,
+    mats.goggleLeatherMat,
+    true
+  );
+  const detectiveTrenchSleeveR = buildArmSleeve(
+    1,
+    mats.trenchGabardineMat,
+    mats.goggleLeatherMat,
+    true
+  );
+  leftArm.add(detectiveTrenchSleeveL);
+  rightArm.add(detectiveTrenchSleeveR);
+
+  // 51. Tailored Paw Cuffs (Paws — symmetrical cream-and-navy folded cuffs + gold cufflinks on both paws)
+  const cuffConeGeo = trackGeo(new THREE.CylinderGeometry(0.118, 0.132, 0.088, 22));
+  const cuffPipeGeo = trackGeo(new THREE.TorusGeometry(0.121, 0.014, 8, 22));
+  const cuffStudGeo = trackGeo(new THREE.SphereGeometry(0.02, 10, 8));
+
+  const buildTailoredPawCuff = (side: -1 | 1) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    grp.position.set(side * 0.04, -0.14, 0.05);
+    grp.rotation.set(-0.2, 0, -side * 0.25);
+
+    const cuff = new THREE.Mesh(cuffConeGeo, mats.cuffCreamMat);
+    cuff.position.set(0, -0.095, 0);
+    cuff.castShadow = true;
+
+    const topPipe = new THREE.Mesh(cuffPipeGeo, mats.navyFeltMat);
+    topPipe.rotation.x = Math.PI / 2;
+    topPipe.position.set(0, -0.052, 0);
+
+    const stud = new THREE.Mesh(cuffStudGeo, mats.brassGold);
+    stud.position.set(side * 0.128, -0.098, 0.02);
+
+    grp.add(cuff, topPipe, stud);
+    return grp;
+  };
+  const pawCuffsLeftGroup = buildTailoredPawCuff(-1);
+  const pawCuffsRightGroup = buildTailoredPawCuff(1);
+  leftArm.add(pawCuffsLeftGroup);
+  rightArm.add(pawCuffsRightGroup);
+
+  // 52. Plush Pastel Cuffs (Paws — lavender ribbed cuffs + scalloped mint puffs + coral pearl charm)
+  const pastelBaseGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.126, 0.092, 22));
+  const puffBeadGeo = trackGeo(new THREE.SphereGeometry(0.03, 10, 8));
+
+  const buildPastelPawCuff = (side: -1 | 1) => {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    grp.position.set(side * 0.04, -0.14, 0.05);
+    grp.rotation.set(-0.2, 0, -side * 0.25);
+
+    const cuff = new THREE.Mesh(pastelBaseGeo, mats.cuffPastelMat);
+    cuff.position.set(0, -0.095, 0);
+    cuff.castShadow = true;
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const puff = new THREE.Mesh(puffBeadGeo, mats.mintFeltMat);
+      puff.position.set(Math.cos(ang) * 0.124, -0.054, Math.sin(ang) * 0.124);
+      grp.add(puff);
+    }
+
+    const charm = new THREE.Mesh(cuffStudGeo, mats.pearlWhiteMat);
+    charm.position.set(side * 0.13, -0.095, 0.022);
+    grp.add(cuff, charm);
+    return grp;
+  };
+  const pastelCuffsLeftGroup = buildPastelPawCuff(-1);
+  const pastelCuffsRightGroup = buildPastelPawCuff(1);
+  leftArm.add(pastelCuffsLeftGroup);
+  rightArm.add(pastelCuffsRightGroup);
+
   const syncAccessories = new THREE.Group();
   syncAccessories.add(bowTieGroup);
   bodyPivot.add(syncAccessories);
@@ -1758,14 +2554,37 @@ export function buildCatRig(
     const showHeadphones = Boolean(
       opts.sceneHeadphones || equippedSet.has('headphones')
     );
+    const hasCustomNeckwear =
+      variant === 'primary' &&
+      (equippedSet.has('mint-scarf') ||
+        equippedSet.has('dapper-bowtie') ||
+        equippedSet.has('spiked-collar') ||
+        equippedSet.has('pearl-necklace') ||
+        equippedSet.has('walkie-strap') ||
+        equippedSet.has('necktie') ||
+        equippedSet.has('ruffle-collar') ||
+        equippedSet.has('sailor-scarf'));
 
     pinkBowGroup.visible =
       variant === 'primary' &&
       shouldShowPinkSignatureBow(targetPersona, equipped);
 
     profProxy.visible = showProf;
+    if (hasCustomNeckwear) {
+      // Keep professor glasses & pointer visible, defer chest bow-tie slot to active neckwear
+      syncAccessories.visible = false;
+    }
     hatGroup.visible = showHat;
     headphonesGroup.visible = showHeadphones;
+    navyBeretGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('navy-beret');
+    sailorHatGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('sailor-hat');
+    explorerHatGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('explorer-hat');
+    detectiveCapGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('detective-cap');
+
     scarfGroup.visible = variant === 'primary' && equippedSet.has('mint-scarf');
     starCrownGroup.visible =
       variant === 'primary' && !showHat && equippedSet.has('star-crown');
@@ -1815,6 +2634,51 @@ export function buildCatRig(
       variant === 'primary' && equippedSet.has('pearl-necklace');
     walkieStrapGroup.visible =
       variant === 'primary' && equippedSet.has('walkie-strap');
+    necktieGroup.visible = variant === 'primary' && equippedSet.has('necktie');
+    ruffleCollarGroup.visible =
+      variant === 'primary' && equippedSet.has('ruffle-collar');
+    sailorScarfGroup.visible =
+      variant === 'primary' && equippedSet.has('sailor-scarf');
+
+    const showCardigan =
+      variant === 'primary' && equippedSet.has('pastel-cardigan');
+    pastelCardiganGroup.visible = showCardigan;
+    pastelCardiganSleeveL.visible = showCardigan;
+    pastelCardiganSleeveR.visible = showCardigan;
+
+    const showBlazer =
+      variant === 'primary' && equippedSet.has('scholar-blazer');
+    scholarBlazerGroup.visible = showBlazer;
+    scholarBlazerSleeveL.visible = showBlazer;
+    scholarBlazerSleeveR.visible = showBlazer;
+
+    const showSailorJacket =
+      variant === 'primary' && equippedSet.has('sailor-jacket');
+    sailorJacketGroup.visible = showSailorJacket;
+    sailorJacketSleeveL.visible = showSailorJacket;
+    sailorJacketSleeveR.visible = showSailorJacket;
+
+    const showMountainVest =
+      variant === 'primary' && equippedSet.has('mountain-vest');
+    mountainVestGroup.visible = showMountainVest;
+    mountainVestSleeveL.visible = showMountainVest;
+    mountainVestSleeveR.visible = showMountainVest;
+
+    const showTrench =
+      variant === 'primary' && equippedSet.has('detective-trench');
+    detectiveTrenchGroup.visible = showTrench;
+    detectiveTrenchSleeveL.visible = showTrench;
+    detectiveTrenchSleeveR.visible = showTrench;
+
+    const showTailoredCuffs =
+      variant === 'primary' && equippedSet.has('paw-cuffs');
+    pawCuffsLeftGroup.visible = showTailoredCuffs;
+    pawCuffsRightGroup.visible = showTailoredCuffs;
+
+    const showPastelCuffs =
+      variant === 'primary' && equippedSet.has('pastel-cuffs');
+    pastelCuffsLeftGroup.visible = showPastelCuffs;
+    pastelCuffsRightGroup.visible = showPastelCuffs;
   };
 
   return {
@@ -1862,6 +2726,32 @@ export function buildCatRig(
     pencilQuiverGroup,
     sushiPillowGroup,
     emblemCapeGroup,
+    navyBeretGroup,
+    sailorHatGroup,
+    explorerHatGroup,
+    detectiveCapGroup,
+    necktieGroup,
+    ruffleCollarGroup,
+    sailorScarfGroup,
+    pastelCardiganGroup,
+    pastelCardiganSleeveL,
+    pastelCardiganSleeveR,
+    scholarBlazerGroup,
+    scholarBlazerSleeveL,
+    scholarBlazerSleeveR,
+    sailorJacketGroup,
+    sailorJacketSleeveL,
+    sailorJacketSleeveR,
+    mountainVestGroup,
+    mountainVestSleeveL,
+    mountainVestSleeveR,
+    detectiveTrenchGroup,
+    detectiveTrenchSleeveL,
+    detectiveTrenchSleeveR,
+    pawCuffsLeftGroup,
+    pawCuffsRightGroup,
+    pastelCuffsLeftGroup,
+    pastelCuffsRightGroup,
     pinkBlushGroup,
     pinkBowGroup,
     eyelashGroup,

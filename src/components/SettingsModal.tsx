@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   Award,
@@ -13,6 +13,7 @@ import {
   KeyRound,
   Languages,
   Loader2,
+  Play,
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
@@ -22,6 +23,8 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
+import { neuralTts } from '../audio/neuralTtsService';
+import { VOICE_PRESET_LIST } from '../audio/ttsVoices';
 import {
   CAT_PERSONA_CATALOG,
   resolveEffectiveEquippedOutfits,
@@ -121,6 +124,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [showPaidApiKey, setShowPaidApiKey] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
   const [connectionResult, setConnectionResult] = useState<AiConnectionTestResult | null>(null);
+
+  const ttsStatus = useSyncExternalStore(
+    neuralTts.subscribeStatus,
+    neuralTts.getStatus,
+    neuralTts.getStatus
+  );
+  const ttsSettings = useSyncExternalStore(
+    neuralTts.subscribeSettings,
+    neuralTts.getSettings,
+    neuralTts.getSettings
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -492,6 +506,161 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     {progress.professorAccessories ? 'On' : 'Off'}
+                  </span>
+                </button>
+              </div>
+
+              {/* Neural Voice & Accent (Kokoro) */}
+              <div
+                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:p-4 space-y-3"
+                data-testid="settings-voice-studio"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">
+                      Neural Voice &amp; Accent
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Offline-cached studio voices with US and UK presets and distinct character casting in Meowscreeny.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {ttsStatus.state === 'loading' ? (
+                      <span
+                        data-testid="settings-tts-status"
+                        className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5 tabular-nums"
+                      >
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                        Downloading {ttsStatus.progress}%
+                      </span>
+                    ) : ttsStatus.state === 'ready' ? (
+                      <span
+                        data-testid="settings-tts-status"
+                        className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        Neural Ready{ttsStatus.device ? ` (${ttsStatus.device.toUpperCase()})` : ''}
+                      </span>
+                    ) : ttsStatus.state === 'error' ? (
+                      <button
+                        type="button"
+                        data-testid="settings-tts-warmup-btn"
+                        onClick={() => neuralTts.warmup(true)}
+                        className="min-h-[34px] px-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 inline-flex items-center gap-1"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+                        Retry Neural Voice
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="settings-tts-warmup-btn"
+                        onClick={() => neuralTts.warmup()}
+                        className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                      >
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                        Load Neural Voice
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {ttsStatus.state === 'loading' && (
+                  <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-600 transition-all duration-300"
+                      style={{ width: `${Math.max(4, ttsStatus.progress)}%` }}
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {VOICE_PRESET_LIST.map((preset) => {
+                    const selected = ttsSettings.voicePreset === preset.id;
+                    return (
+                      <div
+                        key={preset.id}
+                        className={`rounded-xl border p-2.5 transition-colors flex items-center justify-between gap-2 ${
+                          selected
+                            ? 'border-emerald-500 bg-white shadow-2xs'
+                            : 'border-slate-200 bg-white/80 hover:bg-white'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          data-testid={`settings-voice-preset-${preset.id}`}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            neuralTts.updateSettings({ voicePreset: preset.id });
+                            if (progress.voiceEnabled) {
+                              neuralTts.previewPreset(preset.id, true);
+                            }
+                          }}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-slate-900">
+                              {preset.label}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-500">
+                              {preset.accent}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {preset.description}
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid={`settings-voice-preview-${preset.id}`}
+                          aria-label={`Preview ${preset.label} voice`}
+                          title={`Preview ${preset.label}`}
+                          onClick={() => {
+                            neuralTts.updateSettings({ voicePreset: preset.id });
+                            neuralTts.previewPreset(preset.id, true);
+                          }}
+                          className={`min-w-[34px] min-h-[34px] rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
+                            selected
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="settings-word-clarity-toggle"
+                  aria-pressed={ttsSettings.slowWordClarity}
+                  onClick={() =>
+                    neuralTts.updateSettings({
+                      slowWordClarity: !ttsSettings.slowWordClarity,
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
+                >
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-800 block">
+                      Slow Word Clarity (0.8× on single-word taps)
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      Pronounces individual word popovers clearly while keeping sentences at 1.0×
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${
+                      ttsSettings.slowWordClarity
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {ttsSettings.slowWordClarity ? 'On' : 'Off'}
                   </span>
                 </button>
               </div>

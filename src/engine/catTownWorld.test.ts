@@ -6,6 +6,7 @@ import {
   filterLocationsByLevel,
   findNearestLocationHotspot,
   getGrandWorldDistrictAt,
+  getGrandWorldTerrainHeight,
   getLocationSpec,
   getLocationSurfaceHeight,
   GRAND_WORLD_DISTRICTS,
@@ -16,14 +17,14 @@ import {
   TOWN_PROPS,
 } from './catTownWorld';
 
-test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 27 total hotspots', () => {
+test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 31 total hotspots', () => {
   assert.equal(GRAND_WORLD_SPEC.id, 'grand-world');
   assert.equal(GRAND_WORLD_SPEC.title, 'Meowland · Grand Open World');
-  assert.equal(GRAND_WORLD_SPEC.hotspots.length, 12);
-  assert.deepEqual(GRAND_WORLD_SPEC.bounds, { minX: -32, maxX: 32, minZ: -26, maxZ: 26 });
+  assert.equal(GRAND_WORLD_SPEC.hotspots.length, 16);
+  assert.deepEqual(GRAND_WORLD_SPEC.bounds, { minX: -56, maxX: 56, minZ: -48, maxZ: 48 });
   assert.equal(TOWN_LOCATIONS.length, 7);
   assert.equal(TOWN_HOTSPOTS.length, 15);
-  assert.equal(ALL_TOWN_HOTSPOTS.length, 27);
+  assert.equal(ALL_TOWN_HOTSPOTS.length, 31);
   assert.deepEqual(
     TOWN_LOCATIONS.map((l) => l.id),
     ['plaza', 'cafe', 'park', 'post-office', 'bus-stop', 'roman-ruins', 'observatory']
@@ -117,11 +118,23 @@ test('findNearestLocationHotspot detects nearby location hotspot within radius',
   assert.equal(far, null);
 });
 
-test('Grand Open World maps coordinates across all five districts cleanly', () => {
-  assert.equal(GRAND_WORLD_DISTRICTS.length, 5);
+test('Grand Open World maps coordinates across all seven districts and computes terrain heights cleanly', () => {
+  assert.equal(GRAND_WORLD_DISTRICTS.length, 7);
   assert.equal(getGrandWorldDistrictAt({ x: 0, y: 0, z: 4 }).id, 'fountain-plaza');
   assert.equal(getGrandWorldDistrictAt({ x: -12, y: 0, z: -2 }).id, 'cat-cafe');
   assert.equal(getGrandWorldDistrictAt({ x: 11, y: 0, z: 5 }).id, 'sunny-park');
   assert.equal(getGrandWorldDistrictAt({ x: -10.8, y: 0, z: 15 }).id, 'harbor-market');
   assert.equal(getGrandWorldDistrictAt({ x: 9.8, y: 0, z: -6 }).id, 'library-clocktower');
+  assert.equal(getGrandWorldDistrictAt({ x: 18, y: 0, z: 27 }).id, 'sunny-cove');
+  assert.equal(getGrandWorldDistrictAt({ x: -22, y: 3.2, z: -38 }).id, 'pine-peaks');
+
+  // Core downtown stays perfectly level at y = 0
+  assert.equal(getGrandWorldTerrainHeight(0, 0), 0);
+  assert.equal(getGrandWorldTerrainHeight(-14, 14), 0);
+  // Emerald Cove slopes gently below zero into shallow surf
+  assert.ok(getGrandWorldTerrainHeight(16, 28) < 0);
+  assert.ok(getGrandWorldTerrainHeight(16, 34) < -0.2);
+  // Pine Peaks Campfire & Summit Overlook sit on level alpine plateaus
+  assert.ok(Math.abs(getGrandWorldTerrainHeight(-22, -38) - 3.2) < 0.05);
+  assert.ok(Math.abs(getGrandWorldTerrainHeight(24, -42) - 4.55) < 0.05);
 });

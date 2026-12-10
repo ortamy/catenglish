@@ -71,6 +71,7 @@ export function createInitialProgress(
     townCompletedChallengeIds: [],
     townVisitedLandmarks: [],
     talkCompletedTaskIds: [],
+    completedCinemaEpisodeIds: [],
     gambitBestScore: 0,
     gambitRunsCompleted: 0,
     gambitRunsWon: 0,
@@ -81,6 +82,7 @@ export function createInitialProgress(
     kidsAlphabetWords: [],
     vocabSrs: {},
     customVocabCards: [],
+    memoryAnchorsByCardId: {},
     categoryXp: {
       'sentence-structure': 0,
       'pronouns-verbs': 0,
@@ -1060,6 +1062,76 @@ export function recordCatGambitRunInProgress(
     },
     awardedCoins,
     awardedXp,
+    dailyGoalCoinsAwarded,
+  };
+}
+
+export function completeCinemaEpisodeInProgress(
+  prev: UserProgress,
+  payload: {
+    episodeId: string;
+    xpReward?: number;
+    coinReward?: number;
+    todayIso?: string;
+  }
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  awardedCoins: number;
+  alreadyCompleted: boolean;
+  dailyGoalCoinsAwarded: number;
+} {
+  const todayIso = payload.todayIso ?? getTodayIso();
+  const existing = prev.completedCinemaEpisodeIds ?? [];
+  const alreadyCompleted = existing.includes(payload.episodeId);
+  const awardedXp = alreadyCompleted ? 0 : Math.max(0, payload.xpReward ?? 25);
+  const baseCoins = alreadyCompleted ? 0 : Math.max(0, payload.coinReward ?? 10);
+  const nextCompleted = alreadyCompleted ? existing : [...existing, payload.episodeId];
+
+  const nextStreak =
+    awardedXp > 0
+      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+      : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    completedCinemaEpisodeIds: nextCompleted,
+    categoryXp: {
+      ...prev.categoryXp,
+      fluency: (prev.categoryXp.fluency ?? 0) + Math.round(awardedXp * 0.6),
+      vocabulary: (prev.categoryXp.vocabulary ?? 0) + Math.round(awardedXp * 0.4),
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    awardedCoins,
+    alreadyCompleted,
     dailyGoalCoinsAwarded,
   };
 }

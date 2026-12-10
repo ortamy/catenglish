@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { Award, Coins, Flame, Layers, RotateCcw, Trophy, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Award, Clapperboard, Coins, Flame, Layers, MapPin, RotateCcw, Search, Trophy, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { getWorldBridgesForLesson, WorldBridgeTarget } from '../engine/worldBridgeEngine';
 import { AgeTrack, BadgeDefinition, Lesson } from '../types/learning';
 import { CatBadgeEmblem } from './CatBadgeEmblem';
 
@@ -27,6 +28,7 @@ interface LessonCompleteOverlayProps {
   onReplay: () => void;
   onViewProgress: () => void;
   onOpenVocabDeck?: () => void;
+  onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
 
 interface ConfettiPiece {
@@ -58,9 +60,14 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
   onReplay,
   onViewProgress,
   onOpenVocabDeck,
+  onOpenWorldBridge,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const continueBtnRef = useRef<HTMLButtonElement | null>(null);
+  const worldBridges = useMemo(
+    () => getWorldBridgesForLesson(summary.lesson),
+    [summary.lesson]
+  );
 
   useEffect(() => {
     continueBtnRef.current?.focus();
@@ -346,6 +353,34 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
               <Layers className="w-3.5 h-3.5 text-[#6ED3A7]" />
               Review Extracted Words in 3D Deck
             </button>
+          )}
+
+          {onOpenWorldBridge && worldBridges.length > 0 && (
+            <div className="pt-2 border-t border-slate-100 space-y-1.5 text-left">
+              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">
+                Apply {summary.lesson.estimatedLevel} in Playable Worlds
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {worldBridges.slice(0, 2).map((bridge) => (
+                  <button
+                    key={bridge.id}
+                    type="button"
+                    data-testid={`complete-bridge-${bridge.kind}`}
+                    onClick={() => onOpenWorldBridge(bridge)}
+                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors truncate"
+                  >
+                    {bridge.kind === 'town' ? (
+                      <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    ) : bridge.kind === 'cinema' ? (
+                      <Clapperboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    ) : (
+                      <Search className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    )}
+                    <span className="truncate">{bridge.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </motion.div>

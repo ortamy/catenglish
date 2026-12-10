@@ -4,9 +4,11 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Clapperboard,
   Clock,
   Filter,
   Layers,
+  MapPin,
   Play,
   RotateCcw,
   Search,
@@ -30,6 +32,7 @@ import {
 } from '../engine/learnFilter';
 import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
+import { getWorldBridgesForLesson, WorldBridgeTarget } from '../engine/worldBridgeEngine';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
 import {
   CefrLevel,
@@ -48,6 +51,7 @@ interface LearnViewProps {
   onStartLesson: (lesson: Lesson) => void;
   onOpenDetective: () => void;
   onOpenVocabDeck: () => void;
+  onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
 
 export const LearnView: React.FC<LearnViewProps> = ({
@@ -58,6 +62,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onStartLesson,
   onOpenDetective,
   onOpenVocabDeck,
+  onOpenWorldBridge,
 }) => {
   const [filter, setFilter] = useState<CatalogFilter>(requestedFilter?.filter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState<LearnCategoryFilter>('all');
@@ -118,6 +123,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const continueTarget = useMemo(
     () => pickContinueLesson(lessons, progress.lessonRecords),
     [lessons, progress.lessonRecords]
+  );
+
+  const continueWorldBridges = useMemo(
+    () => getWorldBridgesForLesson(continueTarget.lesson),
+    [continueTarget.lesson]
   );
 
   const dueLessons = useMemo(
@@ -291,8 +301,36 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Layers className="w-3.5 h-3.5 text-[#6ED3A7] shrink-0" />
-                Vocab Deck ({vocabStats.dueCount})
+                <span>
+                  Vocab Deck ({vocabStats.dueCount}
+                  {vocabStats.challengingCount > 0 ? ` · ${vocabStats.challengingCount} hard` : ''})
+                </span>
               </button>
+
+              {onOpenWorldBridge &&
+                continueWorldBridges
+                  .filter((b) => b.kind === 'town' || b.kind === 'cinema')
+                  .slice(0, 2)
+                  .map((bridge) => (
+                    <button
+                      key={bridge.id}
+                      type="button"
+                      data-testid={`lessons-bridge-${bridge.kind}`}
+                      onClick={() => onOpenWorldBridge(bridge)}
+                      className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {bridge.kind === 'town' ? (
+                        <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      ) : (
+                        <Clapperboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      )}
+                      <span>
+                        {bridge.kind === 'town'
+                          ? `Meowland ${continueTarget.lesson.estimatedLevel}`
+                          : `Cinema ${continueTarget.lesson.estimatedLevel}`}
+                      </span>
+                    </button>
+                  ))}
             </div>
           </div>
 

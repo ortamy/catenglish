@@ -9,7 +9,14 @@ export interface CatPersonaOption {
   highlights: string[];
 }
 
-export type CatOutfitSlot = 'head' | 'face' | 'neck' | 'back';
+export type CatOutfitSlot = 'head' | 'face' | 'neck' | 'top' | 'paws' | 'back';
+
+export type CatOutfitSetId =
+  | 'pastel-cozy-set'
+  | 'scholar-blazer-set'
+  | 'harbor-sailor-set'
+  | 'mountain-explorer-set'
+  | 'detective-trench-set';
 
 export interface CatOutfitItem {
   id: CatOutfitId;
@@ -20,6 +27,31 @@ export interface CatOutfitItem {
   ruDescription: string;
   accentHex: string;
   keepsPinkBowVisible: boolean;
+  setId?: CatOutfitSetId;
+}
+
+export interface CatOutfitSetSpec {
+  id: CatOutfitSetId;
+  name: string;
+  subtitle: string;
+  ruSubtitle: string;
+  accentHex: string;
+  discountPercent: number;
+  itemIds: CatOutfitId[];
+}
+
+export interface CatOutfitSetQuote {
+  set: CatOutfitSetSpec;
+  items: CatOutfitItem[];
+  ownedIds: CatOutfitId[];
+  missingIds: CatOutfitId[];
+  fullRetailPrice: number;
+  fullBundlePrice: number;
+  missingRetailPrice: number;
+  missingBundlePrice: number;
+  savings: number;
+  isFullyOwned: boolean;
+  isFullyEquipped: boolean;
 }
 
 export const INITIAL_COINS = 60;
@@ -91,18 +123,69 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     name: 'Mint Artist Beret',
     slot: 'head',
     price: 25,
-    description: 'Jaunty mint beret tilted to the right with a plum rim and coral pom-pom.',
-    ruDescription: 'Мятный берет художника с коралловым помпоном.',
+    description:
+      'Sculpted soft-draped mint felt beret with a fitted plum band, top stem, and studio pin.',
+    ruDescription: 'Мягкий скульптурный мятный берет с кантом, хвостиком и значком художника.',
     accentHex: '#73D5A8',
     keepsPinkBowVisible: true,
+    setId: 'pastel-cozy-set',
+  },
+  {
+    id: 'navy-beret',
+    name: 'Navy Felt Beret',
+    slot: 'head',
+    price: 30,
+    description:
+      'Tailored midnight-navy wool beret tilted cleanly with a cream inner band and gold crest.',
+    ruDescription: 'Классический тёмно-синий фетровый берет с кремовым ободком и золотым значком.',
+    accentHex: '#1E3A8A',
+    keepsPinkBowVisible: true,
+    setId: 'scholar-blazer-set',
+  },
+  {
+    id: 'sailor-hat',
+    name: 'Harbor Sailor Cap',
+    slot: 'head',
+    price: 30,
+    description:
+      'Crisp canvas sailor cap with a rolled brim cuff, navy ribbon band, and brass anchor badge.',
+    ruDescription: 'Морская бескозырка с отворотом, синей лентой и латунным якорем.',
+    accentHex: '#0284C7',
+    keepsPinkBowVisible: true,
+    setId: 'harbor-sailor-set',
+  },
+  {
+    id: 'explorer-hat',
+    name: 'Highland Explorer Hat',
+    slot: 'head',
+    price: 35,
+    description:
+      'Structured sage-khaki felt trail hat with a braided leather band and brass compass crest.',
+    ruDescription: 'Походная шляпа путешественника с кожаным ремешком и компасом.',
+    accentHex: '#B45309',
+    keepsPinkBowVisible: true,
+    setId: 'mountain-explorer-set',
+  },
+  {
+    id: 'detective-cap',
+    name: 'Sleuth Deerstalker Cap',
+    slot: 'head',
+    price: 35,
+    description:
+      'Checkered tweed detective cap with twin curved visors and tied ear flaps for Sleuthpawy cases.',
+    ruDescription: 'Твидовая клетчатая кепка сыщика с двумя козырьками и завязками.',
+    accentHex: '#78350F',
+    keepsPinkBowVisible: true,
+    setId: 'detective-trench-set',
   },
   {
     id: 'headphones',
-    name: 'Studio Headphones',
+    name: 'Studio Cat Headphones',
     slot: 'head',
     price: 35,
-    description: 'Mint cushioned earcups for rhythm and listening missions.',
-    ruDescription: 'Мятные студийные наушники для уроков аудирования.',
+    description:
+      'Plush cushioned mint earcups, brushed metal sliders, padded headband, and sculpted cat-ear accents.',
+    ruDescription: 'Мягкие студийные наушники с плюшевыми амбушюрами и кошачьими ушками.',
     accentHex: '#10B981',
     keepsPinkBowVisible: true,
   },
@@ -115,6 +198,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Круглые очки профессора, бабочка и указка.',
     accentHex: '#1E293B',
     keepsPinkBowVisible: true,
+    setId: 'scholar-blazer-set',
   },
   {
     id: 'pilot-goggles',
@@ -145,6 +229,126 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Нарядная алая бабочка с золотой брошью для особого стиля.',
     accentHex: '#E11D48',
     keepsPinkBowVisible: true,
+  },
+  {
+    id: 'necktie',
+    name: 'Scholar Striped Necktie',
+    slot: 'neck',
+    price: 25,
+    description:
+      'Crisp white winged shirt collar paired with a silk regimental-striped necktie and Windsor knot.',
+    ruDescription: 'Белый воротничок с полосатым шёлковым галстуком в академическом стиле.',
+    accentHex: '#1D4ED8',
+    keepsPinkBowVisible: true,
+    setId: 'scholar-blazer-set',
+  },
+  {
+    id: 'ruffle-collar',
+    name: 'Velvet Ruffle Collar',
+    slot: 'neck',
+    price: 25,
+    description:
+      'Pleated pastel scalloped neck ruffle trimmed with velvet piping and a pearl clasp.',
+    ruDescription: 'Пышный плиссированный воротничок с бархатной лентой и жемчужной брошью.',
+    accentHex: '#F472B6',
+    keepsPinkBowVisible: true,
+    setId: 'pastel-cozy-set',
+  },
+  {
+    id: 'sailor-scarf',
+    name: 'Harbor Neckerchief',
+    slot: 'neck',
+    price: 20,
+    description:
+      'Trimmed navy-and-white maritime sailor collar kerchief tied cleanly at the chest.',
+    ruDescription: 'Морской воротник-гюйс с белой окантовкой и аккуратным узлом.',
+    accentHex: '#0369A1',
+    keepsPinkBowVisible: true,
+    setId: 'harbor-sailor-set',
+  },
+  {
+    id: 'pastel-cardigan',
+    name: 'Pastel Cozy Cardigan',
+    slot: 'top',
+    price: 45,
+    description:
+      'Tailored sage-mint cable-knit cardigan with cream ribbed placket, patch pockets, wooden buttons, and cozy cuffs.',
+    ruDescription: 'Уютный вязаный кардиган пастельно-мятного цвета с деревянными пуговицами и манжетами.',
+    accentHex: '#6EE7B7',
+    keepsPinkBowVisible: true,
+    setId: 'pastel-cozy-set',
+  },
+  {
+    id: 'scholar-blazer',
+    name: 'Oxford Scholar Blazer',
+    slot: 'top',
+    price: 55,
+    description:
+      'Structured navy wool academy blazer with notched lapels, brass buttons, crest pocket, and tailored sleeves.',
+    ruDescription: 'Приталенный тёмно-синий академический блейзер с лацканами, золотыми пуговицами и рукавами.',
+    accentHex: '#1E293B',
+    keepsPinkBowVisible: true,
+    setId: 'scholar-blazer-set',
+  },
+  {
+    id: 'sailor-jacket',
+    name: 'Harbor Sailor Jacket',
+    slot: 'top',
+    price: 50,
+    description:
+      'Double-breasted maritime pea coat with crisp cream trim, anchor brass buttons, and striped sleeve cuffs.',
+    ruDescription: 'Морской двубортный бушлат с золотыми пуговицами и полосатыми манжетами.',
+    accentHex: '#0F172A',
+    keepsPinkBowVisible: true,
+    setId: 'harbor-sailor-set',
+  },
+  {
+    id: 'mountain-vest',
+    name: 'Mountain Explorer Jacket',
+    slot: 'top',
+    price: 50,
+    description:
+      'Warm terracotta-and-slate highland field jacket with bellows chest pockets, collar tabs, and rolled sleeves.',
+    ruDescription: 'Горная куртка исследователя с накладными карманами и подвёрнутыми рукавами.',
+    accentHex: '#C2410C',
+    keepsPinkBowVisible: true,
+    setId: 'mountain-explorer-set',
+  },
+  {
+    id: 'detective-trench',
+    name: 'Sleuth Trench Coat',
+    slot: 'top',
+    price: 60,
+    description:
+      'Classic camel gabardine detective trench coat with storm lapels, belted brass buckle waist, and wrist straps.',
+    ruDescription: 'Классический бежевый тренч детектива с поясом, лацканами и латунной пряжкой.',
+    accentHex: '#D97706',
+    keepsPinkBowVisible: true,
+    setId: 'detective-trench-set',
+  },
+  {
+    id: 'paw-cuffs',
+    name: 'Tailored Paw Cuffs',
+    slot: 'paws',
+    price: 20,
+    description:
+      'Symmetrical crisp cream-and-navy folded wrist cuffs accented with polished gold cufflink studs.',
+    ruDescription: 'Аккуратные белые манжеты с синей отделкой и золотыми запонками на обеих лапках.',
+    accentHex: '#1E3A8A',
+    keepsPinkBowVisible: true,
+    setId: 'scholar-blazer-set',
+  },
+  {
+    id: 'pastel-cuffs',
+    name: 'Plush Pastel Cuffs',
+    slot: 'paws',
+    price: 20,
+    description:
+      'Scalloped mint-and-lavender knit forepaw warmers finished with dainty satin bows and pearls.',
+    ruDescription: 'Мягкие пастельные манжеты-напульсники с бантиками и жемчужинами на лапки.',
+    accentHex: '#C084FC',
+    keepsPinkBowVisible: true,
+    setId: 'pastel-cozy-set',
   },
   {
     id: 'superhero-cape',
@@ -185,6 +389,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Школьный рюкзачок с лямками и латунной пряжкой для приключений.',
     accentHex: '#334155',
     keepsPinkBowVisible: true,
+    setId: 'mountain-explorer-set',
   },
   {
     id: 'roman-crest',
@@ -255,6 +460,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Детективные очки с откидной латунной лупой для поиска улик.',
     accentHex: '#0EA5E9',
     keepsPinkBowVisible: true,
+    setId: 'detective-trench-set',
   },
   {
     id: 'spiked-collar',
@@ -285,6 +491,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Плечевой ремень исследователя с компактной рацией.',
     accentHex: '#10B981',
     keepsPinkBowVisible: true,
+    setId: 'mountain-explorer-set',
   },
   {
     id: 'rocket-booster',
@@ -325,6 +532,54 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     ruDescription: 'Короткий королевский синий плащ с золотым звёздным гербом.',
     accentHex: '#6366F1',
     keepsPinkBowVisible: true,
+  },
+];
+
+export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
+  {
+    id: 'pastel-cozy-set',
+    name: 'Pastel Cozy Studio Set',
+    subtitle: 'Mint felt beret, cable-knit pastel cardigan, velvet ruffle collar & plush paw cuffs.',
+    ruSubtitle: 'Мятный берет, вязаный кардиган, плиссированный воротник и мягкие манжеты.',
+    accentHex: '#10B981',
+    discountPercent: 20,
+    itemIds: ['beret', 'pastel-cardigan', 'ruffle-collar', 'pastel-cuffs'],
+  },
+  {
+    id: 'scholar-blazer-set',
+    name: 'Scholar Blazer & Tie Set',
+    subtitle: 'Navy felt beret, Oxford blazer, striped necktie, professor spectacles & tailored cuffs.',
+    ruSubtitle: 'Синий берет, академический блейзер, полосатый галстук, очки и манжеты.',
+    accentHex: '#1E3A8A',
+    discountPercent: 20,
+    itemIds: ['navy-beret', 'scholar-blazer', 'necktie', 'professor-set', 'paw-cuffs'],
+  },
+  {
+    id: 'harbor-sailor-set',
+    name: 'Harbor Sailor Set',
+    subtitle: 'Canvas sailor cap, harbor pea coat, knotted neckerchief & tailored wrist cuffs.',
+    ruSubtitle: 'Бескозырка, морской бушлат, гюйс и белые манжеты.',
+    accentHex: '#0284C7',
+    discountPercent: 20,
+    itemIds: ['sailor-hat', 'sailor-jacket', 'sailor-scarf', 'paw-cuffs'],
+  },
+  {
+    id: 'mountain-explorer-set',
+    name: 'Mountain Explorer Set',
+    subtitle: 'Highland trail hat, field jacket, walkie-talkie strap & school backpack.',
+    ruSubtitle: 'Походная шляпа, куртка исследователя, рация и рюкзак.',
+    accentHex: '#C2410C',
+    discountPercent: 20,
+    itemIds: ['explorer-hat', 'mountain-vest', 'walkie-strap', 'explorer-pack'],
+  },
+  {
+    id: 'detective-trench-set',
+    name: 'Sleuthpawy Detective Set',
+    subtitle: 'Checkered deerstalker cap, belted trench coat, brass loupe & tailored cuffs.',
+    ruSubtitle: 'Твидовая кепка сыщика, тренчкот с поясом, лупа и манжеты.',
+    accentHex: '#B45309',
+    discountPercent: 20,
+    itemIds: ['detective-cap', 'detective-trench', 'detective-loupe', 'paw-cuffs'],
   },
 ];
 
@@ -369,6 +624,41 @@ export function selectCatPersonaInProgress(
   };
 }
 
+function resolveOwnedSet(prev: UserProgress): Set<CatOutfitId> {
+  const owned = new Set<CatOutfitId>(
+    (prev.ownedOutfitIds ?? []).filter((id) => isValidCatOutfitId(id))
+  );
+  if (prev.professorAccessories) {
+    owned.add('professor-set');
+  }
+  return owned;
+}
+
+function equipWithSlotExclusion(
+  current: CatOutfitId[],
+  targetItem: CatOutfitItem
+): CatOutfitId[] {
+  // Each slot ('head', 'face', 'neck', 'top', 'paws', 'back') holds at most one active outfit to avoid clipping
+  const next = current.filter((id) => {
+    if (id === targetItem.id) return false;
+    const existing = CAT_OUTFIT_CATALOG.find((o) => o.id === id);
+    return existing?.slot !== targetItem.slot;
+  });
+  next.push(targetItem.id);
+  return next;
+}
+
+function equipManyWithSlotExclusion(
+  current: CatOutfitId[],
+  targetItems: CatOutfitItem[]
+): CatOutfitId[] {
+  let next = [...current];
+  for (const item of targetItems) {
+    next = equipWithSlotExclusion(next, item);
+  }
+  return next;
+}
+
 export function purchaseOutfitInProgress(
   prev: UserProgress,
   outfitId: CatOutfitId
@@ -378,12 +668,7 @@ export function purchaseOutfitInProgress(
     return { nextProgress: prev, purchased: false, reason: 'Outfit not found.' };
   }
 
-  const owned = new Set<CatOutfitId>(
-    (prev.ownedOutfitIds ?? []).filter((id) => isValidCatOutfitId(id))
-  );
-  if (prev.professorAccessories) {
-    owned.add('professor-set');
-  }
+  const owned = resolveOwnedSet(prev);
 
   if (owned.has(outfitId)) {
     // Already owned — toggle equip instead
@@ -421,20 +706,6 @@ export function purchaseOutfitInProgress(
   };
 }
 
-function equipWithSlotExclusion(
-  current: CatOutfitId[],
-  targetItem: CatOutfitItem
-): CatOutfitId[] {
-  // Each slot ('head', 'face', 'neck', 'back') holds at most one active outfit to avoid clipping
-  const next = current.filter((id) => {
-    if (id === targetItem.id) return false;
-    const existing = CAT_OUTFIT_CATALOG.find((o) => o.id === id);
-    return existing?.slot !== targetItem.slot;
-  });
-  next.push(targetItem.id);
-  return next;
-}
-
 export function toggleEquipOutfitInProgress(
   prev: UserProgress,
   outfitId: CatOutfitId
@@ -442,10 +713,7 @@ export function toggleEquipOutfitInProgress(
   const item = CAT_OUTFIT_CATALOG.find((o) => o.id === outfitId);
   if (!item) return prev;
 
-  const owned = new Set<CatOutfitId>(prev.ownedOutfitIds ?? []);
-  if (prev.professorAccessories) {
-    owned.add('professor-set');
-  }
+  const owned = resolveOwnedSet(prev);
   if (!owned.has(outfitId)) {
     return prev;
   }
@@ -472,6 +740,159 @@ export function previewOutfitWithEquipped(
   const item = CAT_OUTFIT_CATALOG.find((o) => o.id === previewOutfitId);
   if (!item) return equippedOutfits;
   return equipWithSlotExclusion(equippedOutfits, item);
+}
+
+export function previewOutfitSetWithEquipped(
+  equippedOutfits: CatOutfitId[],
+  setId: CatOutfitSetId | null
+): CatOutfitId[] {
+  if (!setId) return equippedOutfits;
+  const setSpec = CAT_OUTFIT_SETS.find((s) => s.id === setId);
+  if (!setSpec) return equippedOutfits;
+  const items = setSpec.itemIds
+    .map((id) => CAT_OUTFIT_CATALOG.find((o) => o.id === id))
+    .filter((item): item is CatOutfitItem => Boolean(item));
+  return equipManyWithSlotExclusion(equippedOutfits, items);
+}
+
+export function getOutfitSetQuote(
+  progress: UserProgress,
+  setId: CatOutfitSetId
+): CatOutfitSetQuote | null {
+  const set = CAT_OUTFIT_SETS.find((s) => s.id === setId);
+  if (!set) return null;
+
+  const items = set.itemIds
+    .map((id) => CAT_OUTFIT_CATALOG.find((o) => o.id === id))
+    .filter((item): item is CatOutfitItem => Boolean(item));
+
+  const ownedSet = resolveOwnedSet(progress);
+  const equippedSet = new Set(resolveEffectiveEquippedOutfits(progress));
+
+  const ownedIds: CatOutfitId[] = [];
+  const missingIds: CatOutfitId[] = [];
+  let fullRetailPrice = 0;
+  let missingRetailPrice = 0;
+
+  for (const item of items) {
+    fullRetailPrice += item.price;
+    if (ownedSet.has(item.id)) {
+      ownedIds.push(item.id);
+    } else {
+      missingIds.push(item.id);
+      missingRetailPrice += item.price;
+    }
+  }
+
+  const multiplier = Math.max(0.1, 1 - set.discountPercent / 100);
+  const fullBundlePrice = Math.max(1, Math.round(fullRetailPrice * multiplier));
+  const missingBundlePrice =
+    missingIds.length === 0
+      ? 0
+      : Math.max(1, Math.round(missingRetailPrice * multiplier));
+
+  return {
+    set,
+    items,
+    ownedIds,
+    missingIds,
+    fullRetailPrice,
+    fullBundlePrice,
+    missingRetailPrice,
+    missingBundlePrice,
+    savings: Math.max(0, missingRetailPrice - missingBundlePrice),
+    isFullyOwned: missingIds.length === 0,
+    isFullyEquipped: items.every((item) => equippedSet.has(item.id)),
+  };
+}
+
+export function purchaseOutfitSetInProgress(
+  prev: UserProgress,
+  setId: CatOutfitSetId
+): {
+  nextProgress: UserProgress;
+  purchased: boolean;
+  purchasedCount: number;
+  coinsSpent: number;
+  reason?: string;
+} {
+  const quote = getOutfitSetQuote(prev, setId);
+  if (!quote) {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      purchasedCount: 0,
+      coinsSpent: 0,
+      reason: 'Outfit set not found.',
+    };
+  }
+
+  if (quote.isFullyOwned) {
+    return {
+      nextProgress: equipOutfitSetInProgress(prev, setId),
+      purchased: false,
+      purchasedCount: 0,
+      coinsSpent: 0,
+      reason: 'Already owned.',
+    };
+  }
+
+  const currentCoins = prev.coins ?? 0;
+  if (currentCoins < quote.missingBundlePrice) {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      purchasedCount: 0,
+      coinsSpent: 0,
+      reason: `Need ${quote.missingBundlePrice - currentCoins} more coins.`,
+    };
+  }
+
+  const owned = resolveOwnedSet(prev);
+  for (const id of quote.set.itemIds) {
+    owned.add(id);
+  }
+
+  const nextEquipped = equipManyWithSlotExclusion(
+    resolveEffectiveEquippedOutfits(prev),
+    quote.items
+  );
+
+  return {
+    nextProgress: {
+      ...prev,
+      coins: currentCoins - quote.missingBundlePrice,
+      ownedOutfitIds: Array.from(owned),
+      equippedOutfitIds: nextEquipped,
+      professorAccessories: nextEquipped.includes('professor-set'),
+    },
+    purchased: true,
+    purchasedCount: quote.missingIds.length,
+    coinsSpent: quote.missingBundlePrice,
+  };
+}
+
+export function equipOutfitSetInProgress(
+  prev: UserProgress,
+  setId: CatOutfitSetId
+): UserProgress {
+  const quote = getOutfitSetQuote(prev, setId);
+  if (!quote || quote.ownedIds.length === 0) return prev;
+
+  const ownedItems = quote.items.filter((item) => quote.ownedIds.includes(item.id));
+  const currentEquipped = resolveEffectiveEquippedOutfits(prev);
+  const ownedSet = resolveOwnedSet(prev);
+
+  const nextEquipped = quote.isFullyEquipped
+    ? currentEquipped.filter((id) => !quote.set.itemIds.includes(id))
+    : equipManyWithSlotExclusion(currentEquipped, ownedItems);
+
+  return {
+    ...prev,
+    ownedOutfitIds: Array.from(ownedSet),
+    equippedOutfitIds: nextEquipped,
+    professorAccessories: nextEquipped.includes('professor-set'),
+  };
 }
 
 export function awardCoinsInProgress(

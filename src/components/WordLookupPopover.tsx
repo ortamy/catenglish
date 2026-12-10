@@ -5,10 +5,16 @@ import {
   BookmarkPlus,
   BookOpen,
   Cat,
+  Clapperboard,
+  Compass,
+  MapPin,
+  Search,
   Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
+import { SpeakOptions } from '../audio/ttsVoices';
+import type { VocabCaptureSourceContext } from '../engine/vocabDeckEngine';
 import { ContextLookupResult } from '../engine/wordLookupEngine';
 import { AgeTrack, CefrLevel } from '../types/learning';
 
@@ -23,10 +29,11 @@ interface WordLookupPopoverProps {
   result: ContextLookupResult;
   anchorRect: LookupAnchorRect;
   track: AgeTrack;
+  sourceContext?: VocabCaptureSourceContext;
   isSaved: boolean;
   onToggleSave: () => void;
   onClose: () => void;
-  onSpeak?: (word: string) => void;
+  onSpeak?: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
 }
 
@@ -76,6 +83,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   result,
   anchorRect,
   track,
+  sourceContext,
   isSaved,
   onToggleSave,
   onClose,
@@ -83,6 +91,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   onMeow,
 }) => {
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [justSavedToast, setJustSavedToast] = useState(false);
   const [viewport, setViewport] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1280,
     height: typeof window !== 'undefined' ? window.innerHeight : 800,
@@ -93,6 +102,10 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   });
 
   const isMobile = viewport.width < 640;
+
+  useEffect(() => {
+    setJustSavedToast(false);
+  }, [result.entry.lemma, result.sentenceEn]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -279,56 +292,102 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         <p className="text-[11px] text-slate-500 italic">
           “{entry.example}”
         </p>
+
+        {sourceContext && (
+          <div
+            data-testid="lookup-memory-anchor-preview"
+            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 flex items-center gap-2 text-[11px] text-slate-700"
+          >
+            {sourceContext.originMode === 'cinema' ? (
+              <Clapperboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            ) : sourceContext.originMode === 'town' ? (
+              <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            ) : sourceContext.originMode === 'detective' ? (
+              <Search className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            ) : (
+              <Compass className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-800 truncate">
+                Anchor: {sourceContext.originLabel}
+                {sourceContext.originDetail ? ` · ${sourceContext.originDetail}` : ''}
+              </p>
+              {(sourceContext.visualTag || sourceContext.sceneOverride?.caption) && (
+                <p className="text-[10px] text-slate-500 truncate">
+                  Scene: {sourceContext.visualTag ?? sourceContext.sceneOverride?.caption}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Footer Actions: Pronounce + Save to Flashcards + Meow */}
-      <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-        {onSpeak && (
-          <button
-            type="button"
-            data-testid="lookup-speak-btn"
-            onClick={() => onSpeak(entry.word)}
-            className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-            Speak
-          </button>
-        )}
-
-        <button
-          type="button"
-          data-testid="lookup-save-flashcard-btn"
-          aria-pressed={isSaved}
-          onClick={onToggleSave}
-          className={`min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-            isSaved
-              ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
-              : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
-          }`}
-        >
-          {isSaved ? (
-            <>
-              <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
-              Saved in Deck ✓
-            </>
-          ) : (
-            <>
-              <BookmarkPlus className="w-3.5 h-3.5" />
-              + Save to Flashcards
-            </>
+      <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onSpeak && (
+            <button
+              type="button"
+              data-testid="lookup-speak-btn"
+              onClick={() => onSpeak(entry.word, { isSingleWord: !entry.isPhrase })}
+              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              Speak
+            </button>
           )}
-        </button>
 
-        {onMeow && (
           <button
             type="button"
-            onClick={onMeow}
-            aria-label="Cat meow"
-            className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ml-auto"
+            data-testid="lookup-save-flashcard-btn"
+            aria-pressed={isSaved}
+            onClick={() => {
+              const willSave = !isSaved;
+              onToggleSave();
+              setJustSavedToast(willSave);
+            }}
+            className={`min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+              isSaved
+                ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
+                : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
+            }`}
           >
-            <Cat className="w-3.5 h-3.5 text-emerald-700" />
-            Meow
+            {isSaved ? (
+              <>
+                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+                Saved in Deck ✓
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="w-3.5 h-3.5" />
+                + Save to Flashcards
+              </>
+            )}
           </button>
+
+          {onMeow && (
+            <button
+              type="button"
+              onClick={onMeow}
+              aria-label="Cat meow"
+              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ml-auto"
+            >
+              <Cat className="w-3.5 h-3.5 text-emerald-700" />
+              Meow
+            </button>
+          )}
+        </div>
+
+        {justSavedToast && isSaved && (
+          <p
+            data-testid="lookup-saved-feedback"
+            className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5"
+          >
+            <BookmarkCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            {sourceContext
+              ? `Saved with ${sourceContext.originLabel} scene anchor to your 3D Deck.`
+              : 'Saved to your 3D Vocab Deck.'}
+          </p>
         )}
       </div>
     </>

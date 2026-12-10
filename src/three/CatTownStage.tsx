@@ -35,6 +35,7 @@ import {
 import {
   clampToLocationBounds,
   findNearestLocationHotspot,
+  getGrandWorldTerrainHeight,
   getLocationPhysicsLayout,
   getLocationSpec,
   TOWN_PROPS,
@@ -584,10 +585,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     threeScene.environmentIntensity = mood.envIntensity;
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 110);
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      width / height,
+      0.1,
+      locationId === 'grand-world' ? 280 : 110
+    );
     camera.position.set(
       spec.spawn.position.x + spec.cameraOffset.x,
-      spec.cameraOffset.y,
+      spec.spawn.position.y + spec.cameraOffset.y,
       spec.spawn.position.z + spec.cameraOffset.z
     );
 
@@ -596,12 +602,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 3.2;
-    controls.maxDistance = locationId === 'grand-world' ? 32 : 18;
+    controls.maxDistance = locationId === 'grand-world' ? 44 : 18;
     controls.minPolarAngle = Math.PI * 0.14;
     controls.maxPolarAngle = Math.PI * 0.45;
     controls.target.set(
       spec.spawn.position.x + spec.cameraTargetOffset.x,
-      spec.cameraTargetOffset.y,
+      spec.spawn.position.y + spec.cameraTargetOffset.y,
       spec.spawn.position.z + spec.cameraTargetOffset.z
     );
     controls.update();
@@ -614,20 +620,29 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     threeScene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight(mood.sunHex, mood.sunIntensity);
-    sunLight.position.set(...mood.sunPosition);
+    sunLight.position.set(
+      spec.spawn.position.x + mood.sunPosition[0],
+      spec.spawn.position.y + mood.sunPosition[1],
+      spec.spawn.position.z + mood.sunPosition[2]
+    );
+    sunLight.target.position.set(
+      spec.spawn.position.x,
+      spec.spawn.position.y,
+      spec.spawn.position.z
+    );
     if (!isSoftwareGl) {
-      const shadowSpan = locationId === 'grand-world' ? 24 : 12;
+      const shadowSpan = locationId === 'grand-world' ? 28 : 12;
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.set(1024, 1024);
       sunLight.shadow.camera.near = 1.5;
-      sunLight.shadow.camera.far = locationId === 'grand-world' ? 62 : 36;
+      sunLight.shadow.camera.far = locationId === 'grand-world' ? 96 : 36;
       sunLight.shadow.camera.left = -shadowSpan;
       sunLight.shadow.camera.right = shadowSpan;
       sunLight.shadow.camera.top = shadowSpan;
       sunLight.shadow.camera.bottom = -shadowSpan;
       sunLight.shadow.bias = -0.0005;
     }
-    threeScene.add(sunLight);
+    threeScene.add(sunLight, sunLight.target);
 
     const rimLight = new THREE.DirectionalLight(
       locationId === 'observatory' ? 0x818cf8 : 0xa7f3d0,
@@ -665,10 +680,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const contactShadowGeo = new THREE.CircleGeometry(0.46, 20);
     const contactShadow = new THREE.Mesh(contactShadowGeo, mats.contactShadowMat);
     contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.set(spec.spawn.position.x, 0.018, spec.spawn.position.z);
+    contactShadow.position.set(
+      spec.spawn.position.x,
+      spec.spawn.position.y + 0.018,
+      spec.spawn.position.z
+    );
 
-    // Companion NPC cats: all hotspots in Grand Open World (up to 8), 2 in standalone locations
-    const npcLimit = locationId === 'grand-world' ? 8 : 2;
+    // Companion NPC cats: all hotspots in Grand Open World (16), 2 in standalone locations
+    const npcLimit = locationId === 'grand-world' ? spec.hotspots.length : 2;
     const npcSlots = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
       const rig = buildCatRig(mats, hs.npcVariant);
       rig.root.scale.setScalar(hs.npcVariant === 'companionA' ? 0.84 : 0.82);
@@ -1015,24 +1034,44 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      const terrainHitSet = new Set(townEnv.terrainHitMeshes);
       const propHits = raycaster.intersectObjects(townEnv.clickablePropMeshes, false);
-      if (propHits.length > 0) {
-        const targetId = propHits[0].object.userData.townTargetId as TownTargetId | undefined;
+      const nonWalkablePropHit = propHits.find((hit) => !terrainHitSet.has(hit.object));
+      if (nonWalkablePropHit) {
+        const targetId = nonWalkablePropHit.object.userData.townTargetId as TownTargetId | undefined;
         if (targetId) {
           stateRef.current.onPropClick?.(targetId);
           return;
         }
       }
 
-      if (raycaster.ray.intersectPlane(_groundPlane, _hitPoint)) {
+      const terrainHits =
+        townEnv.terrainHitMeshes.length > 0
+          ? raycaster.intersectObjects(townEnv.terrainHitMeshes, false)
+          : [];
+      const hasWalkHit =
+        terrainHits.length > 0
+          ? (_hitPoint.copy(terrainHits[0].point), true)
+          : raycaster.ray.intersectPlane(_groundPlane, _hitPoint) !== null;
+
+      if (hasWalkHit) {
+        const terrainY =
+          locationId === 'grand-world'
+            ? Math.max(_hitPoint.y, getGrandWorldTerrainHeight(_hitPoint.x, _hitPoint.z))
+            : 0;
         const clamped = clampToLocationBounds(
-          { x: _hitPoint.x, y: 0, z: _hitPoint.z },
+          { x: _hitPoint.x, y: terrainY, z: _hitPoint.z },
           locationId
         );
         const resolved = resolveCatWorldCollisions(clamped, physicsLayout, {
           otherCats: npcColliderPool,
         });
-        const safe = { x: resolved.x, y: resolved.y, z: resolved.z };
+        const support = resolveSupportSurface(resolved, physicsLayout);
+        const safe = {
+          x: resolved.x,
+          y: Math.max(resolved.y, support.y),
+          z: resolved.z,
+        };
         stateRef.current.scriptedCommand = null;
         stateRef.current.voicePlan = null;
         stateRef.current.voiceRuntime = null;
@@ -1194,6 +1233,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         playerPos.x - rig.root.position.x,
         playerPos.z - rig.root.position.z
       );
+      const isFarInGrandWorld = locationId === 'grand-world' && distToPlayer > 26;
       const isMidAirJump = hs.npcAction === 'jumpOver' && rig.root.position.y > 0.16;
       const shouldYieldToPlayer = !reduced && !isMidAirJump && distToPlayer < 1.38;
 
@@ -1211,15 +1251,22 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         const a = pts[segIdx];
         const b = pts[(segIdx + 1) % count];
         npcProbePos.x = THREE.MathUtils.lerp(a.x, b.x, segT);
-        npcProbePos.y = 0;
+        npcProbePos.y = THREE.MathUtils.lerp(a.y, b.y, segT);
         npcProbePos.z = THREE.MathUtils.lerp(a.z, b.z, segT);
-        const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
-          catRadius: 0.38,
-          otherCats: peerPool,
-        });
-        rig.root.position.set(safe.x, safe.y, safe.z);
+        if (isFarInGrandWorld) {
+          rig.root.position.set(npcProbePos.x, npcProbePos.y, npcProbePos.z);
+        } else {
+          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+            catRadius: 0.38,
+            otherCats: peerPool,
+          });
+          rig.root.position.set(safe.x, Math.max(npcProbePos.y, safe.y), safe.z);
+        }
         if (shouldYieldToPlayer) {
-          const lookYaw = Math.atan2(playerPos.x - safe.x, playerPos.z - safe.z);
+          const lookYaw = Math.atan2(
+            playerPos.x - rig.root.position.x,
+            playerPos.z - rig.root.position.z
+          );
           rig.root.rotation.y += shortestAngleDiff(rig.root.rotation.y, lookYaw) * Math.min(1, dt * 7);
         } else {
           const dx = b.x - a.x;
@@ -1239,7 +1286,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       if (hs.npcAction === 'jumpOver') {
         const pose = evaluateSmoothJumpOverPose(activeBenchCenter, lt);
-        if (pose.isAirborne) {
+        if (pose.isAirborne || isFarInGrandWorld) {
           rig.root.position.set(pose.x, pose.y, pose.z);
         } else {
           npcProbePos.x = pose.x;
@@ -1262,17 +1309,21 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       } else if (hs.npcAction === 'moveThrough') {
         const pingPong = reduced ? 0.5 : Math.sin(lt * 1.2) * 0.5 + 0.5;
         npcProbePos.x = THREE.MathUtils.lerp(hs.npcPos.x - 1.65, hs.npcPos.x + 1.65, pingPong);
-        npcProbePos.y = 0;
+        npcProbePos.y = hs.npcPos.y;
         npcProbePos.z = hs.npcPos.z;
-        const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
-          catRadius: 0.36,
-          otherCats: peerPool,
-        });
-        rig.root.position.set(safe.x, safe.y, safe.z);
+        if (isFarInGrandWorld) {
+          rig.root.position.set(npcProbePos.x, npcProbePos.y, npcProbePos.z);
+        } else {
+          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+            catRadius: 0.36,
+            otherCats: peerPool,
+          });
+          rig.root.position.set(safe.x, Math.max(npcProbePos.y, safe.y), safe.z);
+        }
         rig.root.rotation.y = Math.cos(lt * 1.2) >= 0 ? Math.PI / 2 : -Math.PI / 2;
       } else if (hs.npcAction === 'slideDown') {
         const pose = evaluateSmoothRampLoopPose(activeRampSlope, lt);
-        if (pose.y > 0.12) {
+        if (pose.y > 0.12 || isFarInGrandWorld) {
           rig.root.position.set(pose.x, pose.y, pose.z);
         } else {
           npcProbePos.x = pose.x;
@@ -1294,7 +1345,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         return;
       } else if (hs.npcAction === 'sitBehind') {
         const peekX = reduced ? 0 : Math.sin(lt * 1.9) * 0.25;
-        rig.root.position.set(hs.npcPos.x + peekX, 0, hs.npcPos.z);
+        rig.root.position.set(hs.npcPos.x + peekX, hs.npcPos.y, hs.npcPos.z);
         rig.root.rotation.y = hs.npcYaw;
       } else {
         rig.root.position.set(hs.npcPos.x, hs.npcPos.y, hs.npcPos.z);
@@ -1308,6 +1359,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     }
 
     const moveVec = { x: 0, z: 0 };
+    let camAnchorY = spec.spawn.position.y;
 
     function tick() {
       if (disposed) return;
@@ -1650,7 +1702,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       playerCat.root.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
       playerCat.root.rotation.y = s.catYaw;
       const floorSupportY = resolveSupportSurface(s.catPos, physicsLayout).y;
-      contactShadow.position.set(s.catPos.x, Math.max(0.018, floorSupportY + 0.018), s.catPos.z);
+      contactShadow.position.set(s.catPos.x, floorSupportY + 0.018, s.catPos.z);
       const heightAboveFloor = Math.max(0, s.catPos.y - contactShadow.position.y);
       contactShadow.scale.setScalar(Math.max(0.5, 1 - heightAboveFloor * 0.25));
 
@@ -1742,15 +1794,26 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       townEnv.updateIdle(elapsed, s.reducedMotion);
       dynamicLayer?.update(elapsed, now, s.reducedMotion);
 
-      // Smooth Orbit-preserving Camera Follow
+      if (locationId === 'grand-world') {
+        sunLight.target.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
+        sunLight.position.set(
+          s.catPos.x + mood.sunPosition[0],
+          s.catPos.y + mood.sunPosition[1],
+          s.catPos.z + mood.sunPosition[2]
+        );
+        sunLight.target.updateMatrixWorld();
+      }
+
+      // Smooth Orbit-preserving Camera Follow (tracks horizontal motion + terrain/deck elevation)
       if (s.cameraResetRequested || s.cameraFocusTarget) {
         const focus = s.cameraFocusTarget ?? s.catPos;
         const desiredTargetX = focus.x + spec.cameraTargetOffset.x * 0.3;
-        const desiredTargetY = 0.85;
+        const desiredTargetY = focus.y + 0.85;
         const desiredTargetZ = focus.z - 0.5;
         const desiredCamX = focus.x + spec.cameraOffset.x;
-        const desiredCamY = spec.cameraOffset.y;
+        const desiredCamY = focus.y + spec.cameraOffset.y;
         const desiredCamZ = focus.z + spec.cameraOffset.z;
+        camAnchorY = focus.y;
 
         if (s.reducedMotion) {
           controls.target.set(desiredTargetX, desiredTargetY, desiredTargetZ);
@@ -1770,12 +1833,20 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }
         }
       } else {
+        const prevAnchorY = camAnchorY;
+        const nextAnchorY = s.reducedMotion
+          ? floorSupportY
+          : THREE.MathUtils.damp(camAnchorY, floorSupportY, 8, rawDt);
+        camAnchorY = nextAnchorY;
         const dX = s.catPos.x - prevCatX;
+        const dY = nextAnchorY - prevAnchorY;
         const dZ = s.catPos.z - prevCatZ;
-        if (Math.abs(dX) > 0.0001 || Math.abs(dZ) > 0.0001) {
+        if (Math.abs(dX) > 0.0001 || Math.abs(dY) > 0.0001 || Math.abs(dZ) > 0.0001) {
           controls.target.x += dX;
+          controls.target.y += dY;
           controls.target.z += dZ;
           camera.position.x += dX;
+          camera.position.y += dY;
           camera.position.z += dZ;
         }
       }
@@ -1885,7 +1956,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
         rSlot.rig.root.position.set(rSlot.currentPos.x, rSlot.currentPos.y, rSlot.currentPos.z);
         rSlot.rig.root.rotation.y = rSlot.currentYaw;
-        rSlot.shadow.position.set(rSlot.currentPos.x, 0.018, rSlot.currentPos.z);
+        const rFloorY = resolveSupportSurface(rSlot.currentPos, physicsLayout).y;
+        rSlot.shadow.position.set(rSlot.currentPos.x, rFloorY + 0.018, rSlot.currentPos.z);
         const effectiveAction =
           movingRemote
             ? 'walk'
@@ -1925,8 +1997,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       if (s.gatherSpot && s.gatherSpot.locationId === locationId) {
+        const beaconY =
+          locationId === 'grand-world'
+            ? getGrandWorldTerrainHeight(s.gatherSpot.targetPos.x, s.gatherSpot.targetPos.z)
+            : s.gatherSpot.targetPos.y ?? 0;
         beaconGroup.visible = true;
-        beaconGroup.position.set(s.gatherSpot.targetPos.x, 0, s.gatherSpot.targetPos.z);
+        beaconGroup.position.set(s.gatherSpot.targetPos.x, beaconY, s.gatherSpot.targetPos.z);
         const pulse = s.reducedMotion ? 1 : 1 + Math.sin(elapsed * 4.2) * 0.08;
         beaconRing.scale.setScalar(pulse);
         beaconRingMat.color.setHex(s.gatherArrived ? 0xf59e0b : 0x10b981);

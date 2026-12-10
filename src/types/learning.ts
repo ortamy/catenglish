@@ -489,6 +489,32 @@ export type VocabSrsRating = 'again' | 'hard' | 'good' | 'easy';
 
 export type VocabSourceKind = 'lesson' | 'mistake' | 'detective' | 'saved';
 
+export type VocabAnchorMode =
+  | 'cinema'
+  | 'town'
+  | 'detective'
+  | 'lesson'
+  | 'talk'
+  | 'multiplayer'
+  | 'gambit'
+  | 'dictionary';
+
+export interface VocabMemoryAnchor {
+  originMode: VocabAnchorMode;
+  originLabel: string;
+  originDetail?: string;
+  visualTag: string;
+  showId?: string;
+  episodeId?: string;
+  districtId?: string;
+  caseId?: string;
+  lessonId?: string;
+  capturedSentence?: string;
+  ruContext?: string;
+  wordBlocks?: string[];
+  capturedScene?: SceneSpec;
+}
+
 export interface VocabCardEntry {
   id: string;
   word: string;
@@ -508,6 +534,7 @@ export interface VocabCardEntry {
   contrastPair?: string;
   reviewTags: string[];
   scene: SceneSpec;
+  memoryAnchor?: VocabMemoryAnchor;
 }
 
 export interface VocabCardProgress {
@@ -527,11 +554,25 @@ export type CatPersonaId = 'classic' | 'pink-teacher';
 
 export type CatOutfitId =
   | 'beret'
+  | 'navy-beret'
+  | 'sailor-hat'
+  | 'explorer-hat'
+  | 'detective-cap'
   | 'professor-set'
   | 'pilot-goggles'
   | 'headphones'
   | 'mint-scarf'
   | 'dapper-bowtie'
+  | 'necktie'
+  | 'ruffle-collar'
+  | 'sailor-scarf'
+  | 'pastel-cardigan'
+  | 'scholar-blazer'
+  | 'sailor-jacket'
+  | 'mountain-vest'
+  | 'detective-trench'
+  | 'paw-cuffs'
+  | 'pastel-cuffs'
   | 'star-crown'
   | 'wizard-hat'
   | 'astro-helmet'
@@ -602,11 +643,13 @@ export interface UserProgress {
   townCompletedChallengeIds?: string[];
   townVisitedLandmarks?: string[];
   talkCompletedTaskIds?: string[];
+  completedCinemaEpisodeIds?: string[];
   gambitBestScore?: number;
   gambitRunsCompleted?: number;
   gambitRunsWon?: number;
   vocabSrs: Record<string, VocabCardProgress>;
   customVocabCards?: VocabCardEntry[];
+  memoryAnchorsByCardId?: Record<string, VocabMemoryAnchor>;
   categoryXp: Record<LessonCategory, number>;
   mistakeCountsByTag: Record<string, number>;
   reviewQueue: ReviewItem[];

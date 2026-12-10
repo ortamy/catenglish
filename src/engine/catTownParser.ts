@@ -1,6 +1,7 @@
 import {
   ALL_TOWN_HOTSPOTS,
   findNearestLandmark,
+  getGrandWorldTerrainHeight,
   getLocationSpec,
   TOWN_HOTSPOTS,
   TOWN_PROPS,
@@ -46,6 +47,7 @@ export type TownPreposition =
   | 'up'
   | 'at'
   | 'around'
+  | 'along'
   | 'in front of';
 
 export type TownMotionKind =
@@ -97,6 +99,14 @@ const TARGET_SYNONYMS: {
   locationHint?: TownLocationId;
   patterns: RegExp[];
 }[] = [
+  { id: 'lighthouse', patterns: [/\blighthouse\b/, /\bbeacon\b/, /\bbreakwater\b/] },
+  { id: 'ocean-pier', patterns: [/\bocean\s*pier\b/, /\blong\s*pier\b/] },
+  { id: 'surfboard', patterns: [/\bsurfboard\b/, /\bsurf\b/, /\bboard\b/] },
+  { id: 'beach', patterns: [/\bbeach\b/, /\bcove\b/, /\bsand\b/, /\bshore\b/, /\bsea\b/, /\bocean\b/, /\bwaves\b/] },
+  { id: 'waterfall', patterns: [/\bwaterfall\b/, /\bcascade\b/, /\bfalls\b/] },
+  { id: 'campfire', patterns: [/\bcampfire\b/, /\bfirepit\b/, /\bcamp\b/, /\bfire\b/] },
+  { id: 'overlook', patterns: [/\boverlook\b/, /\bsummit\b/, /\bpeak\b/, /\bmountain\s*gazebo\b/] },
+  { id: 'mountain-trail', patterns: [/\bmountain(?:\s*trail)?\b/, /\bstream\s*bridge\b/, /\bpine\s*peaks?\b/, /\btrail\b/, /\bhill\b/, /\bbridge\b/] },
   { id: 'fountain', patterns: [/\bfountain\b/, /\bwater\b/, /\bplaza\b/, /\bsquare\b/] },
   { id: 'noticeboard', patterns: [/\bnoticeboard\b/, /\bbulletin\b/, /\bnotice\s*board\b/, /\bboard\b/] },
   { id: 'plaza-bench', locationHint: 'plaza', patterns: [/\bplaza\s*bench\b/, /\bbench\b/, /\bseat\b/] },
@@ -112,7 +122,7 @@ const TARGET_SYNONYMS: {
   { id: 'harbor-dock', patterns: [/\bharbor\b/, /\bharbour\b/, /\bpier\b/, /\bdock\b/, /\bquay\b/, /\bboardwalk\b/] },
   { id: 'clocktower', patterns: [/\bclock\s*tower\b/, /\bclocktower\b/, /\bclock\b/, /\btower\b/] },
   { id: 'library', patterns: [/\blibrary\b/, /\bbooks\b/, /\bportico\b/] },
-  { id: 'lectern', patterns: [/\blectern\b/, /\bpodium\b/, /\bstand\b/, /\breading\b/] },
+  { id: 'lectern', patterns: [/\blectern\b/, /\bpodium\b/, /\breading\b/] },
   { id: 'bench', patterns: [/\bbench\b/, /\bseat\b/] },
   { id: 'tunnel', patterns: [/\bmint\s*tunnel\b/, /\btunnel\b/, /\btube\b/] },
   { id: 'box', patterns: [/\bbox\b/, /\bcardboard\b/] },
@@ -187,6 +197,7 @@ function detectPreposition(text: string): TownPreposition | null {
   if (/\bdown\b/.test(text)) return 'down';
   if (/\bup\b/.test(text)) return 'up';
   if (/\baround\b/.test(text)) return 'around';
+  if (/\balong\b/.test(text)) return 'along';
   if (/\bat\b/.test(text)) return 'at';
   if (/\bto\b|\btoward\b|\btowards\b/.test(text)) return 'to';
   return null;
@@ -467,7 +478,7 @@ function buildPlanFromStructured(params: {
   }
 
   // 6. Slide down / Climb up the Post Office Ramp
-  if (targetId === 'ramp' || verb === 'slide' || verb === 'climb') {
+  if (targetId === 'ramp' || (!targetId && (verb === 'slide' || verb === 'climb'))) {
     const ramp = getScopedProp('ramp');
     const isClimb = verb === 'climb' || preposition === 'up';
     const highPos = { x: ramp.center.x - 1.25, y: 0.95, z: ramp.center.z };
@@ -802,11 +813,19 @@ function buildPlanFromStructured(params: {
     };
   }
 
-  // 13. Standard Walk / Run / Sit / Wait / Stand at/beside/near/next to prop
+  // 13. Standard Walk / Run / Sit / Wait / Stand at/beside/near/next to prop (terrain-height aware)
+  const arrX = prop.center.x + prop.approachOffset.x;
+  const arrZ = prop.center.z + prop.approachOffset.z;
+  const arrY =
+    locationId === 'grand-world'
+      ? prop.approachOffset.y !== 0
+        ? prop.approachOffset.y
+        : getGrandWorldTerrainHeight(arrX, arrZ)
+      : prop.approachOffset.y;
   const arrival = {
-    x: prop.center.x + prop.approachOffset.x,
-    y: 0,
-    z: prop.center.z + prop.approachOffset.z,
+    x: arrX,
+    y: arrY,
+    z: arrZ,
   };
   const facing = Math.atan2(prop.center.x - arrival.x, prop.center.z - arrival.z);
   const prepLabel: TownPreposition =
@@ -825,11 +844,19 @@ function buildPlanFromStructured(params: {
       ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-fountain-sit')
       : targetId === 'cafe-counter' && locationId === 'grand-world'
         ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-cafe-order')
-        : targetId === 'bus-stop' && (verb === 'wait' || verb === 'stand' || preposition === 'at' || preposition === 'under')
-          ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-stop')
-          : targetId === 'telescope'
-            ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-obs-telescope')
-            : undefined;
+        : targetId === 'lighthouse' && locationId === 'grand-world'
+          ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-lighthouse')
+          : targetId === 'beach' && locationId === 'grand-world'
+            ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-beach')
+            : targetId === 'campfire' && locationId === 'grand-world'
+              ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-campfire')
+              : targetId === 'overlook' && locationId === 'grand-world'
+                ? ALL_TOWN_HOTSPOTS.find((h) => h.id === 'hs-grand-overlook')
+                : targetId === 'bus-stop' && (verb === 'wait' || verb === 'stand' || preposition === 'at' || preposition === 'under')
+                  ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-bus-stop')
+                  : targetId === 'telescope'
+                    ? TOWN_HOTSPOTS.find((h) => h.id === 'hs-obs-telescope')
+                    : undefined;
 
   return {
     recognized: true,
@@ -841,7 +868,7 @@ function buildPlanFromStructured(params: {
     targetId,
     landmarkId: locationId,
     motionKind: isAnchorPose ? 'sitPose' : verb === 'run' ? 'run' : 'walk',
-    waypoints: [{ x: catPos.x, y: 0, z: catPos.z }, arrival],
+    waypoints: [{ x: catPos.x, y: catPos.y, z: catPos.z }, arrival],
     endYaw: facing,
     arcHeight: 0,
     durationSec: verb === 'run' ? 1.25 : 1.65,

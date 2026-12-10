@@ -18,11 +18,14 @@ import {
   X,
 } from 'lucide-react';
 import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
+import { CURRICULUM_LESSONS } from '../data/curriculum';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { useClampedCardDrag } from '../hooks/useClampedCardDrag';
 import { shuffleDeterministically } from '../engine/progressEngine';
 import { analyzeUnknownWord } from '../engine/wordDetectiveEngine';
+import { getLessonBridgeForDetectiveCase } from '../engine/worldBridgeEngine';
 import { StageWordAssemblyConfig } from '../three/CatStage';
+import type { SpeakOptions } from '../audio/ttsVoices';
 import {
   SceneSpec,
   UserProgress,
@@ -32,9 +35,10 @@ import { InteractiveText } from './InteractiveText';
 
 interface WordDetectiveViewProps {
   progress: UserProgress;
+  initialCaseId?: { caseId: string; nonce: number } | null;
   onSyncScene: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
   onSyncWordAssembly?: (config: StageWordAssemblyConfig | undefined) => void;
-  onSpeak: (text: string) => void;
+  onSpeak: (text: string, options?: SpeakOptions) => void;
   onToggleRussian: () => void;
   onSolveCase: (caseId: string, xpReward?: number) => {
     awardedXp: number;
@@ -44,6 +48,7 @@ interface WordDetectiveViewProps {
   };
   onPlayFullscreen?: () => void;
   onBackToIntro?: () => void;
+  onPracticeLesson?: (lessonId: string) => void;
 }
 
 type DetectiveLevelFilter = 'all' | 'A2-B1' | 'B2' | 'C1-C2';
@@ -58,6 +63,7 @@ const SCANNER_PRESETS: { word: string; sentence: string }[] = [
 
 export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   progress,
+  initialCaseId,
   onSyncScene,
   onSyncWordAssembly,
   onSpeak,
@@ -65,6 +71,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   onSolveCase,
   onPlayFullscreen,
   onBackToIntro,
+  onPracticeLesson,
 }) => {
   const [levelFilter, setLevelFilter] = useState<DetectiveLevelFilter>('all');
   const [activeCaseId, setActiveCaseId] = useState<string>(WORD_DETECTIVE_CASES[0].id);
@@ -125,6 +132,33 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   );
 
   const isCaseSolved = progress.solvedDetectiveIds.includes(activeCase.id);
+  const lessonBridge = useMemo(
+    () => getLessonBridgeForDetectiveCase(activeCase, CURRICULUM_LESSONS),
+    [activeCase]
+  );
+  const detectiveSourceContext = useMemo(
+    () => ({
+      originMode: 'detective' as const,
+      originLabel: `Sleuthpawy · "${activeCase.word}"`,
+      originDetail: `${activeCase.clueStrategyLabel} · ${activeCase.level}`,
+      visualTag: `${activeCase.clueStrategyLabel} · ${activeCase.word}`,
+      caseId: activeCase.id,
+      ruContext: activeCase.sentenceRu,
+      wordBlocks: activeCase.wordBlocks.map((b) => b.text),
+      sceneOverride: activeCase.contrast
+        ? selectedContrast === 'A'
+          ? activeCase.contrast.sceneA
+          : activeCase.contrast.sceneB
+        : activeCase.scene,
+    }),
+    [activeCase, selectedContrast]
+  );
+
+  useEffect(() => {
+    if (!initialCaseId) return;
+    setLevelFilter('all');
+    setActiveCaseId(initialCaseId.caseId);
+  }, [initialCaseId]);
 
   const {
     offset: clueOffset,
@@ -709,6 +743,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 sentenceRu={activeCase.sentenceRu}
                 highlightTerms={[activeCase.word]}
                 track={progress.track}
+                sourceContext={detectiveSourceContext}
                 onSpeak={onSpeak}
               />
             </p>
@@ -986,7 +1021,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => onSpeak(activeCase.word)}
+                    onClick={() => onSpeak(activeCase.word, { role: 'detective', isSingleWord: true })}
                     aria-label={`Pronounce ${activeCase.word}`}
                     className="min-h-[38px] sm:min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
                   >
@@ -1060,9 +1095,26 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   as="span"
                   text={activeCase.cautionNote}
                   track={progress.track}
+                  sourceContext={detectiveSourceContext}
                   onSpeak={onSpeak}
                 />
               </p>
+
+              {lessonBridge && onPracticeLesson && (
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="detective-practice-lesson-btn"
+                    onClick={() => onPracticeLesson(lessonBridge.id)}
+                    className="min-h-[36px] px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>
+                      Practice in 3D Lesson: {lessonBridge.title} ({lessonBridge.estimatedLevel})
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
             </>

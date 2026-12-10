@@ -26,12 +26,12 @@ interface MeowlandMinimapProps {
   onClose?: () => void;
 }
 
-const WORLD_MIN_X = -32;
-const WORLD_SPAN_X = 64;
-const WORLD_MIN_Z = -26;
-const WORLD_SPAN_Z = 52;
-const SVG_W = 256;
-const SVG_H = 208;
+const WORLD_MIN_X = -56;
+const WORLD_SPAN_X = 112;
+const WORLD_MIN_Z = -48;
+const WORLD_SPAN_Z = 96;
+const SVG_W = 280;
+const SVG_H = 240;
 
 function toMapCoords(x: number, z: number): { mx: number; my: number } {
   const mx = Math.max(4, Math.min(SVG_W - 4, ((x - WORLD_MIN_X) / WORLD_SPAN_X) * SVG_W));
@@ -55,10 +55,32 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
   const headingY = playerMap.my + Math.cos(playerYaw) * 9;
   const nowMs = Date.now();
 
+  const jumpById = (id: GrandWorldDistrictSpec['id']) => {
+    const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === id);
+    if (target) onJumpToDistrict(target);
+  };
+
+  const xW30 = toMapCoords(-30.5, 0).mx;
+  const xE30 = toMapCoords(30.5, 0).mx;
+  const xCafeSplit = toMapCoords(-6.8, 0).mx;
+  const xParkSplit = toMapCoords(6.4, 0).mx;
+  const xBeachStart = toMapCoords(2.2, 0).mx;
+  const zMountainEdge = toMapCoords(0, -22.5).my;
+  const zLibSouth = toMapCoords(0, -4.4).my;
+  const zParkNorth = toMapCoords(0, 0.4).my;
+  const zHarborNorth = toMapCoords(0, 9.0).my;
+  const zCoveStart = toMapCoords(0, 21.0).my;
+  const zShore = toMapCoords(0, 32.5).my;
+
+  const pierPt = toMapCoords(-19.5, 20.5);
+  const lhPt = toMapCoords(-19.5, 43.8);
+  const campPt = toMapCoords(-22, -38);
+  const summitPt = toMapCoords(24, -42);
+
   return (
     <section
       data-testid="town-minimap"
-      aria-label="Meowland 2D City Minimap"
+      aria-label="Meowland 2D World Minimap"
       className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"
     >
       <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
@@ -66,10 +88,10 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
           <Compass className="w-4 h-4 text-emerald-600 shrink-0" />
           <div className="min-w-0">
             <h2 className="font-display text-xs sm:text-sm font-bold text-slate-900 truncate">
-              City Minimap · {district.shortName}
+              World Minimap · {district.shortName}
             </h2>
             <p className="text-[11px] text-slate-500 truncate">
-              Tap any district on the map to jump there
+              Tap any biome or district to jump there
             </p>
           </div>
         </div>
@@ -88,118 +110,197 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
       <div className="p-3 space-y-2">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="w-full h-auto rounded-xl border border-slate-200 bg-[#eef5f1] select-none"
+          className="w-full h-auto rounded-xl border border-slate-200 bg-[#dff0e5] select-none"
           role="img"
-          aria-label="Top-down map of all 5 Meowland city districts"
+          aria-label="Top-down map of all 7 Meowland districts and biomes"
         >
-          {/* District Zones */}
-          {/* North: Library & Clocktower */}
+          {/* Pine Peaks Highlands (North ridge & East/West alpine slopes) */}
           <rect
             x="0"
             y="0"
             width={SVG_W}
-            height={toMapCoords(0, -4.4).my}
+            height={zCoveStart}
+            fill="#d1fae5"
+            className="cursor-pointer hover:opacity-85 transition-opacity"
+            onClick={() => jumpById('pine-peaks')}
+          />
+          {/* Subtle highland contour band */}
+          <path
+            d={`M 0 ${toMapCoords(-56, -34).my} Q ${SVG_W * 0.5} ${toMapCoords(0, -28).my} ${SVG_W} ${toMapCoords(56, -36).my} L ${SVG_W} 0 L 0 0 Z`}
+            fill="#a7f3d0"
+            opacity="0.7"
+            className="pointer-events-none"
+          />
+          {/* Alpine Stream */}
+          <path
+            d={`M ${toMapCoords(-3.2, -48).mx} 0 Q ${toMapCoords(-1.5, -36).mx} ${toMapCoords(0, -34).my} ${toMapCoords(-4.0, -23).mx} ${zMountainEdge}`}
+            fill="none"
+            stroke="#38bdf8"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            className="pointer-events-none"
+          />
+
+          {/* Emerald Cove Sea & Sandy Beach (South z >= 21) */}
+          <rect
+            x="0"
+            y={zCoveStart}
+            width={SVG_W}
+            height={SVG_H - zCoveStart}
+            fill="#38bdf8"
+            className="cursor-pointer hover:opacity-90 transition-opacity"
+            onClick={() => jumpById('sunny-cove')}
+          />
+          <path
+            d={`M ${xBeachStart} ${zCoveStart} L ${SVG_W} ${zCoveStart} L ${SVG_W} ${zShore} Q ${(xBeachStart + SVG_W) / 2} ${zShore + 5} ${xBeachStart} ${zShore} Z`}
+            fill="#fde68a"
+            className="cursor-pointer hover:opacity-90 transition-opacity"
+            onClick={() => jumpById('sunny-cove')}
+          />
+
+          {/* Urban Core Blocks (x in [-30.5, 30.5], z in [-22.5, 21.0]) */}
+          {/* North: Library & Clocktower */}
+          <rect
+            x={xW30}
+            y={zMountainEdge}
+            width={xE30 - xW30}
+            height={zLibSouth - zMountainEdge}
             fill="#eef2ff"
             className="cursor-pointer hover:opacity-85 transition-opacity"
-            onClick={() => {
-              const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === 'library-clocktower');
-              if (target) onJumpToDistrict(target);
-            }}
+            onClick={() => jumpById('library-clocktower')}
           />
           {/* West: Cat Cafe & Bakery */}
           <rect
-            x="0"
-            y={toMapCoords(0, -4.4).my}
-            width={toMapCoords(-6.8, 0).mx}
-            height={toMapCoords(0, 9.0).my - toMapCoords(0, -4.4).my}
+            x={xW30}
+            y={zLibSouth}
+            width={xCafeSplit - xW30}
+            height={zHarborNorth - zLibSouth}
             fill="#fff7ed"
             className="cursor-pointer hover:opacity-85 transition-opacity"
-            onClick={() => {
-              const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === 'cat-cafe');
-              if (target) onJumpToDistrict(target);
-            }}
+            onClick={() => jumpById('cat-cafe')}
           />
           {/* East: Sunny Park & Trail */}
           <rect
-            x={toMapCoords(6.4, 0).mx}
-            y={toMapCoords(0, 0.4).my}
-            width={SVG_W - toMapCoords(6.4, 0).mx}
-            height={SVG_H - toMapCoords(0, 0.4).my}
+            x={xParkSplit}
+            y={zParkNorth}
+            width={xE30 - xParkSplit}
+            height={zCoveStart - zParkNorth}
             fill="#dcfce7"
             className="cursor-pointer hover:opacity-85 transition-opacity"
-            onClick={() => {
-              const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === 'sunny-park');
-              if (target) onJumpToDistrict(target);
-            }}
+            onClick={() => jumpById('sunny-park')}
           />
-          {/* South-West: Harbor & Market + Water */}
+          {/* South-West: Harbor & Market */}
           <rect
-            x="0"
-            y={toMapCoords(0, 9.0).my}
-            width={toMapCoords(6.4, 0).mx}
-            height={toMapCoords(0, 20.5).my - toMapCoords(0, 9.0).my}
+            x={xW30}
+            y={zHarborNorth}
+            width={xParkSplit - xW30}
+            height={zCoveStart - zHarborNorth}
             fill="#fef3c7"
             className="cursor-pointer hover:opacity-85 transition-opacity"
-            onClick={() => {
-              const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === 'harbor-market');
-              if (target) onJumpToDistrict(target);
-            }}
+            onClick={() => jumpById('harbor-market')}
           />
-          {/* Harbor Sea */}
+          {/* Center Plaza */}
           <rect
-            x="0"
-            y={toMapCoords(0, 20.5).my}
-            width={toMapCoords(6.4, 0).mx}
-            height={SVG_H - toMapCoords(0, 20.5).my}
-            fill="#7dd3fc"
+            x={xCafeSplit}
+            y={zLibSouth}
+            width={xParkSplit - xCafeSplit}
+            height={zHarborNorth - zLibSouth}
+            fill="#f8fafc"
+            className="cursor-pointer hover:opacity-85 transition-opacity"
+            onClick={() => jumpById('fountain-plaza')}
           />
 
-          {/* Main Boulevards */}
+          {/* Main Boulevards & Highland Trail */}
           <line
-            x1={toMapCoords(0, -24).mx}
-            y1={toMapCoords(0, -24).my}
-            x2={toMapCoords(0, 20).mx}
-            y2={toMapCoords(0, 20).my}
+            x1={toMapCoords(0, -22).mx}
+            y1={toMapCoords(0, -22).my}
+            x2={toMapCoords(0, 20.5).mx}
+            y2={toMapCoords(0, 20.5).my}
             stroke="#cbd5e1"
-            strokeWidth="8"
+            strokeWidth="5"
           />
           <line
-            x1={toMapCoords(-28, 0).mx}
-            y1={toMapCoords(-28, 0).my}
-            x2={toMapCoords(28, 0).mx}
-            y2={toMapCoords(28, 0).my}
+            x1={toMapCoords(-29, 0).mx}
+            y1={toMapCoords(-29, 0).my}
+            x2={toMapCoords(29, 0).mx}
+            y2={toMapCoords(29, 0).my}
             stroke="#cbd5e1"
-            strokeWidth="8"
+            strokeWidth="5"
+          />
+          <path
+            d={`M ${campPt.mx} ${campPt.my} Q ${toMapCoords(0, -34).mx} ${toMapCoords(0, -34).my} ${summitPt.mx} ${summitPt.my}`}
+            fill="none"
+            stroke="#d97706"
+            strokeWidth="2"
+            strokeDasharray="3 3"
+            className="pointer-events-none"
+          />
+
+          {/* Ocean Pier & Lighthouse Island */}
+          <line
+            x1={pierPt.mx}
+            y1={pierPt.my}
+            x2={lhPt.mx}
+            y2={lhPt.my}
+            stroke="#b45309"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            className="cursor-pointer"
+            onClick={() => jumpById('sunny-cove')}
+          />
+          <circle
+            cx={lhPt.mx}
+            cy={lhPt.my}
+            r="6.5"
+            fill="#fef3c7"
+            stroke="#dc2626"
+            strokeWidth="1.8"
+            className="cursor-pointer"
+            onClick={() => jumpById('sunny-cove')}
+          />
+          <circle cx={lhPt.mx} cy={lhPt.my} r="2.2" fill="#f59e0b" className="pointer-events-none" />
+
+          {/* Pine Peaks Landmarks (Campfire & Summit) */}
+          <circle cx={campPt.mx} cy={campPt.my} r="3.2" fill="#f97316" stroke="#fff" strokeWidth="1" className="pointer-events-none" />
+          <polygon
+            points={`${summitPt.mx},${summitPt.my - 4.5} ${summitPt.mx - 4},${summitPt.my + 3} ${summitPt.mx + 4},${summitPt.my + 3}`}
+            fill="#475569"
+            stroke="#ffffff"
+            strokeWidth="1"
+            className="pointer-events-none"
           />
 
           {/* Central Fountain Plaza */}
           <circle
             cx={toMapCoords(0, 0).mx}
             cy={toMapCoords(0, 0).my}
-            r="14"
+            r="10"
             fill="#ecfdf5"
             stroke="#34d399"
-            strokeWidth="2"
+            strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => {
-              const target = GRAND_WORLD_DISTRICTS.find((d) => d.id === 'fountain-plaza');
-              if (target) onJumpToDistrict(target);
-            }}
+            onClick={() => jumpById('fountain-plaza')}
           />
-          <circle cx={toMapCoords(0, 0).mx} cy={toMapCoords(0, 0).my} r="5" fill="#38bdf8" />
+          <circle cx={toMapCoords(0, 0).mx} cy={toMapCoords(0, 0).my} r="3.6" fill="#38bdf8" className="pointer-events-none" />
 
           {/* District Short Labels */}
-          <text x="128" y="22" textAnchor="middle" fontSize="9" fontWeight="700" fill="#3730a3">
+          <text x={SVG_W * 0.5} y="16" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#065f46" className="pointer-events-none">
+            Pine Peaks Mountains
+          </text>
+          <text x={SVG_W * 0.5} y={zMountainEdge + 14} textAnchor="middle" fontSize="8" fontWeight="700" fill="#3730a3" className="pointer-events-none">
             Library &amp; Clocktower
           </text>
-          <text x="46" y="108" textAnchor="middle" fontSize="9" fontWeight="700" fill="#9a3412">
-            Cat Café
+          <text x={(xW30 + xCafeSplit) / 2} y={(zLibSouth + zHarborNorth) / 2 + 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#9a3412" className="pointer-events-none">
+            Café
           </text>
-          <text x="206" y="150" textAnchor="middle" fontSize="9" fontWeight="700" fill="#166534">
-            Sunny Park
+          <text x={(xParkSplit + xE30) / 2} y={(zParkNorth + zCoveStart) / 2 + 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#166534" className="pointer-events-none">
+            Park
           </text>
-          <text x="72" y="162" textAnchor="middle" fontSize="9" fontWeight="700" fill="#92400e">
-            Harbor &amp; Market
+          <text x={(xW30 + xParkSplit) / 2} y={(zHarborNorth + zCoveStart) / 2 + 2} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#92400e" className="pointer-events-none">
+            Harbor
+          </text>
+          <text x={toMapCoords(26, 28).mx} y={zCoveStart + 16} textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0c4a6e" className="pointer-events-none">
+            Emerald Cove &amp; Beach
           </text>
 
           {/* World Pickups */}

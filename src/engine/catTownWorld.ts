@@ -61,7 +61,15 @@ export type TownTargetId =
   | 'harbor-dock'
   | 'clocktower'
   | 'library'
-  | 'lectern';
+  | 'lectern'
+  | 'beach'
+  | 'ocean-pier'
+  | 'lighthouse'
+  | 'surfboard'
+  | 'mountain-trail'
+  | 'campfire'
+  | 'waterfall'
+  | 'overlook';
 
 export interface Vec3Town {
   x: number;
@@ -941,7 +949,9 @@ export type GrandWorldDistrictId =
   | 'cat-cafe'
   | 'sunny-park'
   | 'harbor-market'
-  | 'library-clocktower';
+  | 'library-clocktower'
+  | 'sunny-cove'
+  | 'pine-peaks';
 
 export interface GrandWorldDistrictSpec {
   id: GrandWorldDistrictId;
@@ -953,6 +963,77 @@ export interface GrandWorldDistrictSpec {
   spawnPoint: Vec3Town;
   spawnYaw: number;
   landmarks: TownTargetId[];
+}
+
+export const GRAND_WORLD_WATER_LEVEL = -0.22;
+
+function terrainSmoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+export function getEmeraldCoveShoreZ(x: number): number {
+  return 32.0 + Math.sin((x - 10) * 0.085) * 1.45;
+}
+
+/**
+ * Deterministic continuous heightfield for Meowland.
+ * Core downtown (x in [-29, 29], z in [-21, 20.5]) stays exactly y = 0 so every street,
+ * building, crosswalk, arch, and park fixture remains level. South slopes gently into
+ * Emerald Cove beach & shallow surf; north & outer flanks rise smoothly into Pine Peaks.
+ */
+export function getGrandWorldTerrainHeight(x: number, z: number): number {
+  if (x >= -29.0 && x <= 29.0 && z >= -21.0 && z <= 20.5) {
+    return 0;
+  }
+
+  const southBlend = terrainSmoothstep(20.5, 25.0, z);
+  const westSeaMask = 1 - terrainSmoothstep(1.2, 4.8, x);
+  const coveShoreZ = getEmeraldCoveShoreZ(x);
+  const beachSlope =
+    z > 20.5
+      ? -terrainSmoothstep(20.5, coveShoreZ, z) * 0.24 -
+        terrainSmoothstep(coveShoreZ, coveShoreZ + 5.0, z) * 0.42
+      : 0;
+  const westWaterDrop = z > 20.5 ? -terrainSmoothstep(20.5, 25.0, z) * 0.85 : 0;
+  const southHeight = westWaterDrop * westSeaMask + beachSlope * (1 - westSeaMask);
+
+  const northAscent = terrainSmoothstep(-21.0, -40.5, z);
+  const westFlank = terrainSmoothstep(-29.0, -46.0, x) * (1 - terrainSmoothstep(8.0, 20.5, z));
+  const eastFlank = terrainSmoothstep(29.0, 48.0, x) * (1 - terrainSmoothstep(12.0, 22.5, z));
+  const highlandMask = Math.max(northAscent, westFlank * 0.72, eastFlank * 0.68) * (1 - southBlend);
+
+  let mountainH =
+    highlandMask * 3.1 +
+    northAscent * terrainSmoothstep(2.0, 32.0, x) * 1.35 +
+    highlandMask * (Math.sin(x * 0.085) * 0.34 + Math.cos(z * 0.105) * 0.28);
+
+  // Carve gentle alpine stream channel crossing near x = -3.2, z = -23..-46
+  const streamDist = Math.abs(x - (-3.2 + Math.sin(z * 0.14) * 1.8));
+  const streamCut = (1 - terrainSmoothstep(1.4, 4.4, streamDist)) * terrainSmoothstep(-22.5, -34.0, z) * 0.55;
+  mountainH = Math.max(0, mountainH - streamCut);
+
+  // Smooth level plateaus for alpine landmarks
+  const campDist = Math.hypot(x - -22.0, z - -38.0);
+  const campFlatten = 1 - terrainSmoothstep(3.8, 8.2, campDist);
+  mountainH = mountainH * (1 - campFlatten) + 3.2 * campFlatten;
+
+  const summitDist = Math.hypot(x - 24.0, z - -42.0);
+  const summitFlatten = 1 - terrainSmoothstep(4.2, 8.8, summitDist);
+  mountainH = mountainH * (1 - summitFlatten) + 4.55 * summitFlatten;
+
+  // Scenic soaring alpine ridges encircling outside playable bounds
+  const farNorthPeak = terrainSmoothstep(-47.5, -92.0, z);
+  const farWestPeak = terrainSmoothstep(-55.5, -102.0, x) * (1 - terrainSmoothstep(6.0, 22.0, z));
+  const farEastPeak = terrainSmoothstep(55.5, 104.0, x) * (1 - terrainSmoothstep(14.0, 28.0, z));
+  const farRidgeMask = Math.max(farNorthPeak, farWestPeak, farEastPeak) * (1 - southBlend);
+  const farRidges =
+    farRidgeMask *
+    (13.5 +
+      Math.abs(Math.sin(x * 0.068 + z * 0.032)) * 10.5 +
+      Math.abs(Math.cos(x * 0.041 - z * 0.075)) * 6.5);
+
+  return Number((southHeight + mountainH + farRidges).toFixed(4));
 }
 
 export const GRAND_WORLD_DISTRICTS: GrandWorldDistrictSpec[] = [
@@ -1011,9 +1092,37 @@ export const GRAND_WORLD_DISTRICTS: GrandWorldDistrictSpec[] = [
     spawnYaw: Math.PI * 0.8,
     landmarks: ['library', 'lectern', 'clocktower', 'arch', 'plinth', 'column', 'urn'],
   },
+  {
+    id: 'sunny-cove',
+    title: 'Emerald Cove & Lighthouse',
+    shortName: 'Cove & Sea',
+    subtitle: 'Sandy beach surf, surfboard rack, ocean pier, sailboats & harbor lighthouse',
+    accentHex: '#06B6D4',
+    center: { x: 12.0, y: 0, z: 29.5 },
+    spawnPoint: { x: 16.5, y: getGrandWorldTerrainHeight(16.5, 24.5), z: 24.5 },
+    spawnYaw: Math.PI * 0.85,
+    landmarks: ['beach', 'surfboard', 'ocean-pier', 'lighthouse'],
+  },
+  {
+    id: 'pine-peaks',
+    title: 'Pine Peaks & Summit',
+    shortName: 'Pine Peaks',
+    subtitle: 'Highland trail, stone stream bridge, waterfall, campfire & summit lookout',
+    accentHex: '#0D9488',
+    center: { x: 2.0, y: 2.6, z: -36.5 },
+    spawnPoint: { x: -3.2, y: getGrandWorldTerrainHeight(-3.2, -26.5), z: -26.5 },
+    spawnYaw: Math.PI,
+    landmarks: ['mountain-trail', 'waterfall', 'campfire', 'overlook'],
+  },
 ];
 
 export function getGrandWorldDistrictAt(pos: Vec3Town): GrandWorldDistrictSpec {
+  if (pos.z >= 21.0) {
+    return GRAND_WORLD_DISTRICTS[5]; // sunny-cove
+  }
+  if (pos.z <= -22.5 || pos.x <= -30.5 || (pos.x >= 30.5 && pos.z < 18.0)) {
+    return GRAND_WORLD_DISTRICTS[6]; // pine-peaks
+  }
   if (pos.x <= -6.8 && pos.z < 9.0) {
     return GRAND_WORLD_DISTRICTS[1]; // cat-cafe
   }
@@ -1036,25 +1145,25 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
   level: 'A1–C2',
   filterGroup: 'A1',
   focusLabel:
-    'Five connected districts: Fountain Plaza, Cat Café & Bakery, Sunny Park, Harbor & Market, and Library & Clocktower',
+    'Seven connected biomes & city districts: Plaza, Café & Bakery, Sunny Park, Harbor, Library, Emerald Cove Sea & Beach, and Pine Peaks Mountains',
   grammarTags: ['around', 'through', 'onto', 'behind', 'across', 'into'],
   description:
-    'An expansive 64×52m walkable 3D city connecting Fountain Plaza, Cat Café & Bakery, Sunny Park & Trail, Harbor & Market Row, and Library & Clocktower Quarter with pickups, placeable props, social cat interactions, A1–C2 quests, and live multiplayer.',
+    'An expansive 112×96m walkable 3D open world connecting downtown plazas, café streets, Sunny Park, Harbor, Library Quarter, Emerald Cove sandy beaches & Lighthouse Ocean Pier, and climbable Pine Peaks mountain trails with pickups, placeables, A1–C2 quests, and multiplayer.',
   atmosphere: 'day',
   accentHex: '#10B981',
-  bounds: { minX: -32, maxX: 32, minZ: -26, maxZ: 26 },
+  bounds: { minX: -56, maxX: 56, minZ: -48, maxZ: 48 },
   spawn: { position: { x: 0, y: 0, z: 6.2 }, yaw: Math.PI },
   cameraOffset: { x: 6.8, y: 7.0, z: 8.6 },
   cameraTargetOffset: { x: 0, y: 0.9, z: -0.9 },
   suggestedCommands: [
     'Walk around the fountain',
-    'Walk to the cafe counter',
-    'Walk to the bakery',
+    'Walk to the lighthouse',
+    'Walk to the beach',
+    'Walk to the campfire',
+    'Walk to the overlook',
     'Run through the tunnel, then jump into the box',
     'Walk through the arch, then jump onto the plinth',
-    'Walk to the market stall',
     'Climb up the ramp',
-    'Walk to the library',
     'Visit the companion cat',
   ],
   props: [
@@ -1390,6 +1499,92 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       behindOffset: { x: 0, y: 0, z: -1.1 },
       solidCollision: true,
     },
+    // --- District 6: Emerald Cove, Ocean Pier & Harbor Lighthouse (South Coast) ---
+    {
+      id: 'ocean-pier',
+      locationId: 'grand-world',
+      label: 'Emerald Ocean Pier',
+      center: { x: -19.5, y: 0, z: 31.2 },
+      halfExtents: { hx: 2.05, hy: 0.24, hz: 10.6 },
+      topSurfaceY: 0.24,
+      approachOffset: { x: 0, y: 0.24, z: -8.5 },
+      solidCollision: false,
+    },
+    {
+      id: 'lighthouse',
+      locationId: 'grand-world',
+      label: 'Harbor Striped Lighthouse',
+      center: { x: -19.5, y: 0.28, z: 43.8 },
+      halfExtents: { hx: 1.65, hy: 8.6, hz: 1.65 },
+      topSurfaceY: 0.28,
+      approachOffset: { x: 0, y: 0.28, z: -2.4 },
+      behindOffset: { x: 1.9, y: 0.28, z: -1.6 },
+      solidCollision: true,
+    },
+    {
+      id: 'beach',
+      locationId: 'grand-world',
+      label: 'Emerald Cove Beach',
+      center: { x: 20.5, y: getGrandWorldTerrainHeight(20.5, 27.0), z: 27.0 },
+      halfExtents: { hx: 6.5, hy: 0.2, hz: 3.5 },
+      topSurfaceY: getGrandWorldTerrainHeight(20.5, 27.0),
+      approachOffset: { x: -3.2, y: getGrandWorldTerrainHeight(17.3, 25.0), z: -2.0 },
+      solidCollision: false,
+    },
+    {
+      id: 'surfboard',
+      locationId: 'grand-world',
+      label: 'Coral Surfboard Rack',
+      center: { x: 29.0, y: getGrandWorldTerrainHeight(29.0, 25.2), z: 25.2 },
+      halfExtents: { hx: 1.55, hy: 1.85, hz: 0.72 },
+      topSurfaceY: 0,
+      approachOffset: { x: -2.35, y: getGrandWorldTerrainHeight(26.65, 25.2), z: 0.4 },
+      solidCollision: true,
+    },
+    // --- District 7: Pine Peaks, Waterfall & Summit Lookout (North Mountains) ---
+    {
+      id: 'mountain-trail',
+      locationId: 'grand-world',
+      label: 'Alpine Stream Bridge',
+      center: { x: -3.2, y: getGrandWorldTerrainHeight(-3.2, -31.5), z: -31.5 },
+      halfExtents: { hx: 2.5, hy: 0.8, hz: 1.55 },
+      topSurfaceY: getGrandWorldTerrainHeight(-3.2, -31.5) + 0.34,
+      approachOffset: { x: 0, y: getGrandWorldTerrainHeight(-3.2, -29.2), z: 2.3 },
+      behindOffset: { x: 0, y: getGrandWorldTerrainHeight(-3.2, -34.0), z: -2.5 },
+      solidCollision: false,
+    },
+    {
+      id: 'campfire',
+      locationId: 'grand-world',
+      label: 'Pine Camp Firepit',
+      center: { x: -22.0, y: 3.2, z: -38.0 },
+      halfExtents: { hx: 0.92, hy: 0.75, hz: 0.92 },
+      topSurfaceY: 0,
+      approachOffset: { x: 1.85, y: 3.2, z: 0.9 },
+      behindOffset: { x: -1.85, y: 3.2, z: -0.9 },
+      solidCollision: true,
+    },
+    {
+      id: 'waterfall',
+      locationId: 'grand-world',
+      label: 'Pine Cascade Waterfall',
+      center: { x: -14.5, y: getGrandWorldTerrainHeight(-14.5, -42.5), z: -42.5 },
+      halfExtents: { hx: 2.35, hy: 4.5, hz: 1.85 },
+      topSurfaceY: 0,
+      approachOffset: { x: 0, y: getGrandWorldTerrainHeight(-14.5, -39.4), z: 3.1 },
+      solidCollision: true,
+    },
+    {
+      id: 'overlook',
+      locationId: 'grand-world',
+      label: 'Summit Lookout Gazebo',
+      center: { x: 24.0, y: 4.55, z: -42.0 },
+      halfExtents: { hx: 2.35, hy: 3.2, hz: 2.35 },
+      topSurfaceY: 4.78,
+      approachOffset: { x: -3.2, y: 4.55, z: 2.2 },
+      behindOffset: { x: 0, y: 4.78, z: 0 },
+      solidCollision: false,
+    },
   ],
   hotspots: [
     {
@@ -1690,6 +1885,107 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       vectorFormula: '[North Terrace] ──(TO Lectern)──▶ [Library Portico]',
       tryCommand: 'Walk to the library',
       coinReward: 25,
+    },
+    {
+      id: 'hs-grand-lighthouse',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'lighthouse',
+      title: 'Ocean Pier & Lighthouse',
+      verbTag: 'walk',
+      prepositionTag: 'to',
+      markerPos: { x: -19.5, y: 0.28, z: 41.2 },
+      npcPos: { x: -17.9, y: 0.28, z: 42.1 },
+      npcYaw: -0.75,
+      npcVariant: 'companionA',
+      npcOutfits: ['explorer-pack', 'beret'],
+      npcAction: 'waitBeside',
+      npcName: 'Captain Sailor Cat',
+      greetingLine:
+        'Captain Sailor Cat says: "Across the timber ocean pier stands our coastal lighthouse—mind the sea breeze and waves!"',
+      patrolWaypoints: [
+        { x: -18.2, y: 0.28, z: 41.5 },
+        { x: -20.8, y: 0.28, z: 41.5 },
+        { x: -19.5, y: 0.24, z: 36.2 },
+      ],
+      sentence: 'Walk across the ocean pier to reach the striped harbor lighthouse.',
+      physicsCue: '"across" follows the raised timber boardwalk right out to the lighthouse deck.',
+      ruPhysicsCue: 'Предлог "across" ведёт по деревянному пирсу через залив прямо к маяку.',
+      vectorFormula: '[Harbor Dock] ──(ACROSS Ocean Pier)──▶ [Lighthouse Island]',
+      tryCommand: 'Walk to the lighthouse',
+      coinReward: 25,
+    },
+    {
+      id: 'hs-grand-beach',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'beach',
+      title: 'Emerald Cove Golden Beach',
+      verbTag: 'walk',
+      prepositionTag: 'to',
+      markerPos: { x: 24.5, y: getGrandWorldTerrainHeight(24.5, 25.8), z: 25.8 },
+      npcPos: { x: 26.2, y: getGrandWorldTerrainHeight(26.2, 26.0), z: 26.0 },
+      npcYaw: -0.9,
+      npcVariant: 'companionB',
+      npcOutfits: ['pilot-goggles'],
+      npcAction: 'waitBeside',
+      npcName: 'Surfer Tabby',
+      greetingLine:
+        'Surfer Tabby says: "Dip your paws in the shallow Emerald Cove waves or inspect the surfboards!"',
+      sentence: 'Walk down the golden sand beach beside the coral surfboard rack.',
+      physicsCue: 'Continuous sand terrain slopes gently from Sunny Park down to shallow ocean surf.',
+      ruPhysicsCue: 'Песчаный берег плавно спускается от парка к неглубокому прибою.',
+      vectorFormula: '[Sunny Park] ──(DOWN Sand Slope)──▶ [Shallow Surf]',
+      tryCommand: 'Walk to the beach',
+      coinReward: 25,
+    },
+    {
+      id: 'hs-grand-campfire',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'campfire',
+      title: 'Pine Peaks Highland Camp',
+      verbTag: 'walk',
+      prepositionTag: 'to',
+      markerPos: { x: -19.8, y: 3.2, z: -37.2 },
+      npcPos: { x: -20.3, y: 3.2, z: -39.2 },
+      npcYaw: 0.55,
+      npcVariant: 'companionA',
+      npcOutfits: ['explorer-pack', 'mint-scarf'],
+      npcAction: 'waitBeside',
+      npcName: 'Ranger Whiskers',
+      greetingLine:
+        'Ranger Whiskers says: "Cross the Alpine Stream Bridge and warm up near our pine forest campfire!"',
+      sentence: 'Climb up the mountain trail to rest near the alpine campfire.',
+      physicsCue: 'Continuous terrain elevation lifts your paws smoothly up 3.2m onto the pine plateau.',
+      ruPhysicsCue: 'Горная тропа плавно поднимает кота на лесную поляну с костром.',
+      vectorFormula: '[North Road] ──(CLIMB Trail y=3.2)──▶ [Pine Campfire]',
+      tryCommand: 'Walk to the campfire',
+      coinReward: 30,
+    },
+    {
+      id: 'hs-grand-overlook',
+      locationId: 'grand-world',
+      landmarkId: 'grand-world',
+      targetId: 'overlook',
+      title: 'Summit Lookout Gazebo',
+      verbTag: 'walk',
+      prepositionTag: 'to',
+      markerPos: { x: 21.4, y: 4.55, z: -39.8 },
+      npcPos: { x: 24.0, y: 4.78, z: -42.0 },
+      npcYaw: -0.65,
+      npcVariant: 'companionB',
+      npcOutfits: ['star-crown', 'monocle-mustache'],
+      npcAction: 'waitBeside',
+      npcName: 'Summit Astronomer Cat',
+      greetingLine:
+        'Summit Astronomer Cat says: "Were you to look south from here, the entire city, lighthouse, and cove shine below!"',
+      sentence: 'Ascend to the summit lookout gazebo overlooking city, mountains, and sea.',
+      physicsCue: 'Stepping onto the timber lookout deck places you 4.78m above sea level!',
+      ruPhysicsCue: 'Смотровая беседка возвышается на 4.78 м над всем городом, горами и морем.',
+      vectorFormula: '[Pine Ridge] ──(ASCEND y=4.78)──▶ [Summit Gazebo]',
+      tryCommand: 'Walk to the overlook',
+      coinReward: 35,
     },
   ],
 };
@@ -2305,7 +2601,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       const cz = prop.center.z;
       const hx = prop.halfExtents.hx;
       const hz = prop.halfExtents.hz;
-      // Walkable timber boardwalk platform + solid harbor quay wall so cats stay safely out of deep water
+      // Walkable harbor boardwalk + split seawall opening onto Ocean Pier (-21.8..-17.2) and Emerald Cove Beach (x > 2.2)
       boxes.push(
         {
           id: 'harbor-dock',
@@ -2321,10 +2617,21 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'prop',
         },
         {
+          id: 'harbor-quay-rail-west',
+          label: 'Harbor Quayside Wall West',
+          minX: -56.0,
+          maxX: -21.7,
+          minY: 0,
+          maxY: 1.25,
+          minZ: 21.1,
+          maxZ: 22.4,
+          kind: 'wall',
+        },
+        {
           id: 'harbor-quay-rail',
           label: 'Harbor Quayside Edge',
-          minX: -28.0,
-          maxX: 6.0,
+          minX: -17.3,
+          maxX: 2.2,
           minY: 0,
           maxY: 1.25,
           minZ: 21.1,
@@ -2332,7 +2639,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'wall',
         }
       );
-      [-24.2, -19.5, -14.8, -10.2].forEach((bx, idx) => {
+      [-24.2, -22.2, -16.8, -10.2].forEach((bx, idx) => {
         cylinders.push({
           id: `harbor-bollard-${idx}`,
           label: 'Harbor Mooring Bollard',
@@ -2342,6 +2649,207 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           minY: 0,
           maxY: 0.85,
           kind: 'prop',
+        });
+      });
+      continue;
+    }
+
+    if (prop.id === 'ocean-pier' && loc.id === 'grand-world') {
+      const cx = prop.center.x;
+      const cz = prop.center.z;
+      const hx = prop.halfExtents.hx;
+      const hz = prop.halfExtents.hz;
+      boxes.push(
+        {
+          id: 'ocean-pier',
+          label: prop.label,
+          minX: cx - hx - 0.15,
+          maxX: cx + hx + 0.15,
+          minY: -0.9,
+          maxY: prop.topSurfaceY,
+          minZ: cz - hz,
+          maxZ: cz + hz,
+          topSurfaceY: prop.topSurfaceY,
+          stepUpTolerance: 0.3,
+          kind: 'pier',
+        },
+        {
+          id: 'ocean-pier-rail-west',
+          label: 'Ocean Pier Timber Railing',
+          minX: cx - hx - 0.35,
+          maxX: cx - hx + 0.05,
+          minY: 0,
+          maxY: 1.25,
+          minZ: cz - hz,
+          maxZ: 41.2,
+          kind: 'wall',
+        },
+        {
+          id: 'ocean-pier-rail-east',
+          label: 'Ocean Pier Timber Railing',
+          minX: cx + hx - 0.05,
+          maxX: cx + hx + 0.35,
+          minY: 0,
+          maxY: 1.25,
+          minZ: cz - hz,
+          maxZ: 41.2,
+          kind: 'wall',
+        }
+      );
+      continue;
+    }
+
+    if (prop.id === 'lighthouse' && loc.id === 'grand-world') {
+      const cx = prop.center.x;
+      const cz = prop.center.z;
+      // Walkable breakwater island deck + protective perimeter seawalls + solid striped lighthouse tower
+      boxes.push(
+        {
+          id: 'lighthouse-deck',
+          label: 'Lighthouse Breakwater Deck',
+          minX: cx - 3.6,
+          maxX: cx + 3.6,
+          minY: -0.9,
+          maxY: 0.28,
+          minZ: 41.2,
+          maxZ: 46.2,
+          topSurfaceY: 0.28,
+          stepUpTolerance: 0.3,
+          kind: 'pier',
+        },
+        {
+          id: 'lighthouse-rail-nw',
+          label: 'Lighthouse Island Edge',
+          minX: cx - 4.0,
+          maxX: cx - 2.15,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 40.85,
+          maxZ: 41.25,
+          kind: 'wall',
+        },
+        {
+          id: 'lighthouse-rail-ne',
+          label: 'Lighthouse Island Edge',
+          minX: cx + 2.15,
+          maxX: cx + 4.0,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 40.85,
+          maxZ: 41.25,
+          kind: 'wall',
+        },
+        {
+          id: 'lighthouse-rail-w',
+          label: 'Lighthouse Island Edge',
+          minX: cx - 4.0,
+          maxX: cx - 3.55,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 41.2,
+          maxZ: 46.5,
+          kind: 'wall',
+        },
+        {
+          id: 'lighthouse-rail-e',
+          label: 'Lighthouse Island Edge',
+          minX: cx + 3.55,
+          maxX: cx + 4.0,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 41.2,
+          maxZ: 46.5,
+          kind: 'wall',
+        },
+        {
+          id: 'lighthouse-rail-s',
+          label: 'Lighthouse Island Edge',
+          minX: cx - 4.0,
+          maxX: cx + 4.0,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 46.15,
+          maxZ: 46.6,
+          kind: 'wall',
+        },
+        // Deep cove ocean barrier keeping cats safely inside shallow surf on Emerald Cove Beach
+        {
+          id: 'deep-ocean-barrier',
+          label: 'Deep Emerald Cove Surf',
+          minX: 1.6,
+          maxX: 56.0,
+          minY: -1.5,
+          maxY: 1.2,
+          minZ: 34.4,
+          maxZ: 48.0,
+          kind: 'wall',
+        }
+      );
+      cylinders.push({
+        id: 'lighthouse',
+        label: prop.label,
+        x: cx,
+        z: cz,
+        radius: 1.52,
+        minY: 0.28,
+        maxY: 8.6,
+        kind: 'prop',
+      });
+      continue;
+    }
+
+    if (prop.id === 'mountain-trail' && loc.id === 'grand-world') {
+      const cx = prop.center.x;
+      const cz = prop.center.z;
+      const baseH = prop.center.y;
+      boxes.push({
+        id: 'mountain-trail',
+        label: prop.label,
+        minX: cx - prop.halfExtents.hx,
+        maxX: cx + prop.halfExtents.hx,
+        minY: baseH - 0.3,
+        maxY: prop.topSurfaceY,
+        minZ: cz - prop.halfExtents.hz,
+        maxZ: cz + prop.halfExtents.hz,
+        topSurfaceY: prop.topSurfaceY,
+        stepUpTolerance: 0.4,
+        kind: 'pier',
+      });
+      continue;
+    }
+
+    if (prop.id === 'overlook' && loc.id === 'grand-world') {
+      const cx = prop.center.x;
+      const cz = prop.center.z;
+      const baseH = prop.center.y;
+      boxes.push({
+        id: 'overlook',
+        label: prop.label,
+        minX: cx - prop.halfExtents.hx,
+        maxX: cx + prop.halfExtents.hx,
+        minY: baseH - 0.1,
+        maxY: prop.topSurfaceY,
+        minZ: cz - prop.halfExtents.hz,
+        maxZ: cz + prop.halfExtents.hz,
+        topSurfaceY: prop.topSurfaceY,
+        stepUpTolerance: 0.35,
+        kind: 'plinth',
+      });
+      [
+        [-1.85, -1.85],
+        [1.85, -1.85],
+        [-1.85, 1.85],
+        [1.85, 1.85],
+      ].forEach(([ox, oz], idx) => {
+        cylinders.push({
+          id: `overlook-post-${idx}`,
+          label: 'Summit Gazebo Pillar',
+          x: cx + ox,
+          z: cz + oz,
+          radius: 0.2,
+          minY: baseH,
+          maxY: baseH + 3.1,
+          kind: 'column',
         });
       });
       continue;
@@ -2414,18 +2922,33 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       continue;
     }
 
-    // Standard rectangular solid props (benches, buildings, crates, counters)
+    if (prop.id === 'campfire' && loc.id === 'grand-world') {
+      cylinders.push({
+        id: prop.id,
+        label: prop.label,
+        x: prop.center.x,
+        z: prop.center.z,
+        radius: 0.92,
+        minY: prop.center.y,
+        maxY: prop.center.y + 0.9,
+        kind: 'prop',
+      });
+      continue;
+    }
+
+    // Standard rectangular solid props (benches, buildings, crates, counters, waterfall, surfboard rack)
+    const groundY = loc.id === 'grand-world' ? getGrandWorldTerrainHeight(prop.center.x, prop.center.z) : 0;
     boxes.push({
       id: prop.id,
       label: prop.label,
       minX: prop.center.x - prop.halfExtents.hx,
       maxX: prop.center.x + prop.halfExtents.hx,
-      minY: 0,
-      maxY: prop.halfExtents.hy,
+      minY: groundY,
+      maxY: groundY + prop.halfExtents.hy,
       minZ: prop.center.z - prop.halfExtents.hz,
       maxZ: prop.center.z + prop.halfExtents.hz,
-      topSurfaceY: prop.topSurfaceY > 0 ? prop.topSurfaceY : undefined,
-      stepUpTolerance: prop.topSurfaceY > 0 ? 0.14 : undefined,
+      topSurfaceY: prop.topSurfaceY > groundY ? prop.topSurfaceY : undefined,
+      stepUpTolerance: prop.topSurfaceY > groundY ? 0.14 : undefined,
       kind:
         prop.id === 'crate'
           ? 'crate'
@@ -2439,26 +2962,28 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
   const treeSpec = LOCATION_TREE_POSITIONS[loc.id];
   if (treeSpec) {
     treeSpec.coords.forEach(([tx, tz], idx) => {
+      const groundY = loc.id === 'grand-world' ? getGrandWorldTerrainHeight(tx, tz) : 0;
       cylinders.push({
         id: `tree-${loc.id}-${idx}`,
         label: treeSpec.isCypress ? 'Cypress Tree' : 'Park Tree',
         x: tx,
         z: tz,
         radius: (treeSpec.isCypress ? 0.3 : 0.24) * treeSpec.scale,
-        minY: 0,
-        maxY: 2.8 * treeSpec.scale,
+        minY: groundY,
+        maxY: groundY + 2.8 * treeSpec.scale,
         kind: 'tree',
       });
     });
     treeSpec.cypressCoords?.forEach(([tx, tz], idx) => {
+      const groundY = loc.id === 'grand-world' ? getGrandWorldTerrainHeight(tx, tz) : 0;
       cylinders.push({
         id: `cypress-${loc.id}-${idx}`,
         label: 'Cypress Tree',
         x: tx,
         z: tz,
         radius: 0.3 * treeSpec.scale,
-        minY: 0,
-        maxY: 2.8 * treeSpec.scale,
+        minY: groundY,
+        maxY: groundY + 2.8 * treeSpec.scale,
         kind: 'tree',
       });
     });
@@ -2477,6 +3002,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
     boxes,
     ramps,
     portals,
+    terrainHeightAt: loc.id === 'grand-world' ? getGrandWorldTerrainHeight : undefined,
   };
 }
 
@@ -2511,10 +3037,13 @@ export function clampToLocationBounds(
   margin = 0.45
 ): Vec3Town {
   const { bounds } = getLocationSpec(locationId);
+  const cx = Math.max(bounds.minX + margin, Math.min(bounds.maxX - margin, pos.x));
+  const cz = Math.max(bounds.minZ + margin, Math.min(bounds.maxZ - margin, pos.z));
+  const floorY = locationId === 'grand-world' ? getGrandWorldTerrainHeight(cx, cz) : 0;
   return {
-    x: Math.max(bounds.minX + margin, Math.min(bounds.maxX - margin, pos.x)),
-    y: Math.max(0, pos.y),
-    z: Math.max(bounds.minZ + margin, Math.min(bounds.maxZ - margin, pos.z)),
+    x: cx,
+    y: Math.max(floorY, pos.y),
+    z: cz,
   };
 }
 

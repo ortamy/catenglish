@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CAT_OUTFIT_CATALOG, CAT_PERSONA_CATALOG } from '../engine/catOutfitShopEngine';
+import {
+  CAT_OUTFIT_CATALOG,
+  CAT_OUTFIT_SETS,
+  CAT_PERSONA_CATALOG,
+  CatOutfitSetId,
+} from '../engine/catOutfitShopEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
@@ -26,11 +31,25 @@ export const OUTFIT_THUMBNAIL_SPECS: Record<CatOutfitId, OutfitThumbnailSpec> = 
   'astro-helmet': { id: 'astro-helmet', yaw: 0.48, pitch: 0.14, fitPadding: 1.14 },
   'bunny-ears': { id: 'bunny-ears', yaw: 0.34, pitch: 0.14, fitPadding: 1.14 },
   beret: { id: 'beret', yaw: -0.45, pitch: 0.26, fitPadding: 1.16 },
+  'navy-beret': { id: 'navy-beret', yaw: -0.45, pitch: 0.26, fitPadding: 1.16 },
+  'sailor-hat': { id: 'sailor-hat', yaw: 0.38, pitch: 0.2, fitPadding: 1.16 },
+  'explorer-hat': { id: 'explorer-hat', yaw: 0.42, pitch: 0.2, fitPadding: 1.15 },
+  'detective-cap': { id: 'detective-cap', yaw: 0.48, pitch: 0.2, fitPadding: 1.15 },
   headphones: { id: 'headphones', yaw: 0.56, pitch: 0.18, fitPadding: 1.14 },
   'professor-set': { id: 'professor-set', yaw: 0.28, pitch: 0.14, fitPadding: 1.16 },
   'pilot-goggles': { id: 'pilot-goggles', yaw: 0.42, pitch: 0.22, fitPadding: 1.16 },
   'mint-scarf': { id: 'mint-scarf', yaw: 0.36, pitch: 0.22, fitPadding: 1.16 },
   'dapper-bowtie': { id: 'dapper-bowtie', yaw: 0.24, pitch: 0.14, fitPadding: 1.2 },
+  necktie: { id: 'necktie', yaw: 0.3, pitch: 0.16, fitPadding: 1.18 },
+  'ruffle-collar': { id: 'ruffle-collar', yaw: 0.34, pitch: 0.26, fitPadding: 1.16 },
+  'sailor-scarf': { id: 'sailor-scarf', yaw: 0.42, pitch: 0.22, fitPadding: 1.16 },
+  'pastel-cardigan': { id: 'pastel-cardigan', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'scholar-blazer': { id: 'scholar-blazer', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'sailor-jacket': { id: 'sailor-jacket', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'mountain-vest': { id: 'mountain-vest', yaw: 0.42, pitch: 0.16, fitPadding: 1.16 },
+  'detective-trench': { id: 'detective-trench', yaw: 0.42, pitch: 0.16, fitPadding: 1.16 },
+  'paw-cuffs': { id: 'paw-cuffs', yaw: 0.36, pitch: 0.26, fitPadding: 1.22 },
+  'pastel-cuffs': { id: 'pastel-cuffs', yaw: 0.36, pitch: 0.26, fitPadding: 1.22 },
   'superhero-cape': { id: 'superhero-cape', yaw: Math.PI - 0.52, pitch: 0.22, fitPadding: 1.14 },
   'mini-jetpack': { id: 'mini-jetpack', yaw: Math.PI - 0.55, pitch: 0.16, fitPadding: 1.14 },
   'fairy-wings': { id: 'fairy-wings', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.12 },
@@ -59,6 +78,7 @@ export const PERSONA_THUMBNAIL_SPECS: Record<CatPersonaId, PersonaThumbnailSpec>
 export interface ShopThumbnailSet {
   outfits: Partial<Record<CatOutfitId, string>>;
   personas: Partial<Record<CatPersonaId, string>>;
+  sets?: Partial<Record<CatOutfitSetId, string>>;
 }
 
 let cachedThumbnails: ShopThumbnailSet | null = null;
@@ -71,6 +91,14 @@ function buildIsolatedOutfitObject(
   rig.applyAppearance({ persona: 'classic', equippedOutfits: [id] });
 
   const container = new THREE.Group();
+
+  const attachSleevePair = (leftSleeve: THREE.Group, rightSleeve: THREE.Group) => {
+    leftSleeve.visible = true;
+    rightSleeve.visible = true;
+    leftSleeve.position.set(-0.46, 0.58, 0.11);
+    rightSleeve.position.set(0.46, 0.58, 0.11);
+    container.add(leftSleeve, rightSleeve);
+  };
 
   if (id === 'professor-set') {
     const glasses = rig.root.getObjectByName('ProfessorGlasses');
@@ -94,6 +122,18 @@ function buildIsolatedOutfitObject(
       pointer.scale.setScalar(0.55);
       container.add(pointer);
     }
+  } else if (id === 'paw-cuffs' || id === 'pastel-cuffs') {
+    const leftCuff =
+      id === 'paw-cuffs' ? rig.pawCuffsLeftGroup : rig.pastelCuffsLeftGroup;
+    const rightCuff =
+      id === 'paw-cuffs' ? rig.pawCuffsRightGroup : rig.pastelCuffsRightGroup;
+    leftCuff.visible = true;
+    rightCuff.visible = true;
+    leftCuff.position.set(-0.18, 0, 0);
+    leftCuff.rotation.set(0.18, 0, 0.2);
+    rightCuff.position.set(0.18, 0, 0);
+    rightCuff.rotation.set(0.18, 0, -0.2);
+    container.add(leftCuff, rightCuff);
   } else {
     const groupByOutfit: Partial<Record<CatOutfitId, THREE.Object3D>> = {
       'star-crown': rig.starCrownGroup,
@@ -101,10 +141,22 @@ function buildIsolatedOutfitObject(
       'astro-helmet': rig.astroHelmetGroup,
       'bunny-ears': rig.bunnyEarsGroup,
       beret: rig.hatGroup,
+      'navy-beret': rig.navyBeretGroup,
+      'sailor-hat': rig.sailorHatGroup,
+      'explorer-hat': rig.explorerHatGroup,
+      'detective-cap': rig.detectiveCapGroup,
       headphones: rig.headphonesGroup,
       'pilot-goggles': rig.pilotGogglesGroup,
       'mint-scarf': rig.scarfGroup,
       'dapper-bowtie': rig.dapperBowTieGroup,
+      necktie: rig.necktieGroup,
+      'ruffle-collar': rig.ruffleCollarGroup,
+      'sailor-scarf': rig.sailorScarfGroup,
+      'pastel-cardigan': rig.pastelCardiganGroup,
+      'scholar-blazer': rig.scholarBlazerGroup,
+      'sailor-jacket': rig.sailorJacketGroup,
+      'mountain-vest': rig.mountainVestGroup,
+      'detective-trench': rig.detectiveTrenchGroup,
       'superhero-cape': rig.capeGroup,
       'mini-jetpack': rig.jetpackGroup,
       'fairy-wings': rig.wingsGroup,
@@ -131,6 +183,17 @@ function buildIsolatedOutfitObject(
     if (part) {
       part.visible = true;
       container.add(part);
+    }
+    if (id === 'pastel-cardigan') {
+      attachSleevePair(rig.pastelCardiganSleeveL, rig.pastelCardiganSleeveR);
+    } else if (id === 'scholar-blazer') {
+      attachSleevePair(rig.scholarBlazerSleeveL, rig.scholarBlazerSleeveR);
+    } else if (id === 'sailor-jacket') {
+      attachSleevePair(rig.sailorJacketSleeveL, rig.sailorJacketSleeveR);
+    } else if (id === 'mountain-vest') {
+      attachSleevePair(rig.mountainVestSleeveL, rig.mountainVestSleeveR);
+    } else if (id === 'detective-trench') {
+      attachSleevePair(rig.detectiveTrenchSleeveL, rig.detectiveTrenchSleeveR);
     }
   }
 
@@ -218,7 +281,7 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     return { outfits: {}, personas: {} };
   }
 
-  const result: ShopThumbnailSet = { outfits: {}, personas: {} };
+  const result: ShopThumbnailSet = { outfits: {}, personas: {}, sets: {} };
 
   try {
     renderer.setSize(width, height, false);
@@ -271,7 +334,30 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
       rig.dispose();
     }
 
-    // 2. Render All 14 Outfit 3D Showcase Models
+    // 2. Render Curated Outfit Set Full-Styled Cat Portraits
+    for (const setSpec of CAT_OUTFIT_SETS) {
+      const rig = buildCatRig(mats, 'primary');
+      rig.applyAppearance({ persona: 'classic', equippedOutfits: setSpec.itemIds });
+      rig.headGroup.rotation.set(0.04, -0.08, -0.03);
+      rig.leftArm.rotation.set(-0.18, 0, 0.22);
+      rig.rightArm.rotation.set(-0.36, 0, -0.45);
+      rig.tailPivot.rotation.set(0.25, 0.32, 0);
+
+      result.sets![setSpec.id] = frameAndRenderObject(
+        renderer,
+        scene,
+        camera,
+        rig.root,
+        0.38,
+        0.1,
+        1.1,
+        width,
+        height
+      );
+      rig.dispose();
+    }
+
+    // 3. Render All Individual Outfit 3D Showcase Models
     for (const item of CAT_OUTFIT_CATALOG) {
       const spec = OUTFIT_THUMBNAIL_SPECS[item.id];
       const built = buildIsolatedOutfitObject(item.id, mats);

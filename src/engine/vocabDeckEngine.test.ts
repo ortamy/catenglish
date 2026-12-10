@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
-import { createInitialProgress } from './progressEngine';
+import {
+  completeCinemaEpisodeInProgress,
+  createInitialProgress,
+} from './progressEngine';
 import {
   calculateNextSrsState,
   extractVocabularyDeck,
   isLookupWordSavedInFlashcards,
   rateVocabCardInProgress,
+  savePhraseToVocabDeckInProgress,
   seedStarterVocabDeckInProgress,
   toggleSaveLookupWordInProgress,
   toggleSaveVocabCardInProgress,
@@ -190,4 +194,116 @@ test('toggleSaveLookupWordInProgress saves both catalog phrasal verbs and custom
   assert.equal(customUnsaved.saved, false);
   assert.equal(isLookupWordSavedInFlashcards(customUnsaved.nextProgress, customEntry), false);
 });
+
+test('toggleSaveLookupWordInProgress attaches VocabMemoryAnchor to catalog and custom cards and hydrates them', () => {
+  const today = '2026-11-24';
+  let progress = createInitialProgress('adults', today);
+
+  const catalogEntry = lookupWord('figure out');
+  assert.ok(catalogEntry);
+  const catalogSaved = toggleSaveLookupWordInProgress(
+    progress,
+    catalogEntry,
+    'Milo figured out why the fish vanished.',
+    today,
+    VOCAB_DECK_CATALOG,
+    {
+      originMode: 'cinema',
+      originLabel: 'The Missing Fish Mystery · Ep. 1',
+      originDetail: 'Milo · Fountain Café',
+      visualTag: 'Meowscreeny · Missing Fish',
+      showId: 'missing-fish-mystery',
+      episodeId: 'mfm-ep-1',
+    }
+  );
+  progress = catalogSaved.nextProgress;
+  assert.equal(
+    progress.memoryAnchorsByCardId?.['vc-figure-out']?.originMode,
+    'cinema'
+  );
+  assert.equal(
+    progress.memoryAnchorsByCardId?.['vc-figure-out']?.showId,
+    'missing-fish-mystery'
+  );
+
+  const customEntry = lookupWord('fountain');
+  assert.ok(customEntry);
+  const customSaved = toggleSaveLookupWordInProgress(
+    progress,
+    customEntry,
+    'Wait right beside the Central Fountain.',
+    today,
+    VOCAB_DECK_CATALOG,
+    {
+      originMode: 'town',
+      originLabel: 'Meowland · Fountain Plaza',
+      originDetail: 'Spatial Prepositions Hotspot',
+      districtId: 'fountain-plaza',
+    }
+  );
+  progress = customSaved.nextProgress;
+
+  const { cards } = extractVocabularyDeck(progress, VOCAB_DECK_CATALOG, today);
+  const figureCard = cards.find((c) => c.entry.id === 'vc-figure-out');
+  const fountainCard = cards.find((c) => c.entry.id === 'dict-fountain');
+
+  assert.equal(figureCard?.memoryAnchor?.showId, 'missing-fish-mystery');
+  assert.equal(
+    figureCard?.memoryAnchor?.capturedSentence,
+    'Milo figured out why the fish vanished.'
+  );
+  assert.equal(fountainCard?.memoryAnchor?.originMode, 'town');
+  assert.equal(fountainCard?.memoryAnchor?.districtId, 'fountain-plaza');
+});
+
+test('savePhraseToVocabDeckInProgress attaches Cozy Lounge memory anchor', () => {
+  const today = '2026-11-24';
+  const base = createInitialProgress('teens', today);
+  const result = savePhraseToVocabDeckInProgress(
+    base,
+    {
+      phrase: 'sleep on it',
+      meaning: 'Wait until tomorrow before deciding.',
+      example: 'Let us sleep on it before picking a sofa.',
+      level: 'B1',
+    },
+    today
+  );
+
+  assert.equal(result.saved, true);
+  assert.equal(
+    result.nextProgress.memoryAnchorsByCardId?.[result.cardId]?.originMode,
+    'talk'
+  );
+  const { cards } = extractVocabularyDeck(result.nextProgress, VOCAB_DECK_CATALOG, today);
+  const savedCard = cards.find((c) => c.entry.id === result.cardId);
+  assert.ok(savedCard?.isUnlocked);
+  assert.equal(savedCard?.memoryAnchor?.originLabel, 'PurrChat · Cozy Lounge');
+});
+
+test('completeCinemaEpisodeInProgress awards +25 XP and +10 Coins once per episode', () => {
+  const today = '2026-11-24';
+  const base = createInitialProgress('teens', today);
+
+  const first = completeCinemaEpisodeInProgress(base, {
+    episodeId: 'mfm-ep-1',
+    todayIso: today,
+  });
+  assert.equal(first.alreadyCompleted, false);
+  assert.equal(first.awardedXp, 25);
+  assert.equal(first.awardedCoins, 10);
+  assert.equal(first.nextProgress.xp, 25);
+  assert.equal(first.nextProgress.coins, base.coins + 10);
+  assert.ok(first.nextProgress.completedCinemaEpisodeIds?.includes('mfm-ep-1'));
+
+  const repeat = completeCinemaEpisodeInProgress(first.nextProgress, {
+    episodeId: 'mfm-ep-1',
+    todayIso: today,
+  });
+  assert.equal(repeat.alreadyCompleted, true);
+  assert.equal(repeat.awardedXp, 0);
+  assert.equal(repeat.awardedCoins, 0);
+  assert.equal(repeat.nextProgress.xp, 25);
+});
+
 

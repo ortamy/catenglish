@@ -82,6 +82,7 @@ export interface WorldPhysicsLayout {
   boxes: BoxCollider[];
   ramps: RampCollider[];
   portals: PortalVolume[];
+  terrainHeightAt?: (x: number, z: number) => number;
 }
 
 export interface CatPhysicsBody {
@@ -133,7 +134,7 @@ export const DEFAULT_CAT_HEIGHT = 1.65;
 
 export function createCatPhysicsBody(spawnPos: PhysicsVec3): CatPhysicsBody {
   return {
-    pos: { x: spawnPos.x, y: Math.max(0, spawnPos.y), z: spawnPos.z },
+    pos: { x: spawnPos.x, y: spawnPos.y, z: spawnPos.z },
     velY: 0,
     grounded: true,
     standingOnSurfaceId: null,
@@ -237,7 +238,8 @@ export function resolveSupportSurface(
   layout: WorldPhysicsLayout,
   footAllowance = 0.22
 ): { y: number; surfaceId: string | null; surfaceLabel: string | null } {
-  let bestY = 0;
+  const terrainY = layout.terrainHeightAt ? layout.terrainHeightAt(pos.x, pos.z) : 0;
+  let bestY = terrainY;
   let surfaceId: string | null = null;
   let surfaceLabel: string | null = null;
 
@@ -252,7 +254,7 @@ export function resolveSupportSurface(
       const denom = ramp.lowX - ramp.highX || 1;
       const t = clamp((pos.x - ramp.highX) / denom, 0, 1);
       const rampY = ramp.highY + t * (ramp.lowY - ramp.highY);
-      if (pos.y >= rampY - 0.35 && rampY > bestY) {
+      if (pos.y >= rampY - 0.35 && rampY >= bestY) {
         bestY = rampY;
         surfaceId = ramp.id;
         surfaceLabel = ramp.label;
@@ -261,8 +263,8 @@ export function resolveSupportSurface(
   }
 
   for (const box of layout.boxes) {
-    const topY = box.topSurfaceY ?? 0;
-    if (topY <= 0) continue;
+    const topY = box.topSurfaceY;
+    if (topY === undefined || (topY <= 0 && box.kind !== 'pier')) continue;
     const withinX = pos.x >= box.minX - footAllowance && pos.x <= box.maxX + footAllowance;
     const withinZ = pos.z >= box.minZ - footAllowance && pos.z <= box.maxZ + footAllowance;
     const stepTolerance = box.stepUpTolerance ?? 0.22;
@@ -274,8 +276,8 @@ export function resolveSupportSurface(
   }
 
   for (const cyl of layout.cylinders) {
-    const topY = cyl.topSurfaceY ?? 0;
-    if (topY <= 0) continue;
+    const topY = cyl.topSurfaceY;
+    if (topY === undefined || topY <= 0) continue;
     const dx = pos.x - cyl.x;
     const dz = pos.z - cyl.z;
     const reach = cyl.radius + footAllowance;
@@ -413,9 +415,11 @@ export function resolveCatWorldCollisions(
     }
   }
 
+  const floorY = layout.terrainHeightAt ? layout.terrainHeightAt(x, z) : 0;
+
   return {
     x,
-    y: Math.max(0, pos.y),
+    y: Math.max(floorY, pos.y),
     z,
     blockedByColliderId,
     blockedByLabel,
@@ -534,17 +538,20 @@ export function stepCatPhysics(
       hitBounds = true;
     }
 
-    // Vertical gravity & stepped surface / ramp support
+    // Vertical gravity & stepped surface / ramp / terrain support
     const support = resolveSupportSurface(body.pos, layout);
     const wasGrounded = body.grounded;
+    const dropSnapAllowance =
+      wasGrounded && body.standingOnSurfaceId === null && support.surfaceId === null ? 0.24 : 0.02;
 
-    if (!body.grounded || body.pos.y > support.y + 0.02) {
+    if (!body.grounded || body.pos.y > support.y + dropSnapAllowance) {
       body.velY -= CAT_PHYSICS_GRAVITY * subDt;
       const nextY = body.pos.y + body.velY * subDt;
 
-      // Re-check support at nextY when descending so we never tunnel past a stepped plinth tier.
+      // Re-check support at nextY when descending so we never tunnel past a stepped plinth tier or sloped terrain.
+      const terrainFloorY = layout.terrainHeightAt ? layout.terrainHeightAt(body.pos.x, body.pos.z) : 0;
       const landingSupport = resolveSupportSurface(
-        { x: body.pos.x, y: Math.max(0, nextY), z: body.pos.z },
+        { x: body.pos.x, y: Math.max(terrainFloorY, nextY), z: body.pos.z },
         layout
       );
 
@@ -557,8 +564,8 @@ export function stepCatPhysics(
         if (!wasGrounded) {
           justLanded = true;
         }
-      } else if (nextY <= 0) {
-        body.pos.y = 0;
+      } else if (nextY <= terrainFloorY) {
+        body.pos.y = terrainFloorY;
         body.velY = 0;
         body.grounded = true;
         body.standingOnSurfaceId = null;

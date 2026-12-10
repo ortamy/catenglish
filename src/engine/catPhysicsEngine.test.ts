@@ -279,7 +279,7 @@ test('Grand Open World exposes unified district colliders, portals, plinth, tree
   const trees = grand.cylinders.filter((c) => c.kind === 'tree');
   const columns = grand.cylinders.filter((c) => c.kind === 'column');
   assert.equal(trees.length, 15);
-  assert.equal(columns.length, 2);
+  assert.equal(columns.length, 6);
   assert.ok(grand.cylinders.some((c) => c.id === 'fountain'));
   assert.ok(grand.boxes.some((b) => b.id === 'sofa'));
   assert.ok(grand.boxes.some((b) => b.id === 'cafe-table'));
@@ -357,4 +357,59 @@ test('Smooth jumpOver and ramp loops wrap cleanly with zero teleports', () => {
     prevRamp = cur;
   }
 });
+
+test('Cat walks smoothly onto Emerald Cove beach, Ocean Pier to Lighthouse, and up/down Pine Peaks terrain', () => {
+  const grand = getLocationPhysicsLayout('grand-world');
+
+  // 1. Walk south along Ocean Pier from harbor entrance (-19.5, 20.5) onto Lighthouse Deck (-19.5, 42.5)
+  const pierBody = createCatPhysicsBody({ x: -19.5, y: 0.24, z: 20.5 });
+  for (let i = 0; i < 320; i++) {
+    const ev = stepCatPhysics(pierBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: 1 },
+      moveSpeed: 4.6,
+    });
+    assert.equal(ev.grounded, true, 'Cat should remain grounded along Ocean Pier & Lighthouse Deck');
+  }
+  assert.ok(pierBody.pos.z >= 41.0, `Cat should reach Lighthouse Deck along pier (z=${pierBody.pos.z})`);
+  assert.equal(pierBody.standingOnSurfaceId, 'lighthouse-deck');
+
+  // 2. Walk south into Emerald Cove shallow surf until stopped by deep-ocean-barrier
+  const surfBody = createCatPhysicsBody({ x: 14.0, y: 0, z: 28.0 });
+  let hitDeepWater = false;
+  for (let i = 0; i < 160; i++) {
+    const ev = stepCatPhysics(surfBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: 1 },
+      moveSpeed: 4.5,
+    });
+    if (ev.blockedByColliderId === 'deep-ocean-barrier') hitDeepWater = true;
+  }
+  assert.ok(hitDeepWater, 'Deep ocean barrier must stop cat beyond shallow wading surf');
+  assert.ok(surfBody.pos.y < 0, 'Shallow beach & surf should smoothly descend below y = 0');
+
+  // 3. Walk up and back down Pine Peaks mountain slope smoothly without false airborne jitter
+  const hillBody = createCatPhysicsBody({ x: -22.0, y: 0, z: -20.5 });
+  for (let i = 0; i < 240; i++) {
+    const ev = stepCatPhysics(hillBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.5,
+    });
+    assert.equal(ev.grounded, true, 'Ascending Pine Peaks terrain should stay smoothly grounded');
+  }
+  const peakY = hillBody.pos.y;
+  assert.ok(peakY > 2.8, `Cat should climb smoothly up to Pine Peaks plateau (y=${peakY})`);
+
+  for (let i = 0; i < 180; i++) {
+    const ev = stepCatPhysics(hillBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: 1 },
+      moveSpeed: 4.5,
+    });
+    assert.equal(ev.grounded, true, 'Descending Pine Peaks terrain should snap smoothly without airborne bounce');
+  }
+  assert.ok(hillBody.pos.y < peakY - 1.5, 'Cat should descend cleanly down the mountain slope');
+});
+
 

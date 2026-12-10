@@ -7,6 +7,8 @@ import {
   SentenceLookupSegment,
   WordLookupEntry,
 } from '../engine/wordLookupEngine';
+import type { VocabCaptureSourceContext } from '../engine/vocabDeckEngine';
+import { SpeakOptions } from '../audio/ttsVoices';
 import { AgeTrack } from '../types/learning';
 
 export interface OpenLookupParams {
@@ -15,7 +17,8 @@ export interface OpenLookupParams {
   anchorEl: HTMLElement;
   sentenceRu?: string;
   trackOverride?: AgeTrack;
-  onSpeakOverride?: (word: string) => void;
+  sourceContext?: VocabCaptureSourceContext;
+  onSpeakOverride?: (word: string, options?: SpeakOptions) => void;
   onMeowOverride?: () => void;
 }
 
@@ -23,7 +26,8 @@ interface ActiveLookupState {
   result: ContextLookupResult;
   anchorRect: LookupAnchorRect;
   track: AgeTrack;
-  onSpeak?: (word: string) => void;
+  sourceContext?: VocabCaptureSourceContext;
+  onSpeak?: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
 }
 
@@ -39,8 +43,12 @@ const WordLookupContext = createContext<WordLookupContextValue | null>(null);
 interface WordLookupProviderProps {
   track: AgeTrack;
   isWordSaved: (entry: WordLookupEntry) => boolean;
-  onToggleSaveWord: (entry: WordLookupEntry, sentenceEn?: string) => void;
-  onSpeak: (word: string) => void;
+  onToggleSaveWord: (
+    entry: WordLookupEntry,
+    sentenceEn?: string,
+    sourceContext?: VocabCaptureSourceContext
+  ) => void;
+  onSpeak: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
   children: React.ReactNode;
 }
@@ -91,6 +99,7 @@ export const WordLookupProvider: React.FC<WordLookupProviderProps> = ({
           result,
           anchorRect,
           track: effectiveTrack,
+          sourceContext: params.sourceContext,
           onSpeak: params.onSpeakOverride ?? onSpeak,
           onMeow: params.onMeowOverride ?? onMeow,
         };
@@ -104,11 +113,13 @@ export const WordLookupProvider: React.FC<WordLookupProviderProps> = ({
       result={activeLookup.result}
       anchorRect={activeLookup.anchorRect}
       track={activeLookup.track}
+      sourceContext={activeLookup.sourceContext}
       isSaved={isWordSaved(activeLookup.result.entry)}
       onToggleSave={() =>
         onToggleSaveWord(
           activeLookup.result.entry,
-          activeLookup.result.sentenceEn
+          activeLookup.result.sentenceEn,
+          activeLookup.sourceContext
         )
       }
       onClose={closeLookup}

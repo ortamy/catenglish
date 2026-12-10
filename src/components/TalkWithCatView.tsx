@@ -16,6 +16,8 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
+import { stopSpeaking } from '../audio/soundEffects';
+import type { SpeakOptions } from '../audio/ttsVoices';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { DEFAULT_AI_PROVIDER_CONFIG } from '../engine/progressEngine';
 import {
@@ -93,7 +95,7 @@ interface TalkWithCatViewProps {
   progress: UserProgress;
   currentScene: SceneSpec;
   onSyncScene: (scene: SceneSpec, react?: 'happy' | 'oops' | 'pet') => void;
-  onSpeak: (text: string) => void;
+  onSpeak: (text: string, options?: SpeakOptions) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onThinkingBubbleChange?: (bubble: StageThinkingBubbleConfig | null) => void;
   onAwardTalkBonus: (
@@ -106,6 +108,7 @@ interface TalkWithCatViewProps {
     example: string;
     level?: CefrLevel;
     tip?: string;
+    scene?: SceneSpec;
   }) => void;
 }
 
@@ -253,6 +256,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
 
   useEffect(() => {
     return () => {
+      stopSpeaking();
       onThinkingBubbleChange?.(null);
       if (speakTimerRef.current) {
         window.clearTimeout(speakTimerRef.current);
@@ -269,7 +273,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   const triggerSpeakMessage = useCallback(
     (msgId: string, text: string, forceAudio = false) => {
       if (!forceAudio && !progress.voiceEnabled) return;
-      onSpeak(text);
+      onSpeak(text, { role: 'friend' });
       setSpeakingMessageId(msgId);
       if (speakTimerRef.current) {
         window.clearTimeout(speakTimerRef.current);
@@ -632,6 +636,18 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                           <InteractiveText
                             text={msg.text}
                             showRussian={progress.showRussian}
+                            sourceContext={{
+                              originMode: 'talk',
+                              originLabel: 'PurrChat · Cozy Lounge',
+                              originDetail:
+                                focusMode === 'coach'
+                                  ? 'Writing Coach'
+                                  : focusMode === 'quiz'
+                                    ? 'Quick Quiz'
+                                    : 'Friendly Chat',
+                              visualTag: 'Cozy Cat Lounge',
+                              sceneOverride: currentScene,
+                            }}
                             onSpeak={onSpeak}
                             onMeow={() => onMeow('curious')}
                           />
@@ -829,6 +845,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                 example: upgrade.naturalPhrasing,
                                 level: upgrade.saveableLevel,
                                 tip: upgrade.tip,
+                                scene: currentScene,
                               })
                             }
                             className={`min-h-[28px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${

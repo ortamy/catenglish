@@ -97,6 +97,22 @@ export interface CatMaterialLibrary {
   loungeBookNavyMat: THREE.MeshStandardMaterial;
   loungeBookAmberMat: THREE.MeshStandardMaterial;
   loungeBookTerracottaMat: THREE.MeshStandardMaterial;
+  navyFeltMat: THREE.MeshPhysicalMaterial;
+  mintFeltMat: THREE.MeshPhysicalMaterial;
+  sailorCanvasMat: THREE.MeshPhysicalMaterial;
+  explorerFeltMat: THREE.MeshPhysicalMaterial;
+  detectiveTweedMat: THREE.MeshPhysicalMaterial;
+  necktieSilkMat: THREE.MeshPhysicalMaterial;
+  ruffleVelvetMat: THREE.MeshPhysicalMaterial;
+  pastelCardiganMat: THREE.MeshPhysicalMaterial;
+  scholarBlazerMat: THREE.MeshPhysicalMaterial;
+  sailorJacketMat: THREE.MeshPhysicalMaterial;
+  mountainVestMat: THREE.MeshPhysicalMaterial;
+  trenchGabardineMat: THREE.MeshPhysicalMaterial;
+  cuffCreamMat: THREE.MeshPhysicalMaterial;
+  cuffPastelMat: THREE.MeshPhysicalMaterial;
+  headphonePlushMat: THREE.MeshPhysicalMaterial;
+  headphoneShellMat: THREE.MeshStandardMaterial;
   updateTimeDisplay: (kind: 'month' | 'day' | 'clock', label: string) => void;
   updateWordBlocks: (labels: string[]) => void;
   updateClauseBridge: (labels: [string, string, string?]) => void;
@@ -442,6 +458,118 @@ function createFairyWingTexture(maxAniso: number): THREE.CanvasTexture {
   return tex;
 }
 
+function createKnitCardiganTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#9FE2C4';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle pastel cable-knit ribs
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x + 4, 0, 10, 256);
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+    ctx.fillRect(x + 18, 0, 8, 256);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 256; y += 20) {
+    for (let x = 0; x < 256; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y);
+      ctx.lineTo(x + 16, y + 10);
+      ctx.lineTo(x + 26, y);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createNecktieStripeTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#1E3A8A';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.save();
+  ctx.translate(128, 128);
+  ctx.rotate(-Math.PI / 4);
+  for (let x = -280; x <= 280; x += 48) {
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(x, -260, 16, 520);
+    ctx.fillStyle = '#FBBF24';
+    ctx.fillRect(x + 20, -260, 5, 520);
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.5, 2.2);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createTweedPlaidTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#8C6D46';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 256; i += 32) {
+    ctx.fillStyle = 'rgba(69, 44, 24, 0.34)';
+    ctx.fillRect(i, 0, 14, 256);
+    ctx.fillRect(0, i, 256, 14);
+    ctx.fillStyle = 'rgba(245, 232, 208, 0.24)';
+    ctx.fillRect(i + 18, 0, 4, 256);
+    ctx.fillRect(0, i + 18, 256, 4);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.5, 2.5);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createNavyWoolTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#1E2D4D';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1.5;
+  for (let i = -128; i < 256; i += 8) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 128, 128);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibrary {
   const whiteboardTex = createWhiteboardTexture(maxAnisotropy);
   const busSignTex = createBusSignTexture(maxAnisotropy);
@@ -450,6 +578,10 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
   const stripedScarfTex = createStripedScarfTexture(maxAnisotropy);
   const wizardStarTex = createStarryWizardTexture(maxAnisotropy);
   const fairyWingTex = createFairyWingTexture(maxAnisotropy);
+  const knitCardiganTex = createKnitCardiganTexture(maxAnisotropy);
+  const necktieStripeTex = createNecktieStripeTexture(maxAnisotropy);
+  const tweedPlaidTex = createTweedPlaidTexture(maxAnisotropy);
+  const navyWoolTex = createNavyWoolTexture(maxAnisotropy);
 
   const timeCanvas = document.createElement('canvas');
   timeCanvas.width = 256;
@@ -1212,6 +1344,141 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     metalness: 0.03,
   });
 
+  // Tailored 3D Wearable Fabric, Felt, Silk & Cushion Materials
+  const navyFeltMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1e355e,
+    roughness: 0.86,
+    metalness: 0.02,
+    sheen: 0.55,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0x93c5fd),
+  });
+  const mintFeltMat = new THREE.MeshPhysicalMaterial({
+    color: 0x73d5a8,
+    roughness: 0.84,
+    metalness: 0.02,
+    sheen: 0.58,
+    sheenRoughness: 0.7,
+    sheenColor: new THREE.Color(0xd1fae5),
+  });
+  const sailorCanvasMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf8fafc,
+    roughness: 0.78,
+    metalness: 0.02,
+    sheen: 0.35,
+    sheenRoughness: 0.75,
+  });
+  const explorerFeltMat = new THREE.MeshPhysicalMaterial({
+    color: 0xb68d5c,
+    roughness: 0.85,
+    metalness: 0.02,
+    sheen: 0.45,
+    sheenRoughness: 0.76,
+    sheenColor: new THREE.Color(0xfef3c7),
+  });
+  const detectiveTweedMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: tweedPlaidTex,
+    roughness: 0.88,
+    metalness: 0.02,
+    sheen: 0.4,
+    sheenRoughness: 0.8,
+  });
+  const necktieSilkMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: necktieStripeTex,
+    roughness: 0.36,
+    metalness: 0.06,
+    sheen: 0.72,
+    sheenRoughness: 0.35,
+    sheenColor: new THREE.Color(0xfde68a),
+  });
+  const ruffleVelvetMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfbcfe8,
+    roughness: 0.76,
+    metalness: 0.02,
+    sheen: 0.75,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(0xfdf2f8),
+  });
+  const pastelCardiganMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: knitCardiganTex,
+    roughness: 0.9,
+    metalness: 0.01,
+    sheen: 0.62,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0xecfdf5),
+    side: THREE.DoubleSide,
+  });
+  const scholarBlazerMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: navyWoolTex,
+    roughness: 0.78,
+    metalness: 0.03,
+    sheen: 0.48,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(0x64748b),
+    side: THREE.DoubleSide,
+  });
+  const sailorJacketMat = new THREE.MeshPhysicalMaterial({
+    color: 0x162642,
+    roughness: 0.74,
+    metalness: 0.04,
+    sheen: 0.42,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color(0x7dd3fc),
+    side: THREE.DoubleSide,
+  });
+  const mountainVestMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc85d38,
+    roughness: 0.8,
+    metalness: 0.03,
+    sheen: 0.45,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xfdba74),
+    side: THREE.DoubleSide,
+  });
+  const trenchGabardineMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd6b07a,
+    roughness: 0.68,
+    metalness: 0.03,
+    sheen: 0.36,
+    sheenRoughness: 0.64,
+    sheenColor: new THREE.Color(0xfef3c7),
+    side: THREE.DoubleSide,
+  });
+  const cuffCreamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfefcf6,
+    roughness: 0.72,
+    metalness: 0.02,
+    sheen: 0.4,
+    sheenRoughness: 0.7,
+    side: THREE.DoubleSide,
+  });
+  const cuffPastelMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd8b4fe,
+    roughness: 0.84,
+    metalness: 0.02,
+    sheen: 0.65,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color(0xf3e8ff),
+    side: THREE.DoubleSide,
+  });
+  const headphonePlushMat = new THREE.MeshPhysicalMaterial({
+    color: 0x263248,
+    roughness: 0.86,
+    metalness: 0.02,
+    sheen: 0.6,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color(0x94a3b8),
+  });
+  const headphoneShellMat = new THREE.MeshStandardMaterial({
+    color: 0x56c596,
+    roughness: 0.28,
+    metalness: 0.14,
+  });
+
   const allMaterials = [
     furWhite,
     furNavy,
@@ -1309,6 +1576,22 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     loungeBookNavyMat,
     loungeBookAmberMat,
     loungeBookTerracottaMat,
+    navyFeltMat,
+    mintFeltMat,
+    sailorCanvasMat,
+    explorerFeltMat,
+    detectiveTweedMat,
+    necktieSilkMat,
+    ruffleVelvetMat,
+    pastelCardiganMat,
+    scholarBlazerMat,
+    sailorJacketMat,
+    mountainVestMat,
+    trenchGabardineMat,
+    cuffCreamMat,
+    cuffPastelMat,
+    headphonePlushMat,
+    headphoneShellMat,
   ];
   const allTextures = [
     whiteboardTex,
@@ -1318,6 +1601,10 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     stripedScarfTex,
     wizardStarTex,
     fairyWingTex,
+    knitCardiganTex,
+    necktieStripeTex,
+    tweedPlaidTex,
+    navyWoolTex,
     timeTex,
     wordBlockTex,
     clauseBridgeTex,
@@ -1420,6 +1707,22 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     loungeBookNavyMat,
     loungeBookAmberMat,
     loungeBookTerracottaMat,
+    navyFeltMat,
+    mintFeltMat,
+    sailorCanvasMat,
+    explorerFeltMat,
+    detectiveTweedMat,
+    necktieSilkMat,
+    ruffleVelvetMat,
+    pastelCardiganMat,
+    scholarBlazerMat,
+    sailorJacketMat,
+    mountainVestMat,
+    trenchGabardineMat,
+    cuffCreamMat,
+    cuffPastelMat,
+    headphonePlushMat,
+    headphoneShellMat,
     updateTimeDisplay,
     updateWordBlocks,
     updateClauseBridge,

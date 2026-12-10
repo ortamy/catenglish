@@ -153,25 +153,35 @@ export function playCubePushSlide(enabled: boolean): void {
   playTone(392, 0.16, 'triangle', 0.07, 0.08);
 }
 
+import { neuralTts } from './neuralTtsService';
+import type { SpeakOptions } from './ttsVoices';
+
+export type { SpeakOptions };
+
 export function speakEnglish(
   text: string,
   enabled: boolean,
-  rate = 0.94,
-  pitch = 1.02
+  rate?: number,
+  pitch?: number,
+  options?: SpeakOptions
 ): void {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  if (!enabled) {
+    neuralTts.stopSpeaking();
     return;
   }
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    utterance.rate = rate;
-    utterance.pitch = pitch;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Graceful no-op if speech synthesis is blocked
-  }
+  void neuralTts.speak(text, enabled, {
+    ...options,
+    rate: options?.rate ?? rate,
+    pitch: options?.pitch ?? pitch,
+  });
+}
+
+export function stopSpeaking(): void {
+  neuralTts.stopSpeaking();
+}
+
+export function warmupVoiceEngine(): void {
+  neuralTts.warmup();
 }
 
 export function playGambitTick(

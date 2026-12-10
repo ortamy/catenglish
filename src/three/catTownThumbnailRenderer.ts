@@ -57,7 +57,7 @@ export function getCatTownThumbnailSet(
     rim.position.set(-7, 6, -8);
     scene.add(hemi, key, rim);
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 240);
     mats = createCatMaterialLibrary(1);
     playerRig = buildCatRig(mats, 'primary');
     npcRig = buildCatRig(mats, 'companionA');

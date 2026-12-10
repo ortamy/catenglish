@@ -27,6 +27,8 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { stopSpeaking } from '../audio/soundEffects';
+import type { SpeakOptions } from '../audio/ttsVoices';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
 import {
@@ -47,7 +49,9 @@ import {
   filterLocationsByLevel,
   getGrandWorldDistrictAt,
   getLocationSpec,
+  GRAND_WORLD_DISTRICTS,
   GRAND_WORLD_SPEC,
+  GrandWorldDistrictId,
   GrandWorldDistrictSpec,
   TOWN_LOCATIONS,
   TownCefrFilter,
@@ -86,6 +90,8 @@ import {
 } from '../engine/slowMoPhysicsEngine';
 import { CatTownStage, CatTownStageSample } from '../three/CatTownStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
+import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
+import { findDeckWordsInText } from '../engine/worldBridgeEngine';
 import { UserProgress } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandLauncherView } from './MeowlandLauncherView';
@@ -123,7 +129,12 @@ type ChatMessageItem = MeowlandChatMessageItem;
 interface CatTownViewProps {
   progress: UserProgress;
   guestNickname?: string;
-  onSpeak: (text: string) => void;
+  initialTarget?: {
+    districtId?: GrandWorldDistrictId;
+    openQuests?: boolean;
+    nonce: number;
+  } | null;
+  onSpeak: (text: string, options?: SpeakOptions) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onOpenOutfitShop: () => void;
   onCompleteTownChallenge: (
@@ -134,6 +145,7 @@ interface CatTownViewProps {
   onAwardBonusProgress?: (xp: number, coins: number) => void;
   onSpendCoins?: (amount: number) => boolean;
   onStartLessonById?: (lessonId: string) => void;
+  onOpenVocabDeck?: () => void;
 }
 
 const LEVEL_BADGE_STYLES: Record<string, string> = {
@@ -151,6 +163,7 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 export const CatTownView: React.FC<CatTownViewProps> = ({
   progress,
   guestNickname,
+  initialTarget,
   onSpeak,
   onMeow,
   onOpenOutfitShop,
@@ -159,6 +172,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onAwardBonusProgress,
   onSpendCoins,
   onStartLessonById,
+  onOpenVocabDeck,
 }) => {
   const [selectedLocationId, setSelectedLocationId] = useState<TownLocationId | null>(() => {
     if (typeof window !== 'undefined') {
@@ -829,7 +843,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       });
       onAwardBonusProgress?.(resolved.xpReward, resolved.coinReward);
       onMeow('happy');
-      onSpeak(resolved.sentence);
+      onSpeak(resolved.sentence, { role: 'friend', speakerName: target.name });
       setPhysicsNote(`${resolved.actionLabel} with ${target.name}! +${resolved.coinReward} Coins`);
       setFullscreenCoachNote(`${resolved.actionLabel} with ${target.name}! +${resolved.coinReward} Coins`);
       updateInventory((prev) => ({
@@ -932,10 +946,19 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       const line = hotspot.greetingLine ?? hotspot.sentence;
       setPhysicsNote(line);
       setFullscreenCoachNote(line);
-      onSpeak(hotspot.sentence);
+      onSpeak(hotspot.sentence, {
+        speakerName: hotspot.npcName,
+        role: hotspot.npcName ? 'shopkeeper' : 'narrator',
+      });
     },
     [onMeow, onSpeak]
   );
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   const handleVoiceStepProgress = useCallback(
     (stepIndex: number, step: VoiceActionStep) => {
@@ -1318,6 +1341,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const isGrandWorld = activeLocationSpec?.id === 'grand-world';
   const currentDistrict = isGrandWorld ? getGrandWorldDistrictAt(catPos) : null;
   const completedQuestsCount = effectiveCityQuests.completedQuestIds.length;
+  const deckHighlightWords = useMemo(() => {
+    const cards = extractVocabularyDeck(progress).cards;
+    if (cards.length === 0) return [];
+    const questText = GRAND_WORLD_QUESTS.map(
+      (q) => `${q.title} ${q.summary} ${q.steps.map((s) => s.cue).join(' ')}`
+    ).join(' ');
+    return findDeckWordsInText(questText, cards, 5).map((m) => m.card.entry.word);
+  }, [progress]);
 
   const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
     setFocusDestination((prev) => ({
@@ -1330,6 +1361,29 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     onMeow('curious');
     setPhysicsNote(`Entered ${district.title} — ${district.subtitle}.`);
   };
+
+  useEffect(() => {
+    if (!initialTarget) return;
+    if (selectedLocationId !== 'grand-world') {
+      enterLocation('grand-world', { fullscreen: true });
+    }
+    const targetDist = initialTarget.districtId
+      ? GRAND_WORLD_DISTRICTS.find((d) => d.id === initialTarget.districtId)
+      : undefined;
+    if (targetDist) {
+      setFocusDestination((prev) => ({
+        pos: { ...targetDist.spawnPoint },
+        yaw: targetDist.spawnYaw,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      setCatPos({ ...targetDist.spawnPoint });
+      setPhysicsNote(`Jumped to ${targetDist.title} — ${targetDist.subtitle}.`);
+    }
+    if (initialTarget.openQuests) {
+      setActiveToolSheet('quests');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTarget]);
 
   const handleJumpToFriend = (friendPos: Vec3Town, friendName: string) => {
     const dest = { x: friendPos.x + 1.15, y: 0, z: friendPos.z + 1.15 };
@@ -1645,6 +1699,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             <InteractiveText
                               text={activeInteractCard.sentence}
                               showRussian={progress.showRussian}
+                              sourceContext={{
+                                originMode: 'town',
+                                originLabel: `Meowland · ${currentDistrict?.title ?? activeLocationSpec.title}`,
+                                originDetail: `${activeInteractCard.actionLabel} · ${activeInteractCard.cefr}`,
+                                visualTag: currentDistrict?.title ?? activeLocationSpec.title,
+                                districtId: currentDistrict?.id,
+                                lessonId: activeInteractCard.lessonId,
+                              }}
                               onSpeak={onSpeak}
                               onMeow={() => onMeow('curious')}
                             />
@@ -1799,6 +1861,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onToggleVoiceHints={() => setShowVoiceHints((v) => !v)}
                       coachPromptState={coachPromptState}
                       messages={messages}
+                      deckHighlightWords={deckHighlightWords}
+                      onOpenVocabDeck={onOpenVocabDeck}
                     />
                   </div>
                 )}
@@ -2326,6 +2390,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onToggleVoiceHints={() => setShowVoiceHints((v) => !v)}
                   coachPromptState={coachPromptState}
                   messages={messages}
+                  deckHighlightWords={deckHighlightWords}
+                  onOpenVocabDeck={onOpenVocabDeck}
                 />
               </div>
             )}

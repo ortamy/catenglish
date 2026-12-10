@@ -15,18 +15,22 @@ import {
   X,
 } from 'lucide-react';
 import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
+import { CURRICULUM_LESSONS } from '../data/curriculum';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { useClampedCardDrag } from '../hooks/useClampedCardDrag';
 import { shuffleDeterministically } from '../engine/progressEngine';
+import { getLessonBridgeForDetectiveCase } from '../engine/worldBridgeEngine';
 import { StageWordAssemblyConfig } from '../three/CatStage';
+import type { SpeakOptions } from '../audio/ttsVoices';
 import { SceneSpec, UserProgress, WordDetectiveCase } from '../types/learning';
 
 interface SleuthpawyFullscreenShellProps {
   progress: UserProgress;
+  initialCaseId?: { caseId: string; nonce: number } | null;
   stageNode: React.ReactNode;
   onSyncScene: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
   onSyncWordAssembly: (config: StageWordAssemblyConfig | undefined) => void;
-  onSpeak: (text: string) => void;
+  onSpeak: (text: string, options?: SpeakOptions) => void;
   onSolveCase: (caseId: string, xpReward?: number) => {
     awardedXp: number;
     alreadySolved: boolean;
@@ -35,10 +39,12 @@ interface SleuthpawyFullscreenShellProps {
   };
   onSwitchToQuickView: () => void;
   onExit: () => void;
+  onPracticeLesson?: (lessonId: string) => void;
 }
 
 export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps> = ({
   progress,
+  initialCaseId,
   stageNode,
   onSyncScene,
   onSyncWordAssembly,
@@ -46,6 +52,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   onSolveCase,
   onSwitchToQuickView,
   onExit,
+  onPracticeLesson,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [hintOpen, setHintOpen] = useState(true);
@@ -60,6 +67,18 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   const activeCase: WordDetectiveCase =
     WORD_DETECTIVE_CASES[activeIndex] ?? WORD_DETECTIVE_CASES[0];
   const isSolved = progress.solvedDetectiveIds.includes(activeCase.id);
+  const lessonBridge = useMemo(
+    () => getLessonBridgeForDetectiveCase(activeCase, CURRICULUM_LESSONS),
+    [activeCase]
+  );
+
+  useEffect(() => {
+    if (!initialCaseId) return;
+    const idx = WORD_DETECTIVE_CASES.findIndex((c) => c.id === initialCaseId.caseId);
+    if (idx >= 0) {
+      setActiveIndex(idx);
+    }
+  }, [initialCaseId]);
 
   const shuffledOptions = useMemo(
     () => shuffleDeterministically(activeCase.options, activeCase.id),
@@ -368,7 +387,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
                 )}
                 <button
                   type="button"
-                  onClick={() => onSpeak(activeCase.sentence)}
+                  onClick={() => onSpeak(activeCase.sentence, { role: 'detective' })}
                   aria-label="Hear sentence"
                   title="Hear sentence"
                   className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center shrink-0"
@@ -524,16 +543,25 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
                 </button>
 
                 {feedback && (
-                  <p
+                  <div
                     role="status"
-                    className={`rounded-xl border p-2.5 text-xs font-medium ${
+                    className={`rounded-xl border p-2.5 text-xs font-medium space-y-1.5 ${
                       feedback.correct
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                         : 'bg-amber-50 border-amber-200 text-amber-950'
                     }`}
                   >
-                    {feedback.message}
-                  </p>
+                    <p>{feedback.message}</p>
+                    {feedback.correct && lessonBridge && onPracticeLesson && (
+                      <button
+                        type="button"
+                        onClick={() => onPracticeLesson(lessonBridge.id)}
+                        className="text-[11px] font-bold text-emerald-800 underline"
+                      >
+                        Practice in Lesson: {lessonBridge.title} →
+                      </button>
+                    )}
+                  </div>
                 )}
               </>
             )}

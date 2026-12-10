@@ -1,25 +1,45 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpRight,
   BookOpen,
   Bookmark,
   BookmarkCheck,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
+  Compass,
   Layers,
   Lightbulb,
+  MapPin,
+  MessageSquare,
   Play,
+  Puzzle,
   RotateCw,
+  Search,
+  Sparkles,
   Volume2,
+  XCircle,
 } from 'lucide-react';
 import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
-import { getTodayIso } from '../engine/progressEngine';
+import { checkTypedAnswer, getTodayIso } from '../engine/progressEngine';
 import {
   extractVocabularyDeck,
   HydratedVocabCard,
   matchesCefrBucket,
   previewNextIntervals,
 } from '../engine/vocabDeckEngine';
+import {
+  buildActiveUsagePrompt,
+  buildClueDecodePrompt,
+  buildContextCheckPrompt,
+  VocabPracticeMode,
+} from '../engine/vocabPracticeEngine';
+import {
+  getBridgeTargetFromMemoryAnchor,
+  WorldBridgeTarget,
+} from '../engine/worldBridgeEngine';
 import {
   SceneSpec,
   UserProgress,
@@ -41,6 +61,7 @@ interface VocabDeckViewProps {
   ) => { awardedXp: number; nextDueLabel: string };
   onToggleSaveCard: (cardId: string) => void;
   onSeedStarterDeck: () => void;
+  onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
 
 const SOURCE_LABELS: Record<'mistake' | 'lesson' | 'detective' | 'saved', string> = {
@@ -49,6 +70,13 @@ const SOURCE_LABELS: Record<'mistake' | 'lesson' | 'detective' | 'saved', string
   detective: 'From Sleuthpawy',
   saved: 'Saved to deck',
 };
+
+const PRACTICE_MODE_OPTIONS: { id: VocabPracticeMode; label: string }[] = [
+  { id: 'flashcards', label: '3D Flashcards' },
+  { id: 'context-check', label: 'Context Check' },
+  { id: 'clue-decode', label: 'Clue Decode' },
+  { id: 'active-usage', label: 'Active Usage' },
+];
 
 export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   progress,
@@ -59,6 +87,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   onRateCard,
   onToggleSaveCard,
   onSeedStarterDeck,
+  onOpenWorldBridge,
 }) => {
   const todayIso = getTodayIso();
   const { cards: allHydrated, stats } = useMemo(
@@ -69,11 +98,15 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   const [mode, setMode] = useState<DeckFilterMode>(() =>
     stats.dueCount > 0 ? 'due' : stats.unlockedCount > 0 ? 'unlocked' : 'unlocked'
   );
+  const [practiceMode, setPracticeMode] = useState<VocabPracticeMode>('flashcards');
   const [cefrBucket, setCefrBucket] = useState<CefrBucket>('all');
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showPhysicsHint, setShowPhysicsHint] = useState(false);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [quizSelection, setQuizSelection] = useState<string | null>(null);
+  const [quizOutcome, setQuizOutcome] = useState<'correct' | 'wrong' | null>(null);
+  const [typedUsageInput, setTypedUsageInput] = useState('');
 
   const visibleCards = useMemo(() => {
     return allHydrated.filter((c) => {
@@ -97,12 +130,35 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
     ? visibleCards.findIndex((c) => c.entry.id === activeCard.entry.id)
     : -1;
 
-  // Keep CatStage synchronized whenever the active flashcard changes
+  const activeAnchorBridge = useMemo(
+    () => getBridgeTargetFromMemoryAnchor(activeCard?.memoryAnchor),
+    [activeCard?.memoryAnchor]
+  );
+
+  const contextPrompt = useMemo(
+    () => (activeCard ? buildContextCheckPrompt(activeCard, allHydrated) : null),
+    [activeCard, allHydrated]
+  );
+
+  const cluePrompt = useMemo(
+    () => (activeCard ? buildClueDecodePrompt(activeCard, allHydrated) : null),
+    [activeCard, allHydrated]
+  );
+
+  const usagePrompt = useMemo(
+    () => (activeCard ? buildActiveUsagePrompt(activeCard, allHydrated) : null),
+    [activeCard, allHydrated]
+  );
+
+  // Keep CatStage synchronized whenever the active flashcard or practice mode changes
   useEffect(() => {
-    if (activeCard) {
+    if (!activeCard) return;
+    if (practiceMode === 'clue-decode' && cluePrompt) {
+      onSyncScene(cluePrompt.scene);
+    } else {
       onSyncScene(activeCard.entry.scene);
     }
-  }, [activeCard?.entry.id]);
+  }, [activeCard?.entry.id, practiceMode]);
 
   const intervalPreviews = useMemo(() => {
     if (!activeCard) return null;
@@ -113,10 +169,17 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
     );
   }, [activeCard, todayIso]);
 
-  const handleSelectCard = (card: HydratedVocabCard) => {
-    setSelectedCardId(card.entry.id);
+  const resetPracticeTurnState = () => {
     setIsFlipped(false);
     setShowPhysicsHint(false);
+    setQuizSelection(null);
+    setQuizOutcome(null);
+    setTypedUsageInput('');
+  };
+
+  const handleSelectCard = (card: HydratedVocabCard) => {
+    setSelectedCardId(card.entry.id);
+    resetPracticeTurnState();
     setFeedbackBanner(null);
     onSyncScene(card.entry.scene);
   };
@@ -150,12 +213,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
     setFeedbackBanner(
       `${activeCard.entry.word}: scheduled ${nextDueLabel.toLowerCase()}${xpText}`
     );
-    setIsFlipped(false);
-    setShowPhysicsHint(false);
+    resetPracticeTurnState();
 
     if (mode === 'due') {
       if (rating === 'again') {
-        // Keep in due queue, step to another due card if available
         if (remaining.length > 0) {
           setSelectedCardId(remaining[0].entry.id);
         }
@@ -168,6 +229,39 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
       const nextIdx = (Math.max(0, activeIndex) + 1) % visibleCards.length;
       setSelectedCardId(visibleCards[nextIdx].entry.id);
     }
+  };
+
+  const handleSubmitPracticeAnswer = (
+    selected: string,
+    isCorrect: boolean,
+    speakOnFinish?: string
+  ) => {
+    if (!activeCard || quizOutcome !== null) return;
+    setQuizSelection(selected);
+    setQuizOutcome(isCorrect ? 'correct' : 'wrong');
+    const rating: VocabSrsRating = isCorrect ? 'good' : 'again';
+    const { awardedXp, nextDueLabel } = onRateCard(activeCard.entry.id, rating);
+    onSyncScene(
+      practiceMode === 'clue-decode' && cluePrompt ? cluePrompt.scene : activeCard.entry.scene,
+      isCorrect ? 'happy' : 'oops'
+    );
+    if (speakOnFinish) {
+      onSpeak(speakOnFinish);
+    }
+    const xpText = awardedXp > 0 ? ` · +${awardedXp} XP` : '';
+    setFeedbackBanner(
+      isCorrect
+        ? `${activeCard.entry.word}: nailed it (${nextDueLabel.toLowerCase()}${xpText})`
+        : `${activeCard.entry.word}: queued for another look today`
+    );
+  };
+
+  const handleAdvanceAfterQuiz = () => {
+    if (visibleCards.length <= 1) {
+      resetPracticeTurnState();
+      return;
+    }
+    handleStep(1);
   };
 
   return (
@@ -272,8 +366,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   onClick={() => {
                     setCefrBucket(bucket);
                     setSelectedCardId(null);
-                    setIsFlipped(false);
-                    setShowPhysicsHint(false);
+                    resetPracticeTurnState();
                   }}
                   aria-pressed={active}
                   className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
@@ -287,6 +380,49 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* Practice Format Switcher */}
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Practice format"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto"
+          >
+            {PRACTICE_MODE_OPTIONS.map((opt) => {
+              const active = practiceMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`vocab-practice-mode-${opt.id}`}
+                  aria-selected={active}
+                  onClick={() => {
+                    setPracticeMode(opt.id);
+                    resetPracticeTurnState();
+                  }}
+                  className={`flex-1 sm:flex-initial min-h-[34px] px-2.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="text-[11px] text-slate-500 hidden sm:inline">
+            {practiceMode === 'flashcards'
+              ? 'Flip & grade spaced recall'
+              : practiceMode === 'context-check'
+                ? 'Choose exact meaning in scene'
+                : practiceMode === 'clue-decode'
+                  ? 'Decode roots, blocks & cues'
+                  : 'Listen & complete in context'}
+          </span>
         </div>
       </section>
 
@@ -404,6 +540,54 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
             </div>
           </div>
 
+          {/* Visual Memory Anchor Strip (Origin Context + 3D Scene Tag + Direct Return Link) */}
+          {activeCard.memoryAnchor && (
+            <div
+              data-testid="vocab-memory-anchor-strip"
+              className="rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {activeCard.memoryAnchor.originMode === 'cinema' ? (
+                  <Clapperboard className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : activeCard.memoryAnchor.originMode === 'town' ? (
+                  <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : activeCard.memoryAnchor.originMode === 'detective' ? (
+                  <Search className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : activeCard.memoryAnchor.originMode === 'talk' ? (
+                  <MessageSquare className="w-4 h-4 text-emerald-700 shrink-0" />
+                ) : (
+                  <Compass className="w-4 h-4 text-emerald-700 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 truncate">
+                    {activeCard.memoryAnchor.originLabel}
+                    {activeCard.memoryAnchor.originDetail
+                      ? ` · ${activeCard.memoryAnchor.originDetail}`
+                      : ''}
+                  </p>
+                  <p className="text-[11px] text-slate-600 truncate">
+                    Visual anchor: {activeCard.memoryAnchor.visualTag}
+                    {progress.showRussian && activeCard.memoryAnchor.ruContext
+                      ? ` · ${activeCard.memoryAnchor.ruContext}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+
+              {activeAnchorBridge && onOpenWorldBridge && (
+                <button
+                  type="button"
+                  data-testid="vocab-anchor-origin-btn"
+                  onClick={() => onOpenWorldBridge(activeAnchorBridge)}
+                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 text-[11px] font-semibold text-slate-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {activeAnchorBridge.label}
+                  <ArrowUpRight className="w-3 h-3 text-emerald-700" />
+                </button>
+              )}
+            </div>
+          )}
+
           {showPhysicsHint && (
             <div
               data-testid="vocab-physics-hint-panel"
@@ -438,8 +622,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
             </div>
           )}
 
-          {/* 3D Perspective Interactive Flip Card */}
-          <div className="flashcard-scene">
+          {/* MODE 1: 3D Perspective Interactive Flip Card */}
+          {practiceMode === 'flashcards' && (
+            <>
+              <div className="flashcard-scene">
             <button
               type="button"
               onClick={handleFlip}
@@ -643,6 +829,348 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               </button>
             </div>
           </div>
+            </>
+          )}
+
+          {/* MODE 2: Contextual Nuance & Meaning Check */}
+          {practiceMode === 'context-check' && contextPrompt && (
+            <div data-testid="vocab-practice-context" className="space-y-3.5">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    Context Check · {activeCard.entry.level}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSpeak(contextPrompt.speakText)}
+                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    Listen
+                  </button>
+                </div>
+                <p className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+                  “{contextPrompt.sentenceDisplay}”
+                </p>
+                {progress.showRussian && (
+                  <p className="text-xs text-emerald-800">{contextPrompt.ruPrompt}</p>
+                )}
+              </div>
+
+              <p className="text-xs sm:text-sm font-bold text-slate-900">
+                {contextPrompt.questionPrompt}
+              </p>
+
+              <div className="grid grid-cols-1 gap-2">
+                {contextPrompt.options.map((opt) => {
+                  const answered = quizOutcome !== null;
+                  const isCorrectOpt = opt === contextPrompt.correctAnswer;
+                  const isPicked = quizSelection === opt;
+                  let btnClass =
+                    'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/40';
+                  if (answered) {
+                    if (isCorrectOpt) {
+                      btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                    } else if (isPicked) {
+                      btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                    } else {
+                      btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                    }
+                  }
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={answered}
+                      onClick={() =>
+                        handleSubmitPracticeAnswer(
+                          opt,
+                          isCorrectOpt,
+                          contextPrompt.speakText
+                        )
+                      }
+                      className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-colors ${btnClass}`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {quizOutcome && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      {quizOutcome === 'correct' ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      )}
+                      {quizOutcome === 'correct' ? 'Spot on!' : 'Review again soon'}
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {contextPrompt.explanation}
+                    </p>
+                    {progress.showRussian && (
+                      <p className="text-xs font-medium text-emerald-800">
+                        RU: {contextPrompt.ruExplanation}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="vocab-practice-next-btn"
+                    onClick={handleAdvanceAfterQuiz}
+                    className="w-full sm:w-auto min-h-[42px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    Next Word
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MODE 3: Sleuthpawy Word-Block & Clue Decoder */}
+          {practiceMode === 'clue-decode' && cluePrompt && (
+            <div data-testid="vocab-practice-clue" className="space-y-3.5">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 inline-flex items-center gap-1">
+                    <Puzzle className="w-3.5 h-3.5" />
+                    {cluePrompt.strategyLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSpeak(cluePrompt.speakText)}
+                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    Hear
+                  </button>
+                </div>
+
+                {/* Interactive Clue Blocks */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {cluePrompt.blocks.map((blk, i) => (
+                    <div
+                      key={`${blk.text}-${i}`}
+                      className={`rounded-xl border px-3 py-2 text-left ${
+                        blk.kind === 'prefix'
+                          ? 'bg-amber-50 border-amber-300 text-amber-950'
+                          : blk.kind === 'suffix' || blk.kind === 'particle'
+                            ? 'bg-sky-50 border-sky-300 text-sky-950'
+                            : 'bg-white border-emerald-300 text-slate-900'
+                      }`}
+                    >
+                      <p className="font-mono text-sm font-bold">{blk.text}</p>
+                      <p className="text-[10px] font-medium opacity-80">{blk.meaning}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {cluePrompt.physicsHint}
+                </p>
+              </div>
+
+              <p className="text-xs sm:text-sm font-bold text-slate-900">
+                {cluePrompt.questionPrompt}
+              </p>
+
+              <div className="grid grid-cols-1 gap-2">
+                {cluePrompt.options.map((opt) => {
+                  const answered = quizOutcome !== null;
+                  const isCorrectOpt = opt === cluePrompt.correctAnswer;
+                  const isPicked = quizSelection === opt;
+                  let btnClass =
+                    'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/40';
+                  if (answered) {
+                    if (isCorrectOpt) {
+                      btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                    } else if (isPicked) {
+                      btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                    } else {
+                      btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                    }
+                  }
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={answered}
+                      onClick={() =>
+                        handleSubmitPracticeAnswer(
+                          opt,
+                          isCorrectOpt,
+                          cluePrompt.speakText
+                        )
+                      }
+                      className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-colors ${btnClass}`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {quizOutcome && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                      {cluePrompt.clueFormula}
+                    </p>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {cluePrompt.explanation}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="vocab-practice-next-btn"
+                    onClick={handleAdvanceAfterQuiz}
+                    className="w-full sm:w-auto min-h-[42px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    Next Clue
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MODE 4: Active Usage & Neural TTS Completion */}
+          {practiceMode === 'active-usage' && usagePrompt && (
+            <div data-testid="vocab-practice-usage" className="space-y-3.5">
+              <div className="rounded-xl bg-slate-900 text-white p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#6ED3A7]">
+                    Active Usage · {usagePrompt.contextLabel}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="vocab-usage-listen-btn"
+                    onClick={() => onSpeak(usagePrompt.speakText)}
+                    className="min-h-[34px] px-3 rounded-lg bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    Hear Full Sentence
+                  </button>
+                </div>
+
+                <p className="font-display text-base sm:text-lg font-bold leading-relaxed">
+                  {quizOutcome
+                    ? usagePrompt.fullSentence
+                    : usagePrompt.sentenceWithBlank}
+                </p>
+
+                <p className="text-xs text-emerald-200">
+                  Meaning cue: {usagePrompt.ruTranslation}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-800">
+                  Tap the word/phrase that completes this scene naturally, or type it:
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {usagePrompt.choiceOptions.map((choice) => {
+                    const answered = quizOutcome !== null;
+                    const isCorrectChoice = checkTypedAnswer(
+                      choice,
+                      usagePrompt.correctChoice,
+                      usagePrompt.acceptedAnswers
+                    );
+                    const isPicked = quizSelection === choice;
+                    let btnClass =
+                      'bg-white border-slate-200 text-slate-900 hover:border-emerald-400 hover:bg-emerald-50/40';
+                    if (answered) {
+                      if (isCorrectChoice) {
+                        btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                      } else if (isPicked) {
+                        btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                      } else {
+                        btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                      }
+                    }
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        disabled={answered}
+                        onClick={() =>
+                          handleSubmitPracticeAnswer(
+                            choice,
+                            isCorrectChoice,
+                            usagePrompt.fullSentence
+                          )
+                        }
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold text-center transition-colors ${btnClass}`}
+                      >
+                        {choice}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!quizOutcome && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!typedUsageInput.trim()) return;
+                      const right = checkTypedAnswer(
+                        typedUsageInput,
+                        usagePrompt.correctChoice,
+                        usagePrompt.acceptedAnswers
+                      );
+                      handleSubmitPracticeAnswer(
+                        typedUsageInput.trim(),
+                        right,
+                        usagePrompt.fullSentence
+                      );
+                    }}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={typedUsageInput}
+                      onChange={(e) => setTypedUsageInput(e.target.value)}
+                      placeholder="Or type the word / phrase..."
+                      aria-label="Type target word or phrase"
+                      className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!typedUsageInput.trim()}
+                      className="min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold whitespace-nowrap"
+                    >
+                      Check
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {quizOutcome && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-900">
+                      {quizOutcome === 'correct'
+                        ? `Nice! “${usagePrompt.correctChoice}” locks right into the scene.`
+                        : `Target fit: “${usagePrompt.correctChoice}”`}
+                    </p>
+                    <p className="text-xs text-slate-600">{usagePrompt.hintText}</p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="vocab-practice-next-btn"
+                    onClick={handleAdvanceAfterQuiz}
+                    className="w-full sm:w-auto min-h-[42px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    Next Prompt
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       ) : (
         <section className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4">

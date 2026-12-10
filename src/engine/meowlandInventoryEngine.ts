@@ -1,6 +1,7 @@
 import { resolveCatWorldCollisions } from './catPhysicsEngine.ts';
 import {
   getGrandWorldDistrictAt,
+  getGrandWorldTerrainHeight,
   getLocationPhysicsLayout,
   getLocationSpec,
   type GrandWorldDistrictId,
@@ -319,6 +320,27 @@ export const MEOWLAND_WORLD_PICKUPS: MeowlandWorldPickupNode[] = [
     pos: { x: 4.5, y: 0, z: -13.6 },
     label: 'Detective Loupe Pickup',
   },
+  {
+    id: 'pickup-cove-camera',
+    itemId: 'snapshot-camera',
+    districtId: 'sunny-cove',
+    pos: { x: 25.0, y: getGrandWorldTerrainHeight(25.0, 26.2), z: 26.2 },
+    label: 'Beach Snapshot Camera Pickup',
+  },
+  {
+    id: 'pickup-pier-fish',
+    itemId: 'fish-treat',
+    districtId: 'sunny-cove',
+    pos: { x: -19.5, y: 0.24, z: 33.8 },
+    label: 'Ocean Pier Salmon Pickup',
+  },
+  {
+    id: 'pickup-peaks-gift',
+    itemId: 'ribbon-gift',
+    districtId: 'pine-peaks',
+    pos: { x: 20.6, y: getGrandWorldTerrainHeight(20.6, -38.4), z: -38.4 },
+    label: 'Summit Ribbon Parcel Pickup',
+  },
 ];
 
 export const PICKUP_RESPAWN_MS = 25_000;
@@ -516,10 +538,13 @@ export function validatePropPlacement(params: {
 
   const forwardX = Math.sin(playerYaw);
   const forwardZ = Math.cos(playerYaw);
+  const candX = Number((playerPos.x + forwardX * 1.35).toFixed(2));
+  const candZ = Number((playerPos.z + forwardZ * 1.35).toFixed(2));
+  const terrainY = locationId === 'grand-world' ? getGrandWorldTerrainHeight(candX, candZ) : 0;
   const candidate: Vec3Town = {
-    x: Number((playerPos.x + forwardX * 1.35).toFixed(2)),
-    y: Number(Math.max(0, playerPos.y).toFixed(2)),
-    z: Number((playerPos.z + forwardZ * 1.35).toFixed(2)),
+    x: candX,
+    y: Number(Math.max(terrainY, playerPos.y > 0.1 ? Math.min(playerPos.y, terrainY + 0.3) : terrainY).toFixed(2)),
+    z: candZ,
   };
 
   const margin = Math.max(0.85, spec.radius + 0.35);
@@ -532,12 +557,28 @@ export function validatePropPlacement(params: {
     return { ok: false, reason: 'Step a little closer to the center before placing this prop.' };
   }
 
-  if (locationId === 'grand-world' && candidate.z >= 19.8 && candidate.x < 6.0) {
-    return { ok: false, reason: 'Too close to the harbor water edge—step onto the boardwalk or plaza.' };
+  const onOceanPierOrLighthouse =
+    locationId === 'grand-world' &&
+    Math.abs(candidate.x - -19.5) <= 1.8 &&
+    candidate.z >= 18.0 &&
+    candidate.z <= 45.6;
+
+  if (
+    locationId === 'grand-world' &&
+    !onOceanPierOrLighthouse &&
+    ((candidate.z >= 19.8 && candidate.x < 6.0) || terrainY < -0.2)
+  ) {
+    return { ok: false, reason: 'Too close to the deep harbor water edge—step onto dry sand, boardwalk, or plaza.' };
   }
 
+  const surfaceY = onOceanPierOrLighthouse
+    ? candidate.z >= 41.2
+      ? 0.28
+      : 0.24
+    : terrainY;
+
   const pushCheck = resolveCatWorldCollisions(
-    { x: candidate.x, y: candidate.y, z: candidate.z },
+    { x: candidate.x, y: surfaceY, z: candidate.z },
     layout,
     { catRadius: spec.radius }
   );
@@ -565,7 +606,7 @@ export function validatePropPlacement(params: {
     ok: true,
     pos: {
       x: Number(pushCheck.x.toFixed(2)),
-      y: Number(Math.max(0, candidate.y).toFixed(2)),
+      y: Number(surfaceY.toFixed(2)),
       z: Number(pushCheck.z.toFixed(2)),
     },
     yaw: Number(playerYaw.toFixed(3)),

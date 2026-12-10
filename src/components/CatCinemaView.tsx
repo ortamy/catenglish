@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Captions,
+  CheckCircle2,
   ChevronDown,
   Clapperboard,
   Film,
+  Layers,
   Pause,
   Play,
   RotateCcw,
@@ -20,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useWordLookup } from '../context/WordLookupContext';
 import { CAT_CINEMA_SHOWS } from '../data/catCinemaShows';
+import { CURRICULUM_LESSONS } from '../data/curriculum';
 import {
   CINEMA_LEVEL_OPTIONS,
   CinemaEpisode,
@@ -32,26 +36,49 @@ import {
   getEpisodeScenes,
 } from '../engine/catCinemaEngine';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
+import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
+import {
+  findDeckWordsInText,
+  getLessonBridgeForCinemaShow,
+} from '../engine/worldBridgeEngine';
 import { CatStage, StageReactionType } from '../three/CatStage';
 import { getCinemaThumbnailSet } from '../three/cinemaThumbnailRenderer';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
 import { UserProgress } from '../types/learning';
+import { stopSpeaking } from '../audio/soundEffects';
+import type { SpeakOptions } from '../audio/ttsVoices';
 import { InteractiveText } from './InteractiveText';
 
 interface CatCinemaViewProps {
   progress: UserProgress;
-  onSpeak: (text: string) => void;
+  initialTarget?: { showId?: string; episodeId?: string; nonce: number } | null;
+  onSpeak: (text: string, options?: SpeakOptions) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onToggleRussian: () => void;
+  onCompleteEpisode?: (
+    episodeId: string,
+    showTitle: string
+  ) => {
+    awardedXp: number;
+    awardedCoins: number;
+    alreadyCompleted: boolean;
+    dailyGoalCoinsAwarded?: number;
+  };
+  onOpenLessonById?: (lessonId: string) => void;
+  onOpenVocabDeck?: () => void;
 }
 
 type CinemaScreenMode = 'catalog' | 'details' | 'player';
 
 export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
   progress,
+  initialTarget,
   onSpeak,
   onMeow,
   onToggleRussian,
+  onCompleteEpisode,
+  onOpenLessonById,
+  onOpenVocabDeck,
 }) => {
   const wordLookup = useWordLookup();
   const [screenMode, setScreenMode] = useState<CinemaScreenMode>('catalog');
@@ -74,9 +101,17 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
   const [playerControlsOpen, setPlayerControlsOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [cliffhangerDismissed, setCliffhangerDismissed] = useState(false);
+  const [episodeReward, setEpisodeReward] = useState<{
+    episodeId: string;
+    awardedXp: number;
+    awardedCoins: number;
+    alreadyCompleted: boolean;
+    dailyGoalCoinsAwarded?: number;
+  } | null>(null);
 
   const pausedByLookupRef = useRef(false);
   const wasLookupOpenRef = useRef(false);
+  const awardedEpisodeRef = useRef<string | null>(null);
 
   const thumbnails = useMemo(() => getCinemaThumbnailSet(CAT_CINEMA_SHOWS), []);
   const genres = useMemo(() => getAvailableCinemaGenres(CAT_CINEMA_SHOWS), []);
@@ -122,6 +157,36 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
     [progress]
   );
   const activePersona = progress.activeCatPersona ?? 'classic';
+  const completedEpisodeIds = progress.completedCinemaEpisodeIds ?? [];
+
+  const deckCards = useMemo(
+    () => extractVocabularyDeck(progress).cards,
+    [progress]
+  );
+
+  const showDeckMatches = useMemo(() => {
+    const corpus = [
+      ...selectedShow.featuredWords,
+      selectedShow.synopsis,
+      ...selectedEpisode.lines.map((l) => l.textEn),
+    ].join(' ');
+    return findDeckWordsInText(corpus, deckCards, 5);
+  }, [deckCards, selectedEpisode, selectedShow]);
+
+  const lineDeckMatches = useMemo(
+    () => findDeckWordsInText(currentLine.textEn, deckCards, 4),
+    [currentLine.textEn, deckCards]
+  );
+
+  const lineHighlightTerms = useMemo(
+    () => lineDeckMatches.map((m) => m.matchedTerm),
+    [lineDeckMatches]
+  );
+
+  const lessonBridge = useMemo(
+    () => getLessonBridgeForCinemaShow(selectedShow.id, CURRICULUM_LESSONS),
+    [selectedShow.id]
+  );
 
   const triggerLineCue = useCallback(
     (episode: CinemaEpisode, idx: number, speakLine: boolean) => {
@@ -136,11 +201,27 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         onMeow(line.meowMood);
       }
       if (speakLine && localVoiceOn) {
-        onSpeak(line.textEn);
+        onSpeak(line.textEn, {
+          speakerName: line.characterName ?? line.speaker,
+          speakerId: line.speaker,
+          rate: playbackSpeed === 0.85 ? 0.9 : 1,
+        });
       }
     },
-    [localVoiceOn, onMeow, onSpeak]
+    [localVoiceOn, onMeow, onSpeak, playbackSpeed]
   );
+
+  useEffect(() => {
+    if (!localVoiceOn) {
+      stopSpeaking();
+    }
+  }, [localVoiceOn]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   // Pause immediately when user taps a subtitle word for lookup, resume smoothly when popover closes
   useEffect(() => {
@@ -198,23 +279,76 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isTheaterMode, wordLookup?.activeLookup]);
 
+  // Jump cleanly to requested show/episode when launched via Curriculum or Memory Anchor bridge
+  useEffect(() => {
+    if (!initialTarget) return;
+    const matchedShow =
+      (initialTarget.showId &&
+        CAT_CINEMA_SHOWS.find((s) => s.id === initialTarget.showId)) ||
+      (initialTarget.episodeId &&
+        CAT_CINEMA_SHOWS.find((s) =>
+          s.episodes.some((ep) => ep.id === initialTarget.episodeId)
+        )) ||
+      null;
+    if (!matchedShow) return;
+
+    stopSpeaking();
+    const matchedEp =
+      (initialTarget.episodeId &&
+        matchedShow.episodes.find((ep) => ep.id === initialTarget.episodeId)) ||
+      matchedShow.episodes[0];
+    setSelectedShowId(matchedShow.id);
+    setSelectedEpisodeId(matchedEp.id);
+    setLineIndex(0);
+    setIsPlaying(false);
+    setIsTheaterMode(false);
+    setCliffhangerDismissed(false);
+    setEpisodeReward(null);
+    awardedEpisodeRef.current = null;
+    pausedByLookupRef.current = false;
+    setScreenMode(initialTarget.episodeId ? 'player' : 'details');
+  }, [initialTarget]);
+
+  // Award episode completion XP + Coins once when reaching the final beat
+  useEffect(() => {
+    if (screenMode !== 'player' || !playbackState.isLastLine || !onCompleteEpisode) {
+      return;
+    }
+    if (awardedEpisodeRef.current === selectedEpisode.id) return;
+    awardedEpisodeRef.current = selectedEpisode.id;
+    const res = onCompleteEpisode(selectedEpisode.id, selectedShow.title);
+    setEpisodeReward({ episodeId: selectedEpisode.id, ...res });
+  }, [
+    onCompleteEpisode,
+    playbackState.isLastLine,
+    screenMode,
+    selectedEpisode.id,
+    selectedShow.title,
+  ]);
+
   const handleOpenShowDetails = (show: CinemaShow) => {
+    stopSpeaking();
     setSelectedShowId(show.id);
     setSelectedEpisodeId(show.episodes[0].id);
     setLineIndex(0);
     setIsPlaying(false);
     setIsTheaterMode(false);
     setCliffhangerDismissed(false);
+    setEpisodeReward(null);
+    awardedEpisodeRef.current = null;
     pausedByLookupRef.current = false;
     setScreenMode('details');
   };
 
   const handleStartWatching = (episode: CinemaEpisode, startLine = 0) => {
+    stopSpeaking();
     setSelectedEpisodeId(episode.id);
     setLineIndex(startLine);
     setScreenMode('player');
     setIsPlaying(true);
     setCliffhangerDismissed(false);
+    setEpisodeReward(null);
+    awardedEpisodeRef.current = null;
     pausedByLookupRef.current = false;
     triggerLineCue(episode, startLine, true);
   };
@@ -226,6 +360,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
       setIsPlaying(true);
       triggerLineCue(selectedEpisode, playbackState.lineIndex, true);
     } else {
+      stopSpeaking();
       setIsPlaying(false);
     }
   };
@@ -438,6 +573,9 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     <div className="p-4 space-y-1.5">
                       <p className="text-xs font-semibold text-emerald-700">
                         {show.genre} · {show.episodes.length} episodes
+                        {show.episodes.some((ep) => completedEpisodeIds.includes(ep.id))
+                          ? ` · ${show.episodes.filter((ep) => completedEpisodeIds.includes(ep.id)).length}/${show.episodes.length} watched`
+                          : ''}
                       </p>
                       <h2 className="font-display text-lg font-bold text-slate-900 leading-snug group-hover:text-emerald-950">
                         {show.title}
@@ -530,6 +668,15 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       <InteractiveText
                         text={word}
                         sentenceEn={`${word} — featured in ${selectedShow.title}.`}
+                        sourceContext={{
+                          originMode: 'cinema',
+                          originLabel: selectedShow.title,
+                          originDetail: 'Featured Word',
+                          visualTag: `${selectedShow.title} · ${selectedShow.level}`,
+                          showId: selectedShow.id,
+                          episodeId: selectedEpisode.id,
+                          sceneOverride: selectedShow.thumbnailScene,
+                        }}
                         onSpeak={onSpeak}
                         onMeow={() => onMeow('curious')}
                       />
@@ -537,9 +684,28 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   ))}
                 </div>
               </div>
+
+              {showDeckMatches.length > 0 && (
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span>
+                    <strong className="text-emerald-800">In your Vocab Deck:</strong>{' '}
+                    {showDeckMatches.map((m) => m.card.entry.word).join(' · ')}
+                  </span>
+                  {onOpenVocabDeck && (
+                    <button
+                      type="button"
+                      onClick={onOpenVocabDeck}
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      Review Deck
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 data-testid="cinema-watch-btn"
@@ -549,6 +715,20 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 <Play className="w-4 h-4 fill-current" />
                 Watch {selectedEpisode.title.split('·')[0].trim()}
               </button>
+
+              {lessonBridge && onOpenLessonById && (
+                <button
+                  type="button"
+                  data-testid="cinema-matching-lesson-btn"
+                  onClick={() => onOpenLessonById(lessonBridge.id)}
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>
+                    Lesson: {lessonBridge.title} ({lessonBridge.estimatedLevel})
+                  </span>
+                </button>
+              )}
 
               <span className="text-xs text-slate-500">
                 Plays live 3D scenes with clickable interactive subtitles
@@ -579,7 +759,13 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 >
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
-                      <span className="text-emerald-800">Episode {ep.episodeNumber}</span>
+                      <span className="text-emerald-800 inline-flex items-center gap-1">
+                        {completedEpisodeIds.includes(ep.id) && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        )}
+                        Episode {ep.episodeNumber}
+                        {completedEpisodeIds.includes(ep.id) ? ' · Watched' : ''}
+                      </span>
                       <span className="tabular-nums">
                         {ep.durationLabel} · {epScenes.length} scenes · {ep.lines.length} lines
                       </span>
@@ -873,7 +1059,18 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               text={currentLine.textEn}
               sentenceEn={currentLine.textEn}
               sentenceRu={currentLine.textRu}
+              highlightTerms={lineHighlightTerms}
               track={progress.track}
+              sourceContext={{
+                originMode: 'cinema',
+                originLabel: selectedShow.title,
+                originDetail: `${selectedEpisode.title.split('·')[0].trim()} · ${playbackState.sceneTitle}`,
+                visualTag: `${currentLine.characterName ?? currentLine.speaker} · ${currentLine.scene.caption}`,
+                showId: selectedShow.id,
+                episodeId: selectedEpisode.id,
+                ruContext: currentLine.textRu,
+                sceneOverride: currentLine.scene,
+              }}
               onSpeak={onSpeak}
               onMeow={() => onMeow('curious')}
             />
@@ -885,6 +1082,15 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               className="text-xs sm:text-sm text-emerald-200/90 leading-snug"
             >
               {currentLine.textRu}
+            </p>
+          )}
+
+          {lineDeckMatches.length > 0 && (
+            <p
+              data-testid="cinema-deck-spotlight"
+              className="text-[11px] font-medium text-[#6ED3A7] leading-snug"
+            >
+              Deck spotlight: {lineDeckMatches.map((m) => m.card.entry.word).join(' · ')}
             </p>
           )}
 
@@ -1017,6 +1223,16 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 <p className="text-xs sm:text-sm font-medium text-slate-100 leading-snug">
                   {selectedEpisode.cliffhangerTeaser ?? selectedEpisode.summary}
                 </p>
+                {episodeReward && episodeReward.episodeId === selectedEpisode.id && (
+                  <p
+                    data-testid="cinema-episode-reward"
+                    className="text-[11px] font-bold text-amber-300 tabular-nums"
+                  >
+                    {episodeReward.alreadyCompleted
+                      ? 'Episode reviewed · Already completed'
+                      : `Episode complete: +${episodeReward.awardedXp} XP · +${episodeReward.awardedCoins} Coins`}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1039,6 +1255,21 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Rewatch Ep 1</span>
+                  </button>
+                )}
+
+                {lessonBridge && onOpenLessonById && (
+                  <button
+                    type="button"
+                    data-testid="cinema-cliffhanger-lesson-btn"
+                    onClick={() => {
+                      setIsTheaterMode(false);
+                      onOpenLessonById(lessonBridge.id);
+                    }}
+                    className="w-full sm:w-auto min-h-[40px] px-3 rounded-xl border border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-[#6ED3A7] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Practice {lessonBridge.estimatedLevel} Lesson</span>
                   </button>
                 )}
 
@@ -1131,7 +1362,18 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                                 text={line.textEn}
                                 sentenceEn={line.textEn}
                                 sentenceRu={line.textRu}
+                                highlightTerms={lineDeckMatches.map((m) => m.matchedTerm)}
                                 track={progress.track}
+                                sourceContext={{
+                                  originMode: 'cinema',
+                                  originLabel: selectedShow.title,
+                                  originDetail: `${selectedEpisode.title.split('·')[0].trim()} · ${line.sceneTitle ?? ''}`,
+                                  visualTag: `${line.characterName ?? line.speaker} · ${line.scene.caption}`,
+                                  showId: selectedShow.id,
+                                  episodeId: selectedEpisode.id,
+                                  ruContext: line.textRu,
+                                  sceneOverride: line.scene,
+                                }}
                                 onSpeak={onSpeak}
                                 onMeow={() => onMeow('curious')}
                               />

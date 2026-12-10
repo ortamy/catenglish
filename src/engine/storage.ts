@@ -68,6 +68,12 @@ export function loadProgress(): UserProgress {
               typeof card.meaning === 'string'
           )
         : [],
+      memoryAnchorsByCardId:
+        parsed.memoryAnchorsByCardId &&
+        typeof parsed.memoryAnchorsByCardId === 'object' &&
+        !Array.isArray(parsed.memoryAnchorsByCardId)
+          ? parsed.memoryAnchorsByCardId
+          : {},
       categoryXp: { ...base.categoryXp, ...(parsed.categoryXp ?? {}) },
       mistakeCountsByTag: {
         ...base.mistakeCountsByTag,
@@ -159,6 +165,9 @@ export function loadProgress(): UserProgress {
         : [],
       talkCompletedTaskIds: Array.isArray(parsed.talkCompletedTaskIds)
         ? parsed.talkCompletedTaskIds
+        : [],
+      completedCinemaEpisodeIds: Array.isArray(parsed.completedCinemaEpisodeIds)
+        ? parsed.completedCinemaEpisodeIds.filter((id): id is string => typeof id === 'string')
         : [],
       gambitBestScore:
         typeof parsed.gambitBestScore === 'number' && parsed.gambitBestScore >= 0

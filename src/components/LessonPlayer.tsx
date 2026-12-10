@@ -189,7 +189,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <div>
             <p className="font-medium text-slate-900 leading-relaxed">
               <span className="font-bold text-emerald-700 mr-1.5">3D Physics Cue:</span>
-              <InteractiveText as="span" text={item.physicsCue} />
+              <InteractiveText
+                as="span"
+                text={item.physicsCue}
+                sourceContext={{
+                  originMode: 'lesson',
+                  originLabel: lesson.title,
+                  originDetail: lesson.estimatedLevel,
+                  visualTag: `${lesson.estimatedLevel} · ${lesson.title}`,
+                  lessonId: lesson.id,
+                  sceneOverride: lesson.defaultScene,
+                }}
+              />
             </p>
             {showRussian && item.ruPhysicsCue && (
               <p className="text-[11px] text-slate-500 italic mt-0.5 leading-relaxed">
@@ -206,7 +217,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         {item.contrastPair && (
           <p className="text-[11px] text-slate-700 leading-relaxed">
             <span className="font-bold text-slate-900">Contrast: </span>
-            <InteractiveText as="span" text={item.contrastPair} />
+            <InteractiveText
+              as="span"
+              text={item.contrastPair}
+              sourceContext={{
+                originMode: 'lesson',
+                originLabel: lesson.title,
+                originDetail: lesson.estimatedLevel,
+                visualTag: `${lesson.estimatedLevel} · ${lesson.title}`,
+                lessonId: lesson.id,
+                sceneOverride: lesson.defaultScene,
+              }}
+            />
           </p>
         )}
       </div>
@@ -224,6 +246,25 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   }, [lesson.exercises, stage, missedIds]);
 
   const currentExercise = stageExercises[exerciseIdx];
+
+  const lessonSourceContext = useMemo(
+    () => ({
+      originMode: 'lesson' as const,
+      originLabel: lesson.title,
+      originDetail: `${lesson.estimatedLevel} · ${stage}`,
+      visualTag: `${lesson.estimatedLevel} · ${lesson.title}`,
+      lessonId: lesson.id,
+      sceneOverride:
+        stage === 'explore'
+          ? (lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0])?.scene
+          : stage === 'understand'
+            ? (contrastSide === 'A'
+                ? lesson.understand.contrastA.scene
+                : lesson.understand.contrastB.scene)
+            : previewSceneOverride ?? currentExercise?.scene ?? lesson.defaultScene,
+    }),
+    [contrastSide, currentExercise, exploreIdx, lesson, previewSceneOverride, stage]
+  );
 
   const resolvedContrast = useMemo(() => {
     if (!currentExercise || feedback === 'idle') return null;
@@ -715,10 +756,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-base font-bold text-slate-900">
-                      <InteractiveText as="span" text={currentExplore.exampleSentence} />
+                      <InteractiveText
+                        as="span"
+                        text={currentExplore.exampleSentence}
+                        sourceContext={lessonSourceContext}
+                      />
                     </p>
                     <p className="text-xs text-slate-700 mt-1 leading-relaxed">
-                      <InteractiveText as="span" text={currentExplore.explanation} />
+                      <InteractiveText
+                        as="span"
+                        text={currentExplore.explanation}
+                        sourceContext={lessonSourceContext}
+                      />
                     </p>
                     {showRussian && (
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -786,11 +835,20 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
             <p className="text-sm text-slate-800 leading-relaxed">
-              <InteractiveText as="span" text={lesson.understand.explanation} />
+              <InteractiveText
+                as="span"
+                text={lesson.understand.explanation}
+                sourceContext={lessonSourceContext}
+              />
             </p>
             {lesson.trackNotes?.[track] && (
               <p className="text-xs font-medium text-emerald-800">
-                Tip ({track}): <InteractiveText as="span" text={lesson.trackNotes[track]} />
+                Tip ({track}):{' '}
+                <InteractiveText
+                  as="span"
+                  text={lesson.trackNotes[track]}
+                  sourceContext={lessonSourceContext}
+                />
               </p>
             )}
             {showRussian && (
@@ -913,14 +971,22 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
-              <InteractiveText as="span" text={currentExercise.prompt} />
+              <InteractiveText
+                as="span"
+                text={currentExercise.prompt}
+                sourceContext={lessonSourceContext}
+              />
             </h2>
 
             {showHint && (
               <div className="text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
                 <p>
                   <span className="font-bold">Hint: </span>
-                  <InteractiveText as="span" text={currentExercise.hint} />
+                  <InteractiveText
+                    as="span"
+                    text={currentExercise.hint}
+                    sourceContext={lessonSourceContext}
+                  />
                 </p>
                 {showRussian && currentExercise.ruHint && (
                   <p className="text-amber-800">{currentExercise.ruHint}</p>
@@ -969,7 +1035,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   </button>
                 </div>
                 <p className="text-xs leading-relaxed">
-                  <InteractiveText as="span" text={feedbackText} />
+                  <InteractiveText
+                    as="span"
+                    text={feedbackText}
+                    sourceContext={lessonSourceContext}
+                  />
                 </p>
                 {showRussian && currentExercise.ruExplanation && (
                   <p className="text-xs opacity-80 leading-relaxed">

@@ -66,13 +66,17 @@ test('professor-set outfit stays synchronized with legacy professorAccessories f
   assert.ok(!resolveEffectiveEquippedOutfits(state).includes('professor-set'));
 });
 
-test('expanded catalog covers headwear, neckwear, face, and backwear and enforces single item per slot', () => {
+test('expanded catalog covers headwear, neckwear, top, paws, face, and backwear and enforces single item per slot', () => {
   const expectedIds = [
     'star-crown',
     'wizard-hat',
     'astro-helmet',
     'bunny-ears',
     'beret',
+    'navy-beret',
+    'sailor-hat',
+    'explorer-hat',
+    'detective-cap',
     'headphones',
     'roman-crest',
     'propeller-beanie',
@@ -85,9 +89,19 @@ test('expanded catalog covers headwear, neckwear, face, and backwear and enforce
     'detective-loupe',
     'mint-scarf',
     'dapper-bowtie',
+    'necktie',
+    'ruffle-collar',
+    'sailor-scarf',
     'spiked-collar',
     'pearl-necklace',
     'walkie-strap',
+    'pastel-cardigan',
+    'scholar-blazer',
+    'sailor-jacket',
+    'mountain-vest',
+    'detective-trench',
+    'paw-cuffs',
+    'pastel-cuffs',
     'superhero-cape',
     'mini-jetpack',
     'fairy-wings',
@@ -106,16 +120,35 @@ test('expanded catalog covers headwear, neckwear, face, and backwear and enforce
   let state = awardCoinsInProgress(createInitialProgress(), 1200);
   state = selectCatPersonaInProgress(state, 'pink-teacher');
 
-  // Equip wizard-hat, mint-scarf, professor-set, and superhero-cape simultaneously (different slots)
+  // Equip items across all 6 distinct slots simultaneously
   state = purchaseOutfitInProgress(state, 'wizard-hat').nextProgress;
   state = purchaseOutfitInProgress(state, 'mint-scarf').nextProgress;
   state = purchaseOutfitInProgress(state, 'professor-set').nextProgress;
+  state = purchaseOutfitInProgress(state, 'scholar-blazer').nextProgress;
+  state = purchaseOutfitInProgress(state, 'paw-cuffs').nextProgress;
   state = purchaseOutfitInProgress(state, 'superhero-cape').nextProgress;
 
   assert.deepEqual(
     new Set(resolveEffectiveEquippedOutfits(state)),
-    new Set(['wizard-hat', 'mint-scarf', 'professor-set', 'superhero-cape'])
+    new Set([
+      'wizard-hat',
+      'mint-scarf',
+      'professor-set',
+      'scholar-blazer',
+      'paw-cuffs',
+      'superhero-cape',
+    ])
   );
+
+  // Buying pastel-cardigan swaps scholar-blazer out of top slot while keeping other slots
+  state = purchaseOutfitInProgress(state, 'pastel-cardigan').nextProgress;
+  assert.ok(resolveEffectiveEquippedOutfits(state).includes('pastel-cardigan'));
+  assert.ok(!resolveEffectiveEquippedOutfits(state).includes('scholar-blazer'));
+
+  // Buying pastel-cuffs swaps paw-cuffs out of paws slot while keeping top/head/neck/face/back
+  state = purchaseOutfitInProgress(state, 'pastel-cuffs').nextProgress;
+  assert.ok(resolveEffectiveEquippedOutfits(state).includes('pastel-cuffs'));
+  assert.ok(!resolveEffectiveEquippedOutfits(state).includes('paw-cuffs'));
 
   // Buying star-shades swaps professor-set out of face slot and clears legacy flag
   state = purchaseOutfitInProgress(state, 'star-shades').nextProgress;
@@ -128,13 +161,15 @@ test('expanded catalog covers headwear, neckwear, face, and backwear and enforce
   assert.ok(resolveEffectiveEquippedOutfits(state).includes('spiked-collar'));
   assert.ok(!resolveEffectiveEquippedOutfits(state).includes('mint-scarf'));
 
-  // Buying sushi-pillow swaps superhero-cape out of back slot, keeping head/neck/face intact
+  // Buying sushi-pillow swaps superhero-cape out of back slot, keeping other slots intact
   state = purchaseOutfitInProgress(state, 'sushi-pillow').nextProgress;
   assert.ok(resolveEffectiveEquippedOutfits(state).includes('sushi-pillow'));
   assert.ok(!resolveEffectiveEquippedOutfits(state).includes('superhero-cape'));
   assert.ok(resolveEffectiveEquippedOutfits(state).includes('wizard-hat'));
   assert.ok(resolveEffectiveEquippedOutfits(state).includes('spiked-collar'));
   assert.ok(resolveEffectiveEquippedOutfits(state).includes('star-shades'));
+  assert.ok(resolveEffectiveEquippedOutfits(state).includes('pastel-cardigan'));
+  assert.ok(resolveEffectiveEquippedOutfits(state).includes('pastel-cuffs'));
 
   // Buying pencil-quiver swaps sushi-pillow out of back slot
   state = purchaseOutfitInProgress(state, 'pencil-quiver').nextProgress;
@@ -165,6 +200,10 @@ test('shouldShowPinkSignatureBow keeps Pink Teacher Cat signature bow visible wi
     'wizard-hat',
     'astro-helmet',
     'bunny-ears',
+    'navy-beret',
+    'sailor-hat',
+    'explorer-hat',
+    'detective-cap',
     'roman-crest',
     'propeller-beanie',
     'neon-visor',
@@ -172,6 +211,16 @@ test('shouldShowPinkSignatureBow keeps Pink Teacher Cat signature bow visible wi
     'monocle-mustache',
     'star-shades',
     'detective-loupe',
+    'necktie',
+    'ruffle-collar',
+    'sailor-scarf',
+    'pastel-cardigan',
+    'scholar-blazer',
+    'sailor-jacket',
+    'mountain-vest',
+    'detective-trench',
+    'paw-cuffs',
+    'pastel-cuffs',
     'spiked-collar',
     'pearl-necklace',
     'walkie-strap',
@@ -216,5 +265,71 @@ test('previewOutfitWithEquipped swaps conflicting slot items for live 3D Try-On 
   assert.deepEqual(
     new Set(previewOutfitWithEquipped(base, 'emblem-cape')),
     new Set(['beret', 'mint-scarf', 'star-shades', 'emblem-cape'])
+  );
+});
+
+test('curated outfit sets prorate owned pieces, discount missing pieces, and equip cleanly', async () => {
+  const engine = await import('./catOutfitShopEngine');
+  let state = awardCoinsInProgress(createInitialProgress(), 300);
+
+  // Every set must occupy distinct slots so every piece equips simultaneously
+  for (const setSpec of engine.CAT_OUTFIT_SETS) {
+    const items = setSpec.itemIds.map((id) =>
+      CAT_OUTFIT_CATALOG.find((item) => item.id === id)
+    );
+    const slotSet = new Set(items.map((item) => item?.slot));
+    assert.equal(
+      slotSet.size,
+      setSpec.itemIds.length,
+      `Set ${setSpec.id} has conflicting item slots`
+    );
+  }
+
+  // Buy beret individually first (25 coins), then quote pastel-cozy-set
+  state = purchaseOutfitInProgress(state, 'beret').nextProgress;
+  const quote = engine.getOutfitSetQuote(state, 'pastel-cozy-set');
+  assert.ok(quote);
+  assert.deepEqual(quote.ownedIds, ['beret']);
+  assert.deepEqual(new Set(quote.missingIds), new Set(['pastel-cardigan', 'ruffle-collar', 'pastel-cuffs']));
+  // Missing retail: 45 + 25 + 20 = 90; 20% off = 72
+  assert.equal(quote.missingRetailPrice, 90);
+  assert.equal(quote.missingBundlePrice, 72);
+  assert.equal(quote.savings, 18);
+
+  const coinsBefore = state.coins;
+  const buySet = engine.purchaseOutfitSetInProgress(state, 'pastel-cozy-set');
+  assert.equal(buySet.purchased, true);
+  assert.equal(buySet.purchasedCount, 3);
+  assert.equal(buySet.coinsSpent, 72);
+  state = buySet.nextProgress;
+  assert.equal(state.coins, coinsBefore - 72);
+
+  const equipped = resolveEffectiveEquippedOutfits(state);
+  for (const id of ['beret', 'pastel-cardigan', 'ruffle-collar', 'pastel-cuffs'] as const) {
+    assert.ok(equipped.includes(id), `Expected ${id} equipped after set purchase`);
+  }
+
+  // Calling equipOutfitSetInProgress when full set is equipped removes set pieces cleanly
+  state = engine.equipOutfitSetInProgress(state, 'pastel-cozy-set');
+  assert.equal(resolveEffectiveEquippedOutfits(state).length, 0);
+
+  // Re-equipping equips all pieces again without charging coins
+  const coinsAfterRemove = state.coins;
+  state = engine.equipOutfitSetInProgress(state, 'pastel-cozy-set');
+  assert.equal(state.coins, coinsAfterRemove);
+  assert.equal(resolveEffectiveEquippedOutfits(state).length, 4);
+
+  // Live 3D full-set preview combines without mutating base equipped list
+  const previewed = engine.previewOutfitSetWithEquipped(['superhero-cape'], 'scholar-blazer-set');
+  assert.deepEqual(
+    new Set(previewed),
+    new Set([
+      'superhero-cape',
+      'navy-beret',
+      'scholar-blazer',
+      'necktie',
+      'professor-set',
+      'paw-cuffs',
+    ])
   );
 });

@@ -146,6 +146,9 @@ interface MeowlandWorldDrawersProps {
   // Coach
   coachPromptState: { prompt: string; quickChips: string[] };
   messages: MeowlandChatMessageItem[];
+  // Vocab Deck spotlight
+  deckHighlightWords?: string[];
+  onOpenVocabDeck?: () => void;
 }
 
 const SHEET_META: Record<MeowlandToolSheet, { title: string; subtitle: string }> = {
@@ -225,6 +228,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   onToggleVoiceHints,
   coachPromptState,
   messages,
+  deckHighlightWords,
+  onOpenVocabDeck,
 }) => {
   const meta = SHEET_META[activeSheet];
 
@@ -581,6 +586,26 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               ))}
             </div>
 
+            {deckHighlightWords && deckHighlightWords.length > 0 && (
+              <div
+                data-testid="town-quests-deck-spotlight"
+                className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+              >
+                <span className="text-emerald-950 truncate">
+                  <strong>Words in your Deck:</strong> {deckHighlightWords.join(' · ')}
+                </span>
+                {onOpenVocabDeck && (
+                  <button
+                    type="button"
+                    onClick={onOpenVocabDeck}
+                    className="font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0 whitespace-nowrap"
+                  >
+                    Practice
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="space-y-3">
               {GRAND_WORLD_QUESTS.filter(
                 (q) => questCefrFilter === 'all' || q.level === questCefrFilter
@@ -646,6 +671,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                                 <InteractiveText
                                   text={step.cue}
                                   showRussian={showRussian}
+                                  sourceContext={{
+                                    originMode: 'town',
+                                    originLabel: `Meowland · ${quest.title}`,
+                                    originDetail: step.label,
+                                    visualTag: `${quest.level} Quest`,
+                                    districtId: step.districtId,
+                                    lessonId: quest.lessonId,
+                                  }}
                                   onSpeak={onSpeak}
                                   onMeow={() => onMeow('curious')}
                                 />
@@ -1049,6 +1082,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   <InteractiveText
                     text={activeHotspot.sentence}
                     showRussian={showRussian}
+                    sourceContext={{
+                      originMode: 'town',
+                      originLabel: `Meowland · ${currentDistrict?.title ?? activeLocationSpec.title}`,
+                      originDetail: activeHotspot.title,
+                      visualTag: `${activeHotspot.verbTag} ${activeHotspot.prepositionTag}`,
+                      districtId: currentDistrict?.id,
+                    }}
                     onSpeak={onSpeak}
                     onMeow={() => onMeow('curious')}
                   />
@@ -1163,6 +1203,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   <InteractiveText
                     text={m.text}
                     showRussian={showRussian}
+                    sourceContext={{
+                      originMode: 'town',
+                      originLabel: `Meowland · ${currentDistrict?.title ?? activeLocationSpec.title}`,
+                      originDetail: 'Action Coach',
+                      visualTag: currentDistrict?.title ?? activeLocationSpec.title,
+                      districtId: currentDistrict?.id,
+                    }}
                     onSpeak={onSpeak}
                     onMeow={() => onMeow('curious')}
                   />
