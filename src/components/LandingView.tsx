@@ -20,12 +20,21 @@ import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { HeroCatCommandId, HeroCatCommandState, HeroCatWorldCanvas } from '../three/HeroCatWorldCanvas';
 import { ScrollPeekingCatWidget } from '../three/ScrollPeekingCatWidget';
 import { UserProgress } from '../types/learning';
+import type { MysteryDropRecord } from '../types/growth';
+import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
+import { MysteryDropBanner } from './MysteryDropBanner';
+import { SiteFooter } from './SiteFooter';
 import { AppTab } from './TopNav';
 
 interface LandingViewProps {
   progress: UserProgress;
+  activeMysteryDrop?: MysteryDropRecord | null;
+  onDismissMysteryDrop?: () => void;
+  onOpenAccountSync?: (prefillReferralCode?: string) => void;
   onOpenHome: (targetTab?: AppTab) => void;
+  onOpenTariffs?: () => void;
+  onOpenLegalDoc?: (tab: LegalDocTab) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious') => void;
   onSpeak: (text: string) => void;
 }
@@ -269,7 +278,12 @@ const FLOW_STEPS: {
 
 export const LandingView: React.FC<LandingViewProps> = ({
   progress,
+  activeMysteryDrop,
+  onDismissMysteryDrop,
+  onOpenAccountSync,
   onOpenHome,
+  onOpenTariffs,
+  onOpenLegalDoc,
   onMeow,
   onSpeak,
 }) => {
@@ -414,6 +428,21 @@ export const LandingView: React.FC<LandingViewProps> = ({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6">
+        {activeMysteryDrop && onDismissMysteryDrop && (
+          <div className="pt-5">
+            <MysteryDropBanner
+              drop={activeMysteryDrop}
+              incomingRefCode={progress.socialGrowth?.incomingRefCode}
+              referredByCode={progress.socialGrowth?.referredByCode}
+              showRussian={progress.showRussian}
+              onDismiss={onDismissMysteryDrop}
+              onOpenOutfitShop={() => onOpenHome('shop')}
+              onOpenAccountSync={() =>
+                onOpenAccountSync?.(progress.socialGrowth?.incomingRefCode ?? undefined)
+              }
+            />
+          </div>
+        )}
         {/* 2. Hero Section + Live 3D Cat World + Interactive Mini-Playground */}
         <section className="pt-8 pb-10 sm:pt-12 sm:pb-14 lg:pt-14 lg:pb-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-center">
@@ -1059,9 +1088,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </section>
       </main>
 
-      {/* Clean Footer */}
-      <footer className="border-t border-slate-200 bg-white mt-6">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      {/* Quick Navigation + Persistent Legal/Support/Moderation Footer */}
+      <div className="border-t border-slate-200 bg-white mt-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <CatBrandMark className="w-6 h-6" />
             <span className="font-display font-bold text-slate-900 text-sm">Catenglish</span>
@@ -1098,7 +1127,18 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </button>
           </div>
         </div>
-      </footer>
+        <SiteFooter
+          variant="landing"
+          onOpenLegalDoc={(tab) => onOpenLegalDoc?.(tab)}
+          onOpenTariffs={() => {
+            if (onOpenTariffs) {
+              onOpenTariffs();
+            } else {
+              onOpenHome('shop');
+            }
+          }}
+        />
+      </div>
     </div>
   );
 };

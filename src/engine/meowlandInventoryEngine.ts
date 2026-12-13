@@ -1,4 +1,11 @@
-import { resolveCatWorldCollisions } from './catPhysicsEngine.ts';
+import {
+  type BoxCollider,
+  createAnchoredBoxEntity,
+  createAnchoredCylinderEntity,
+  type CylinderCollider,
+  resolveCatWorldCollisions,
+  resolveSupportSurface,
+} from './catPhysicsEngine.ts';
 import {
   getGrandWorldDistrictAt,
   getGrandWorldTerrainHeight,
@@ -571,11 +578,20 @@ export function validatePropPlacement(params: {
     return { ok: false, reason: 'Too close to the deep harbor water edge—step onto dry sand, boardwalk, or plaza.' };
   }
 
+  const supportAtSpot = resolveSupportSurface(
+    {
+      x: candidate.x,
+      y: Math.max(terrainY, playerPos.y + 0.15),
+      z: candidate.z,
+    },
+    layout
+  );
+
   const surfaceY = onOceanPierOrLighthouse
     ? candidate.z >= 41.2
       ? 0.28
       : 0.24
-    : terrainY;
+    : Math.max(terrainY, supportAtSpot.y);
 
   const pushCheck = resolveCatWorldCollisions(
     { x: candidate.x, y: surfaceY, z: candidate.z },
@@ -594,6 +610,10 @@ export function validatePropPlacement(params: {
     }
   }
 
+  const finalY = locationId === 'grand-world'
+    ? Math.max(surfaceY, getGrandWorldTerrainHeight(pushCheck.x, pushCheck.z))
+    : surfaceY;
+
   const sanitizedText = spec.supportsCustomText
     ? (customText ?? 'Welcome to Meowland!')
         .replace(/[<>]/g, '')
@@ -606,12 +626,106 @@ export function validatePropPlacement(params: {
     ok: true,
     pos: {
       x: Number(pushCheck.x.toFixed(2)),
-      y: Number(surfaceY.toFixed(2)),
+      y: Number(finalY.toFixed(2)),
       z: Number(pushCheck.z.toFixed(2)),
     },
     yaw: Number(playerYaw.toFixed(3)),
     sanitizedText,
   };
+}
+
+/**
+ * Generates anchored runtime colliders for player-placed world props so solid
+ * lanterns, boomboxes, cushions, and wooden signs obey collision and step-up rules.
+ */
+export function buildPlacedPropColliders(
+  placedProps: ReadonlyArray<{ id: string; propType: MeowlandPlaceableId; pos: Vec3Town; yaw: number }>
+): { cylinders: CylinderCollider[]; boxes: BoxCollider[] } {
+  const cylinders: CylinderCollider[] = [];
+  const boxes: BoxCollider[] = [];
+
+  for (const prop of placedProps) {
+    if (prop.propType === 'picnic-blanket') {
+      // Flat textile mat stays safely walkable without horizontal blocking
+      continue;
+    }
+
+    if (prop.propType === 'paper-lantern') {
+      cylinders.push(
+        createAnchoredCylinderEntity({
+          id: `placed-${prop.id}`,
+          label: 'Paper Lantern Stand',
+          x: prop.pos.x,
+          z: prop.pos.z,
+          radius: 0.26,
+          height: 1.5,
+          baseY: prop.pos.y,
+          minYPad: 0.2,
+          kind: 'lamp',
+        }).collider
+      );
+      continue;
+    }
+
+    if (prop.propType === 'cozy-cushion') {
+      cylinders.push(
+        createAnchoredCylinderEntity({
+          id: `placed-${prop.id}`,
+          label: 'Cozy Cat Cushion',
+          x: prop.pos.x,
+          z: prop.pos.z,
+          radius: 0.44,
+          height: 0.24,
+          baseY: prop.pos.y,
+          minYPad: 0.2,
+          walkableTopHeight: 0.24,
+          stepUpTolerance: 0.2,
+          kind: 'prop',
+        }).collider
+      );
+      continue;
+    }
+
+    if (prop.propType === 'mini-boombox') {
+      boxes.push(
+        createAnchoredBoxEntity({
+          id: `placed-${prop.id}`,
+          label: 'Mini Boombox',
+          x: prop.pos.x,
+          z: prop.pos.z,
+          halfX: 0.28,
+          halfZ: 0.22,
+          height: 0.34,
+          baseY: prop.pos.y,
+          minYPad: 0.2,
+          kind: 'prop',
+        }).collider
+      );
+      continue;
+    }
+
+    // message-sign: compute rotated AABB footprint around Y yaw
+    const cos = Math.abs(Math.cos(prop.yaw));
+    const sin = Math.abs(Math.sin(prop.yaw));
+    const halfX = 0.44 * cos + 0.14 * sin;
+    const halfZ = 0.44 * sin + 0.14 * cos;
+    boxes.push(
+      createAnchoredBoxEntity({
+        id: `placed-${prop.id}`,
+        label: 'Custom Wood Sign',
+        x: prop.pos.x,
+        z: prop.pos.z,
+        halfX: Number(halfX.toFixed(3)),
+        halfZ: Number(halfZ.toFixed(3)),
+        height: 0.84,
+        baseY: prop.pos.y,
+        minYPad: 0.2,
+        kind: 'prop',
+      }).collider
+    );
+  }
+
+  return { cylinders, boxes };
 }
 
 export function getDistrictPickupHint(pos: Vec3Town): {

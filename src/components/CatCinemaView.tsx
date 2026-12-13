@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useWordLookup } from '../context/WordLookupContext';
 import { CAT_CINEMA_SHOWS } from '../data/catCinemaShows';
-import { CURRICULUM_LESSONS } from '../data/curriculum';
 import {
   CINEMA_LEVEL_OPTIONS,
   CinemaEpisode,
@@ -37,10 +36,8 @@ import {
 } from '../engine/catCinemaEngine';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
-import {
-  findDeckWordsInText,
-  getLessonBridgeForCinemaShow,
-} from '../engine/worldBridgeEngine';
+import { findDeckWordsInText } from '../engine/vocabMatcher';
+import { getLessonBridgeMetaForCinemaShow } from '../engine/worldBridgeEngine';
 import { CatStage, StageReactionType } from '../three/CatStage';
 import { getCinemaThumbnailSet } from '../three/cinemaThumbnailRenderer';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
@@ -184,7 +181,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
   );
 
   const lessonBridge = useMemo(
-    () => getLessonBridgeForCinemaShow(selectedShow.id, CURRICULUM_LESSONS),
+    () => getLessonBridgeMetaForCinemaShow(selectedShow.id),
     [selectedShow.id]
   );
 

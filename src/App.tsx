@@ -1,5 +1,13 @@
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, ChevronUp, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { ArrowLeft, ChevronDown, ChevronUp, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 import { neuralTts } from './audio/neuralTtsService';
 import {
   playCatChirp,
@@ -9,44 +17,112 @@ import {
   warmupVoiceEngine,
 } from './audio/soundEffects';
 import type { SpeakOptions } from './audio/ttsVoices';
-import { AccountSyncModal } from './components/AccountSyncModal';
-import { ArcadeView } from './components/ArcadeView';
-import { CatCinemaView } from './components/CatCinemaView';
-import { CatGambitView } from './components/CatGambitView';
-import { CatLabView } from './components/CatLabView';
-import { CatOutfitShopView } from './components/CatOutfitShopView';
-import { CatTownView } from './components/CatTownView';
-import { DashboardView } from './components/DashboardView';
-import { KidsAlphabetView } from './components/KidsAlphabetView';
-import { LandingView } from './components/LandingView';
-import { CatalogFilter, LearnView } from './components/LearnView';
-import {
-  LessonCompleteOverlay,
-  LessonCompletionSummary,
-} from './components/LessonCompleteOverlay';
-import { LessonPlayer } from './components/LessonPlayer';
-import { MultiplayerView } from './components/MultiplayerView';
-import { PhysicsPuzzlesView } from './components/PhysicsPuzzlesView';
-import { ProfileView } from './components/ProfileView';
-import { ProgressView } from './components/ProgressView';
-import { SettingsModal } from './components/SettingsModal';
-import { SleuthpawyFullscreenShell } from './components/SleuthpawyFullscreenShell';
-import { SleuthpawyIntroView } from './components/SleuthpawyIntroView';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { CatLoadingStage } from './components/CatLoadingStage';
+import { LegalDocsModal } from './components/LegalDocsModal';
+import { SiteFooter } from './components/SiteFooter';
+import type { CatalogFilter } from './components/LearnView';
+import type { LessonCompletionSummary } from './components/LessonCompleteOverlay';
 import { AppTab, TopNav } from './components/TopNav';
-import { TalkWithCatView } from './components/TalkWithCatView';
-import { VocabDeckView } from './components/VocabDeckView';
-import { WordDetectiveView } from './components/WordDetectiveView';
 import { WordLookupProvider } from './context/WordLookupContext';
+
+const MysteryDropBanner = lazy(() =>
+  import('./components/MysteryDropBanner').then((m) => ({ default: m.MysteryDropBanner }))
+);
+
+const AccountSyncModal = lazy(() =>
+  import('./components/AccountSyncModal').then((m) => ({ default: m.AccountSyncModal }))
+);
+const ArcadeView = lazy(() =>
+  import('./components/ArcadeView').then((m) => ({ default: m.ArcadeView }))
+);
+const CatCinemaView = lazy(() =>
+  import('./components/CatCinemaView').then((m) => ({ default: m.CatCinemaView }))
+);
+const CatGambitView = lazy(() =>
+  import('./components/CatGambitView').then((m) => ({ default: m.CatGambitView }))
+);
+const CatLabView = lazy(() =>
+  import('./components/CatLabView').then((m) => ({ default: m.CatLabView }))
+);
+const CatOutfitShopView = lazy(() =>
+  import('./components/CatOutfitShopView').then((m) => ({ default: m.CatOutfitShopView }))
+);
+const CatTownView = lazy(() =>
+  import('./components/CatTownView').then((m) => ({ default: m.CatTownView }))
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const GamesHubView = lazy(() =>
+  import('./components/GamesHubView').then((m) => ({ default: m.GamesHubView }))
+);
+const KidsAlphabetView = lazy(() =>
+  import('./components/KidsAlphabetView').then((m) => ({ default: m.KidsAlphabetView }))
+);
+const LandingView = lazy(() =>
+  import('./components/LandingView').then((m) => ({ default: m.LandingView }))
+);
+const LearnView = lazy(() =>
+  import('./components/LearnView').then((m) => ({ default: m.LearnView }))
+);
+const LessonCompleteOverlay = lazy(() =>
+  import('./components/LessonCompleteOverlay').then((m) => ({ default: m.LessonCompleteOverlay }))
+);
+const LessonPlayer = lazy(() =>
+  import('./components/LessonPlayer').then((m) => ({ default: m.LessonPlayer }))
+);
+const ModeDetailView = lazy(() =>
+  import('./components/ModeDetailView').then((m) => ({ default: m.ModeDetailView }))
+);
+const MultiplayerView = lazy(() =>
+  import('./components/MultiplayerView').then((m) => ({ default: m.MultiplayerView }))
+);
+const PhysicsPuzzlesView = lazy(() =>
+  import('./components/PhysicsPuzzlesView').then((m) => ({ default: m.PhysicsPuzzlesView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const ProgressView = lazy(() =>
+  import('./components/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const SleuthpawyFullscreenShell = lazy(() =>
+  import('./components/SleuthpawyFullscreenShell').then((m) => ({
+    default: m.SleuthpawyFullscreenShell,
+  }))
+);
+const SleuthpawyIntroView = lazy(() =>
+  import('./components/SleuthpawyIntroView').then((m) => ({ default: m.SleuthpawyIntroView }))
+);
+const TalkWithCatView = lazy(() =>
+  import('./components/TalkWithCatView').then((m) => ({ default: m.TalkWithCatView }))
+);
+const VocabDeckView = lazy(() =>
+  import('./components/VocabDeckView').then((m) => ({ default: m.VocabDeckView }))
+);
+const WordDetectiveView = lazy(() =>
+  import('./components/WordDetectiveView').then((m) => ({ default: m.WordDetectiveView }))
+);
+const CatStage = lazy(() =>
+  import('./three/CatStage').then((m) => ({ default: m.CatStage }))
+);
+import { BADGE_DEFINITIONS } from './data/badges';
 import {
-  BADGE_DEFINITIONS,
-  CURRICULUM_LESSONS,
-  CURRICULUM_ROADMAP,
-} from './data/curriculum';
-import { VOCAB_DECK_CATALOG } from './data/vocabDeck';
+  loadCurriculumBundle,
+  loadCurriculumLessons,
+  loadVocabDeckCatalog,
+  peekCurriculumBundle,
+  peekVocabDeckCatalog,
+} from './data/lazyDatasets';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from './data/vocabCardIndex';
 import { BadgeActionTarget } from './engine/badgesEngine';
 import { GrandWorldDistrictId } from './engine/catTownWorld';
+import { GameModeId, getGameModeSpec } from './engine/gamesCatalog';
 import {
-  awardCoinsInProgress,
   CatOutfitSetId,
   purchaseOutfitInProgress,
   purchaseOutfitSetInProgress,
@@ -58,11 +134,18 @@ import {
   unlockCryptoItemInProgress,
 } from './engine/cryptoStoreEngine';
 import {
+  activateReferralAttributionInProgress,
+  applyReferralGiftDropInProgress,
+  claimSocialCrateInProgress,
+  normalizeReferralCode,
+} from './engine/socialGrowthEngine';
+import {
   generateRandomGuestNickname,
   generateUniquePlayerId,
   sanitizeNickname,
 } from './engine/multiplayerEngine';
 import {
+  awardActivityProgress,
   awardTalkStudioXpAndCoinsInProgress,
   calculateLessonCompletionBonus,
   completeCinemaEpisodeInProgress,
@@ -76,6 +159,7 @@ import {
   resolveReviewItemInProgress,
   solveDetectiveCaseInProgress,
   solvePhysicsPuzzleInProgress,
+  updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
 import { buildSceneForTalkAction } from './engine/talkWithCatEngine';
 import {
@@ -88,7 +172,7 @@ import {
   toggleSaveVocabCardInProgress,
   VocabCaptureSourceContext,
 } from './engine/vocabDeckEngine';
-import { WorldBridgeTarget } from './engine/worldBridgeEngine';
+import type { WorldBridgeTarget } from './engine/worldBridgeEngine';
 import { WordLookupEntry } from './engine/wordLookupEngine';
 import {
   clearProgress,
@@ -102,8 +186,7 @@ import {
   SlowMoPlaybackRate,
   SlowMoSpeedPreset,
 } from './engine/slowMoPhysicsEngine';
-import {
-  CatStage,
+import type {
   StagePhysicsOverride,
   StageThinkingBubbleConfig,
   StageWordAssemblyConfig,
@@ -114,15 +197,21 @@ import {
   CatOutfitId,
   CatPersonaId,
   CefrLevel,
+  CurriculumTopicMeta,
   ExerciseItem,
   Lesson,
+  MeowlandProgressState,
+  PreferredCefrChoice,
   SceneSpec,
   TalkDifficultyPreference,
   UserProgress,
+  VocabCardEntry,
   VocabSrsRating,
 } from './types/learning';
-import { CryptoItemId } from './types/cryptoStore';
+import { CryptoItemId, CryptoLoadout } from './types/cryptoStore';
+import type { MysteryDropRecord } from './types/growth';
 import { LinkedAccountSummary } from './types/multiplayer';
+import type { LegalDocTab } from './types/platega';
 
 const GUEST_PROFILE_STORAGE_KEY = 'catenglish_guest_profile_v1';
 
@@ -175,8 +264,77 @@ const DEFAULT_HOME_SCENE: SceneSpec = {
   caption: 'The cat is in the box. Tap a scene or start a lesson!',
 };
 
+const ViewLoadingFallback: React.FC<{ label?: string }> = ({ label }) => (
+  <CatLoadingStage label={label} testId="view-loading-fallback" />
+);
+
+const ActiveModeBreadcrumb: React.FC<{
+  modeId: GameModeId;
+  onBackToOverview: () => void;
+  onBackToGames: () => void;
+}> = ({ modeId, onBackToOverview, onBackToGames }) => {
+  const spec = getGameModeSpec(modeId);
+  return (
+    <div
+      data-testid="active-mode-topbar"
+      className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs"
+    >
+      <div className="flex items-center gap-1.5 min-w-0">
+        <button
+          type="button"
+          data-testid="active-mode-back-overview"
+          onClick={onBackToOverview}
+          className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+          <span>{spec.title} Overview</span>
+        </button>
+        <span className="text-slate-300 select-none" aria-hidden="true">
+          /
+        </span>
+        <button
+          type="button"
+          data-testid="active-mode-back-games"
+          onClick={onBackToGames}
+          className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors whitespace-nowrap"
+        >
+          Games
+        </button>
+      </div>
+
+      <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
+        {spec.levelRange} · {spec.categoryLabel}
+      </span>
+    </div>
+  );
+};
+
 export default function App() {
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
+  const latestProgressRef = useRef<UserProgress>(progress);
+  latestProgressRef.current = progress;
+
+  const updateProgress = useCallback(
+    (updater: (prev: UserProgress) => UserProgress): UserProgress => {
+      const next = updater(latestProgressRef.current);
+      latestProgressRef.current = next;
+      setProgress((prev) => updater(prev));
+      return next;
+    },
+    []
+  );
+
+  const runProgressMutation = useCallback(
+    <R extends { nextProgress: UserProgress }>(compute: (prev: UserProgress) => R): R => {
+      const outcome = compute(latestProgressRef.current);
+      latestProgressRef.current = outcome.nextProgress;
+      setProgress((prev) => compute(prev).nextProgress);
+      return outcome;
+    },
+    []
+  );
+
+  const [previewCryptoLoadout, setPreviewCryptoLoadout] = useState<CryptoLoadout | null>(null);
   const [showLanding, setShowLanding] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -191,6 +349,8 @@ export default function App() {
         'talk',
         'cinema',
         'home',
+        'shop',
+        'tariffs',
       ].some((key) => params.get(key) === '1') || Boolean(params.get('room'));
       if (hasDeepLink) return false;
       if (params.get('landing') === '1') return true;
@@ -207,6 +367,17 @@ export default function App() {
   } | null>(null);
   const [completionSummary, setCompletionSummary] =
     useState<LessonCompletionSummary | null>(null);
+  const [curriculumBundle, setCurriculumBundle] = useState<{
+    lessons: Lesson[];
+    roadmap: CurriculumTopicMeta[];
+  } | null>(() => {
+    const cached = peekCurriculumBundle();
+    return cached ? { lessons: cached.lessons, roadmap: cached.roadmap } : null;
+  });
+  const [isLoadingCurriculum, setIsLoadingCurriculum] = useState(false);
+  const [vocabCatalog, setVocabCatalog] = useState<VocabCardEntry[] | null>(() =>
+    peekVocabDeckCatalog()
+  );
 
   const [stageScene, setStageScene] = useState<SceneSpec>(DEFAULT_HOME_SCENE);
   const [reactionNonce, setReactionNonce] = useState(0);
@@ -231,17 +402,27 @@ export default function App() {
 
   // Instant frictionless guest profile (no email/password needed to play multiplayer)
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
-  // Optional linked account & in-memory Bearer session token (never stored in localStorage)
+  // Optional linked account & in-memory Bearer session token (never stored in localStorage; cookie-backed on /api/auth/*)
   const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
+  const [accountSyncInitialMode, setAccountSyncInitialMode] = useState<'link' | 'login'>('link');
+  const [accountSyncPrefillRefCode, setAccountSyncPrefillRefCode] = useState<string | null>(null);
+  const [activeMysteryDrop, setActiveMysteryDrop] = useState<MysteryDropRecord | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
+  const [shopTargetSection, setShopTargetSection] = useState<{
+    section: 'wardrobe' | 'rub' | 'crypto';
+    nonce: number;
+  } | null>(null);
   const [mobileStageMode, setMobileStageMode] = useState<'compact' | 'expanded' | 'collapsed'>(
     'compact'
   );
   const [detectiveViewMode, setDetectiveViewMode] = useState<'intro' | 'quick' | 'fullscreen'>(
     'intro'
   );
+  const [enteredModePlay, setEnteredModePlay] = useState(false);
   const [townTarget, setTownTarget] = useState<{
     districtId?: GrandWorldDistrictId;
     openQuests?: boolean;
@@ -376,61 +557,199 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [progress.voiceEnabled]);
 
+  // Hydrate persistent HttpOnly cookie session on startup and smart-merge guest + cloud progress
+  useEffect(() => {
+    let cancelled = false;
+    const hydrateSession = async () => {
+      try {
+        const res = await fetch('/api/auth/me', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'CatenglishApp' },
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) return;
+        if (res.status === 401 || !res.ok) return;
+
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          account?: LinkedAccountSummary;
+          progress?: UserProgress;
+        };
+        if (cancelled || !data.authenticated || !data.account || !data.progress) {
+          return;
+        }
+
+        const cloudAccount = data.account;
+        const cloudProgress = data.progress;
+        const { mergeUserProgress } = await import('./engine/progressMergeEngine');
+
+        const mergedOutcome = runProgressMutation((prev) => ({
+          nextProgress: mergeUserProgress(prev, cloudProgress),
+        }));
+
+        if (cancelled) return;
+        setLinkedAccount(cloudAccount);
+        setGuestProfile({
+          playerId: cloudAccount.playerId,
+          nickname: sanitizeNickname(cloudAccount.nickname),
+        });
+
+        // Push merged progress back to cloud if local device had unsynced XP/coins/lessons/outfits
+        const merged = mergedOutcome.nextProgress;
+        const cloudNeedsCatchup =
+          merged.xp > cloudProgress.xp ||
+          (merged.coins ?? 0) !== (cloudProgress.coins ?? 0) ||
+          Object.keys(merged.lessonRecords).length >
+            Object.keys(cloudProgress.lessonRecords).length ||
+          (merged.ownedOutfitIds ?? []).length >
+            (cloudProgress.ownedOutfitIds ?? []).length;
+
+        if (cloudNeedsCatchup) {
+          await fetch('/api/auth/sync', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'CatenglishApp',
+            },
+            body: JSON.stringify({
+              progress: merged,
+              nickname: cloudAccount.nickname,
+              merge: true,
+            }),
+          }).catch(() => {});
+        }
+      } catch {
+        // Offline or static-only preview: keep local guest progress intact
+      }
+    };
+
+    void hydrateSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [runProgressMutation]);
+
   const syncLinkedAccountNow = useCallback(async () => {
-    if (!authToken || !linkedAccount) return false;
+    if (!linkedAccount) return false;
+    setAuthSyncBusy(true);
     try {
-      const res = await fetch('/api/account/sync', {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'CatenglishApp',
+      };
+      if (authToken) {
+        headers.Authorization = `Bearer ${authToken}`;
+      }
+      const res = await fetch('/api/auth/sync', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
+        credentials: 'same-origin',
+        headers,
         body: JSON.stringify({
           progress,
           nickname: guestProfile.nickname,
         }),
       });
+      if (res.status === 401) {
+        setLinkedAccount(null);
+        setAuthToken(null);
+        return false;
+      }
       if (!res.ok) return false;
-      const data = (await res.json()) as { account?: LinkedAccountSummary };
+      const data = (await res.json()) as {
+        account?: LinkedAccountSummary;
+        progress?: UserProgress;
+      };
       if (data.account) {
         setLinkedAccount(data.account);
+      }
+      if (data.progress?.socialGrowth) {
+        const serverGrowth = data.progress.socialGrowth;
+        updateProgress((prev) => {
+          const prevGrowth = prev.socialGrowth;
+          const prevEarned = prevGrowth?.referralCoinsEarned ?? 0;
+          const unseenCoins = Math.max(0, serverGrowth.referralCoinsEarned - prevEarned);
+          if (
+            unseenCoins === 0 &&
+            prevGrowth?.referralCount === serverGrowth.referralCount &&
+            prevGrowth?.referredByCode === serverGrowth.referredByCode
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            coins: (prev.coins ?? 60) + unseenCoins,
+            socialGrowth: {
+              ...(prevGrowth ?? serverGrowth),
+              myReferralCode: serverGrowth.myReferralCode,
+              referredByCode: serverGrowth.referredByCode ?? prevGrowth?.referredByCode ?? null,
+              referralCount: Math.max(prevGrowth?.referralCount ?? 0, serverGrowth.referralCount),
+              referralCoinsEarned: Math.max(prevEarned, serverGrowth.referralCoinsEarned),
+            },
+          };
+        });
       }
       return true;
     } catch {
       return false;
+    } finally {
+      setAuthSyncBusy(false);
     }
-  }, [authToken, linkedAccount, progress, guestProfile.nickname]);
+  }, [authToken, linkedAccount, progress, guestProfile.nickname, updateProgress]);
 
   useEffect(() => {
-    if (!authToken || !linkedAccount) return;
+    if (!linkedAccount) return;
     const timer = window.setTimeout(() => {
       syncLinkedAccountNow();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [authToken, linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow]);
+  }, [linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('multiplayer') === '1') {
       setActiveTab('multiplayer');
+      setEnteredModePlay(true);
     } else if (params.get('gambit') === '1') {
       setActiveTab('gambit');
+      setEnteredModePlay(true);
     } else if (params.get('autostart') === '1') {
-      const first = CURRICULUM_LESSONS[0];
-      setActiveLesson(first);
-      setStageScene(first.defaultScene);
+      setIsLoadingCurriculum(true);
+      void loadCurriculumLessons()
+        .then((lessons) => {
+          setCurriculumBundle((prev) =>
+            prev ?? {
+              lessons,
+              roadmap: peekCurriculumBundle()?.roadmap ?? [],
+            }
+          );
+          const first = lessons[0];
+          if (first) {
+            setActiveLesson(first);
+            setStageScene(first.defaultScene);
+          }
+        })
+        .finally(() => {
+          setIsLoadingCurriculum(false);
+        });
     } else if (params.get('alphabet') === '1') {
       setActiveTab('alphabet');
+      setEnteredModePlay(true);
     } else if (params.get('arcade') === '1') {
       setActiveTab('lab');
       setLabSubMode('arcade');
+      setEnteredModePlay(true);
     } else if (params.get('puzzles') === '1') {
       setActiveTab('lab');
       setLabSubMode('puzzles');
+      setEnteredModePlay(true);
     } else if (params.get('town') === '1' || Boolean(params.get('room'))) {
       setActiveTab('town');
+      setEnteredModePlay(true);
     } else if (params.get('talk') === '1') {
       setActiveTab('talk');
+      setEnteredModePlay(true);
       setStageScene(
         buildSceneForTalkAction(
           'lounge-chat',
@@ -440,8 +759,66 @@ export default function App() {
       );
     } else if (params.get('cinema') === '1') {
       setActiveTab('cinema');
+      setEnteredModePlay(true);
+    } else if (params.get('tariffs') === '1') {
+      setActiveTab('shop');
+      setShopTargetSection((prev) => ({
+        section: 'rub',
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+    } else if (params.get('shop') === '1') {
+      setActiveTab('shop');
     }
-  }, []);
+
+    const refParam = params.get('ref');
+    const isGiftParam = params.get('gift') === '1';
+    if (refParam || isGiftParam) {
+      const dropOutcome = runProgressMutation((prev) => {
+        const res = applyReferralGiftDropInProgress(prev, {
+          refCode: refParam,
+          isGift: isGiftParam,
+        });
+        return { nextProgress: res.nextProgress, result: res };
+      });
+      if (dropOutcome.result.dropped) {
+        setActiveMysteryDrop(dropOutcome.result.dropped);
+        setReactionType('happy');
+        setReactionNonce((n) => n + 1);
+      }
+    }
+  }, [runProgressMutation]);
+
+  useEffect(() => {
+    if (activeTab !== 'learn' || activeLesson || showVocabDeck) return;
+    if (!curriculumBundle) {
+      let cancelled = false;
+      void loadCurriculumBundle().then((bundle) => {
+        if (!cancelled) {
+          setCurriculumBundle({
+            lessons: bundle.lessons,
+            roadmap: bundle.roadmap,
+          });
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    return undefined;
+  }, [activeTab, activeLesson, showVocabDeck, curriculumBundle]);
+
+  useEffect(() => {
+    if ((!showVocabDeck && activeTab !== 'learn') || vocabCatalog) return;
+    let cancelled = false;
+    void loadVocabDeckCatalog().then((entries) => {
+      if (!cancelled) {
+        setVocabCatalog(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, showVocabDeck, vocabCatalog]);
 
   const handlePreviewScene = useCallback((scene: SceneSpec) => {
     setStageScene(scene);
@@ -453,41 +830,46 @@ export default function App() {
   }, []);
 
   const handleCatTap = useCallback(() => {
-    playCatMeow(progress.soundEnabled, 'friendly');
+    playCatMeow(latestProgressRef.current.soundEnabled, 'friendly');
     setReactionType('pet');
     setReactionNonce((n) => n + 1);
-  }, [progress.soundEnabled]);
+  }, []);
 
   const handleMeow = useCallback(
     (mood: 'friendly' | 'happy' | 'curious' | 'sleepy' = 'friendly') => {
-      playCatMeow(progress.soundEnabled, mood);
+      playCatMeow(latestProgressRef.current.soundEnabled, mood);
       playCatChirp(false);
     },
-    [progress.soundEnabled]
+    []
   );
 
-  const handleSelectPersona = useCallback((persona: CatPersonaId) => {
-    setProgress((prev) => selectCatPersonaInProgress(prev, persona));
-  }, []);
+  const handleSelectPersona = useCallback(
+    (persona: CatPersonaId) => {
+      updateProgress((prev) => selectCatPersonaInProgress(prev, persona));
+    },
+    [updateProgress]
+  );
 
   const handlePurchaseOrToggleOutfit = useCallback(
     (outfitId: CatOutfitId) => {
-      const outcome = purchaseOutfitInProgress(progress, outfitId);
-      setProgress(outcome.nextProgress);
+      const outcome = runProgressMutation((prev) =>
+        purchaseOutfitInProgress(prev, outfitId)
+      );
       if (outcome.purchased) {
-        playCatMeow(progress.soundEnabled, 'happy');
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
       return { purchased: outcome.purchased, reason: outcome.reason };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handlePurchaseOrToggleOutfitSet = useCallback(
     (setId: CatOutfitSetId) => {
-      const outcome = purchaseOutfitSetInProgress(progress, setId);
-      setProgress(outcome.nextProgress);
+      const outcome = runProgressMutation((prev) =>
+        purchaseOutfitSetInProgress(prev, setId)
+      );
       if (outcome.purchased) {
-        playCatMeow(progress.soundEnabled, 'happy');
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
       return {
         purchased: outcome.purchased,
@@ -496,11 +878,11 @@ export default function App() {
         reason: outcome.reason,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleToggleProfessorSync = useCallback(() => {
-    setProgress((prev) => {
+    updateProgress((prev) => {
       const nextVal = !prev.professorAccessories;
       const ownedSet = new Set<CatOutfitId>(prev.ownedOutfitIds ?? []);
       const equippedSet = new Set<CatOutfitId>(prev.equippedOutfitIds ?? []);
@@ -517,14 +899,15 @@ export default function App() {
         equippedOutfitIds: Array.from(equippedSet),
       };
     });
-  }, []);
+  }, [updateProgress]);
 
   const handleCompleteTownChallenge = useCallback(
     (challengeId: string, coinReward = 15) => {
-      const result = recordTownChallengeInProgress(progress, challengeId, coinReward);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        recordTownChallengeInProgress(prev, challengeId, coinReward)
+      );
       if (!result.alreadyCompleted) {
-        playCatMeow(progress.soundEnabled, 'happy');
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
       return {
         awardedCoins: result.awardedCoins,
@@ -533,26 +916,37 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
-  const handleVisitLandmark = useCallback((landmarkId: string) => {
-    setProgress((prev) => recordTownLandmarkVisitInProgress(prev, landmarkId));
-  }, []);
+  const handleVisitLandmark = useCallback(
+    (landmarkId: string) => {
+      updateProgress((prev) => recordTownLandmarkVisitInProgress(prev, landmarkId));
+    },
+    [updateProgress]
+  );
+
+  const handleUpdateMeowlandProgress = useCallback(
+    (updater: (prev: MeowlandProgressState) => MeowlandProgressState) => {
+      updateProgress((prev) => updateMeowlandProgressInProgress(prev, updater));
+    },
+    [updateProgress]
+  );
 
   const handleAwardTalkBonus = useCallback(
     (xpReward: number, coinReward = 0) => {
-      const result = awardTalkStudioXpAndCoinsInProgress(progress, {
-        xpReward,
-        coinReward,
-      });
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        awardTalkStudioXpAndCoinsInProgress(prev, {
+          xpReward,
+          coinReward,
+        })
+      );
       return {
         awardedXp: result.awardedXp,
         awardedCoins: result.awardedCoins,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleSaveTalkPhrase = useCallback(
@@ -564,22 +958,23 @@ export default function App() {
       tip?: string;
       scene?: SceneSpec;
     }) => {
-      setProgress((prev) => savePhraseToVocabDeckInProgress(prev, payload).nextProgress);
-      playCatMeow(progress.soundEnabled, 'happy');
+      updateProgress((prev) => savePhraseToVocabDeckInProgress(prev, payload).nextProgress);
+      playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
     },
-    [progress.soundEnabled]
+    [updateProgress]
   );
 
   const handleCompleteCinemaEpisode = useCallback(
     (episodeId: string, _showTitle: string) => {
-      const result = completeCinemaEpisodeInProgress(progress, {
-        episodeId,
-        xpReward: 25,
-        coinReward: 10,
-      });
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        completeCinemaEpisodeInProgress(prev, {
+          episodeId,
+          xpReward: 25,
+          coinReward: 10,
+        })
+      );
       if (!result.alreadyCompleted) {
-        playCatMeow(progress.soundEnabled, 'happy');
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
       return {
         awardedXp: result.awardedXp,
@@ -588,7 +983,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleRecordGambitRunFinish = useCallback(
@@ -598,10 +993,11 @@ export default function App() {
       scoreValue: number;
       won: boolean;
     }) => {
-      const result = recordCatGambitRunInProgress(progress, payload);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        recordCatGambitRunInProgress(prev, payload)
+      );
       if (payload.won) {
-        playCatMeow(progress.soundEnabled, 'happy');
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
       return {
         awardedCoins: result.awardedCoins,
@@ -609,38 +1005,167 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
-  const handleAwardMultiplayerReward = useCallback((xp: number, coins: number) => {
-    setProgress((prev) => {
-      const withCoins = coins > 0 ? awardCoinsInProgress(prev, coins) : prev;
-      if (xp <= 0) return withCoins;
-      return {
-        ...withCoins,
-        xp: withCoins.xp + xp,
-        todayXp: withCoins.todayXp + xp,
-      };
-    });
-  }, []);
+  const handleAwardMultiplayerReward = useCallback(
+    (xp: number, coins: number) => {
+      runProgressMutation((prev) =>
+        awardActivityProgress(prev, {
+          xpReward: xp,
+          coinReward: coins,
+          category: 'fluency',
+        })
+      );
+    },
+    [runProgressMutation]
+  );
 
   const handleUnlockCryptoItem = useCallback(
-    (itemId: CryptoItemId) => {
-      let newlyUnlocked = false;
-      setProgress((prev) => {
-        const res = unlockCryptoItemInProgress(prev, itemId, true);
-        newlyUnlocked = res.newlyUnlocked;
-        return res.nextProgress;
-      });
-      playCatMeow(progress.soundEnabled, 'happy');
-      return { newlyUnlocked };
+    (
+      itemId: CryptoItemId,
+      meta?: { txid?: string; simulated?: boolean; verified?: boolean }
+    ) => {
+      if (meta?.simulated || !meta?.verified) {
+        return { newlyUnlocked: false };
+      }
+      const outcome = runProgressMutation((prev) =>
+        unlockCryptoItemInProgress(prev, itemId, true)
+      );
+      playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      return { newlyUnlocked: outcome.newlyUnlocked };
     },
-    [progress.soundEnabled]
+    [runProgressMutation]
   );
 
-  const handleToggleEquipCryptoItem = useCallback((itemId: CryptoItemId) => {
-    setProgress((prev) => toggleEquipCryptoItemInProgress(prev, itemId));
-  }, []);
+  const handleToggleEquipCryptoItem = useCallback(
+    (itemId: CryptoItemId) => {
+      updateProgress((prev) => toggleEquipCryptoItemInProgress(prev, itemId));
+    },
+    [updateProgress]
+  );
+
+  const handleOpenAccountSyncWithCode = useCallback(
+    (prefillCode?: string, initialMode: 'link' | 'login' = 'link') => {
+      const clean = normalizeReferralCode(prefillCode);
+      setAccountSyncPrefillRefCode(clean);
+      setAccountSyncInitialMode(initialMode);
+      setShowAccountSyncModal(true);
+    },
+    []
+  );
+
+  const handleSignOut = useCallback(() => {
+    const headers: Record<string, string> = {
+      'X-Requested-With': 'CatenglishApp',
+    };
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+    }).catch(() => {});
+    setLinkedAccount(null);
+    setAuthToken(null);
+  }, [authToken]);
+
+  const handleClaimSocialCrateSuccess = useCallback(
+    (payload: {
+      postUrl: string;
+      followedOfficialHandle: boolean;
+      mysteryOutfitId?: CatOutfitId | null;
+      rarity?: 'common' | 'rare' | 'epic' | 'legendary' | null;
+      bonusCoins?: number;
+    }) => {
+      const outcome = runProgressMutation((prev) => {
+        const res = claimSocialCrateInProgress(prev, {
+          postUrl: payload.postUrl,
+          followedOfficialHandle: payload.followedOfficialHandle,
+          forcedOutfitId: payload.mysteryOutfitId ?? null,
+          forcedRarity: payload.rarity ?? null,
+          forcedBonusCoins: payload.bonusCoins,
+        });
+        return { nextProgress: res.nextProgress, res };
+      });
+      if (outcome.res.claimed) {
+        if (outcome.res.dropRecord) {
+          setActiveMysteryDrop(outcome.res.dropRecord);
+        }
+        setReactionType('happy');
+        setReactionNonce((n) => n + 1);
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        claimed: outcome.res.claimed,
+        error: outcome.res.error,
+        coinsAwarded: outcome.res.coinsAwarded,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handleApplyReferralCode = useCallback(
+    async (code: string): Promise<{ ok: boolean; message: string }> => {
+      const clean = normalizeReferralCode(code);
+      if (!clean) {
+        return { ok: false, message: 'Enter a valid referral code (for example, CAT-A2B3C4).' };
+      }
+
+      if (!linkedAccount) {
+        handleOpenAccountSyncWithCode(clean, 'link');
+        return {
+          ok: true,
+          message: 'Create an account in the dialog to activate both your +35 Coins and your friend’s +75 Coins.',
+        };
+      }
+
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'CatenglishApp',
+        };
+        if (authToken) {
+          headers.Authorization = `Bearer ${authToken}`;
+        }
+        const res = await fetch('/api/growth/activate-referral', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({ referralCode: clean }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          referredByCode?: string;
+          coinsAwarded?: number;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          return {
+            ok: false,
+            message: data.error ?? 'Could not activate that referral code.',
+          };
+        }
+
+        const outcome = runProgressMutation((prev) => {
+          const applied = activateReferralAttributionInProgress(prev, {
+            refCode: data.referredByCode ?? clean,
+            awardNewcomerCoins: true,
+          });
+          return { nextProgress: applied.nextProgress, applied };
+        });
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+        return {
+          ok: true,
+          message: `Referral ${data.referredByCode ?? clean} activated! You got +${outcome.applied.coinsAwarded} Coins and your friend was credited.`,
+        };
+      } catch {
+        return { ok: false, message: 'Network error while verifying referral code.' };
+      }
+    },
+    [authToken, linkedAccount, handleOpenAccountSyncWithCode, runProgressMutation]
+  );
 
   const handleChangeGuestNickname = useCallback((nextName: string) => {
     const clean = sanitizeNickname(nextName);
@@ -654,7 +1179,7 @@ export default function App() {
     [progress.voiceEnabled]
   );
 
-  const handleStartLesson = useCallback((lesson: Lesson) => {
+  const launchFullLesson = useCallback((lesson: Lesson) => {
     stopSpeaking();
     setCompletionSummary(null);
     setShowVocabDeck(false);
@@ -671,26 +1196,92 @@ export default function App() {
 
   const handleOpenLessonById = useCallback(
     (lessonId: string) => {
-      const found = CURRICULUM_LESSONS.find((l) => l.id === lessonId);
-      if (found) {
-        handleStartLesson(found);
-      } else {
-        setActiveLesson(null);
-        setShowVocabDeck(false);
-        setActiveTab('learn');
+      const cached = peekCurriculumBundle()?.lessons;
+      if (cached) {
+        const found = cached.find((l) => l.id === lessonId);
+        if (found) {
+          launchFullLesson(found);
+        } else {
+          setActiveLesson(null);
+          setShowVocabDeck(false);
+          setActiveTab('learn');
+        }
+        return;
       }
+
+      setIsLoadingCurriculum(true);
+      void loadCurriculumLessons()
+        .then((lessons) => {
+          setCurriculumBundle((prev) =>
+            prev ?? {
+              lessons,
+              roadmap: peekCurriculumBundle()?.roadmap ?? [],
+            }
+          );
+          const found = lessons.find((l) => l.id === lessonId);
+          if (found) {
+            launchFullLesson(found);
+          } else {
+            setActiveLesson(null);
+            setShowVocabDeck(false);
+            setActiveTab('learn');
+          }
+        })
+        .catch(() => {
+          setActiveLesson(null);
+          setShowVocabDeck(false);
+          setActiveTab('learn');
+        })
+        .finally(() => {
+          setIsLoadingCurriculum(false);
+        });
     },
-    [handleStartLesson]
+    [launchFullLesson]
+  );
+
+  const handleStartLesson = useCallback(
+    (lesson: Lesson) => {
+      if (!Array.isArray(lesson.exercises) || lesson.exercises.length === 0) {
+        handleOpenLessonById(lesson.id);
+        return;
+      }
+      launchFullLesson(lesson);
+    },
+    [handleOpenLessonById, launchFullLesson]
   );
 
   const handleQuickPractice = useCallback(() => {
-    const due = CURRICULUM_LESSONS.find((l) => progress.lessonRecords[l.id]?.needsReview);
-    const next =
-      due ??
-      CURRICULUM_LESSONS.find((l) => !progress.lessonRecords[l.id]) ??
-      CURRICULUM_LESSONS[0];
-    handleStartLesson(next);
-  }, [progress.lessonRecords, handleStartLesson]);
+    const pickAndLaunch = (lessons: Lesson[]) => {
+      const records = latestProgressRef.current.lessonRecords;
+      const due = lessons.find((l) => records[l.id]?.needsReview);
+      const next =
+        due ?? lessons.find((l) => !records[l.id]) ?? lessons[0];
+      if (next) {
+        launchFullLesson(next);
+      }
+    };
+
+    const cached = peekCurriculumBundle()?.lessons;
+    if (cached) {
+      pickAndLaunch(cached);
+      return;
+    }
+
+    setIsLoadingCurriculum(true);
+    void loadCurriculumLessons()
+      .then((lessons) => {
+        setCurriculumBundle((prev) =>
+          prev ?? {
+            lessons,
+            roadmap: peekCurriculumBundle()?.roadmap ?? [],
+          }
+        );
+        pickAndLaunch(lessons);
+      })
+      .finally(() => {
+        setIsLoadingCurriculum(false);
+      });
+  }, [launchFullLesson]);
 
   const handleLessonComplete = useCallback(
     (result: {
@@ -706,27 +1297,28 @@ export default function App() {
         result.totalCount
       );
 
+      const prevUnlocked = new Set(latestProgressRef.current.unlockedBadgeIds);
       const {
         nextProgress,
         awardedXp,
         alreadyAwarded,
         awardedCoins,
         dailyGoalCoinsAwarded,
-      } = completeLessonInProgress(progress, {
-        lesson: activeLesson,
-        earnedXp: result.earnedXp,
-        firstAttemptCorrectCount: result.firstAttemptCorrectCount,
-        totalCount: result.totalCount,
-        missedExercises: result.missedExercises,
-        resolvedExerciseIds: result.resolvedExerciseIds,
-      });
+      } = runProgressMutation((prev) =>
+        completeLessonInProgress(prev, {
+          lesson: activeLesson,
+          earnedXp: result.earnedXp,
+          firstAttemptCorrectCount: result.firstAttemptCorrectCount,
+          totalCount: result.totalCount,
+          missedExercises: result.missedExercises,
+          resolvedExerciseIds: result.resolvedExerciseIds,
+        })
+      );
 
-      const prevUnlocked = new Set(progress.unlockedBadgeIds);
       const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
         (b) => nextProgress.unlockedBadgeIds.includes(b.id) && !prevUnlocked.has(b.id)
       );
 
-      setProgress(nextProgress);
       setCompletionSummary({
         lesson: activeLesson,
         track: nextProgress.track,
@@ -744,7 +1336,7 @@ export default function App() {
         newlyUnlockedBadges,
       });
     },
-    [activeLesson, progress]
+    [activeLesson, runProgressMutation]
   );
 
   const handleSyncStage = useCallback(
@@ -766,24 +1358,27 @@ export default function App() {
     []
   );
 
-  const handleSelectTrack = useCallback((track: AgeTrack) => {
-    setProgress((prev) => ({ ...prev, track }));
-  }, []);
+  const handleSelectTrack = useCallback(
+    (track: AgeTrack) => {
+      updateProgress((prev) => ({ ...prev, track }));
+    },
+    [updateProgress]
+  );
 
   const handleTabSelect = useCallback(
     (tab: AppTab) => {
       stopSpeaking();
       setActiveTab(tab);
+      setEnteredModePlay(false);
       setShowVocabDeck(false);
       if (tab !== 'learn') {
         setActiveLesson(null);
         setLessonWordAssembly(undefined);
       }
+      setLabSubMode('lab');
+      setDetectiveViewMode('intro');
       if (tab !== 'detective') {
         setDetectiveWordAssembly(undefined);
-        setDetectiveViewMode('intro');
-      } else {
-        setDetectiveViewMode('intro');
       }
       if (tab !== 'alphabet') {
         setKidsWordAssembly(undefined);
@@ -852,6 +1447,7 @@ export default function App() {
     setShowVocabDeck(false);
     setActiveTab('lab');
     setLabSubMode('arcade');
+    setEnteredModePlay(true);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -865,6 +1461,7 @@ export default function App() {
     setShowVocabDeck(false);
     setActiveTab('lab');
     setLabSubMode('puzzles');
+    setEnteredModePlay(true);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -899,10 +1496,30 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenRubTariffs = useCallback(() => {
+    markLandingVisited();
+    setShowLanding(false);
+    stopSpeaking();
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setActiveTab('shop');
+    setShopTargetSection((prev) => ({
+      section: 'rub',
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setStageScene(DEFAULT_HOME_SCENE);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
   const handleSolveDetectiveCase = useCallback(
     (caseId: string, xpReward = 15) => {
-      const result = solveDetectiveCaseInProgress(progress, caseId, xpReward);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        solveDetectiveCaseInProgress(prev, caseId, xpReward)
+      );
       return {
         awardedXp: result.awardedXp,
         alreadySolved: result.alreadySolved,
@@ -910,13 +1527,14 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleRecordKidsAlphabet = useCallback(
     (payload: { letter?: string; wordId?: string; xpReward?: number }) => {
-      const result = recordKidsAlphabetProgressInProgress(progress, payload);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        recordKidsAlphabetProgressInProgress(prev, payload)
+      );
       return {
         awardedXp: result.awardedXp,
         alreadyRecorded: result.alreadyRecorded,
@@ -924,13 +1542,14 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleSolvePuzzle = useCallback(
     (puzzleId: string, xpReward = 20) => {
-      const result = solvePhysicsPuzzleInProgress(progress, puzzleId, xpReward);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        solvePhysicsPuzzleInProgress(prev, puzzleId, xpReward)
+      );
       return {
         awardedXp: result.awardedXp,
         alreadySolved: result.alreadySolved,
@@ -938,7 +1557,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
   const handleSyncPuzzleStage = useCallback(
@@ -980,8 +1599,9 @@ export default function App() {
   const handleRateVocabCard = useCallback(
     (cardId: string, rating: VocabSrsRating) => {
       const todayIso = getTodayIso();
-      const result = rateVocabCardInProgress(progress, cardId, rating, todayIso);
-      setProgress(result.nextProgress);
+      const result = runProgressMutation((prev) =>
+        rateVocabCardInProgress(prev, cardId, rating, todayIso)
+      );
       return {
         awardedXp: result.awardedXp,
         nextDueLabel: formatSrsIntervalLabel(
@@ -991,20 +1611,28 @@ export default function App() {
         ),
       };
     },
-    [progress]
+    [runProgressMutation]
   );
 
-  const handleToggleSaveVocabCard = useCallback((cardId: string) => {
-    setProgress((prev) => toggleSaveVocabCardInProgress(prev, cardId));
-  }, []);
+  const handleToggleSaveVocabCard = useCallback(
+    (cardId: string) => {
+      updateProgress((prev) => toggleSaveVocabCardInProgress(prev, cardId));
+    },
+    [updateProgress]
+  );
 
   const handleSeedStarterDeck = useCallback(() => {
-    setProgress((prev) => seedStarterVocabDeckInProgress(prev));
-  }, []);
+    updateProgress((prev) => seedStarterVocabDeckInProgress(prev));
+  }, [updateProgress]);
 
-  const handleRecordSpatialQuizResult = useCallback((isCorrect: boolean) => {
-    setProgress((prev) => recordSpatialQuizAnswerInProgress(prev, isCorrect).nextProgress);
-  }, []);
+  const handleRecordSpatialQuizResult = useCallback(
+    (isCorrect: boolean) => {
+      updateProgress((prev) =>
+        recordSpatialQuizAnswerInProgress(prev, isCorrect).nextProgress
+      );
+    },
+    [updateProgress]
+  );
 
   const handleBadgeAction = useCallback(
     (target: BadgeActionTarget) => {
@@ -1050,6 +1678,7 @@ export default function App() {
         }));
       } else if (target.kind === 'cinema') {
         setActiveTab('cinema');
+        setEnteredModePlay(true);
         setCinemaTarget((prev) => ({
           showId: target.showId,
           episodeId: target.episodeId,
@@ -1074,8 +1703,13 @@ export default function App() {
   );
 
   const isLookupWordSaved = useCallback(
-    (entry: WordLookupEntry) => isLookupWordSavedInFlashcards(progress, entry),
-    [progress]
+    (entry: WordLookupEntry) =>
+      isLookupWordSavedInFlashcards(
+        progress,
+        entry,
+        vocabCatalog ?? VOCAB_CARD_SUMMARY_ENTRIES
+      ),
+    [progress, vocabCatalog]
   );
 
   const handleToggleSaveLookupWord = useCallback(
@@ -1084,18 +1718,22 @@ export default function App() {
       sentenceEn?: string,
       sourceContext?: VocabCaptureSourceContext
     ) => {
-      setProgress((prev) =>
+      const cachedCatalog = peekVocabDeckCatalog();
+      if (!cachedCatalog) {
+        void loadVocabDeckCatalog().then(setVocabCatalog);
+      }
+      updateProgress((prev) =>
         toggleSaveLookupWordInProgress(
           prev,
           entry,
           sentenceEn,
           getTodayIso(),
-          VOCAB_DECK_CATALOG,
+          cachedCatalog ?? VOCAB_CARD_SUMMARY_ENTRIES,
           sourceContext
         ).nextProgress
       );
     },
-    []
+    [updateProgress]
   );
 
   return (
@@ -1106,25 +1744,54 @@ export default function App() {
       onSpeak={handleSpeak}
       onMeow={() => handleMeow('curious')}
     >
-      {showLanding ? (
-        <LandingView
-          progress={progress}
-          onOpenHome={handleEnterFromLanding}
-          onMeow={handleMeow}
-          onSpeak={handleSpeak}
-        />
-      ) : (
-      <div
-        className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
-        data-active-tab={showVocabDeck ? 'vocab' : activeTab}
-        data-track={progress.track}
+      <ErrorBoundary
+        resetKeys={[
+          showLanding,
+          activeTab,
+          activeLesson?.id,
+          showVocabDeck,
+          labSubMode,
+          detectiveViewMode,
+          enteredModePlay,
+        ]}
+        onResetHome={() => {
+          setShowLanding(false);
+          setActiveLesson(null);
+          setShowVocabDeck(false);
+          setDetectiveViewMode('intro');
+          setEnteredModePlay(false);
+          setActiveTab('dashboard');
+        }}
       >
+        <Suspense fallback={<ViewLoadingFallback />}>
+          {showLanding ? (
+            <LandingView
+              progress={progress}
+              activeMysteryDrop={activeMysteryDrop}
+              onDismissMysteryDrop={() => setActiveMysteryDrop(null)}
+              onOpenAccountSync={handleOpenAccountSyncWithCode}
+              onOpenHome={handleEnterFromLanding}
+              onOpenTariffs={handleOpenRubTariffs}
+              onOpenLegalDoc={setLegalModalTab}
+              onMeow={handleMeow}
+              onSpeak={handleSpeak}
+            />
+          ) : (
+            <div
+              className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
+              data-active-tab={showVocabDeck ? 'vocab' : activeTab}
+              data-track={progress.track}
+            >
       <TopNav
         activeTab={activeTab}
+        showVocabDeck={showVocabDeck}
+        onOpenVocabDeck={handleOpenVocabDeck}
         onSelectTab={handleTabSelect}
         xp={progress.xp}
         coins={progress.coins ?? 60}
         streakDays={progress.streakDays}
+        linkedAccount={linkedAccount}
+        onOpenAccountSync={(mode) => handleOpenAccountSyncWithCode(undefined, mode ?? 'link')}
         onQuickPractice={handleQuickPractice}
         onOpenOutfitShop={handleOpenOutfitShop}
         onOpenSettings={() => setShowSettingsModal(true)}
@@ -1135,9 +1802,34 @@ export default function App() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:py-6">
-        {!activeLesson && !showVocabDeck && activeTab === 'dashboard' ? (
+        {activeMysteryDrop && (
+          <div className="mb-4">
+            <Suspense fallback={null}>
+              <MysteryDropBanner
+                drop={activeMysteryDrop}
+                incomingRefCode={progress.socialGrowth?.incomingRefCode}
+                referredByCode={progress.socialGrowth?.referredByCode}
+                showRussian={progress.showRussian}
+                isLinkedAccount={Boolean(linkedAccount)}
+                onDismiss={() => setActiveMysteryDrop(null)}
+                onOpenOutfitShop={handleOpenOutfitShop}
+                onOpenAccountSync={() =>
+                  handleOpenAccountSyncWithCode(
+                    progress.socialGrowth?.incomingRefCode ?? undefined
+                  )
+                }
+              />
+            </Suspense>
+          </div>
+        )}
+        {isLoadingCurriculum ? (
+          <ViewLoadingFallback label="Loading interactive 3D lesson..." />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'dashboard' ? (
           <DashboardView
             progress={progress}
+            playerId={guestProfile.playerId}
+            authToken={authToken}
+            linkedAccount={linkedAccount}
             onStartLesson={handleStartLesson}
             onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
             onSelectTab={handleTabSelect}
@@ -1148,21 +1840,38 @@ export default function App() {
             onOpenTown={() => handleTabSelect('town')}
             onOpenOutfitShop={handleOpenOutfitShop}
             onSetDailyGoal={(dailyGoalXp) =>
-              setProgress((p) => ({ ...p, dailyGoalXp }))
+              updateProgress((p) => ({ ...p, dailyGoalXp }))
+            }
+            onConfirmOnboarding={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) =>
+              updateProgress((p) => ({
+                ...p,
+                track,
+                preferredCefrLevel,
+                onboardingConfirmed: true,
+              }))
+            }
+            onReopenOnboarding={() =>
+              updateProgress((p) => ({
+                ...p,
+                onboardingConfirmed: false,
+              }))
             }
             onResolveReviewItem={(reviewId) =>
-              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
+              updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
             onSpeak={handleSpeak}
             onCatTap={handleCatTap}
             onRecordSpatialQuizResult={handleRecordSpatialQuizResult}
+            onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
+            onApplyReferralCode={handleApplyReferralCode}
+            onOpenAccountSync={handleOpenAccountSyncWithCode}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'progress' ? (
           <ProgressView
             progress={progress}
             onPracticeLesson={handleStartLesson}
             onResolveReviewItem={(reviewId) =>
-              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
+              updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
             onOpenVocabDeck={handleOpenVocabDeck}
           />
@@ -1170,22 +1879,33 @@ export default function App() {
           <ProfileView
             progress={progress}
             guestNickname={guestProfile.nickname}
+            linkedAccount={linkedAccount}
+            authSyncBusy={authSyncBusy}
             onChangeGuestNickname={handleChangeGuestNickname}
             onUpdateProfileTitle={(profileTitle) =>
-              setProgress((p) => ({ ...p, profileTitle }))
+              updateProgress((p) => ({ ...p, profileTitle }))
             }
             onUpdateProfileBio={(profileBio) =>
-              setProgress((p) => ({ ...p, profileBio }))
+              updateProgress((p) => ({ ...p, profileBio }))
             }
+            onOpenAccountSync={(mode) => handleOpenAccountSyncWithCode(undefined, mode ?? 'link')}
+            onSyncNow={syncLinkedAccountNow}
+            onSignOut={handleSignOut}
             onStartLesson={handleStartLesson}
             onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
             onResolveReviewItem={(reviewId) =>
-              setProgress((p) => resolveReviewItemInProgress(p, reviewId))
+              updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
             onSelectTab={handleTabSelect}
             onBadgeAction={handleBadgeAction}
             onOpenOutfitShop={handleOpenOutfitShop}
             onCatTap={handleCatTap}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'games' ? (
+          <GamesHubView
+            progress={progress}
+            onSelectMode={(modeId) => handleTabSelect(modeId)}
+            onOpenLanding={handleOpenLanding}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
           <CatTownView
@@ -1195,19 +1915,22 @@ export default function App() {
             onSpeak={handleSpeak}
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
+            onBackToGames={() => handleTabSelect('games')}
             onCompleteTownChallenge={handleCompleteTownChallenge}
             onVisitLandmark={handleVisitLandmark}
+            onUpdateMeowlandProgress={handleUpdateMeowlandProgress}
             onAwardBonusProgress={handleAwardMultiplayerReward}
             onSpendCoins={(amount: number) => {
               if (amount <= 0) return true;
-              const available = progress.coins ?? 60;
-              if (available < amount) return false;
-              setProgress((prev) => {
+              if ((latestProgressRef.current.coins ?? 60) < amount) return false;
+              let spent = false;
+              updateProgress((prev) => {
                 const c = prev.coins ?? 60;
                 if (c < amount) return prev;
+                spent = true;
                 return { ...prev, coins: c - amount };
               });
-              return true;
+              return spent;
             }}
             onStartLessonById={handleOpenLessonById}
             onOpenVocabDeck={handleOpenVocabDeck}
@@ -1216,41 +1939,97 @@ export default function App() {
           <CatOutfitShopView
             progress={progress}
             linkedAccount={linkedAccount}
+            authToken={authToken}
+            playerId={guestProfile.playerId}
+            requestedSection={shopTargetSection}
+            previewCryptoLoadout={previewCryptoLoadout}
+            onChangePreviewCryptoLoadout={setPreviewCryptoLoadout}
             onSelectPersona={handleSelectPersona}
             onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
             onPurchaseOrToggleOutfitSet={handlePurchaseOrToggleOutfitSet}
             onUnlockCryptoItem={handleUnlockCryptoItem}
             onToggleEquipCryptoItem={handleToggleEquipCryptoItem}
+            onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
+            onApplyReferralCode={handleApplyReferralCode}
             onMeow={() => handleMeow('happy')}
             onBack={() => handleTabSelect('dashboard')}
-            onOpenAccountSync={() => setShowAccountSyncModal(true)}
+            onOpenAccountSync={handleOpenAccountSyncWithCode}
+            onOpenLegalDoc={setLegalModalTab}
+          />
+        ) : !activeLesson &&
+          !showVocabDeck &&
+          !enteredModePlay &&
+          (activeTab === 'talk' ||
+            activeTab === 'multiplayer' ||
+            activeTab === 'lab' ||
+            activeTab === 'alphabet' ||
+            activeTab === 'cinema' ||
+            activeTab === 'gambit') ? (
+          <ModeDetailView
+            mode={getGameModeSpec(activeTab)}
+            progress={progress}
+            activeSubMode={activeTab === 'lab' ? labSubMode : undefined}
+            onBackToGames={() => handleTabSelect('games')}
+            onPlay={(subMode) => {
+              if (activeTab === 'lab' && subMode) {
+                setLabSubMode(subMode);
+              }
+              if (activeTab === 'talk') {
+                const loungeStarter = buildSceneForTalkAction(
+                  'lounge-chat',
+                  activeCatPersona,
+                  equippedOutfits
+                );
+                setStageScene(loungeStarter.scene);
+                setReplayNonce((n) => n + 1);
+              }
+              setEnteredModePlay(true);
+              if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }
+            }}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'cinema' ? (
-          <CatCinemaView
-            progress={progress}
-            initialTarget={cinemaTarget}
-            onSpeak={handleSpeak}
-            onMeow={handleMeow}
-            onToggleRussian={() =>
-              setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-            }
-            onCompleteEpisode={handleCompleteCinemaEpisode}
-            onOpenLessonById={handleOpenLessonById}
-            onOpenVocabDeck={handleOpenVocabDeck}
-          />
+          <div className="space-y-4">
+            <ActiveModeBreadcrumb
+              modeId="cinema"
+              onBackToOverview={() => setEnteredModePlay(false)}
+              onBackToGames={() => handleTabSelect('games')}
+            />
+            <CatCinemaView
+              progress={progress}
+              initialTarget={cinemaTarget}
+              onSpeak={handleSpeak}
+              onMeow={handleMeow}
+              onToggleRussian={() =>
+                updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+              }
+              onCompleteEpisode={handleCompleteCinemaEpisode}
+              onOpenLessonById={handleOpenLessonById}
+              onOpenVocabDeck={handleOpenVocabDeck}
+            />
+          </div>
         ) : !activeLesson && !showVocabDeck && activeTab === 'gambit' ? (
-          <CatGambitView
-            progress={progress}
-            onSpeak={handleSpeak}
-            onMeow={handleMeow}
-            onOpenOutfitShop={handleOpenOutfitShop}
-            onRecordRunFinish={handleRecordGambitRunFinish}
-          />
+          <div className="space-y-4">
+            <ActiveModeBreadcrumb
+              modeId="gambit"
+              onBackToOverview={() => setEnteredModePlay(false)}
+              onBackToGames={() => handleTabSelect('games')}
+            />
+            <CatGambitView
+              progress={progress}
+              onSpeak={handleSpeak}
+              onMeow={handleMeow}
+              onOpenOutfitShop={handleOpenOutfitShop}
+              onRecordRunFinish={handleRecordGambitRunFinish}
+            />
+          </div>
         ) : !activeLesson && !showVocabDeck && activeTab === 'detective' && detectiveViewMode === 'intro' ? (
           <SleuthpawyIntroView
             progress={progress}
             onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
             onOpenQuickView={() => setDetectiveViewMode('quick')}
+            onBackToGames={() => handleTabSelect('games')}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'detective' && detectiveViewMode === 'fullscreen' ? (
           <SleuthpawyFullscreenShell
@@ -1289,31 +2068,48 @@ export default function App() {
             }
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'multiplayer' ? (
-          <MultiplayerView
-            progress={progress}
-            guestPlayerId={guestProfile.playerId}
-            guestNickname={guestProfile.nickname}
-            linkedAccount={linkedAccount}
-            onChangeGuestNickname={handleChangeGuestNickname}
-            onOpenAccountSync={() => setShowAccountSyncModal(true)}
-            onOpenOutfitShop={handleOpenOutfitShop}
-            onAwardMultiplayerReward={handleAwardMultiplayerReward}
-            onSpeak={handleSpeak}
-            onMeow={() => handleMeow('happy')}
-          />
+          <div className="space-y-4">
+            <ActiveModeBreadcrumb
+              modeId="multiplayer"
+              onBackToOverview={() => setEnteredModePlay(false)}
+              onBackToGames={() => handleTabSelect('games')}
+            />
+            <MultiplayerView
+              progress={progress}
+              guestPlayerId={guestProfile.playerId}
+              guestNickname={guestProfile.nickname}
+              linkedAccount={linkedAccount}
+              onChangeGuestNickname={handleChangeGuestNickname}
+              onOpenAccountSync={() => setShowAccountSyncModal(true)}
+              onOpenOutfitShop={handleOpenOutfitShop}
+              onAwardMultiplayerReward={handleAwardMultiplayerReward}
+              onSpeak={handleSpeak}
+              onMeow={() => handleMeow('happy')}
+            />
+          </div>
         ) : !activeLesson && !showVocabDeck && activeTab === 'learn' ? (
-          <LearnView
-            lessons={CURRICULUM_LESSONS}
-            roadmap={CURRICULUM_ROADMAP}
-            progress={progress}
-            requestedFilter={requestedLearnFilter}
-            onStartLesson={handleStartLesson}
-            onOpenDetective={() => handleTabSelect('detective')}
-            onOpenVocabDeck={handleOpenVocabDeck}
-            onOpenWorldBridge={handleOpenWorldBridge}
-          />
+          curriculumBundle ? (
+            <LearnView
+              lessons={curriculumBundle.lessons}
+              roadmap={curriculumBundle.roadmap}
+              progress={progress}
+              vocabCatalog={vocabCatalog ?? undefined}
+              requestedFilter={requestedLearnFilter}
+              onStartLesson={handleStartLesson}
+              onOpenDetective={() => handleTabSelect('detective')}
+              onOpenVocabDeck={handleOpenVocabDeck}
+              onOpenWorldBridge={handleOpenWorldBridge}
+            />
+          ) : (
+            <ViewLoadingFallback label="Loading 311 A1–C2 curriculum lessons..." />
+          )
         ) : !activeLesson && !showVocabDeck && activeTab === 'lab' ? (
           <div className="space-y-4">
+            <ActiveModeBreadcrumb
+              modeId="lab"
+              onBackToOverview={() => setEnteredModePlay(false)}
+              onBackToGames={() => handleTabSelect('games')}
+            />
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3">
               <div>
                 <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
@@ -1432,7 +2228,7 @@ export default function App() {
                       onToggleSlowMo={handleToggleSlowMo}
                       onSpeak={handleSpeak}
                       onToggleRussian={() =>
-                        setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                        updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                       }
                       onSolvePuzzle={handleSolvePuzzle}
                     />
@@ -1457,6 +2253,24 @@ export default function App() {
             )}
           </div>
         ) : (
+          <div className="space-y-4">
+            {!activeLesson &&
+              !showVocabDeck &&
+              (activeTab === 'alphabet' ||
+                activeTab === 'talk' ||
+                activeTab === 'detective') && (
+                <ActiveModeBreadcrumb
+                  modeId={activeTab}
+                  onBackToOverview={() => {
+                    if (activeTab === 'detective') {
+                      setDetectiveViewMode('intro');
+                    } else {
+                      setEnteredModePlay(false);
+                    }
+                  }}
+                  onBackToGames={() => handleTabSelect('games')}
+                />
+              )}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
             {/* Interactive Cat Stage: compact/collapsible on <lg, sticky 540px on desktop */}
             <div className="lg:col-span-6 lg:sticky lg:top-22 min-w-0">
@@ -1478,7 +2292,7 @@ export default function App() {
                   showVoiceControl={activeTab === 'talk' && !activeLesson && !showVocabDeck}
                   voiceEnabled={progress.voiceEnabled}
                   onToggleVoice={() =>
-                    setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+                    updateProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
                   }
                   onMeow={() => handleMeow('happy')}
                   thinkingBubble={
@@ -1521,7 +2335,7 @@ export default function App() {
                   slowMoEnabled={slowMoEnabled}
                   onToggleSlowMo={handleToggleSlowMo}
                   onToggleRussian={() =>
-                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                   }
                   onSyncStage={handleSyncStage}
                   onSyncWordAssembly={setLessonWordAssembly}
@@ -1537,6 +2351,7 @@ export default function App() {
               ) : showVocabDeck ? (
                 <VocabDeckView
                   progress={progress}
+                  catalog={vocabCatalog ?? undefined}
                   onBackToLessons={() => {
                     setShowVocabDeck(false);
                     setStageScene(DEFAULT_HOME_SCENE);
@@ -1544,7 +2359,7 @@ export default function App() {
                   onSyncScene={handleSyncDetectiveScene}
                   onSpeak={handleSpeak}
                   onToggleRussian={() =>
-                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                   }
                   onRateCard={handleRateVocabCard}
                   onToggleSaveCard={handleToggleSaveVocabCard}
@@ -1578,7 +2393,7 @@ export default function App() {
                   onSyncWordAssembly={setDetectiveWordAssembly}
                   onSpeak={handleSpeak}
                   onToggleRussian={() =>
-                    setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
                   }
                   onSolveCase={handleSolveDetectiveCase}
                   onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
@@ -1587,6 +2402,7 @@ export default function App() {
                 />
               )}
             </div>
+          </div>
           </div>
         )}
       </main>
@@ -1624,99 +2440,116 @@ export default function App() {
         />
       )}
 
-      <SettingsModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-        progress={progress}
-        linkedAccount={linkedAccount}
-        onSelectTrack={handleSelectTrack}
-        onToggleRussian={() =>
-          setProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-        }
-        onSetDailyGoal={(dailyGoalXp) =>
-          setProgress((p) => ({ ...p, dailyGoalXp }))
-        }
-        onToggleSound={() =>
-          setProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
-        }
-        onToggleVoice={() =>
-          setProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
-        }
-        onToggleReducedMotion={() =>
-          setProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
-        }
-        onToggleStaticSceneMode={() =>
-          setProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
-        }
-        onToggleProfessor={handleToggleProfessorSync}
-        onSelectPersona={handleSelectPersona}
-        onOpenOutfitShop={handleOpenOutfitShop}
-        onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>
-          setProgress((p) => ({ ...p, aiProviderConfig }))
-        }
-        onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
-          setProgress((p) => ({ ...p, talkDifficultyPreference }))
-        }
-        onOpenAccountSync={() => setShowAccountSyncModal(true)}
-        onResetProgress={() => {
-          setProgress(clearProgress());
-          setStageScene(DEFAULT_HOME_SCENE);
-        }}
-        onOpenProfile={() => {
-          setShowSettingsModal(false);
-          handleTabSelect('profile');
-        }}
-      />
-
-      <AccountSyncModal
-        isOpen={showAccountSyncModal}
-        onClose={() => setShowAccountSyncModal(false)}
-        playerId={guestProfile.playerId}
-        nickname={guestProfile.nickname}
-        progress={progress}
-        linkedAccount={linkedAccount}
-        authToken={authToken}
-        onAccountLinked={(account, token) => {
-          setLinkedAccount(account);
-          setAuthToken(token);
-        }}
-        onAccountLoaded={(account, token, loadedProgress) => {
-          setLinkedAccount(account);
-          setAuthToken(token);
-          saveProgress(loadedProgress);
-          setProgress(loadProgress());
-          setGuestProfile({
-            playerId: account.playerId,
-            nickname: sanitizeNickname(account.nickname),
-          });
-        }}
-        onSyncNow={syncLinkedAccountNow}
-        onSignOut={() => {
-          if (authToken) {
-            fetch('/api/account/logout', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${authToken}` },
-            }).catch(() => {});
-          }
-          setLinkedAccount(null);
-          setAuthToken(null);
-        }}
-      />
-      <footer className="hidden md:block border-t border-slate-200/80 bg-white/70 mt-auto">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between text-xs text-slate-500">
-          <span>Catenglish · 3D English Playground</span>
-          <button
-            type="button"
-            data-testid="app-footer-landing-btn"
-            onClick={handleOpenLanding}
-            className="font-semibold text-slate-600 hover:text-emerald-700 transition-colors"
-          >
-            Landing Showcase
-          </button>
-        </div>
-      </footer>
-      </div>
+      {showSettingsModal && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={showSettingsModal}
+            onClose={() => setShowSettingsModal(false)}
+            progress={progress}
+            linkedAccount={linkedAccount}
+            onSelectTrack={handleSelectTrack}
+            onToggleRussian={() =>
+              updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
+            }
+            onSetDailyGoal={(dailyGoalXp) =>
+              updateProgress((p) => ({ ...p, dailyGoalXp }))
+            }
+            onToggleSound={() =>
+              updateProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+            }
+            onToggleVoice={() =>
+              updateProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+            }
+            onToggleReducedMotion={() =>
+              updateProgress((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
+            }
+            onToggleStaticSceneMode={() =>
+              updateProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
+            }
+            onToggleProfessor={handleToggleProfessorSync}
+            onSelectPersona={handleSelectPersona}
+            onOpenOutfitShop={handleOpenOutfitShop}
+            onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>
+              updateProgress((p) => ({ ...p, aiProviderConfig }))
+            }
+            onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
+              updateProgress((p) => ({ ...p, talkDifficultyPreference }))
+            }
+            onOpenAccountSync={() => setShowAccountSyncModal(true)}
+            onResetProgress={() => {
+              const cleared = clearProgress();
+              latestProgressRef.current = cleared;
+              setProgress(cleared);
+              setPreviewCryptoLoadout(null);
+              setStageScene(DEFAULT_HOME_SCENE);
+            }}
+            onOpenProfile={() => {
+              setShowSettingsModal(false);
+              handleTabSelect('profile');
+            }}
+          />
+        </Suspense>
       )}
+
+      {showAccountSyncModal && (
+        <Suspense fallback={null}>
+          <AccountSyncModal
+            isOpen={showAccountSyncModal}
+            onClose={() => setShowAccountSyncModal(false)}
+            playerId={guestProfile.playerId}
+            nickname={guestProfile.nickname}
+            progress={progress}
+            linkedAccount={linkedAccount}
+            authToken={authToken}
+            initialReferralCode={accountSyncPrefillRefCode}
+            initialMode={accountSyncInitialMode}
+            accountSyncBusy={authSyncBusy}
+            onNicknameChange={handleChangeGuestNickname}
+            onAccountLinked={(account, token, updatedProgress) => {
+              setLinkedAccount(account);
+              setAuthToken(token);
+              if (updatedProgress) {
+                saveProgress(updatedProgress);
+                const reloaded = loadProgress();
+                latestProgressRef.current = reloaded;
+                setProgress(reloaded);
+              }
+            }}
+            onAccountLoaded={(account, token, loadedProgress) => {
+              setLinkedAccount(account);
+              setAuthToken(token);
+              saveProgress(loadedProgress);
+              const reloaded = loadProgress();
+              latestProgressRef.current = reloaded;
+              setProgress(reloaded);
+              setGuestProfile({
+                playerId: account.playerId,
+                nickname: sanitizeNickname(account.nickname),
+              });
+            }}
+            onSyncNow={syncLinkedAccountNow}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
+      )}
+      <SiteFooter
+        variant="app"
+        onOpenLegalDoc={setLegalModalTab}
+        onOpenTariffs={handleOpenRubTariffs}
+        onOpenLanding={handleOpenLanding}
+      />
+            </div>
+          )}
+        </Suspense>
+      </ErrorBoundary>
+
+      <LegalDocsModal
+        isOpen={legalModalTab !== null}
+        activeTab={legalModalTab ?? 'privacy'}
+        showRussian={progress.showRussian}
+        onChangeTab={(tab) => setLegalModalTab(tab)}
+        onClose={() => setLegalModalTab(null)}
+      />
 
       {progress.voiceEnabled &&
         ttsStatus.state === 'loading' &&

@@ -273,3 +273,28 @@ test('getDailyGrammarNugget provides CEFR-matched tips, valid lesson links, and 
     assert.equal(seenIds.size, 4, `Expected 4 distinct consecutive-day nuggets for ${level}`);
   }
 });
+
+test('computeProficiencyRecommendations and getRecommendedNextAction honor preferredCefrLevel floor for new learners', () => {
+  const a2Learner = {
+    ...createInitialProgress('teens', '2026-11-24'),
+    onboardingConfirmed: true,
+    preferredCefrLevel: 'A2' as const,
+  };
+  const a2Recs = computeProficiencyRecommendations(a2Learner, CURRICULUM_LESSONS);
+  assert.equal(a2Recs.activeCefrLevel, 'A2');
+  assert.equal(a2Recs.items[0].lesson.estimatedLevel, 'A2');
+  const a2Action = getRecommendedNextAction(a2Learner, CURRICULUM_LESSONS);
+  assert.equal(a2Action.lesson.estimatedLevel, 'A2');
+
+  const b1Learner = {
+    ...createInitialProgress('adults', '2026-11-24'),
+    onboardingConfirmed: true,
+    preferredCefrLevel: 'B1+' as const,
+  };
+  const b1Recs = computeProficiencyRecommendations(b1Learner, CURRICULUM_LESSONS);
+  assert.equal(b1Recs.activeCefrLevel, 'B1');
+  assert.equal(b1Recs.items[0].lesson.estimatedLevel, 'B1');
+  const b1Action = getRecommendedNextAction(b1Learner, CURRICULUM_LESSONS);
+  assert.equal(b1Action.lesson.estimatedLevel, 'B1');
+});
+

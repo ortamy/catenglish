@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -7,14 +8,30 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { CRYPTO_WALLET_CONFIG } from './src/config/cryptoWalletConfig.ts';
+import { resolvePlategaModerationCode } from './src/config/legalAndModerationConfig.ts';
+import {
+  getCryptoDropById,
+  isValidTronTxid,
+  verifyTronTransactionPayloads,
+} from './src/engine/cryptoStoreEngine.ts';
+import {
+  PLATEGA_MAX_TRANSACTION_RUB,
+  buildPreModerationStubResponse,
+  getPublicPlategaTariffs,
+  validatePlategaPurchaseRequest,
+} from './src/engine/plategaEngine.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
-import { ServerAccountStore } from './src/engine/serverAccountStore.ts';
+import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
+import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
+import { createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
+import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
 import {
   buildDeterministicCoHostTurn,
   detectGentleCoachHint,
   getSpeakingClubRoomByTheme,
 } from './src/engine/speakingClubCatalog.ts';
-import type { UserProgress } from './src/types/learning.ts';
+import type { CatOutfitId, UserProgress } from './src/types/learning.ts';
 import type {
   AiCoHostPersona,
   ClientToServerEvent,
@@ -128,18 +145,143 @@ function getGeminiClient(): GoogleGenAI | null {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '512kb' }));
 
+  const interpretRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const talkRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const cohostRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 40 });
+  const verifyTronRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 12 });
+  const plategaRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
+  const growthRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+  const authRegisterRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 10 });
+  const authLoginRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
+  const authSyncRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+
+  const enforceIpRateLimit = (
+    limiter: IpRateLimiter,
+    req: express.Request,
+    res: express.Response
+  ): boolean => {
+    const check = limiter.consume(req.ip || 'unknown');
+    if (!check.allowed) {
+      res.setHeader('Retry-After', String(check.retryAfterSeconds));
+      res.status(429).json({
+        error: 'Too many requests. Please wait a moment before trying again.',
+        retryAfterSeconds: check.retryAfterSeconds,
+      });
+      return false;
+    }
+    return true;
+  };
+
+  const SESSION_COOKIE_NAME = 'catenglish_session';
+
+  const parseCookieValue = (cookieHeader: string | undefined, name: string): string => {
+    if (!cookieHeader) return '';
+    for (const part of cookieHeader.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      const k = part.slice(0, idx).trim();
+      if (k === name) {
+        try {
+          return decodeURIComponent(part.slice(idx + 1).trim());
+        } catch {
+          return part.slice(idx + 1).trim();
+        }
+      }
+    }
+    return '';
+  };
+
+  const extractSessionToken = (
+    req: express.Request
+  ): { token: string; viaCookie: boolean } => {
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      const bearer = authHeader.slice(7).trim();
+      if (bearer) return { token: bearer, viaCookie: false };
+    }
+    const cookieVal = parseCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
+    return { token: cookieVal, viaCookie: Boolean(cookieVal) };
+  };
+
+  const verifyCookieCsrf = (req: express.Request, res: express.Response): boolean => {
+    const requestedWith = String(req.headers['x-requested-with'] ?? '').trim();
+    if (requestedWith === 'CatenglishApp') return true;
+
+    const originHeader = String(req.headers.origin ?? '').trim();
+    if (originHeader) {
+      try {
+        const originHost = new URL(originHeader).host.toLowerCase();
+        const forwardedHost = String(req.headers['x-forwarded-host'] ?? '')
+          .split(',')[0]
+          .trim()
+          .toLowerCase();
+        const hostHeader = String(req.headers.host ?? '').trim().toLowerCase();
+        if (originHost && (originHost === forwardedHost || originHost === hostHeader)) {
+          return true;
+        }
+      } catch {
+        // reject malformed origin
+      }
+    }
+
+    res.status(403).json({ error: 'Cross-site request validation failed.' });
+    return false;
+  };
+
+  const buildSessionCookieHeader = (
+    req: express.Request,
+    value: string,
+    maxAgeSeconds: number
+  ): string => {
+    const proto = String(req.headers['x-forwarded-proto'] ?? '').toLowerCase();
+    const isHttps = req.secure || proto === 'https';
+    const parts = [
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(value)}`,
+      'Path=/',
+      `Max-Age=${maxAgeSeconds}`,
+      'HttpOnly',
+    ];
+    if (maxAgeSeconds <= 0) {
+      parts.push('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
+    }
+    if (isHttps) {
+      parts.push('Secure', 'SameSite=None', 'Partitioned');
+    } else {
+      parts.push('SameSite=Lax');
+    }
+    return parts.join('; ');
+  };
+
+  const setSessionCookie = (req: express.Request, res: express.Response, token: string) => {
+    res.setHeader(
+      'Set-Cookie',
+      buildSessionCookieHeader(req, token, Math.floor(SESSION_TTL_MS / 1000))
+    );
+  };
+
+  const clearSessionCookie = (req: express.Request, res: express.Response) => {
+    res.setHeader('Set-Cookie', buildSessionCookieHeader(req, '', 0));
+  };
+
   const roomManager = new MultiplayerRoomManager();
-  let accountStore: ServerAccountStore;
-  try {
-    accountStore = new ServerAccountStore(path.resolve(__dirname, '.catenglish-data'));
-  } catch {
-    accountStore = new ServerAccountStore(path.join(os.tmpdir(), 'catenglish-data'));
-  }
+  const fallbackDataDir = (() => {
+    const localDir = path.resolve(__dirname, '.catenglish-data');
+    try {
+      fs.mkdirSync(localDir, { recursive: true });
+      return localDir;
+    } catch {
+      return path.join(os.tmpdir(), 'catenglish-data');
+    }
+  })();
+  const accountStore = new ServerAccountStore(
+    createAccountPersistenceAdapterFromEnv(fallbackDataDir)
+  );
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, port: PORT });
+    res.json({ ok: true, port: PORT, authStorage: accountStore.storageDriver });
   });
 
   app.get('/api/cat-town/status', (_req, res) => {
@@ -154,7 +296,29 @@ async function startServer() {
     });
   });
 
-  app.post('/api/account/link', (req, res) => {
+  app.get('/api/auth/me', async (req, res) => {
+    const { token, viaCookie } = extractSessionToken(req);
+    if (!token) {
+      res.status(401).json({ authenticated: false, error: 'Not signed in.' });
+      return;
+    }
+    const result = await accountStore.getSessionAccount(token);
+    if (!result.ok) {
+      if (viaCookie) clearSessionCookie(req, res);
+      res.status(result.status).json({ authenticated: false, error: result.error });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      account: result.account,
+      progress: result.progress,
+      expiresAt: result.expiresAt,
+      storageDriver: accountStore.storageDriver,
+    });
+  });
+
+  const handleRegisterRequest = async (req: express.Request, res: express.Response) => {
+    if (!enforceIpRateLimit(authRegisterRateLimiter, req, res)) return;
     const clientIp = req.ip || 'unknown';
     if (!accountStore.checkAuthRateLimit(`link:${clientIp}`)) {
       res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
@@ -162,9 +326,16 @@ async function startServer() {
     }
 
     const email = typeof req.body?.email === 'string' ? req.body.email : '';
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const rawPassword =
+      typeof req.body?.password === 'string'
+        ? req.body.password
+        : typeof req.body?.passcode === 'string'
+          ? req.body.passcode
+          : '';
     const playerId = typeof req.body?.playerId === 'string' ? req.body.playerId : '';
     const nickname = typeof req.body?.nickname === 'string' ? req.body.nickname : 'CatLearner';
+    const referralCode =
+      typeof req.body?.referralCode === 'string' ? req.body.referralCode : undefined;
     const progress = req.body?.progress as UserProgress | undefined;
 
     if (!progress || typeof progress !== 'object') {
@@ -172,24 +343,36 @@ async function startServer() {
       return;
     }
 
-    const result = accountStore.linkAccount({
+    const result = await accountStore.linkAccount({
       email,
-      passcode,
+      passcode: rawPassword,
       playerId,
       nickname,
       progress,
+      referralCode,
     });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
+
+    setSessionCookie(req, res, result.token);
     res.json({
+      authenticated: true,
       account: result.account,
       token: result.token,
+      expiresAt: result.expiresAt,
+      progress: result.progress,
+      referralApplied: result.referralApplied,
+      referralCoinsAwarded: result.referralCoinsAwarded,
     });
-  });
+  };
 
-  app.post('/api/account/login', (req, res) => {
+  app.post('/api/auth/register', handleRegisterRequest);
+  app.post('/api/account/link', handleRegisterRequest);
+
+  const handleLoginRequest = async (req: express.Request, res: express.Response) => {
+    if (!enforceIpRateLimit(authLoginRateLimiter, req, res)) return;
     const clientIp = req.ip || 'unknown';
     if (!accountStore.checkAuthRateLimit(`login:${clientIp}`)) {
       res.status(429).json({ error: 'Too many sign-in attempts. Please wait a minute.' });
@@ -197,52 +380,145 @@ async function startServer() {
     }
 
     const email = typeof req.body?.email === 'string' ? req.body.email : '';
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
-    const result = accountStore.loginAccount({ email, passcode });
+    const rawPassword =
+      typeof req.body?.password === 'string'
+        ? req.body.password
+        : typeof req.body?.passcode === 'string'
+          ? req.body.passcode
+          : '';
+    const guestProgress =
+      req.body?.guestProgress && typeof req.body.guestProgress === 'object'
+        ? (req.body.guestProgress as UserProgress)
+        : undefined;
+
+    const result = await accountStore.loginAccount({
+      email,
+      passcode: rawPassword,
+      guestProgress,
+    });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;
     }
+
+    setSessionCookie(req, res, result.token);
     res.json({
+      authenticated: true,
       account: result.account,
       token: result.token,
+      expiresAt: result.expiresAt,
       progress: result.progress,
+      mergedGuestProgress: result.mergedGuestProgress,
     });
-  });
+  };
 
-  app.post('/api/account/sync', (req, res) => {
-    const authHeader = req.headers.authorization;
-    const token =
-      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
+  app.post('/api/auth/login', handleLoginRequest);
+  app.post('/api/account/login', handleLoginRequest);
+
+  const handleSyncRequest = async (req: express.Request, res: express.Response) => {
+    if (!enforceIpRateLimit(authSyncRateLimiter, req, res)) return;
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+
     const progress = req.body?.progress as UserProgress | undefined;
     const nickname = typeof req.body?.nickname === 'string' ? req.body.nickname : undefined;
+    const merge = Boolean(req.body?.merge);
 
     if (!progress || typeof progress !== 'object') {
       res.status(400).json({ error: 'Valid progress payload is required.' });
       return;
     }
 
-    const result = accountStore.syncProgress(token, progress, nickname);
+    const result = await accountStore.syncProgress(token, progress, nickname, { merge });
     if (!result.ok) {
+      if (result.status === 401 && viaCookie) clearSessionCookie(req, res);
       res.status(result.status).json({ error: result.error });
       return;
     }
-    res.json({ account: result.account });
+    res.json({ account: result.account, progress: result.progress });
+  };
+
+  app.post('/api/auth/sync', handleSyncRequest);
+  app.post('/api/account/sync', handleSyncRequest);
+
+  const handleLogoutRequest = async (req: express.Request, res: express.Response) => {
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+    await accountStore.revokeToken(token);
+    clearSessionCookie(req, res);
+    res.json({ ok: true });
+  };
+
+  app.post('/api/auth/logout', handleLogoutRequest);
+  app.post('/api/account/logout', handleLogoutRequest);
+
+  app.get('/api/growth/status', async (req, res) => {
+    const { token } = extractSessionToken(req);
+    const playerId = typeof req.query?.playerId === 'string' ? req.query.playerId : undefined;
+    const status = await accountStore.getGrowthStatus({
+      token,
+      playerId,
+      clientIp: req.ip || 'unknown',
+    });
+    res.json(status);
   });
 
-  app.post('/api/account/logout', (req, res) => {
-    const authHeader = req.headers.authorization;
-    const token =
-      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
-        ? authHeader.slice(7).trim()
-        : '';
-    accountStore.revokeToken(token);
-    res.json({ ok: true });
+  app.post('/api/growth/activate-referral', async (req, res) => {
+    if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
+
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+
+    const referralCode =
+      typeof req.body?.referralCode === 'string' ? req.body.referralCode : '';
+
+    const result = await accountStore.activateReferralForSession({
+      token,
+      referralCode,
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ ok: false, error: result.error });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      referredByCode: result.referredByCode,
+      coinsAwarded: result.coinsAwarded,
+      progress: result.progress,
+    });
+  });
+
+  app.post('/api/growth/claim-social-crate', async (req, res) => {
+    if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
+
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+
+    const postUrl = typeof req.body?.postUrl === 'string' ? req.body.postUrl : '';
+    const followedOfficialHandle = Boolean(req.body?.followedOfficialHandle);
+    const playerId = typeof req.body?.playerId === 'string' ? req.body.playerId : undefined;
+    const ownedOutfitIds: CatOutfitId[] = Array.isArray(req.body?.ownedOutfitIds)
+      ? (req.body.ownedOutfitIds as unknown[]).filter(
+          (id): id is CatOutfitId => typeof id === 'string' && isValidCatOutfitId(id)
+        )
+      : [];
+
+    const outcome = await accountStore.claimSocialCrate({
+      token,
+      playerId,
+      clientIp: req.ip || 'unknown',
+      postUrl,
+      followedOfficialHandle,
+      ownedOutfitIds,
+    });
+
+    res.status(outcome.status).json(outcome.body);
   });
 
   app.post('/api/cat-town/interpret', async (req, res) => {
+    if (!enforceIpRateLimit(interpretRateLimiter, req, res)) return;
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -383,6 +659,7 @@ async function startServer() {
   });
 
   app.post('/api/talk-with-cat', async (req, res) => {
+    if (!enforceIpRateLimit(talkRateLimiter, req, res)) return;
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -664,6 +941,7 @@ async function startServer() {
   }
 
   app.post('/api/meowhub/cohost', async (req, res) => {
+    if (!enforceIpRateLimit(cohostRateLimiter, req, res)) return;
     const rawTheme = typeof req.body?.themeId === 'string' ? req.body.themeId : '';
     const spec = getSpeakingClubRoomByTheme(rawTheme as SpeakingClubThemeId);
     const questionIndex = Number.isFinite(Number(req.body?.questionIndex))
@@ -709,6 +987,231 @@ async function startServer() {
       coachHint: result.coachHint,
       usedFallback: result.usedFallback,
     });
+  });
+
+  app.post('/api/crypto/verify-tron', async (req, res) => {
+    if (!enforceIpRateLimit(verifyTronRateLimiter, req, res)) return;
+
+    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
+    const rawTxid = typeof req.body?.txid === 'string' ? req.body.txid.trim() : '';
+
+    const item = getCryptoDropById(itemId);
+    if (!item) {
+      res.status(400).json({ verified: false, error: 'Unknown Crypto Vault item.' });
+      return;
+    }
+
+    if (!isValidTronTxid(rawTxid)) {
+      res.status(400).json({
+        verified: false,
+        error: 'A valid 64-character hexadecimal TRON TXID is required.',
+      });
+      return;
+    }
+
+    const cleanTxid = rawTxid.toLowerCase();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      const tronApiKey = process.env.TRONGRID_API_KEY?.trim();
+      if (tronApiKey) {
+        headers['TRON-PRO-API-KEY'] = tronApiKey;
+      }
+
+      const [txRes, eventsRes] = await Promise.all([
+        fetch(`https://api.trongrid.io/v1/transactions/${cleanTxid}`, {
+          headers,
+          signal: controller.signal,
+        }),
+        fetch(`https://api.trongrid.io/v1/transactions/${cleanTxid}/events`, {
+          headers,
+          signal: controller.signal,
+        }),
+      ]);
+
+      if (!txRes.ok || !eventsRes.ok) {
+        res.status(503).json({
+          verified: false,
+          error: 'Unable to reach TRON blockchain verification right now. Please try again.',
+        });
+        return;
+      }
+
+      const [txPayload, eventsPayload] = await Promise.all([txRes.json(), eventsRes.json()]);
+      const verification = verifyTronTransactionPayloads(
+        txPayload,
+        eventsPayload,
+        item,
+        CRYPTO_WALLET_CONFIG.recipientAddress
+      );
+
+      if (!verification.verified) {
+        res.status(422).json({
+          verified: false,
+          error: verification.reason,
+        });
+        return;
+      }
+
+      res.json({
+        verified: true,
+        itemId: item.id,
+        txid: cleanTxid,
+        asset: verification.asset,
+        reason: verification.reason,
+      });
+    } catch {
+      res.status(503).json({
+        verified: false,
+        error: 'TRON verification timed out or is unreachable. Try again shortly.',
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
+  app.get('/api/platega/status', (_req, res) => {
+    const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
+    const secret = process.env.PLATEGA_SECRET?.trim() || '';
+    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
+    const livePaymentsAvailable = liveFlag && Boolean(merchantId) && Boolean(secret);
+    const moderationCode = resolvePlategaModerationCode(
+      process.env.PLATEGA_MODERATION_CODE ?? process.env.VITE_PLATEGA_MODERATION_CODE
+    );
+
+    res.json({
+      ok: true,
+      mode: livePaymentsAvailable ? 'live' : 'pre-moderation-stub',
+      livePaymentsAvailable,
+      maxAmountRub: PLATEGA_MAX_TRANSACTION_RUB,
+      currency: 'RUB',
+      moderationCode,
+      tariffs: getPublicPlategaTariffs(),
+    });
+  });
+
+  app.post('/api/platega/create-payment', (req, res) => {
+    if (!enforceIpRateLimit(plategaRateLimiter, req, res)) return;
+
+    const tariffId = typeof req.body?.tariffId === 'string' ? req.body.tariffId.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email : '';
+    const playerId =
+      typeof req.body?.playerId === 'string' ? req.body.playerId.trim().slice(0, 48) : undefined;
+    const requestedAmountRaw = req.body?.amountRub ?? req.body?.priceRub;
+    const requestedAmountRub =
+      requestedAmountRaw !== undefined && requestedAmountRaw !== null
+        ? Number(requestedAmountRaw)
+        : null;
+
+    const validation = validatePlategaPurchaseRequest({
+      tariffId,
+      email,
+      customAmountRub: requestedAmountRub,
+    });
+
+    if (!validation.ok || !validation.tariff || !validation.email) {
+      res.status(400).json({
+        ok: false,
+        granted: false,
+        error: validation.error ?? 'Invalid payment request.',
+      });
+      return;
+    }
+
+    if (
+      requestedAmountRub !== null &&
+      requestedAmountRub !== validation.tariff.priceRub
+    ) {
+      res.status(400).json({
+        ok: false,
+        granted: false,
+        error: 'Submitted amount does not match authoritative tariff price.',
+      });
+      return;
+    }
+
+    const originUrl =
+      typeof process.env.APP_URL === 'string' && process.env.APP_URL.trim()
+        ? process.env.APP_URL.trim()
+        : `${req.protocol}://${req.get('host') || 'catenglish.app'}`;
+
+    const moderationCode = resolvePlategaModerationCode(
+      process.env.PLATEGA_MODERATION_CODE ?? process.env.VITE_PLATEGA_MODERATION_CODE
+    );
+    const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
+    const secret = process.env.PLATEGA_SECRET?.trim() || '';
+    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
+
+    // Pre-moderation mode or incomplete merchant credentials: fail closed (zero charges, zero grants)
+    if (!liveFlag || !merchantId || !secret) {
+      const stub = buildPreModerationStubResponse({
+        tariff: validation.tariff,
+        email: validation.email,
+        playerId,
+        originUrl,
+        moderationCode,
+      });
+      res.json(stub);
+      return;
+    }
+
+    // Live gateway adapter hook (requires verified Platega merchant approval & API activation)
+    const stub = buildPreModerationStubResponse({
+      tariff: validation.tariff,
+      email: validation.email,
+      playerId,
+      originUrl,
+      merchantId,
+      moderationCode,
+    });
+    res.status(503).json({
+      ...stub,
+      ok: false,
+      error: 'Platega live redirect adapter awaits gateway activation.',
+    });
+  });
+
+  app.post('/api/platega/webhook', (req, res) => {
+    if (!enforceIpRateLimit(plategaRateLimiter, req, res)) return;
+
+    const webhookSecret = process.env.PLATEGA_WEBHOOK_SECRET?.trim() || '';
+    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
+
+    if (!liveFlag || !webhookSecret) {
+      res.status(503).json({
+        ok: false,
+        error: 'Platega live webhooks are disabled while gateway moderation is pending.',
+      });
+      return;
+    }
+
+    const providedSig = String(
+      req.headers['x-platega-signature'] ?? req.headers['x-signature'] ?? ''
+    ).trim();
+    if (!providedSig) {
+      res.status(401).json({ ok: false, error: 'Missing webhook signature.' });
+      return;
+    }
+
+    const canonicalPayload = JSON.stringify(req.body ?? {});
+    const expectedSig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(canonicalPayload)
+      .digest('hex');
+
+    const providedBuf = Buffer.from(providedSig, 'utf8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      res.status(401).json({ ok: false, error: 'Invalid webhook signature.' });
+      return;
+    }
+
+    res.json({ ok: true, received: true });
   });
 
   const candidateDistDirs = [
@@ -996,6 +1499,18 @@ async function startServer() {
           );
           if (gatherRes) {
             broadcastToRoom(meta.roomId, gatherRes.event);
+          }
+          break;
+        }
+        case 'mode:collect_trinket': {
+          const scavRes = roomManager.collectScavengerTarget(
+            meta.roomId,
+            meta.playerId,
+            msg.roundId,
+            msg.trinketId
+          );
+          if (scavRes) {
+            broadcastToRoom(meta.roomId, scavRes.event);
           }
           break;
         }

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { resolveCatWorldCollisions } from './catPhysicsEngine';
+import { getGrandWorldTerrainHeight, getLocationPhysicsLayout } from './catTownWorld';
 import { isValidCatOutfitId } from './catOutfitShopEngine';
 import { lookupWord } from './wordLookupEngine';
 import {
@@ -14,6 +16,8 @@ import {
   generateUniquePlayerId,
   isPlayerWithinGatherRadius,
   MAX_ROOM_CAPACITY,
+  MULTIPLAYER_CLUE_TAG_SPOTS,
+  MULTIPLAYER_GATHER_SPOTS,
   PRESET_MULTIPLAYER_ROOMS,
   sanitizeChatMessage,
   sanitizeNickname,
@@ -379,7 +383,7 @@ test('Grand Open World supports multiplayer friend rooms across 64x52m bounds, p
   assert.equal(finalTour.newlyCompletedQuests[0]?.id, GRAND_WORLD_QUESTS[0].id);
 });
 
-test('ServerAccountStore optionally links, authenticates, and syncs guest progress across devices', () => {
+test('ServerAccountStore optionally links, authenticates, and syncs guest progress across devices', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catenglish-acct-test-'));
   try {
     const store = new ServerAccountStore(tmpDir);
@@ -390,7 +394,7 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
     initial.equippedOutfitIds = ['wizard-hat'];
     initial.activeCatPersona = 'pink-teacher';
 
-    const linked = store.linkAccount({
+    const linked = await store.linkAccount({
       email: 'Learner@Example.com',
       passcode: 'secret99',
       playerId: 'plyr_guest_save',
@@ -401,7 +405,7 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
     if (!linked.ok) return;
 
     // Duplicate email rejected cleanly
-    const dup = store.linkAccount({
+    const dup = await store.linkAccount({
       email: 'learner@example.com',
       passcode: 'other123',
       playerId: 'plyr_other',
@@ -412,14 +416,14 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
     if (!dup.ok) assert.equal(dup.status, 409);
 
     // Wrong passcode fails
-    const badLogin = store.loginAccount({
+    const badLogin = await store.loginAccount({
       email: 'learner@example.com',
       passcode: 'wrongpass',
     });
     assert.equal(badLogin.ok, false);
 
     // Correct passcode restores saved progress
-    const login = store.loginAccount({
+    const login = await store.loginAccount({
       email: 'learner@example.com',
       passcode: 'secret99',
     });
@@ -432,10 +436,10 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
 
     // Token sync updates progress
     const updatedProgress = { ...initial, xp: 390, coins: 220 };
-    const synced = store.syncProgress(login.token, updatedProgress, 'MochiPro');
+    const synced = await store.syncProgress(login.token, updatedProgress, 'MochiPro');
     assert.equal(synced.ok, true);
 
-    const loginAfterSync = store.loginAccount({
+    const loginAfterSync = await store.loginAccount({
       email: 'learner@example.com',
       passcode: 'secret99',
     });
@@ -446,8 +450,8 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
     }
 
     // Revoking token invalidates session
-    store.revokeToken(login.token);
-    const rejectedSync = store.syncProgress(login.token, updatedProgress);
+    await store.revokeToken(login.token);
+    const rejectedSync = await store.syncProgress(login.token, updatedProgress);
     assert.equal(rejectedSync.ok, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -580,4 +584,92 @@ test('MultiplayerRoomManager syncs topic prompts, 3:00 timer, round rewards, and
   assert.ok(recorded);
   assert.equal(recorded.chatEvent.message.kind, 'ai-cohost');
   assert.equal(recorded.topicEvent.topic.turnCount, 1);
+});
+
+test('Grand Open World supports elevated Pine Peaks Y bounds, Clue Tag, Scavenger Hunt, and clear meetup spots', () => {
+  const gwLayout = getLocationPhysicsLayout('grand-world');
+  for (const spot of MULTIPLAYER_GATHER_SPOTS['grand-world']) {
+    const resolved = resolveCatWorldCollisions(spot.targetPos, gwLayout);
+    const shift = Math.hypot(resolved.x - spot.targetPos.x, resolved.z - spot.targetPos.z);
+    assert.ok(shift < 0.05, `Gather spot ${spot.id} collided with obstacle (shift=${shift.toFixed(3)}m)`);
+  }
+  for (const spot of MULTIPLAYER_CLUE_TAG_SPOTS) {
+    const resolved = resolveCatWorldCollisions(spot.targetPos, gwLayout);
+    const shift = Math.hypot(resolved.x - spot.targetPos.x, resolved.z - spot.targetPos.z);
+    assert.ok(shift < 0.05, `Clue Tag spot ${spot.id} collided with obstacle (shift=${shift.toFixed(3)}m)`);
+  }
+
+  const manager = new MultiplayerRoomManager();
+  manager.joinRoom({
+    type: 'room:join',
+    roomId: 'gw-mini-games',
+    locationId: 'grand-world',
+    playerId: 'plyr_summit_1',
+    nickname: 'SummitCat',
+    catPersona: 'classic',
+    equippedOutfits: [],
+    professorAccessories: false,
+  });
+
+  // Summit Overlook move (y=4.85) & Cove surf wade (y=-0.3) are preserved without Y-clipping
+  const summitMove = manager.handleMove(
+    'gw-mini-games',
+    'plyr_summit_1',
+    { type: 'player:move', pos: { x: 24, y: 4.85, z: -42 }, yaw: 0, action: 'walk' },
+    200_000
+  );
+  assert.ok(summitMove);
+  assert.ok(summitMove.pos.y >= 4.8);
+
+  const summitProp = manager.handlePlaceProp('gw-mini-games', 'plyr_summit_1', {
+    type: 'prop:place',
+    propType: 'cozy-cushion',
+    pos: { x: 24, y: 4.78, z: -41 },
+    yaw: 0,
+  });
+  assert.ok(summitProp && summitProp.prop.pos.y >= 4.75);
+
+  const surfY = getGrandWorldTerrainHeight(26, 34.0);
+  const wadeMove = manager.handleMove(
+    'gw-mini-games',
+    'plyr_summit_1',
+    { type: 'player:move', pos: { x: 26, y: surfY, z: 34.0 }, yaw: 0, action: 'walk' },
+    201_000
+  );
+  assert.ok(wadeMove);
+  assert.ok(wadeMove.pos.y < -0.15 && wadeMove.pos.y >= -0.5);
+  assert.ok(Math.abs(wadeMove.pos.y - surfY) < 0.01);
+
+  // Clue Tag server verification
+  const clueRound = manager.startMode('gw-mini-games', 'clue-tag', 210_000);
+  assert.ok(clueRound && clueRound.activity.clueTag);
+  const earlyAttempt = manager.checkGatherTarget('gw-mini-games', 'plyr_summit_1', clueRound.activity.roundId);
+  assert.equal(earlyAttempt, null);
+
+  manager.handleMove(
+    'gw-mini-games',
+    'plyr_summit_1',
+    { type: 'player:move', pos: clueRound.activity.clueTag.targetPos, yaw: 0, action: 'walk' },
+    211_000
+  );
+  const tagged = manager.checkGatherTarget('gw-mini-games', 'plyr_summit_1', clueRound.activity.roundId);
+  assert.ok(tagged?.newlyArrived);
+
+  // Scavenger Hunt server verification
+  const huntRound = manager.startMode('gw-mini-games', 'scavenger-hunt', 220_000);
+  assert.ok(huntRound && huntRound.activity.scavenger);
+  const targetId = huntRound.activity.scavenger.trinketId;
+  manager.handleMove(
+    'gw-mini-games',
+    'plyr_summit_1',
+    { type: 'player:move', pos: huntRound.activity.scavenger.targetPos, yaw: 0, action: 'walk' },
+    221_000
+  );
+  const collected = manager.collectScavengerTarget(
+    'gw-mini-games',
+    'plyr_summit_1',
+    huntRound.activity.roundId,
+    targetId
+  );
+  assert.ok(collected?.newlyCollected);
 });

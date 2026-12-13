@@ -302,6 +302,123 @@ export interface WorldCollisionResult {
   hitBounds: boolean;
 }
 
+export interface AnchoredCylinderEntitySpec {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+  baseY?: number;
+  terrainHeightAt?: (x: number, z: number) => number;
+  /** Optional embed allowance below terrain center for sloped hills (positive lowers bottom anchor). */
+  sinkOffset?: number;
+  /** Extends collider minY downward on sloped approaches so uphill cats cannot tunnel under bases. */
+  minYPad?: number;
+  /** Height offset above groundY if the top is walkable. */
+  walkableTopHeight?: number;
+  stepUpTolerance?: number;
+  kind?: CylinderCollider['kind'];
+}
+
+export interface AnchoredBoxEntitySpec {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
+  height: number;
+  baseY?: number;
+  terrainHeightAt?: (x: number, z: number) => number;
+  sinkOffset?: number;
+  minYPad?: number;
+  walkableTop?: boolean;
+  stepUpTolerance?: number;
+  kind?: BoxCollider['kind'];
+}
+
+export function resolveAnchoredGroundY(
+  x: number,
+  z: number,
+  terrainHeightAt?: (x: number, z: number) => number,
+  supportY?: number
+): number {
+  const terrainY = terrainHeightAt ? terrainHeightAt(x, z) : 0;
+  if (supportY !== undefined && Number.isFinite(supportY)) {
+    return Math.max(terrainY, supportY);
+  }
+  return terrainY;
+}
+
+export function createAnchoredCylinderEntity(spec: AnchoredCylinderEntitySpec): {
+  position: PhysicsVec3;
+  collider: CylinderCollider;
+} {
+  const groundY =
+    resolveAnchoredGroundY(spec.x, spec.z, spec.terrainHeightAt, spec.baseY) -
+    (spec.sinkOffset ?? 0);
+  const minYPad = spec.minYPad ?? 0;
+  return {
+    position: { x: spec.x, y: groundY, z: spec.z },
+    collider: {
+      id: spec.id,
+      label: spec.label,
+      x: spec.x,
+      z: spec.z,
+      radius: spec.radius,
+      minY: groundY - minYPad,
+      maxY: groundY + spec.height,
+      topSurfaceY:
+        spec.walkableTopHeight !== undefined ? groundY + spec.walkableTopHeight : undefined,
+      stepUpTolerance: spec.stepUpTolerance,
+      kind: spec.kind ?? 'prop',
+    },
+  };
+}
+
+export function createAnchoredBoxEntity(spec: AnchoredBoxEntitySpec): {
+  position: PhysicsVec3;
+  collider: BoxCollider;
+} {
+  const groundY =
+    resolveAnchoredGroundY(spec.x, spec.z, spec.terrainHeightAt, spec.baseY) -
+    (spec.sinkOffset ?? 0);
+  const minYPad = spec.minYPad ?? 0;
+  return {
+    position: { x: spec.x, y: groundY, z: spec.z },
+    collider: {
+      id: spec.id,
+      label: spec.label,
+      minX: spec.x - spec.halfX,
+      maxX: spec.x + spec.halfX,
+      minY: groundY - minYPad,
+      maxY: groundY + spec.height,
+      minZ: spec.z - spec.halfZ,
+      maxZ: spec.z + spec.halfZ,
+      topSurfaceY: spec.walkableTop ? groundY + spec.height : undefined,
+      stepUpTolerance: spec.walkableTop ? (spec.stepUpTolerance ?? 0.14) : undefined,
+      kind: spec.kind ?? 'prop',
+    },
+  };
+}
+
+export function mergeDynamicLayoutColliders(
+  baseLayout: WorldPhysicsLayout,
+  dynamic: { cylinders?: CylinderCollider[]; boxes?: BoxCollider[] }
+): WorldPhysicsLayout {
+  const extraCyls = dynamic.cylinders ?? [];
+  const extraBoxes = dynamic.boxes ?? [];
+  if (extraCyls.length === 0 && extraBoxes.length === 0) {
+    return baseLayout;
+  }
+  return {
+    ...baseLayout,
+    cylinders: [...baseLayout.cylinders, ...extraCyls],
+    boxes: [...baseLayout.boxes, ...extraBoxes],
+  };
+}
+
 export function resolveCatWorldCollisions(
   pos: PhysicsVec3,
   layout: WorldPhysicsLayout,
@@ -325,8 +442,10 @@ export function resolveCatWorldCollisions(
   let blockedByCatId: string | null = null;
   let hitBounds = false;
 
-  // 3 iterative projection passes eliminate corner snags when two colliders meet.
-  for (let pass = 0; pass < 3; pass++) {
+  // Iterative projection + unstuck convergence passes eliminate corner snags when colliders cluster.
+  for (let pass = 0; pass < 6; pass++) {
+    let passCollided = false;
+
     for (const box of layout.boxes) {
       // Allow stepping/landing onto walkable top surface without horizontal ejection.
       if (box.topSurfaceY !== undefined && box.topSurfaceY > 0) {
@@ -342,6 +461,7 @@ export function resolveCatWorldCollisions(
 
       const res = resolveCircleVsBox(x, z, catRadius, box);
       if (res.collided) {
+        passCollided = true;
         x = res.x;
         z = res.z;
         if (!blockedByColliderId) {
@@ -364,6 +484,7 @@ export function resolveCatWorldCollisions(
 
       const res = resolveCircleVsCylinder(x, z, catRadius, cyl.x, cyl.z, cyl.radius);
       if (res.collided) {
+        passCollided = true;
         x = res.x;
         z = res.z;
         if (!blockedByColliderId) {
@@ -382,6 +503,7 @@ export function resolveCatWorldCollisions(
       }
       const res = resolveCircleVsCylinder(x, z, catRadius, actor.x, actor.z, actor.radius);
       if (res.collided) {
+        passCollided = true;
         x = res.x;
         z = res.z;
         blockedByCatId = actor.id;
@@ -412,6 +534,10 @@ export function resolveCatWorldCollisions(
     } else if (z > maxZ) {
       z = maxZ;
       hitBounds = true;
+    }
+
+    if (!passCollided && pass >= 2) {
+      break;
     }
   }
 

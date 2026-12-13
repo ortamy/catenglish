@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {
   ALL_TOWN_HOTSPOTS,
+  countSolvedTownHotspots,
   GRAND_WORLD_DISTRICTS,
   GRAND_WORLD_SPEC,
   TOWN_LEVEL_FILTERS,
@@ -79,6 +80,7 @@ interface MeowlandLauncherViewProps {
   onEnterLocation: (locId: TownLocationId) => void;
   onMeow: () => void;
   onOpenOutfitShop: () => void;
+  onBackToGames?: () => void;
 }
 
 export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
@@ -96,6 +98,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
   onEnterLocation,
   onMeow,
   onOpenOutfitShop,
+  onBackToGames,
 }) => {
   const [neighborhoodsOpen, setNeighborhoodsOpen] = useState(false);
 
@@ -111,13 +114,26 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
     <div className="max-w-5xl mx-auto space-y-5" data-testid="cat-town-view">
       {/* Compact Storefront Utility Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <p className="text-xs font-medium text-slate-500 tabular-nums">
-          {guestNickname ? `${guestNickname} · ` : ''}
-          {personaLabel}
-          {equippedCount > 0 ? ` · ${equippedCount} equipped` : ''}
-          {' · '}
-          {completedIds.length}/{ALL_TOWN_HOTSPOTS.length} world tasks solved
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {onBackToGames && (
+            <button
+              type="button"
+              data-testid="town-back-games-btn"
+              onClick={onBackToGames}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <ArrowRight className="w-3.5 h-3.5 rotate-180 shrink-0" />
+              <span>All Games</span>
+            </button>
+          )}
+          <p className="text-xs font-medium text-slate-500 tabular-nums">
+            {guestNickname ? `${guestNickname} · ` : ''}
+            {personaLabel}
+            {equippedCount > 0 ? ` · ${equippedCount} equipped` : ''}
+            {' · '}
+            {countSolvedTownHotspots(completedIds)}/{ALL_TOWN_HOTSPOTS.length} world tasks solved
+          </p>
+        </div>
 
         <div className="flex items-center gap-2">
           <span

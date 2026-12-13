@@ -11,7 +11,10 @@ import type {
   ServerToClientEvent,
   SocialInteractionEvent,
 } from '../types/multiplayer';
-import type { Vec3Town } from './catTownWorld';
+import {
+  getGrandWorldTerrainHeight,
+  type Vec3Town,
+} from './catTownWorld';
 import type {
   MeowlandFxKind,
   MeowlandItemId,
@@ -19,10 +22,13 @@ import type {
 } from './meowlandInventoryEngine';
 import {
   generateRandomGuestNickname,
+  MULTIPLAYER_CLUE_TAG_SPOTS,
   MULTIPLAYER_GATHER_SPOTS,
+  MULTIPLAYER_QUIZ_POOL,
   sanitizeNickname,
   sanitizeRoomId,
 } from './multiplayerEngine';
+import { MEOWLAND_SCAVENGER_TRINKETS } from './meowlandScavengerEngine';
 import type {
   CityQuestEvalInput,
   GrandWorldQuestProgressState,
@@ -86,16 +92,19 @@ const BUDDY_WAYPOINTS: Vec3Town[] = [
   { x: 2.2, y: 0, z: 2.5 }, // Fountain Plaza
   { x: -10.8, y: 0, z: -4.2 }, // Cat Cafe Counter
   { x: -10.8, y: 0, z: 13.8 }, // Harbor Market Stall
-  { x: 0.4, y: 0, z: 2.8 }, // Plaza Bridge
   { x: 10.6, y: 0, z: 3.4 }, // Sunny Park Tunnel
   { x: 9.8, y: 0, z: -4.4 }, // Library & Clocktower Arch
+  { x: 18.2, y: getGrandWorldTerrainHeight(18.2, 26.8), z: 26.8 }, // Emerald Cove Beach
+  { x: -19.5, y: 0.28, z: 41.2 }, // Ocean Pier Lighthouse
+  { x: -20.2, y: getGrandWorldTerrainHeight(-20.2, -37.2), z: -37.2 }, // Pine Peaks Campfire
+  { x: 21.8, y: getGrandWorldTerrainHeight(21.8, -39.8), z: -39.8 }, // Summit Overlook
 ];
 
 const BUDDY_LINES = [
   'Meet me at the Cat Café & Bakery counter!',
   'Let’s race through the Sunny Park Mint Tunnel!',
-  'Walk across the Harbor Pier and visit the Fish Market!',
-  'Try crafting B2 words beside the Clocktower & Library!',
+  'Walk across Ocean Pier to visit Captain Sailor Cat at the Lighthouse!',
+  'Climb north to the Pine Peaks Campfire or Summit Overlook!',
   'Equip a Brush or Treat and press [E] near any cat!',
 ];
 
@@ -153,17 +162,21 @@ export function useGrandWorldMultiplayer({
   // Optional / graceful fallback AI buddy friend when solo or offline
   const [demoBuddyActive, setDemoBuddyActive] = useState(false);
   const [demoBuddyPlayer, setDemoBuddyPlayer] = useState<MultiplayerPlayerState | null>(null);
-  const [localGatherSpotIndex, setLocalGatherSpotIndex] = useState<number | null>(null);
-  const [localGatherArrived, setLocalGatherArrived] = useState(false);
+  const [localActivity, setLocalActivity] = useState<MultiplayerActivityState | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const intentionalLeaveRef = useRef(false);
   const targetRoomRef = useRef<string | null>(null);
   const lastMoveSentMsRef = useRef(0);
-  const rewardedGatherRoundsRef = useRef<Set<string>>(new Set());
+  const rewardedActivityRoundsRef = useRef<Set<string>>(new Set());
   const rewardedCoopQuestsRef = useRef<Set<string>>(new Set());
   const autoJoinedInviteRef = useRef(false);
   const buddyIdxRef = useRef(0);
+  const localQuizCursorRef = useRef(0);
+  const localGatherCursorRef = useRef(0);
+  const localTagCursorRef = useRef(0);
+  const localScavCursorRef = useRef(0);
   const buddyPosRef = useRef<Vec3Town>({ ...BUDDY_WAYPOINTS[0] });
   const fallbackNicknameRef = useRef<string>(generateRandomGuestNickname());
 
@@ -330,13 +343,20 @@ export function useGrandWorldMultiplayer({
           setActivity(event.activity);
           setServerPlayers(event.players);
           if (
-            event.activity.mode === 'spatial-gather' &&
-            event.activity.gather?.completed &&
-            !rewardedGatherRoundsRef.current.has(event.activity.roundId) &&
-            event.activity.gather.arrivedPlayerIds.includes(selfPlayerId)
+            !rewardedActivityRoundsRef.current.has(event.activity.roundId) &&
+            ((event.activity.mode === 'spatial-gather' &&
+              event.activity.gather?.arrivedPlayerIds.includes(selfPlayerIdRef.current)) ||
+              (event.activity.mode === 'clue-tag' &&
+                event.activity.clueTag?.taggedPlayerIds.includes(selfPlayerIdRef.current)) ||
+              (event.activity.mode === 'scavenger-hunt' &&
+                event.activity.scavenger?.collectedByPlayerIds.includes(selfPlayerIdRef.current)) ||
+              (event.activity.mode === 'quiz-relay' &&
+                event.activity.quiz?.correctPlayerIds.includes(selfPlayerIdRef.current)))
           ) {
-            rewardedGatherRoundsRef.current.add(event.activity.roundId);
-            onAwardMultiplayerReward?.(25, 15);
+            rewardedActivityRoundsRef.current.add(event.activity.roundId);
+            const isBigger =
+              event.activity.mode === 'clue-tag' || event.activity.mode === 'scavenger-hunt';
+            onAwardMultiplayerRewardRef.current?.(isBigger ? 25 : 20, isBigger ? 20 : 15);
           }
           break;
         }
@@ -359,6 +379,11 @@ export function useGrandWorldMultiplayer({
       setRoomError(null);
       intentionalLeaveRef.current = false;
       targetRoomRef.current = code;
+
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
 
       if (wsRef.current) {
         wsRef.current.close();
@@ -425,7 +450,11 @@ export function useGrandWorldMultiplayer({
       ws.onclose = () => {
         if (!intentionalLeaveRef.current && targetRoomRef.current) {
           setConnectionState('reconnecting');
-          window.setTimeout(() => {
+          if (reconnectTimerRef.current !== null) {
+            window.clearTimeout(reconnectTimerRef.current);
+          }
+          reconnectTimerRef.current = window.setTimeout(() => {
+            reconnectTimerRef.current = null;
             if (!intentionalLeaveRef.current && targetRoomRef.current) {
               connectToRoom(targetRoomRef.current);
             }
@@ -461,6 +490,10 @@ export function useGrandWorldMultiplayer({
   const leaveFriendRoom = useCallback(() => {
     intentionalLeaveRef.current = true;
     targetRoomRef.current = null;
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
     if (wsRef.current) {
       sendWs({ type: 'room:leave' });
       wsRef.current.close();
@@ -471,8 +504,7 @@ export function useGrandWorldMultiplayer({
     setServerPlayers([]);
     setCoopQuests(null);
     setActivity(null);
-    setLocalGatherSpotIndex(null);
-    setLocalGatherArrived(false);
+    setLocalActivity(null);
   }, [sendWs]);
 
   // Auto-join invite ?room=... link once when Grand Open World is entered
@@ -493,6 +525,10 @@ export function useGrandWorldMultiplayer({
   useEffect(() => {
     return () => {
       intentionalLeaveRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       wsRef.current?.close();
       wsRef.current = null;
     };
@@ -572,15 +608,35 @@ export function useGrandWorldMultiplayer({
       score: 120,
       joinedAt: Date.now(),
     });
-    pushBubble(buddyId, 'Meow! Let’s explore the four city districts together!', 'chat', 4200);
+    pushBubble(buddyId, 'Meow! Let’s explore all seven biomes together!', 'chat', 4200);
+
+    const activeLocalTarget: Vec3Town | null =
+      localActivity?.mode === 'clue-tag' && localActivity.clueTag
+        ? localActivity.clueTag.targetPos
+        : localActivity?.mode === 'spatial-gather' && localActivity.gather
+          ? localActivity.gather.spot.targetPos
+          : null;
+
+    if (localActivity?.mode === 'clue-tag' && localActivity.clueTag) {
+      // Place MochiFriend at the hiding landmark right away so Clue Tag is immediately playable
+      buddyPosRef.current = { ...localActivity.clueTag.targetPos };
+      setDemoBuddyPlayer((prev) =>
+        prev
+          ? {
+              ...prev,
+              pos: { ...localActivity.clueTag!.targetPos },
+              action: 'wave',
+            }
+          : prev
+      );
+      pushBubble(buddyId, 'Find me using the English spatial clue!', 'chat', 4200);
+    }
 
     let lineCounter = 0;
     const timer = window.setInterval(() => {
-      const spots = MULTIPLAYER_GATHER_SPOTS['grand-world'];
       const target =
-        localGatherSpotIndex !== null && spots[localGatherSpotIndex]
-          ? spots[localGatherSpotIndex].targetPos
-          : BUDDY_WAYPOINTS[buddyIdxRef.current % BUDDY_WAYPOINTS.length];
+        activeLocalTarget ??
+        BUDDY_WAYPOINTS[buddyIdxRef.current % BUDDY_WAYPOINTS.length];
 
       const cur = buddyPosRef.current;
       const dx = target.x - cur.x;
@@ -591,7 +647,7 @@ export function useGrandWorldMultiplayer({
       let yaw = Math.atan2(dx, dz);
 
       if (dist < 0.65) {
-        if (localGatherSpotIndex === null) {
+        if (!activeLocalTarget) {
           buddyIdxRef.current = (buddyIdxRef.current + 1) % BUDDY_WAYPOINTS.length;
         }
         nextAction = 'wave';
@@ -600,13 +656,22 @@ export function useGrandWorldMultiplayer({
           onBuddyReachWaypointRef.current?.({ ...cur });
         }
         if (lineCounter % 22 === 0) {
-          const line = BUDDY_LINES[(lineCounter / 22) % BUDDY_LINES.length | 0];
+          const line =
+            localActivity?.mode === 'clue-tag'
+              ? 'Over here! Follow the English clue to tag me!'
+              : BUDDY_LINES[(lineCounter / 22) % BUDDY_LINES.length | 0];
           pushBubble(buddyId, line, 'chat', 4200);
         }
       } else {
         const step = Math.min(dist, 0.55);
         cur.x = Number((cur.x + (dx / dist) * step).toFixed(2));
         cur.z = Number((cur.z + (dz / dist) * step).toFixed(2));
+        cur.y =
+          Math.abs(cur.x - -19.5) <= 1.8 && cur.z >= 18.0 && cur.z <= 45.6
+            ? cur.z >= 41.2
+              ? 0.28
+              : 0.24
+            : getGrandWorldTerrainHeight(cur.x, cur.z);
       }
       lineCounter += 1;
 
@@ -614,7 +679,7 @@ export function useGrandWorldMultiplayer({
         prev
           ? {
               ...prev,
-              pos: { x: cur.x, y: 0, z: cur.z },
+              pos: { x: cur.x, y: cur.y, z: cur.z },
               yaw,
               action: nextAction,
             }
@@ -623,7 +688,7 @@ export function useGrandWorldMultiplayer({
     }, 220);
 
     return () => window.clearInterval(timer);
-  }, [demoBuddyActive, enabled, localGatherSpotIndex, pushBubble]);
+  }, [demoBuddyActive, enabled, localActivity, pushBubble]);
 
   const remotePlayers = useMemo(() => {
     const others = serverPlayers.filter((p) => p.playerId !== selfPlayerId);
@@ -715,61 +780,271 @@ export function useGrandWorldMultiplayer({
     [connectionState, demoBuddyActive, pushBubble, selfPlayerId, sendWs]
   );
 
-  const startGatherChallenge = useCallback(() => {
+  const activeMiniGame = useMemo(() => {
+    const raw = connectionState === 'connected' ? activity : localActivity;
+    if (!raw || raw.mode === 'free-roam' || raw.mode === 'speaking-club') return null;
+    return raw;
+  }, [activity, connectionState, localActivity]);
+
+  const startMiniGame = useCallback(
+    (mode: 'spatial-gather' | 'quiz-relay' | 'clue-tag' | 'scavenger-hunt') => {
+      if (connectionState === 'connected') {
+        sendWs({ type: 'mode:start', mode });
+        return;
+      }
+      const now = Date.now();
+      if (mode === 'quiz-relay') {
+        const q = MULTIPLAYER_QUIZ_POOL[localQuizCursorRef.current % MULTIPLAYER_QUIZ_POOL.length];
+        localQuizCursorRef.current += 1;
+        setLocalActivity((prev) => ({
+          mode: 'quiz-relay',
+          roundId: `local_quiz_${now}_${localQuizCursorRef.current}`,
+          startedAt: now,
+          endsAt: now + 22_000,
+          roundIndex: prev?.mode === 'quiz-relay' ? (prev.roundIndex % 3) + 1 : 1,
+          totalRounds: 3,
+          quiz: {
+            question: q,
+            answeredPlayerIds: [],
+            correctPlayerIds: [],
+            revealed: false,
+          },
+        }));
+      } else if (mode === 'clue-tag') {
+        const spot = MULTIPLAYER_CLUE_TAG_SPOTS[localTagCursorRef.current % MULTIPLAYER_CLUE_TAG_SPOTS.length];
+        localTagCursorRef.current += 1;
+        setLocalActivity((prev) => ({
+          mode: 'clue-tag',
+          roundId: `local_tag_${now}_${localTagCursorRef.current}`,
+          startedAt: now,
+          endsAt: now + 75_000,
+          roundIndex: prev?.mode === 'clue-tag' ? (prev.roundIndex % 3) + 1 : 1,
+          totalRounds: 3,
+          clueTag: {
+            spotId: spot.id,
+            title: spot.title,
+            clue: spot.clue,
+            districtId: spot.districtId,
+            targetPos: { ...spot.targetPos },
+            radius: spot.radius,
+            taggedPlayerIds: [],
+            completed: false,
+          },
+        }));
+      } else if (mode === 'scavenger-hunt') {
+        const trinket =
+          MEOWLAND_SCAVENGER_TRINKETS[localScavCursorRef.current % MEOWLAND_SCAVENGER_TRINKETS.length];
+        localScavCursorRef.current += 1;
+        setLocalActivity((prev) => ({
+          mode: 'scavenger-hunt',
+          roundId: `local_scav_${now}_${localScavCursorRef.current}`,
+          startedAt: now,
+          endsAt: now + 90_000,
+          roundIndex: prev?.mode === 'scavenger-hunt' ? (prev.roundIndex % 3) + 1 : 1,
+          totalRounds: 3,
+          scavenger: {
+            trinketId: trinket.id,
+            name: trinket.name,
+            icon: trinket.icon,
+            cefr: trinket.cefr,
+            clue: trinket.clue,
+            districtId: trinket.districtId,
+            targetPos: { ...trinket.pos },
+            collectedByPlayerIds: [],
+            completed: false,
+          },
+        }));
+      } else {
+        const spots = MULTIPLAYER_GATHER_SPOTS['grand-world'];
+        const spot = spots[localGatherCursorRef.current % spots.length];
+        localGatherCursorRef.current += 1;
+        setLocalActivity({
+          mode: 'spatial-gather',
+          roundId: `local_gather_${now}_${localGatherCursorRef.current}`,
+          startedAt: now,
+          endsAt: now + 25_000,
+          roundIndex: 1,
+          totalRounds: 1,
+          gather: {
+            spot,
+            arrivedPlayerIds: [],
+            completed: false,
+          },
+        });
+      }
+    },
+    [connectionState, sendWs]
+  );
+
+  const stopMiniGame = useCallback(() => {
     if (connectionState === 'connected') {
-      sendWs({ type: 'mode:start', mode: 'spatial-gather' });
+      sendWs({ type: 'mode:start', mode: 'free-roam' });
     } else {
-      const spots = MULTIPLAYER_GATHER_SPOTS['grand-world'];
-      setLocalGatherSpotIndex((prev) => (prev === null ? 0 : (prev + 1) % spots.length));
-      setLocalGatherArrived(false);
+      setLocalActivity(null);
     }
   }, [connectionState, sendWs]);
 
+  const startGatherChallenge = useCallback(() => {
+    startMiniGame('spatial-gather');
+  }, [startMiniGame]);
+
+  const submitQuizAnswer = useCallback(
+    (option: string) => {
+      if (!activeMiniGame || activeMiniGame.mode !== 'quiz-relay' || !activeMiniGame.quiz) {
+        return;
+      }
+      if (activeMiniGame.quiz.answeredPlayerIds.includes(selfPlayerId)) return;
+      if (connectionState === 'connected') {
+        sendWs({
+          type: 'mode:answer',
+          roundId: activeMiniGame.roundId,
+          option,
+        });
+      } else {
+        const isCorrect = option === activeMiniGame.quiz.question.correctAnswer;
+        setLocalActivity((prev) => {
+          if (!prev || prev.mode !== 'quiz-relay' || !prev.quiz) return prev;
+          return {
+            ...prev,
+            quiz: {
+              ...prev.quiz,
+              answeredPlayerIds: [selfPlayerId],
+              correctPlayerIds: isCorrect ? [selfPlayerId] : [],
+              revealed: true,
+            },
+          };
+        });
+        if (isCorrect) {
+          onAwardMultiplayerReward?.(15, 10);
+          if (demoBuddyActive) {
+            pushBubble('gw_demo_buddy', 'Spot-on English! +10 Coins!', 'chat', 3600);
+          }
+        }
+      }
+    },
+    [activeMiniGame, connectionState, demoBuddyActive, onAwardMultiplayerReward, pushBubble, selfPlayerId, sendWs]
+  );
+
+  const reportScavengerCollect = useCallback(
+    (trinketId: string) => {
+      if (!activeMiniGame || activeMiniGame.mode !== 'scavenger-hunt' || !activeMiniGame.scavenger) {
+        return;
+      }
+      if (activeMiniGame.scavenger.trinketId !== trinketId) return;
+      if (activeMiniGame.scavenger.collectedByPlayerIds.includes(selfPlayerId)) return;
+
+      if (connectionState === 'connected') {
+        sendWs({
+          type: 'mode:collect_trinket',
+          roundId: activeMiniGame.roundId,
+          trinketId,
+        });
+      } else {
+        setLocalActivity((prev) => {
+          if (!prev || prev.mode !== 'scavenger-hunt' || !prev.scavenger) return prev;
+          return {
+            ...prev,
+            scavenger: {
+              ...prev.scavenger,
+              collectedByPlayerIds: [selfPlayerId],
+              completed: true,
+            },
+          };
+        });
+      }
+    },
+    [activeMiniGame, connectionState, selfPlayerId, sendWs]
+  );
+
   const reportGatherReached = useCallback(
     (pos: Vec3Town) => {
-      if (connectionState === 'connected' && activity?.mode === 'spatial-gather') {
-        sendWs({
-          type: 'mode:reach_target',
-          roundId: activity.roundId,
-          pos,
+      if (!activeMiniGame) return;
+      if (connectionState === 'connected') {
+        if (activeMiniGame.mode === 'spatial-gather' || activeMiniGame.mode === 'clue-tag') {
+          sendWs({
+            type: 'mode:reach_target',
+            roundId: activeMiniGame.roundId,
+            pos,
+          });
+        }
+        return;
+      }
+
+      if (activeMiniGame.mode === 'spatial-gather' && activeMiniGame.gather) {
+        if (activeMiniGame.gather.arrivedPlayerIds.includes(selfPlayerId)) return;
+        setLocalActivity((prev) => {
+          if (!prev || prev.mode !== 'spatial-gather' || !prev.gather) return prev;
+          return {
+            ...prev,
+            gather: {
+              ...prev.gather,
+              arrivedPlayerIds: [selfPlayerId],
+              completed: true,
+            },
+          };
         });
-      } else if (localGatherSpotIndex !== null && !localGatherArrived) {
-        setLocalGatherArrived(true);
         onAwardMultiplayerReward?.(20, 15);
         if (demoBuddyActive) {
-          pushBubble('gw_demo_buddy', 'We reached the district meetup spot! +15 Coins!', 'chat', 4200);
+          pushBubble('gw_demo_buddy', 'We reached the meetup spot! +15 Coins!', 'chat', 4200);
+        }
+      } else if (activeMiniGame.mode === 'clue-tag' && activeMiniGame.clueTag) {
+        if (activeMiniGame.clueTag.taggedPlayerIds.includes(selfPlayerId)) return;
+        setLocalActivity((prev) => {
+          if (!prev || prev.mode !== 'clue-tag' || !prev.clueTag) return prev;
+          return {
+            ...prev,
+            clueTag: {
+              ...prev.clueTag,
+              taggedPlayerIds: [selfPlayerId],
+              completed: true,
+            },
+          };
+        });
+        onAwardMultiplayerReward?.(25, 20);
+        if (demoBuddyActive) {
+          pushBubble('gw_demo_buddy', 'Tag! You solved the English clue! +20 Coins!', 'chat', 4200);
         }
       }
     },
     [
-      activity?.mode,
-      activity?.roundId,
+      activeMiniGame,
       connectionState,
       demoBuddyActive,
-      localGatherArrived,
-      localGatherSpotIndex,
       onAwardMultiplayerReward,
       pushBubble,
+      selfPlayerId,
       sendWs,
     ]
   );
 
   const activeGatherSpot: MultiplayerGatherSpot | null = useMemo(() => {
-    if (connectionState === 'connected' && activity?.mode === 'spatial-gather' && activity.gather) {
-      return activity.gather.spot;
+    if (!activeMiniGame) return null;
+    if (activeMiniGame.mode === 'spatial-gather' && activeMiniGame.gather) {
+      return activeMiniGame.gather.spot;
     }
-    if (localGatherSpotIndex !== null) {
-      return MULTIPLAYER_GATHER_SPOTS['grand-world'][localGatherSpotIndex] ?? null;
+    if (activeMiniGame.mode === 'clue-tag' && activeMiniGame.clueTag) {
+      return {
+        id: activeMiniGame.clueTag.spotId,
+        locationId: 'grand-world',
+        title: activeMiniGame.clueTag.title,
+        prompt: activeMiniGame.clueTag.clue,
+        targetPos: activeMiniGame.clueTag.targetPos,
+        radius: activeMiniGame.clueTag.radius,
+      };
     }
     return null;
-  }, [activity, connectionState, localGatherSpotIndex]);
+  }, [activeMiniGame]);
 
   const gatherArrived = useMemo(() => {
-    if (connectionState === 'connected' && activity?.mode === 'spatial-gather' && activity.gather) {
-      return activity.gather.arrivedPlayerIds.includes(selfPlayerId);
+    if (!activeMiniGame) return false;
+    if (activeMiniGame.mode === 'spatial-gather' && activeMiniGame.gather) {
+      return activeMiniGame.gather.arrivedPlayerIds.includes(selfPlayerId);
     }
-    return localGatherArrived;
-  }, [activity, connectionState, localGatherArrived, selfPlayerId]);
+    if (activeMiniGame.mode === 'clue-tag' && activeMiniGame.clueTag) {
+      return activeMiniGame.clueTag.taggedPlayerIds.includes(selfPlayerId);
+    }
+    return false;
+  }, [activeMiniGame, selfPlayerId]);
 
   const placeWorldProp = useCallback(
     (propType: MeowlandPlaceableId, pos: Vec3Town, yaw: number, customText?: string) => {
@@ -869,6 +1144,7 @@ export function useGrandWorldMultiplayer({
     chatBubblesByPlayer,
     activeGatherSpot,
     gatherArrived,
+    activeMiniGame,
     demoBuddyActive,
     setDemoBuddyActive,
     createFriendRoom,
@@ -881,6 +1157,10 @@ export function useGrandWorldMultiplayer({
     removeWorldProp,
     sendSocialInteract,
     reportCoopQuestAction,
+    startMiniGame,
+    stopMiniGame,
+    submitQuizAnswer,
+    reportScavengerCollect,
     startGatherChallenge,
     reportGatherReached,
   };

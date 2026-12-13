@@ -4,18 +4,23 @@ import {
   Award,
   Check,
   CheckCircle2,
+  Cloud,
   Coins,
   Flame,
   Lock,
+  LogIn,
+  LogOut,
+  RefreshCw,
   ShoppingBag,
   Sparkles,
+  UserPlus,
   Zap,
 } from 'lucide-react';
+import { BADGE_DEFINITIONS } from '../data/badges';
 import {
-  BADGE_DEFINITIONS,
-  CURRICULUM_LESSONS,
-  CURRICULUM_ROADMAP,
-} from '../data/curriculum';
+  DASHBOARD_LESSON_STUBS,
+  DASHBOARD_ROADMAP_STUBS,
+} from '../data/curriculumIndex';
 import { BadgeActionTarget } from '../engine/badgesEngine';
 import {
   INITIAL_COINS,
@@ -35,6 +40,7 @@ import {
 import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
 import { CefrLevel, Lesson, UserProgress } from '../types/learning';
+import type { LinkedAccountSummary } from '../types/multiplayer';
 import { BadgesGallery } from './BadgesGallery';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
@@ -43,9 +49,14 @@ import { AppTab } from './TopNav';
 interface ProfileViewProps {
   progress: UserProgress;
   guestNickname: string;
+  linkedAccount?: LinkedAccountSummary | null;
+  authSyncBusy?: boolean;
   onChangeGuestNickname: (nextName: string) => void;
   onUpdateProfileTitle: (nextTitle: string) => void;
   onUpdateProfileBio: (nextBio: string) => void;
+  onOpenAccountSync?: (mode?: 'link' | 'login') => void;
+  onSyncNow?: () => Promise<boolean>;
+  onSignOut?: () => void;
   onStartLesson: (lesson: Lesson) => void;
   onOpenLessonsAtLevel: (level: CefrLevel | 'all' | 'roadmap') => void;
   onResolveReviewItem: (reviewId: string) => void;
@@ -58,9 +69,14 @@ interface ProfileViewProps {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   progress,
   guestNickname,
+  linkedAccount = null,
+  authSyncBusy = false,
   onChangeGuestNickname,
   onUpdateProfileTitle,
   onUpdateProfileBio,
+  onOpenAccountSync,
+  onSyncNow,
+  onSignOut,
   onStartLesson,
   onOpenLessonsAtLevel,
   onResolveReviewItem,
@@ -70,6 +86,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onCatTap,
 }) => {
   const todayIso = getTodayIso();
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [nicknameInput, setNicknameInput] = useState(guestNickname);
   const [bioInput, setBioInput] = useState(progress.profileBio ?? '');
   const [identitySavedNotice, setIdentitySavedNotice] = useState(false);
@@ -101,7 +118,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   );
 
   const cefrMatrix = useMemo(
-    () => computeCefrMatrixSummary(progress, CURRICULUM_LESSONS, CURRICULUM_ROADMAP),
+    () =>
+      computeCefrMatrixSummary(
+        progress,
+        DASHBOARD_LESSON_STUBS,
+        DASHBOARD_ROADMAP_STUBS
+      ),
     [progress]
   );
   const weekly = useMemo(
@@ -109,7 +131,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     [progress, todayIso]
   );
   const radarAxes = useMemo(
-    () => computeGrammarRadarProfile(progress, CURRICULUM_LESSONS),
+    () => computeGrammarRadarProfile(progress, DASHBOARD_LESSON_STUBS),
     [progress]
   );
   const nextMilestone = useMemo(
@@ -140,6 +162,108 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           Your 3D cat identity across Meowland &amp; Meowhub, CEFR mastery analytics, and cat badges gallery.
         </p>
       </div>
+
+      {/* Account & Cloud Sync Card (Guest-first migration or active session controls) */}
+      {(onOpenAccountSync || linkedAccount) && (
+        <section
+          data-testid="profile-account-card"
+          className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
+            linkedAccount
+              ? 'bg-emerald-50/60 border-emerald-200'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
+                {linkedAccount
+                  ? `Cloud Synced · ${linkedAccount.email}`
+                  : 'Guest Session · Save Across Devices'}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
+              {linkedAccount
+                ? `Cat name: ${linkedAccount.nickname} · Last synced ${new Date(
+                    linkedAccount.lastSyncedAt
+                  ).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}`
+                : `${progress.xp} XP, ${coins} Coins, ${Object.keys(progress.lessonRecords).length} lessons, and ${(progress.ownedOutfitIds ?? []).length} outfits are saved on this device. Create an account or log in to sync across devices.`}
+            </p>
+            {syncFeedback && (
+              <p className="text-xs font-semibold text-emerald-800">{syncFeedback}</p>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            {linkedAccount ? (
+              <>
+                {onSyncNow && (
+                  <button
+                    type="button"
+                    data-testid="profile-sync-now-btn"
+                    disabled={authSyncBusy}
+                    onClick={async () => {
+                      setSyncFeedback(null);
+                      const ok = await onSyncNow();
+                      setSyncFeedback(
+                        ok
+                          ? 'Cloud save updated!'
+                          : 'Could not reach sync server right now.'
+                      );
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${authSyncBusy ? 'animate-spin' : ''}`}
+                    />
+                    {authSyncBusy ? 'Syncing...' : 'Sync Now'}
+                  </button>
+                )}
+                {onSignOut && (
+                  <button
+                    type="button"
+                    data-testid="profile-logout-btn"
+                    onClick={() => {
+                      setSyncFeedback(null);
+                      onSignOut();
+                    }}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    Log Out
+                  </button>
+                )}
+              </>
+            ) : (
+              onOpenAccountSync && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="profile-create-account-btn"
+                    onClick={() => onOpenAccountSync('link')}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+                    Create Account
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="profile-login-btn"
+                    onClick={() => onOpenAccountSync('login')}
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+                    Log In
+                  </button>
+                </>
+              )
+            )}
+          </div>
+        </section>
+      )}
 
       {/* PILLAR 1: Interactive 3D Cat Avatar & Player Identity Card */}
       <section
@@ -521,7 +645,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className={mobileSectionTab === 'analytics' ? 'block' : 'hidden md:block'}>
             <GrammarRadarChart
               axes={radarAxes}
-              lessons={CURRICULUM_LESSONS}
+              lessons={DASHBOARD_LESSON_STUBS}
               reducedMotion={progress.reducedMotion}
               onPracticeLesson={onStartLesson}
             />
@@ -554,7 +678,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     {progress.reviewQueue.length === 1 ? '' : 's'} due for review
                   </p>
                   {progress.reviewQueue.slice(0, 2).map((item) => {
-                    const targetLesson = CURRICULUM_LESSONS.find(
+                    const targetLesson = DASHBOARD_LESSON_STUBS.find(
                       (l) => l.id === item.lessonId
                     );
                     return (

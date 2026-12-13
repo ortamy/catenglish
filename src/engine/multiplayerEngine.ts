@@ -5,7 +5,12 @@ import type {
   MultiplayerQuizQuestion,
   MultiplayerRoomSummary,
 } from '../types/multiplayer.ts';
-import type { TownLocationId, Vec3Town } from './catTownWorld.ts';
+import {
+  getGrandWorldTerrainHeight,
+  type GrandWorldDistrictId,
+  type TownLocationId,
+  type Vec3Town,
+} from './catTownWorld.ts';
 import { SPEAKING_CLUB_ROOMS } from './speakingClubCatalog.ts';
 
 export const MAX_ROOM_CAPACITY = 12;
@@ -114,18 +119,102 @@ export const MULTIPLAYER_QUIZ_POOL: MultiplayerQuizQuestion[] = [
   {
     id: 'mq-7',
     level: 'B1',
+    prompt: 'We walked ___ the wooden ocean pier all the way to the lighthouse.',
+    options: ['along', 'among', 'inside', 'underneath'],
+    correctAnswer: 'along',
+    explanation: '"Along" follows a narrow linear path such as a pier, road, or shoreline.',
+  },
+  {
+    id: 'mq-8',
+    level: 'B1',
     prompt: 'We stayed calm ___ the sudden rain started.',
     options: ['when', 'during', 'despite', 'until to'],
     correctAnswer: 'when',
     explanation: '"When" connects two clauses cleanly; "during" only takes a noun phrase.',
   },
   {
-    id: 'mq-8',
+    id: 'mq-9',
     level: 'B2',
     prompt: 'Look at the empty bowl — the kitten ___ eaten all the fish!',
     options: ['must have', 'mustn’t have', 'can’t had', 'needn’t to'],
     correctAnswer: 'must have',
     explanation: 'Present evidence supports a strong past deduction using "must have + V3".',
+  },
+  {
+    id: 'mq-10',
+    level: 'C1',
+    prompt: 'Rarely ___ climbers seen both the sea and mountains from one ridge!',
+    options: ['have', 'did had', 'are been', 'had to'],
+    correctAnswer: 'have',
+    explanation: 'Negative/restrictive adverbials like "Rarely" trigger subject-auxiliary inversion ("Rarely have climbers...").',
+  },
+];
+
+export interface MultiplayerClueTagSpot {
+  id: string;
+  districtId: GrandWorldDistrictId;
+  title: string;
+  clue: string;
+  targetPos: Vec3Town;
+  radius: number;
+}
+
+export const MULTIPLAYER_CLUE_TAG_SPOTS: MultiplayerClueTagSpot[] = [
+  {
+    id: 'tag-lighthouse',
+    districtId: 'sunny-cove',
+    title: 'Ocean Pier Lighthouse',
+    clue: 'Follow the wooden pier south into Emerald Cove—tag me right in front of the red-and-white Lighthouse!',
+    targetPos: { x: -19.5, y: 0.28, z: 41.8 },
+    radius: 2.3,
+  },
+  {
+    id: 'tag-campfire',
+    districtId: 'pine-peaks',
+    title: 'Pine Peaks Campfire',
+    clue: 'Climb north across the stone stream bridge—find me warming up beside the glowing campfire!',
+    targetPos: { x: -20.2, y: getGrandWorldTerrainHeight(-20.2, -36.8), z: -36.8 },
+    radius: 2.3,
+  },
+  {
+    id: 'tag-overlook',
+    districtId: 'pine-peaks',
+    title: 'Summit Lookout Gazebo',
+    clue: 'Ascend to the highest northeastern ridge—tag me beside the Summit Gazebo overlooking the bay!',
+    targetPos: { x: 26.2, y: getGrandWorldTerrainHeight(26.2, -39.4), z: -39.4 },
+    radius: 2.3,
+  },
+  {
+    id: 'tag-beach',
+    districtId: 'sunny-cove',
+    title: 'Emerald Cove Surf & Umbrellas',
+    clue: 'Head southeast down to the golden sand between the striped beach umbrellas!',
+    targetPos: { x: 24.4, y: getGrandWorldTerrainHeight(24.4, 26.8), z: 26.8 },
+    radius: 2.4,
+  },
+  {
+    id: 'tag-tunnel',
+    districtId: 'sunny-park',
+    title: 'Sunny Park Mint Tunnel',
+    clue: 'Dash east into Sunny Park and tag me beside the curved bright mint tunnel!',
+    targetPos: { x: 12.2, y: 0, z: 3.4 },
+    radius: 2.2,
+  },
+  {
+    id: 'tag-bakery',
+    districtId: 'cat-cafe',
+    title: 'Cat Bakery Patio',
+    clue: 'Follow the scent of fresh pastries west to the cozy front door of Cat Bakery!',
+    targetPos: { x: -21.2, y: 0, z: -3.8 },
+    radius: 2.2,
+  },
+  {
+    id: 'tag-arch',
+    districtId: 'library-clocktower',
+    title: 'Roman Stone Arch',
+    clue: 'Look north beside the tall Clocktower—I am standing right beneath the Roman Stone Arch!',
+    targetPos: { x: 9.8, y: 0, z: -5.4 },
+    radius: 2.2,
   },
 ];
 
@@ -178,6 +267,38 @@ export const MULTIPLAYER_GATHER_SPOTS: Record<TownLocationId, MultiplayerGatherS
       prompt: 'Meet at the Library Reading Lectern!',
       targetPos: { x: 12.0, y: 0, z: -11.2 },
       radius: 2.2,
+    },
+    {
+      id: 'gather-grand-cove',
+      locationId: 'grand-world',
+      title: 'Emerald Cove Beach',
+      prompt: 'Meet on the warm sand at Emerald Cove!',
+      targetPos: { x: 18.2, y: getGrandWorldTerrainHeight(18.2, 26.8), z: 26.8 },
+      radius: 2.4,
+    },
+    {
+      id: 'gather-grand-lighthouse',
+      locationId: 'grand-world',
+      title: 'Ocean Pier Lighthouse',
+      prompt: 'Sprint down Ocean Pier to the Harbor Lighthouse!',
+      targetPos: { x: -19.5, y: 0.28, z: 41.2 },
+      radius: 2.4,
+    },
+    {
+      id: 'gather-grand-campfire',
+      locationId: 'grand-world',
+      title: 'Pine Peaks Campfire',
+      prompt: 'Climb to the Pine Peaks Campfire plateau!',
+      targetPos: { x: -20.2, y: getGrandWorldTerrainHeight(-20.2, -37.2), z: -37.2 },
+      radius: 2.4,
+    },
+    {
+      id: 'gather-grand-summit',
+      locationId: 'grand-world',
+      title: 'Summit Lookout Gazebo',
+      prompt: 'Race to the Summit Overlook Gazebo high above the city!',
+      targetPos: { x: 26.2, y: getGrandWorldTerrainHeight(26.2, -39.4), z: -39.4 },
+      radius: 2.4,
     },
   ],
   plaza: [

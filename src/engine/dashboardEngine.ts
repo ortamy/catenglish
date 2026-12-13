@@ -271,7 +271,22 @@ export function getRecommendedNextAction(
     };
   }
 
-  const nextUnfinished = sortedLessons.find((l) => !progress.lessonRecords[l.id]);
+  const preferredMinLevelIdx =
+    progress.preferredCefrLevel === 'B1+'
+      ? 2
+      : progress.preferredCefrLevel === 'A2'
+        ? 1
+        : 0;
+  const preferredUnfinished =
+    preferredMinLevelIdx > 0
+      ? sortedLessons.find(
+          (l) =>
+            !progress.lessonRecords[l.id] &&
+            CEFR_ORDER.indexOf(l.estimatedLevel) >= preferredMinLevelIdx
+        )
+      : undefined;
+  const nextUnfinished =
+    preferredUnfinished ?? sortedLessons.find((l) => !progress.lessonRecords[l.id]);
   if (nextUnfinished) {
     return {
       kind: 'next-lesson',
@@ -279,7 +294,7 @@ export function getRecommendedNextAction(
       ctaLabel: completedCount === 0 ? 'Start First Lesson' : 'Continue Lesson',
       eyebrow: completedCount === 0 ? 'Recommended Start' : 'Up Next on Your Path',
       reason:
-        completedCount === 0
+        completedCount === 0 && nextUnfinished.order === 1
           ? 'Begin with the 3D Domino Chain (Actor → Action Vector → Target) and build momentum.'
           : `${nextUnfinished.objectives[0] ?? nextUnfinished.subtitle}`,
     };
@@ -359,8 +374,17 @@ export function computeProficiencyRecommendations(
     }
   }
 
+  const preferredFloorIdx =
+    progress.preferredCefrLevel === 'B1+'
+      ? 2
+      : progress.preferredCefrLevel === 'A2'
+        ? 1
+        : 0;
+  frontierIdx = Math.max(frontierIdx, preferredFloorIdx);
+
   const activeCefrLevel = CEFR_ORDER[frontierIdx];
   const activeCefrLabel = CEFR_LEVEL_TITLES[activeCefrLevel];
+  const lessonsById = new Map(lessons.map((l) => [l.id, l]));
 
   // 2. Map review queue counts & mistake tags
   const reviewQueueByLesson = new Map<string, number>();
@@ -440,9 +464,16 @@ export function computeProficiencyRecommendations(
 
     const levelIdx = CEFR_ORDER.indexOf(lesson.estimatedLevel);
     const distance = levelIdx - frontierIdx;
-    const unmetPrereqs = lesson.prerequisites.filter(
-      (pid) => !progress.lessonRecords[pid]
-    ).length;
+    const unmetPrereqs = lesson.prerequisites.filter((pid) => {
+      if (progress.lessonRecords[pid]) return false;
+      if (preferredFloorIdx > 0) {
+        const prereq = lessonsById.get(pid);
+        if (prereq && CEFR_ORDER.indexOf(prereq.estimatedLevel) < preferredFloorIdx) {
+          return false;
+        }
+      }
+      return true;
+    }).length;
 
     let totalTagMistakes = 0;
     let topMatchedTag: string | null = null;
@@ -474,6 +505,10 @@ export function computeProficiencyRecommendations(
         score -= 130 * distance;
       } else {
         score -= 35 * Math.abs(distance);
+      }
+
+      if (preferredFloorIdx > 0 && levelIdx < preferredFloorIdx && !needsReview) {
+        score -= 95 * (preferredFloorIdx - levelIdx);
       }
 
       if (unmetPrereqs === 0) {

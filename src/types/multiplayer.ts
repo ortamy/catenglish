@@ -1,5 +1,5 @@
 import type { CatOutfitId, CatPersonaId, CefrLevel, UserProgress } from './learning.ts';
-import type { TownLocationId, Vec3Town } from '../engine/catTownWorld.ts';
+import type { GrandWorldDistrictId, TownLocationId, Vec3Town } from '../engine/catTownWorld.ts';
 import type {
   MeowlandFxKind,
   MeowlandItemId,
@@ -23,7 +23,9 @@ export type MultiplayerCoopMode =
   | 'speaking-club'
   | 'free-roam'
   | 'quiz-relay'
-  | 'spatial-gather';
+  | 'spatial-gather'
+  | 'scavenger-hunt'
+  | 'clue-tag';
 
 export type SpeakingClubThemeId =
   | 'cozy-real-estate-lounge'
@@ -164,6 +166,27 @@ export interface MultiplayerActivityState {
     arrivedPlayerIds: string[];
     completed: boolean;
   };
+  scavenger?: {
+    trinketId: string;
+    name: string;
+    icon: string;
+    cefr: CefrLevel;
+    clue: string;
+    districtId: GrandWorldDistrictId;
+    targetPos: Vec3Town;
+    collectedByPlayerIds: string[];
+    completed: boolean;
+  };
+  clueTag?: {
+    spotId: string;
+    title: string;
+    clue: string;
+    districtId: GrandWorldDistrictId;
+    targetPos: Vec3Town;
+    radius: number;
+    taggedPlayerIds: string[];
+    completed: boolean;
+  };
 }
 
 export interface MultiplayerRoomSummary {
@@ -187,6 +210,7 @@ export interface LinkedAccountSummary {
   nickname: string;
   linkedAt: string;
   lastSyncedAt: string;
+  referralCode?: string;
 }
 
 export interface AccountSyncPayload {
@@ -372,6 +396,11 @@ export type ClientToServerEvent =
       type: 'mode:reach_target';
       roundId: string;
       pos: Vec3Town;
+    }
+  | {
+      type: 'mode:collect_trinket';
+      roundId: string;
+      trinketId: string;
     }
   | {
       type: 'topic:next';

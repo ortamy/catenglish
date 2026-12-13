@@ -1,4 +1,4 @@
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { shuffleDeterministically } from './progressEngine';
 import type { HydratedVocabCard } from './vocabDeckEngine';
@@ -109,7 +109,7 @@ export function buildContextCheckPrompt(
   const pool =
     peerCards.length >= 4
       ? peerCards.map((c) => c.entry)
-      : [...peerCards.map((c) => c.entry), ...VOCAB_DECK_CATALOG];
+      : [...peerCards.map((c) => c.entry), ...VOCAB_CARD_SUMMARY_ENTRIES];
 
   const correctMeaning = summarizeShortMeaning(card.entry.meaning);
   const distractors: string[] = [];
@@ -342,7 +342,7 @@ export function buildClueDecodePrompt(
   const pool =
     peerCards.length >= 4
       ? peerCards.map((c) => c.entry)
-      : [...peerCards.map((c) => c.entry), ...VOCAB_DECK_CATALOG];
+      : [...peerCards.map((c) => c.entry), ...VOCAB_CARD_SUMMARY_ENTRIES];
 
   const distractors: string[] = [];
   const seen = new Set<string>([correctNuance.toLowerCase()]);
@@ -417,7 +417,7 @@ export function buildActiveUsagePrompt(
   const pool =
     peerCards.length >= 4
       ? peerCards.map((c) => c.entry)
-      : [...peerCards.map((c) => c.entry), ...VOCAB_DECK_CATALOG];
+      : [...peerCards.map((c) => c.entry), ...VOCAB_CARD_SUMMARY_ENTRIES];
 
   const correctChoice = matchedTerm;
   const distractors: string[] = [];

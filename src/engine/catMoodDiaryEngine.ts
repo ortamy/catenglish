@@ -1,10 +1,10 @@
-import {
+import type {
   CatMood,
   CatMoodDiaryEntry,
   Lesson,
   UserProgress,
-} from '../types/learning';
-import { getTodayIso } from './progressEngine';
+} from '../types/learning.ts';
+import { getTodayIso } from './progressEngine.ts';
 
 export interface CatPersonalityStage {
   stage: 1 | 2 | 3 | 4 | 5;

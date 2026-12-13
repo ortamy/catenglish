@@ -1,6 +1,8 @@
 import { isValidCatOutfitId } from './catOutfitShopEngine';
+import type { GrandWorldDistrictId } from './catTownWorld';
 import { isValidCryptoItemId } from './cryptoStoreEngine';
 import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG } from './progressEngine';
+import { sanitizeSocialGrowthState } from './socialGrowthEngine';
 import { AiProviderConfig, TalkDifficultyPreference, UserProgress } from '../types/learning';
 
 const STORAGE_KEY = 'catenglish_progress_v2';
@@ -158,11 +160,33 @@ export function loadProgress(): UserProgress {
             }
           : base.equippedCryptoLoadout,
       townCompletedChallengeIds: Array.isArray(parsed.townCompletedChallengeIds)
-        ? parsed.townCompletedChallengeIds
+        ? Array.from(
+            new Set(
+              parsed.townCompletedChallengeIds.filter(
+                (id): id is string =>
+                  typeof id === 'string' && !id.startsWith('gw-') && !id.startsWith('vc-')
+              )
+            )
+          )
         : [],
       townVisitedLandmarks: Array.isArray(parsed.townVisitedLandmarks)
         ? parsed.townVisitedLandmarks
         : [],
+      townActivityCount:
+        typeof parsed.townActivityCount === 'number' && parsed.townActivityCount >= 0
+          ? Math.round(parsed.townActivityCount)
+          : 0,
+      onboardingConfirmed: Boolean(parsed.onboardingConfirmed),
+      preferredCefrLevel:
+        parsed.preferredCefrLevel === 'A1' ||
+        parsed.preferredCefrLevel === 'A2' ||
+        parsed.preferredCefrLevel === 'B1+'
+          ? parsed.preferredCefrLevel
+          : undefined,
+      meowlandProgress: sanitizeOrMigrateMeowlandProgress(
+        parsed.meowlandProgress,
+        parsed.townCompletedChallengeIds
+      ),
       talkCompletedTaskIds: Array.isArray(parsed.talkCompletedTaskIds)
         ? parsed.talkCompletedTaskIds
         : [],
@@ -197,10 +221,101 @@ export function loadProgress(): UserProgress {
         typeof parsed.profileBio === 'string'
           ? parsed.profileBio.replace(/\s+/g, ' ').trim().slice(0, 120)
           : '',
+      socialGrowth: sanitizeSocialGrowthState(
+        parsed.socialGrowth,
+        base.socialGrowth?.myReferralCode
+      ),
     };
   } catch {
     return createInitialProgress('teens');
   }
+}
+
+function sanitizeStringList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0))
+  );
+}
+
+function sanitizeOrMigrateMeowlandProgress(
+  raw: UserProgress['meowlandProgress'] | undefined,
+  legacyTownChallengeIds: unknown
+): NonNullable<UserProgress['meowlandProgress']> {
+  const legacyList = sanitizeStringList(legacyTownChallengeIds);
+  const legacyQuestIds = legacyList.filter((id) => id.startsWith('gw-quest-'));
+  const legacyVoiceIds = legacyList.filter((id) => id.startsWith('vc-'));
+
+  let legacyQuests:
+    | { visitedDistrictIds?: unknown; completedStepIds?: unknown; completedQuestIds?: unknown }
+    | null = null;
+  let legacyScavenger:
+    | { foundTrinketIds?: unknown; activeHintTrinketId?: unknown; completedAllBonusClaimed?: unknown }
+    | null = null;
+
+  if (!raw && typeof window !== 'undefined') {
+    try {
+      const qRaw = window.localStorage.getItem('catenglish_gw_quests_v1');
+      if (qRaw) legacyQuests = JSON.parse(qRaw);
+    } catch {
+      // ignore legacy quest storage parse error
+    }
+    try {
+      const sRaw = window.localStorage.getItem('catenglish_meowland_scavenger_v1');
+      if (sRaw) legacyScavenger = JSON.parse(sRaw);
+    } catch {
+      // ignore legacy scavenger storage parse error
+    }
+  }
+
+  const validDistrictIds = new Set<string>([
+    'fountain-plaza',
+    'cat-cafe',
+    'sunny-park',
+    'harbor-market',
+    'library-clocktower',
+    'sunny-cove',
+    'pine-peaks',
+  ]);
+  const visitedDistrictIds: GrandWorldDistrictId[] = sanitizeStringList(
+    raw?.cityQuests?.visitedDistrictIds ?? legacyQuests?.visitedDistrictIds
+  ).filter((id): id is GrandWorldDistrictId => validDistrictIds.has(id));
+  if (!visitedDistrictIds.includes('fountain-plaza')) {
+    visitedDistrictIds.unshift('fountain-plaza');
+  }
+
+  const foundTrinketIds = sanitizeStringList(
+    raw?.scavenger?.foundTrinketIds ?? legacyScavenger?.foundTrinketIds
+  );
+  const rawHint =
+    raw?.scavenger?.activeHintTrinketId ?? legacyScavenger?.activeHintTrinketId;
+
+  return {
+    cityQuests: {
+      visitedDistrictIds,
+      completedStepIds: sanitizeStringList(
+        raw?.cityQuests?.completedStepIds ?? legacyQuests?.completedStepIds
+      ),
+      completedQuestIds: sanitizeStringList(
+        raw?.cityQuests?.completedQuestIds ?? legacyQuests?.completedQuestIds
+      ),
+    },
+    scavenger: {
+      foundTrinketIds,
+      activeHintTrinketId: typeof rawHint === 'string' ? rawHint : 'trinket-plaza-coin',
+      completedAllBonusClaimed: Boolean(
+        raw?.scavenger?.completedAllBonusClaimed ?? legacyScavenger?.completedAllBonusClaimed
+      ),
+    },
+    claimedNpcChoiceKeys: sanitizeStringList(raw?.claimedNpcChoiceKeys),
+    completedFavorHotspots: sanitizeStringList(raw?.completedFavorHotspots),
+    completedVoiceChallengeIds: Array.from(
+      new Set([...sanitizeStringList(raw?.completedVoiceChallengeIds), ...legacyVoiceIds])
+    ),
+    completedCityQuestIds: Array.from(
+      new Set([...sanitizeStringList(raw?.completedCityQuestIds), ...legacyQuestIds])
+    ),
+  };
 }
 
 function sanitizeTalkDifficultyPreference(raw: unknown): TalkDifficultyPreference {

@@ -23,7 +23,11 @@ interface TronCheckoutModalProps {
   item: CryptoDropItem | null;
   alreadyUnlocked: boolean;
   onClose: () => void;
-  onUnlockItem: (item: CryptoDropItem, meta: { txid?: string; simulated: boolean }) => void;
+  onUnlockItem: (
+    item: CryptoDropItem,
+    meta: { txid: string; simulated: boolean; verified: boolean }
+  ) => void;
+  onPreviewDemo?: (item: CryptoDropItem) => void;
   onEquipAndPreview: (item: CryptoDropItem) => void;
   trackingHooks?: CryptoTrackingHooks;
 }
@@ -40,6 +44,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   alreadyUnlocked,
   onClose,
   onUnlockItem,
+  onPreviewDemo,
   onEquipAndPreview,
   trackingHooks,
 }) => {
@@ -50,10 +55,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   const [qrScanLogged, setQrScanLogged] = useState(false);
 
   const timersRef = useRef<number[]>([]);
+  const verifyAbortRef = useRef<AbortController | null>(null);
 
   const clearPendingTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
+    verifyAbortRef.current?.abort();
+    verifyAbortRef.current = null;
   };
 
   useEffect(() => {
@@ -104,39 +112,84 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     trackingHooks?.onQrScanIntent?.(item, address);
   };
 
-  const runConfirmationSequence = (simulated: boolean) => {
+  const handleVerifyOnChainPayment = async () => {
     const cleanTxid = txidInput.trim();
-    if (!simulated && !isValidTronTxid(cleanTxid)) {
-      setTxidError('Enter a valid hex TXID (16–64 hex characters) or leave blank.');
+    if (!isValidTronTxid(cleanTxid)) {
+      setTxidError(
+        'Enter the 64-character hexadecimal TRON transaction hash (TXID) to verify on-chain.'
+      );
       return;
     }
+
     setTxidError(null);
     clearPendingTimers();
+    setCheckoutState('Confirming');
+
+    const controller = new AbortController();
+    verifyAbortRef.current = controller;
 
     trackingHooks?.onPaymentSubmitted?.(item, {
-      txid: cleanTxid || undefined,
-      simulated,
+      txid: cleanTxid,
+      simulated: false,
     });
 
-    if (simulated) {
-      setCheckoutState('Confirming');
-      const t2 = window.setTimeout(() => {
-        setCheckoutState('Unlocked');
-        onUnlockItem(item, { txid: cleanTxid || undefined, simulated: true });
-      }, 650);
-      timersRef.current.push(t2);
-      return;
-    }
+    try {
+      const response = await fetch('/api/crypto/verify-tron', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          itemId: item.id,
+          txid: cleanTxid,
+        }),
+        signal: controller.signal,
+      });
 
-    setCheckoutState('Awaiting Transfer');
-    const t1 = window.setTimeout(() => {
-      setCheckoutState('Confirming');
-    }, 650);
-    const t2 = window.setTimeout(() => {
+      const payload = (await response.json().catch(() => ({}))) as {
+        verified?: boolean;
+        error?: string;
+      };
+
+      if (controller.signal.aborted) return;
+
+      if (!response.ok || !payload.verified) {
+        setCheckoutState('Ready');
+        setTxidError(
+          payload.error ??
+            'Could not confirm payment on TRON yet. Check your TXID and try again.'
+        );
+        return;
+      }
+
+      trackingHooks?.onPaymentSubmitted?.(item, {
+        txid: cleanTxid,
+        simulated: false,
+        verified: true,
+      });
       setCheckoutState('Unlocked');
-      onUnlockItem(item, { txid: cleanTxid || undefined, simulated: false });
-    }, 1500);
-    timersRef.current.push(t1, t2);
+      onUnlockItem(item, { txid: cleanTxid, simulated: false, verified: true });
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+        return;
+      }
+      setCheckoutState('Ready');
+      setTxidError(
+        'Unable to verify transaction on TRON right now. Please check your connection and try again.'
+      );
+    } finally {
+      if (verifyAbortRef.current === controller) {
+        verifyAbortRef.current = null;
+      }
+    }
+  };
+
+  const handleDemoPreview = () => {
+    setTxidError(null);
+    trackingHooks?.onPaymentSubmitted?.(item, {
+      simulated: true,
+      verified: false,
+    });
+    onPreviewDemo?.(item);
+    onClose();
   };
 
   const currentStepIndex = STEP_ORDER.indexOf(checkoutState);
@@ -145,7 +198,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="tron-checkout-title"
@@ -154,22 +207,22 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-700 bg-[#0d131f] text-slate-100 shadow-2xl">
-        {/* Modal Header */}
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-800 flex items-start justify-between gap-3">
+      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
+        {/* Light Studio Modal Header */}
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-              <span className="text-rose-400 uppercase tracking-wider font-mono">
+              <span className="text-emerald-700 uppercase tracking-wider font-mono">
                 {CRYPTO_WALLET_CONFIG.network}
               </span>
-              <span className="text-slate-600" aria-hidden="true">·</span>
-              <span className="text-emerald-400 font-mono">{item.dropCode}</span>
-              <span className="text-slate-600" aria-hidden="true">·</span>
-              <span className="text-slate-400">Crypto Only</span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="text-slate-700 font-mono">{item.dropCode}</span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="text-slate-500">Crypto Only</span>
             </div>
             <h2
               id="tron-checkout-title"
-              className="font-display text-lg sm:text-xl font-bold text-white mt-0.5 truncate"
+              className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5 truncate"
             >
               {item.name}
             </h2>
@@ -180,7 +233,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             data-testid="tron-checkout-close"
             onClick={onClose}
             aria-label="Close TRON checkout modal"
-            className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -200,10 +253,10 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   key={step}
                   className={`rounded-lg px-2 py-1.5 border text-center font-semibold transition-colors ${
                     isCurrent
-                      ? 'border-emerald-400 bg-emerald-950/60 text-emerald-200'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
                       : reached
-                        ? 'border-emerald-800 bg-emerald-950/30 text-emerald-400'
-                        : 'border-slate-800 bg-slate-900/60 text-slate-500'
+                        ? 'border-emerald-200 bg-emerald-50/50 text-emerald-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-500'
                   }`}
                 >
                   <span className="block truncate">{step}</span>
@@ -216,21 +269,21 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           <div
             role="alert"
             data-testid="tron-network-warning"
-            className="rounded-xl border border-amber-500/45 bg-amber-950/45 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-100 leading-relaxed"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed"
           >
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <p>{CRYPTO_WALLET_CONFIG.warningBanner}</p>
           </div>
 
           {/* Price + QR + Wallet Address Layout */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-slate-800 bg-[#090d16] p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-slate-200 bg-[#f4f7f5] p-4">
             {/* Scannable TRON SVG QR Card */}
             <div className="sm:col-span-5 flex flex-col items-center gap-2">
               <button
                 type="button"
                 data-testid="tron-qr-card"
                 onClick={handleQrTap}
-                className="group relative rounded-2xl p-2.5 bg-white border-2 border-rose-500/75 shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                className="group relative rounded-2xl p-2.5 bg-white border border-slate-200 hover:border-emerald-500 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 transition-colors"
                 title="Scan TRON (TRC-20) wallet address"
               >
                 <svg
@@ -250,20 +303,20 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                           y={r + quietZone}
                           width={1}
                           height={1}
-                          fill="#090d16"
+                          fill="#0f172a"
                         />
                       ) : null
                     )
                   )}
                 </svg>
 
-                <span className="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-bold text-slate-900 tracking-wide">
-                  <QrCode className="w-3 h-3 text-rose-600" />
+                <span className="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-bold text-slate-800 tracking-wide">
+                  <QrCode className="w-3 h-3 text-emerald-700" />
                   TRON · TRC-20
                 </span>
               </button>
 
-              <p className="text-[11px] text-slate-400 text-center">
+              <p className="text-[11px] text-slate-600 text-center">
                 {qrScanLogged
                   ? 'Wallet scan ready · Verify TRC-20'
                   : 'Scan with TronLink, Trust Wallet, or Binance'}
@@ -272,39 +325,39 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
 
             {/* Price & Address Box */}
             <div className="sm:col-span-7 space-y-3 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-slate-800">
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-slate-200">
                 <div>
-                  <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">
+                  <p className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
                     Exact Amount Due
                   </p>
                   <p
                     data-testid="tron-price-usdt"
-                    className="font-display text-2xl font-bold text-white tabular-nums mt-0.5"
+                    className="font-display text-2xl font-bold text-slate-900 tabular-nums mt-0.5"
                   >
                     {item.priceUsdt.toFixed(2)}{' '}
-                    <span className="text-emerald-400 text-base">USDT</span>
+                    <span className="text-emerald-700 text-base">USDT</span>
                   </p>
                 </div>
                 <div className="text-right tabular-nums">
-                  <p className="text-[11px] text-slate-400">Or TRX equiv.</p>
-                  <p className="text-xs font-mono font-bold text-slate-200">
+                  <p className="text-[11px] text-slate-500">Or TRX equiv.</p>
+                  <p className="text-xs font-mono font-bold text-slate-800">
                     ~{trxEstimate} TRX
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
                   <span>Recipient Address ({CRYPTO_WALLET_CONFIG.network})</span>
-                  <span className="text-emerald-400 font-semibold">
+                  <span className="text-emerald-700 font-semibold">
                     {CRYPTO_WALLET_CONFIG.acceptedAssets.join(' / ')}
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 flex items-center justify-between gap-2">
+                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 flex items-center justify-between gap-2">
                   <code
                     data-testid="tron-recipient-address"
-                    className="font-mono text-xs text-slate-100 break-all select-all"
+                    className="font-mono text-xs text-slate-900 break-all select-all"
                   >
                     {address}
                   </code>
@@ -316,13 +369,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   onClick={handleCopyAddress}
                   className={`w-full min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     copied
-                      ? 'border-emerald-500 bg-emerald-950/60 text-emerald-300'
-                      : 'border-slate-700 bg-slate-800 hover:bg-slate-700 text-white'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
                   }`}
                 >
                   {copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-400" />
+                      <Check className="w-4 h-4 text-emerald-700" />
                       Copied!
                     </>
                   ) : (
@@ -340,15 +393,15 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           {checkoutState === 'Unlocked' ? (
             <div
               data-testid="tron-unlocked-panel"
-              className="rounded-xl border border-emerald-500/45 bg-emerald-950/40 p-4 space-y-3"
+              className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"
             >
               <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
                 <div>
-                  <p className="text-sm font-bold text-white">
+                  <p className="text-sm font-bold text-slate-900">
                     Drop Unlocked: {item.name}
                   </p>
-                  <p className="text-xs text-emerald-200/90">
+                  <p className="text-xs text-emerald-800">
                     Added permanently to your Catenglish Crypto Vault loadout.
                   </p>
                 </div>
@@ -358,7 +411,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                 type="button"
                 data-testid="tron-equip-preview-btn"
                 onClick={() => onEquipAndPreview(item)}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[44px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <Sparkles className="w-4 h-4" />
                 Equip / Preview
@@ -369,10 +422,10 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="tron-txid-input"
-                  className="block text-xs font-semibold text-slate-300"
+                  className="block text-xs font-semibold text-slate-700"
                 >
                   Transaction Hash (TXID){' '}
-                  <span className="text-slate-500 font-normal">(Optional)</span>
+                  <span className="text-emerald-700 font-normal">(Required: 64-char hex hash)</span>
                 </label>
                 <input
                   id="tron-txid-input"
@@ -384,11 +437,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                     if (txidError) setTxidError(null);
                   }}
                   disabled={checkoutState !== 'Ready'}
-                  placeholder="Paste TRON TXID hex hash (e.g. 9f2c...)"
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-700 bg-slate-900 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400 disabled:opacity-60"
+                  placeholder="Paste 64-character TRON TXID hex hash (e.g. 9f2c...)"
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
                 />
                 {txidError && (
-                  <p className="text-xs text-rose-400 font-medium">{txidError}</p>
+                  <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium">
+                    {txidError}
+                  </p>
                 )}
               </div>
 
@@ -397,13 +452,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   type="button"
                   data-testid="tron-sent-payment-btn"
                   disabled={checkoutState !== 'Ready'}
-                  onClick={() => runConfirmationSequence(false)}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-65 text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => void handleVerifyOnChainPayment()}
+                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] disabled:opacity-65 text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
                 >
                   {checkoutState === 'Awaiting Transfer' || checkoutState === 'Confirming' ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      {checkoutState}...
+                      Verifying on TRON...
                     </>
                   ) : (
                     <>
@@ -417,10 +472,10 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   type="button"
                   data-testid="tron-simulate-demo-btn"
                   disabled={checkoutState !== 'Ready'}
-                  onClick={() => runConfirmationSequence(true)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-slate-300 whitespace-nowrap transition-colors"
+                  onClick={handleDemoPreview}
+                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
                 >
-                  Simulate Confirmation (Demo)
+                  Preview Only (Demo)
                 </button>
               </div>
             </div>

@@ -17,7 +17,7 @@ import {
   LabCategory,
   LabPreset,
 } from '../data/catLabCatalog';
-import { CURRICULUM_LESSONS } from '../data/curriculum';
+import { DASHBOARD_LESSON_STUBS } from '../data/curriculumIndex';
 import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
 import { AgeTrack, Lesson, SceneSpec } from '../types/learning';
 
@@ -82,7 +82,7 @@ export const CatLabView: React.FC<CatLabViewProps> = ({
   const relatedLesson = useMemo(
     () =>
       current.relatedLessonId
-        ? CURRICULUM_LESSONS.find((l) => l.id === current.relatedLessonId)
+        ? DASHBOARD_LESSON_STUBS.find((l) => l.id === current.relatedLessonId)
         : undefined,
     [current.relatedLessonId]
   );

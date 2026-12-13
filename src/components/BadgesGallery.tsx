@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
-import { BADGE_DEFINITIONS } from '../data/curriculum';
+import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   BadgeActionTarget,
   BadgeGalleryFilter,

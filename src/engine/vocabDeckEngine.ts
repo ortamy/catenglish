@@ -1,4 +1,4 @@
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import {
   CefrLevel,
   SceneSpec,
@@ -152,7 +152,7 @@ export function previewNextIntervals(
 
 export function extractVocabularyDeck(
   progress: UserProgress,
-  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG,
+  catalog: VocabCardEntry[] = VOCAB_CARD_SUMMARY_ENTRIES,
   todayIso = getTodayIso()
 ): { cards: HydratedVocabCard[]; stats: VocabDeckStats } {
   const missedLessonIds = new Set(progress.reviewQueue.map((r) => r.lessonId));
@@ -385,7 +385,7 @@ export function matchesCefrBucket(
 
 export function getLookupFlashcardId(
   entry: WordLookupEntry,
-  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG
+  catalog: VocabCardEntry[] = VOCAB_CARD_SUMMARY_ENTRIES
 ): string {
   if (entry.vocabCardId && catalog.some((c) => c.id === entry.vocabCardId)) {
     return entry.vocabCardId;
@@ -404,7 +404,7 @@ export function getLookupFlashcardId(
 export function isLookupWordSavedInFlashcards(
   progress: UserProgress,
   entry: WordLookupEntry,
-  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG
+  catalog: VocabCardEntry[] = VOCAB_CARD_SUMMARY_ENTRIES
 ): boolean {
   const cardId = getLookupFlashcardId(entry, catalog);
   return Boolean(progress.vocabSrs[cardId]?.savedManually);
@@ -454,7 +454,7 @@ export function toggleSaveLookupWordInProgress(
   entry: WordLookupEntry,
   contextSentence?: string,
   todayIso = getTodayIso(),
-  catalog: VocabCardEntry[] = VOCAB_DECK_CATALOG,
+  catalog: VocabCardEntry[] = VOCAB_CARD_SUMMARY_ENTRIES,
   sourceContext?: VocabCaptureSourceContext
 ): { nextProgress: UserProgress; cardId: string; saved: boolean } {
   const cardId = getLookupFlashcardId(entry, catalog);

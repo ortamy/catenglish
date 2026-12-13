@@ -7,6 +7,7 @@ import {
   findNearestLocationHotspot,
   getGrandWorldDistrictAt,
   getGrandWorldTerrainHeight,
+  getLocationPhysicsLayout,
   getLocationSpec,
   getLocationSurfaceHeight,
   GRAND_WORLD_DISTRICTS,
@@ -15,7 +16,9 @@ import {
   TOWN_HOTSPOTS,
   TOWN_LOCATIONS,
   TOWN_PROPS,
-} from './catTownWorld';
+} from './catTownWorld.ts';
+import { resolveCatWorldCollisions } from './catPhysicsEngine.ts';
+import { MEOWLAND_WORLD_PICKUPS } from './meowlandInventoryEngine.ts';
 
 test('Meowland features Grand Open World plus 7 standalone CEFR-leveled locations and 31 total hotspots', () => {
   assert.equal(GRAND_WORLD_SPEC.id, 'grand-world');
@@ -137,4 +140,32 @@ test('Grand Open World maps coordinates across all seven districts and computes 
   // Pine Peaks Campfire & Summit Overlook sit on level alpine plateaus
   assert.ok(Math.abs(getGrandWorldTerrainHeight(-22, -38) - 3.2) < 0.05);
   assert.ok(Math.abs(getGrandWorldTerrainHeight(24, -42) - 4.55) < 0.05);
+});
+
+test('All district spawns, resting NPC positions, hotspot markers, and pickups sit clear of solid colliders', () => {
+  const grand = getLocationPhysicsLayout('grand-world');
+
+  for (const district of GRAND_WORLD_DISTRICTS) {
+    const res = resolveCatWorldCollisions(district.spawnPoint, grand);
+    const shift = Math.hypot(res.x - district.spawnPoint.x, res.z - district.spawnPoint.z);
+    assert.ok(shift < 0.01, `District ${district.id} spawnPoint overlaps ${res.blockedByColliderId} by ${shift.toFixed(3)}m`);
+  }
+
+  for (const hs of GRAND_WORLD_SPEC.hotspots) {
+    const markerRes = resolveCatWorldCollisions(hs.markerPos, grand);
+    const markerShift = Math.hypot(markerRes.x - hs.markerPos.x, markerRes.z - hs.markerPos.z);
+    assert.ok(markerShift < 0.01, `Hotspot ${hs.id} markerPos overlaps ${markerRes.blockedByColliderId} by ${markerShift.toFixed(3)}m`);
+
+    if (hs.npcAction !== 'jumpOver' && hs.npcAction !== 'slideDown') {
+      const npcRes = resolveCatWorldCollisions(hs.npcPos, grand);
+      const npcShift = Math.hypot(npcRes.x - hs.npcPos.x, npcRes.z - hs.npcPos.z);
+      assert.ok(npcShift < 0.01, `Hotspot ${hs.id} npcPos overlaps ${npcRes.blockedByColliderId} by ${npcShift.toFixed(3)}m`);
+    }
+  }
+
+  for (const pickup of MEOWLAND_WORLD_PICKUPS) {
+    const pickRes = resolveCatWorldCollisions(pickup.pos, grand);
+    const pickShift = Math.hypot(pickRes.x - pickup.pos.x, pickRes.z - pickup.pos.z);
+    assert.ok(pickShift < 0.01, `Pickup ${pickup.id} overlaps ${pickRes.blockedByColliderId} by ${pickShift.toFixed(3)}m`);
+  }
 });

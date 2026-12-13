@@ -1,0 +1,557 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Coins,
+  CreditCard,
+  Info,
+  Loader2,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  LEGAL_SUPPORT_CONFIG,
+  PLATEGA_MODERATION_CODE,
+} from '../config/legalAndModerationConfig';
+import {
+  PLATEGA_MAX_TRANSACTION_RUB,
+  PLATEGA_TARIFFS,
+  buildPreModerationStubResponse,
+  formatRubAmount,
+  normalizePayerEmail,
+  validatePlategaPurchaseRequest,
+} from '../engine/plategaEngine';
+import type { UserProgress } from '../types/learning';
+import type { LinkedAccountSummary } from '../types/multiplayer';
+import type {
+  LegalDocTab,
+  PlategaCreatePaymentResponse,
+  PlategaTariffId,
+} from '../types/platega';
+
+interface PlategaTariffsSectionProps {
+  progress: UserProgress;
+  linkedAccount?: LinkedAccountSummary | null;
+  playerId?: string;
+  onOpenAccountSync?: () => void;
+  onOpenLegalDoc?: (tab: LegalDocTab) => void;
+}
+
+export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
+  progress,
+  linkedAccount,
+  playerId,
+  onOpenAccountSync,
+  onOpenLegalDoc,
+}) => {
+  const showRu = Boolean(progress.showRussian);
+  const [selectedTariffId, setSelectedTariffId] = useState<PlategaTariffId>(
+    'scholar-wardrobe-pass'
+  );
+  const [emailInput, setEmailInput] = useState<string>(linkedAccount?.email ?? '');
+  const lastAutoFilledEmailRef = useRef<string>(linkedAccount?.email ?? '');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stubResult, setStubResult] = useState<PlategaCreatePaymentResponse | null>(null);
+
+  useEffect(() => {
+    const accountEmail = linkedAccount?.email ?? '';
+    if (!accountEmail) return;
+    setEmailInput((prev) => {
+      if (!prev.trim() || prev === lastAutoFilledEmailRef.current) {
+        lastAutoFilledEmailRef.current = accountEmail;
+        return accountEmail;
+      }
+      return prev;
+    });
+  }, [linkedAccount?.email]);
+
+  const selectedTariff = useMemo(
+    () => PLATEGA_TARIFFS.find((t) => t.id === selectedTariffId) ?? PLATEGA_TARIFFS[0],
+    [selectedTariffId]
+  );
+
+  const handleSelectTariff = (tariffId: PlategaTariffId) => {
+    setSelectedTariffId(tariffId);
+    setStubResult(null);
+  };
+
+  const handleSubmitPurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailError(null);
+
+    const validation = validatePlategaPurchaseRequest({
+      tariffId: selectedTariff.id,
+      email: emailInput,
+    });
+
+    if (!validation.ok || !validation.tariff || !validation.email) {
+      setEmailError(validation.error ?? 'Please check your tariff selection and email.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const originUrl =
+        typeof window !== 'undefined' ? window.location.origin : 'https://catenglish.app';
+      const response = await fetch('/api/platega/create-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tariffId: validation.tariff.id,
+          email: validation.email,
+          playerId,
+          returnUrl: `${originUrl}/?tab=shop&payment=return`,
+        }),
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Non-JSON server response');
+      }
+
+      const data = (await response.json()) as Partial<PlategaCreatePaymentResponse> & {
+        error?: string;
+      };
+      if (!response.ok || !data.transactionPayload) {
+        if (data.error) {
+          setEmailError(data.error);
+          return;
+        }
+        throw new Error('Fallback to local pre-moderation stub');
+      }
+
+      setStubResult({
+        ok: true,
+        status: data.status ?? 'moderation_unavailable',
+        livePaymentsAvailable: Boolean(data.livePaymentsAvailable),
+        granted: false,
+        moderationCode: data.moderationCode ?? PLATEGA_MODERATION_CODE,
+        message:
+          data.message ??
+          'Live payment processing is temporarily unavailable while Platega payment provider moderation is in progress.',
+        messageRu:
+          data.messageRu ??
+          'Оплата временно недоступна: платёжный шлюз Platega проходит модерацию.',
+        transactionPayload: data.transactionPayload,
+        paymentUrl: data.paymentUrl,
+      });
+    } catch {
+      const originUrl =
+        typeof window !== 'undefined' ? window.location.origin : 'https://catenglish.app';
+      const fallbackStub = buildPreModerationStubResponse({
+        tariff: validation.tariff,
+        email: validation.email,
+        playerId,
+        originUrl,
+        moderationCode: PLATEGA_MODERATION_CODE,
+      });
+      setStubResult(fallbackStub);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div data-testid="platega-tariffs-section" className="space-y-5">
+      {/* Transparent Storefront Summary */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Platega RUB Storefront</span>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-500">
+              Max {PLATEGA_MAX_TRANSACTION_RUB.toLocaleString('en-US')} RUB per transaction
+            </span>
+            {PLATEGA_MODERATION_CODE && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="font-mono text-slate-700">
+                  Moderation code: {PLATEGA_MODERATION_CODE}
+                </span>
+              </>
+            )}
+          </div>
+          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+            {showRu
+              ? 'Тарифы гардероба Catenglish (RUB)'
+              : 'Catenglish Wardrobe Tariffs (RUB)'}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            {showRu
+              ? 'Все уроки A1–C2, словарь и игровые режимы остаются бесплатными. Тарифы ниже открывают косметические монеты гардероба после запуска шлюза Platega; каждый платёж строго до 10 000 RUB.'
+              : 'All A1–C2 English lessons, flashcards, and 3D modes stay 100% free. These optional RUB coin packs unlock cosmetic 3D outfits once Platega live payments launch—strictly capped at 10,000 RUB per transaction.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenLegalDoc && (
+            <>
+              <button
+                type="button"
+                data-testid="tariffs-open-terms-btn"
+                onClick={() => onOpenLegalDoc('terms')}
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              >
+                Terms / Оферта
+              </button>
+              <button
+                type="button"
+                data-testid="tariffs-open-privacy-btn"
+                onClick={() => onOpenLegalDoc('privacy')}
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              >
+                Privacy
+              </button>
+              <button
+                type="button"
+                data-testid="tariffs-open-support-btn"
+                onClick={() => onOpenLegalDoc('support')}
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              >
+                Support
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Main Split Grid: Left Tariff Cards, Right Pre-Moderation Checkout Form */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {PLATEGA_TARIFFS.map((tariff) => {
+            const isSelected = tariff.id === selectedTariff.id;
+            const deliverables = showRu ? tariff.ruDeliverables : tariff.deliverables;
+
+            return (
+              <div
+                key={tariff.id}
+                data-testid={`platega-tariff-card-${tariff.id}`}
+                onClick={() => handleSelectTariff(tariff.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    handleSelectTariff(tariff.id);
+                  }
+                }}
+                aria-pressed={isSelected}
+                className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 cursor-pointer transition-colors text-left ${
+                  isSelected
+                    ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/30'
+                    : 'border-slate-200 bg-white hover:bg-slate-50/70'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        {tariff.badgeText}
+                        {tariff.popular ? ' · Popular' : ''}
+                      </p>
+                      <h3 className="text-base font-bold text-slate-900 mt-0.5 leading-snug">
+                        {showRu ? tariff.ruName : tariff.name}
+                      </h3>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <p
+                        data-testid={`platega-tariff-price-${tariff.id}`}
+                        className="text-lg font-extrabold text-slate-900 tabular-nums"
+                      >
+                        {formatRubAmount(tariff.priceRub)}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-500 tabular-nums">
+                        {tariff.priceRub} RUB
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {showRu ? tariff.ruDescription : tariff.description}
+                  </p>
+
+                  <ul className="space-y-1.5 pt-1">
+                    {deliverables.map((line) => (
+                      <li
+                        key={line}
+                        className="text-xs text-slate-700 flex items-start gap-2"
+                      >
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500 tabular-nums inline-flex items-center gap-1">
+                    <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    +{tariff.coinsGranted.toLocaleString('en-US')} Coins
+                  </span>
+                  <span
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center transition-colors ${
+                      isSelected
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    {isSelected
+                      ? showRu
+                        ? 'Выбран'
+                        : 'Selected'
+                      : showRu
+                        ? 'Выбрать'
+                        : 'Select'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Contiguous Checkout Module */}
+        <form
+          onSubmit={handleSubmitPurchase}
+          noValidate
+          data-testid="platega-checkout-panel"
+          className="lg:col-span-5 lg:sticky lg:top-20 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                {showRu ? 'Оформление заказа · Platega RUB' : 'Checkout · Platega RUB'}
+              </p>
+              <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                {showRu ? selectedTariff.ruName : selectedTariff.name}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                +{selectedTariff.coinsGranted.toLocaleString('en-US')} Wardrobe Coins · Single payment cap ≤ 10,000 RUB
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <p className="text-xl font-extrabold text-slate-900 tabular-nums">
+                {formatRubAmount(selectedTariff.priceRub)}
+              </p>
+              <p className="text-[11px] text-slate-500 font-medium tabular-nums">
+                {selectedTariff.priceRub} RUB
+              </p>
+            </div>
+          </div>
+
+          {/* Email Field for Transaction Payload & Receipt */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="platega-receipt-email"
+                className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+              >
+                <Mail className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>
+                  {showRu
+                    ? 'Email для чека и заявки Platega'
+                    : 'Receipt & Platega transaction email'}
+                </span>
+              </label>
+
+              {!linkedAccount && onOpenAccountSync && (
+                <button
+                  type="button"
+                  onClick={onOpenAccountSync}
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  {showRu ? 'Войти в аккаунт' : 'Sign in to pre-fill'}
+                </button>
+              )}
+            </div>
+
+            <input
+              id="platega-receipt-email"
+              data-testid="platega-email-input"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              value={emailInput}
+              onChange={(ev) => {
+                setEmailInput(ev.target.value);
+                if (emailError) setEmailError(null);
+              }}
+              placeholder="learner@example.com"
+              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border bg-slate-50 text-sm text-slate-900 focus:outline-none focus:bg-white transition-colors ${
+                emailError
+                  ? 'border-rose-400 focus:border-rose-500'
+                  : 'border-slate-200 focus:border-emerald-500'
+              }`}
+            />
+
+            {linkedAccount?.email &&
+              normalizePayerEmail(emailInput) === normalizePayerEmail(linkedAccount.email) && (
+                <p
+                  data-testid="platega-email-prefill-note"
+                  className="text-[11px] text-emerald-700 font-medium"
+                >
+                  {showRu
+                    ? `Подставлен email вашего аккаунта (${linkedAccount.email}).`
+                    : `Pre-filled from your signed-in account (${linkedAccount.email}).`}
+                </p>
+              )}
+
+            {emailError && (
+              <p
+                role="alert"
+                data-testid="platega-email-error"
+                className="text-xs font-semibold text-rose-700 flex items-start gap-1.5 pt-0.5"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{emailError}</span>
+              </p>
+            )}
+          </div>
+
+          {/* Submit CTA — Always Clickable for Pre-Moderation Flow Inspection */}
+          <button
+            type="submit"
+            data-testid="platega-pay-btn"
+            disabled={isSubmitting}
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] disabled:opacity-60 text-slate-950 text-sm font-bold inline-flex items-center justify-center gap-2 tabular-nums transition-colors"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{showRu ? 'Подготовка заявки...' : 'Preparing payment...'}</span>
+              </>
+            ) : (
+              <>
+                <CreditCard className="w-4 h-4" />
+                <span>
+                  {showRu
+                    ? `Оплатить ${formatRubAmount(selectedTariff.priceRub)}`
+                    : `Pay ${formatRubAmount(selectedTariff.priceRub)}`}
+                </span>
+              </>
+            )}
+          </button>
+
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            {showRu ? (
+              <>
+                Нажимая «Оплатить», вы подтверждаете{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegalDoc?.('terms')}
+                  className="font-semibold text-slate-700 underline underline-offset-2"
+                >
+                  Пользовательское соглашение
+                </button>{' '}
+                и{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegalDoc?.('privacy')}
+                  className="font-semibold text-slate-700 underline underline-offset-2"
+                >
+                  Политику конфиденциальности
+                </button>
+                . Поддержка:{' '}
+                <a
+                  href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
+                  className="font-semibold text-emerald-700 hover:underline"
+                >
+                  {LEGAL_SUPPORT_CONFIG.supportEmail}
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                By continuing, you agree to the{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegalDoc?.('terms')}
+                  className="font-semibold text-slate-700 underline underline-offset-2"
+                >
+                  Terms of Use
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenLegalDoc?.('privacy')}
+                  className="font-semibold text-slate-700 underline underline-offset-2"
+                >
+                  Privacy Policy
+                </button>
+                . Support:{' '}
+                <a
+                  href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
+                  className="font-semibold text-emerald-700 hover:underline"
+                >
+                  {LEGAL_SUPPORT_CONFIG.supportEmail}
+                </a>
+                .
+              </>
+            )}
+          </p>
+
+          {/* Pre-Moderation Notice & Sanitized Transaction Payload Preview */}
+          {stubResult && (
+            <div
+              role="status"
+              data-testid="platega-moderation-notice"
+              className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5 text-xs text-amber-950"
+            >
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-amber-950">
+                    {showRu
+                      ? 'Оплата временно недоступна (модерация Platega)'
+                      : 'Live payment temporarily unavailable (Platega moderation)'}
+                  </p>
+                  <p className="leading-relaxed text-amber-900">
+                    {showRu ? stubResult.messageRu : stubResult.message}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-white/80 border border-amber-200 p-2.5 space-y-1 font-mono text-[11px] text-slate-700 tabular-nums">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Order ID:</span>
+                  <span className="font-semibold text-slate-900 truncate">
+                    {stubResult.transactionPayload.orderId}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Amount:</span>
+                  <span className="font-semibold text-slate-900">
+                    {stubResult.transactionPayload.amountRub} {stubResult.transactionPayload.currency}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Email:</span>
+                  <span className="font-semibold text-slate-900 truncate">
+                    {stubResult.transactionPayload.customerEmail}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Coins granted:</span>
+                  <span className="font-semibold text-slate-900">
+                    0 (pending live gateway)
+                  </span>
+                </div>
+                {stubResult.moderationCode && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-500">Moderation code:</span>
+                    <span className="font-bold text-emerald-700">
+                      {stubResult.moderationCode}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+};

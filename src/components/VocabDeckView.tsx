@@ -22,7 +22,8 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { loadVocabDeckCatalog, peekVocabDeckCatalog } from '../data/lazyDatasets';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { checkTypedAnswer, getTodayIso } from '../engine/progressEngine';
 import {
   extractVocabularyDeck,
@@ -43,6 +44,7 @@ import {
 import {
   SceneSpec,
   UserProgress,
+  VocabCardEntry,
   VocabSrsRating,
 } from '../types/learning';
 
@@ -51,6 +53,7 @@ type CefrBucket = 'all' | 'A1-A2' | 'B1-B2' | 'C1-C2';
 
 interface VocabDeckViewProps {
   progress: UserProgress;
+  catalog?: VocabCardEntry[];
   onBackToLessons: () => void;
   onSyncScene: (scene: SceneSpec, reaction?: 'happy' | 'oops' | 'pet') => void;
   onSpeak: (text: string) => void;
@@ -80,6 +83,7 @@ const PRACTICE_MODE_OPTIONS: { id: VocabPracticeMode; label: string }[] = [
 
 export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   progress,
+  catalog,
   onBackToLessons,
   onSyncScene,
   onSpeak,
@@ -89,10 +93,32 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   onSeedStarterDeck,
   onOpenWorldBridge,
 }) => {
+  const [loadedCatalog, setLoadedCatalog] = useState<VocabCardEntry[] | null>(
+    () => catalog ?? peekVocabDeckCatalog()
+  );
+
+  useEffect(() => {
+    if (catalog) {
+      setLoadedCatalog(catalog);
+      return;
+    }
+    if (loadedCatalog) return;
+    let cancelled = false;
+    void loadVocabDeckCatalog().then((entries) => {
+      if (!cancelled) {
+        setLoadedCatalog(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalog, loadedCatalog]);
+
+  const activeCatalog = catalog ?? loadedCatalog ?? VOCAB_CARD_SUMMARY_ENTRIES;
   const todayIso = getTodayIso();
   const { cards: allHydrated, stats } = useMemo(
-    () => extractVocabularyDeck(progress, VOCAB_DECK_CATALOG, todayIso),
-    [progress, todayIso]
+    () => extractVocabularyDeck(progress, activeCatalog, todayIso),
+    [progress, activeCatalog, todayIso]
   );
 
   const [mode, setMode] = useState<DeckFilterMode>(() =>

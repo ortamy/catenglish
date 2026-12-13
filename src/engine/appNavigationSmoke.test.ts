@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { CAT_CINEMA_SHOWS } from '../data/catCinemaShows.ts';
+import { DASHBOARD_LESSON_STUBS } from '../data/curriculumIndex.ts';
+import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases.ts';
+import { filterCinemaShows, getAvailableCinemaGenres } from '../engine/catCinemaEngine.ts';
+import {
+  ALL_TOWN_HOTSPOTS,
+  GRAND_WORLD_DISTRICTS,
+  GRAND_WORLD_SPEC,
+  TOWN_LOCATIONS,
+} from '../engine/catTownWorld.ts';
+import {
+  GAME_MODES,
+  GAME_MODE_CATEGORIES,
+  GAME_MODE_IDS,
+  getGameModeProgressSummary,
+  getGameModeSpec,
+  isGameModeTab,
+} from '../engine/gamesCatalog.ts';
+import { createInitialProgress } from '../engine/progressEngine.ts';
+import {
+  getBridgeTargetFromMemoryAnchor,
+  getLessonBridgeMetaForCinemaShow,
+  getLessonBridgeMetaForDetectiveCase,
+  getWorldBridgesForLesson,
+} from '../engine/worldBridgeEngine.ts';
+
+const WORKSPACE_ROOT = process.cwd();
+
+test('entry shell, world modes, storefront, and lazy views keep zero static imports of heavy curriculum/vocab datasets', () => {
+  const isolatedFiles = [
+    'src/App.tsx',
+    'src/components/TopNav.tsx',
+    'src/components/GamesHubView.tsx',
+    'src/components/ModeDetailView.tsx',
+    'src/components/DashboardView.tsx',
+    'src/components/CatTownView.tsx',
+    'src/components/CatCinemaView.tsx',
+    'src/components/WordDetectiveView.tsx',
+    'src/components/SleuthpawyFullscreenShell.tsx',
+    'src/components/VocabDeckView.tsx',
+    'src/components/ProgressView.tsx',
+    'src/components/ProfileView.tsx',
+    'src/components/CatLabView.tsx',
+    'src/components/LearnView.tsx',
+    'src/engine/gamesCatalog.ts',
+    'src/engine/progressEngine.ts',
+    'src/engine/worldBridgeEngine.ts',
+    'src/engine/wordLookupEngine.ts',
+    'src/engine/vocabDeckEngine.ts',
+    'src/engine/vocabPracticeEngine.ts',
+    'src/engine/talkAiService.ts',
+  ];
+
+  const staticHeavyImportRegex =
+    /from\s+['"](?:\.\.?\/)+data\/(?:curriculum|curriculumRoadmap|vocabDeck)['"]/;
+
+  for (const relPath of isolatedFiles) {
+    const absPath = path.join(WORKSPACE_ROOT, relPath);
+    const source = fs.readFileSync(absPath, 'utf8');
+    assert.equal(
+      staticHeavyImportRegex.test(source),
+      false,
+      `${relPath} must not statically import heavy curriculum/vocab datasets`
+    );
+  }
+});
+
+test('TopNav replaces More dropdown with unified Games tab across desktop and mobile', () => {
+  const topNavSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'),
+    'utf8'
+  );
+  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games' }"));
+  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games', icon: Gamepad2 }"));
+  assert.ok(topNavSource.includes('nav-tab-${item.id}'));
+  assert.ok(topNavSource.includes('mobile-nav-tab-${item.id}'));
+  assert.equal(topNavSource.includes('nav-more-btn'), false);
+  assert.equal(topNavSource.includes('mobile-nav-tab-more'), false);
+});
+
+test('Games storefront catalog covers all 8 interactive modes with valid specs and progress summaries', () => {
+  assert.equal(GAME_MODE_IDS.length, 8);
+  assert.equal(GAME_MODES.length, 8);
+  assert.ok(GAME_MODE_CATEGORIES.length >= 4);
+
+  const initialProgress = createInitialProgress();
+  const seenIds = new Set<string>();
+
+  for (const id of GAME_MODE_IDS) {
+    assert.equal(seenIds.has(id), false, `Duplicate game mode id: ${id}`);
+    seenIds.add(id);
+    assert.equal(isGameModeTab(id), true);
+
+    const spec = getGameModeSpec(id);
+    assert.equal(spec.id, id);
+    assert.ok(spec.title.length > 0);
+    assert.ok(spec.tagline.length > 0);
+    assert.ok(spec.overview.length > 0);
+    assert.equal(spec.highlights.length, 3);
+    assert.ok(spec.tips.length >= 2);
+    assert.ok(spec.primaryPlayLabel.length > 0);
+
+    const summary = getGameModeProgressSummary(id, initialProgress);
+    assert.ok(summary.length > 0);
+  }
+
+  assert.equal(isGameModeTab('games'), false);
+  assert.equal(isGameModeTab('learn'), false);
+  assert.equal(isGameModeTab('dashboard'), false);
+
+  const labSpec = getGameModeSpec('lab');
+  assert.equal(labSpec.subLaunchers?.length, 3);
+});
+
+test('Meowland launcher storefront spec, districts, and neighborhood portals resolve cleanly', () => {
+  assert.equal(GRAND_WORLD_SPEC.id, 'grand-world');
+  assert.equal(GRAND_WORLD_DISTRICTS.length, 7);
+  assert.ok(TOWN_LOCATIONS.length >= 7);
+  assert.ok(ALL_TOWN_HOTSPOTS.length >= GRAND_WORLD_SPEC.hotspots.length);
+
+  for (const district of GRAND_WORLD_DISTRICTS) {
+    assert.ok(district.id.length > 0);
+    assert.ok(district.title.length > 0);
+    assert.ok(Number.isFinite(district.spawnPoint.x) && Number.isFinite(district.spawnPoint.z));
+  }
+});
+
+test('Meowscreeny and Sleuthpawy resolve lightweight lesson bridge metadata without loading full curriculum', () => {
+  const genres = getAvailableCinemaGenres(CAT_CINEMA_SHOWS);
+  assert.ok(genres.length >= 2);
+
+  const filtered = filterCinemaShows(CAT_CINEMA_SHOWS, {
+    level: 'all',
+    genre: 'all',
+    query: '',
+  });
+  assert.equal(filtered.length, CAT_CINEMA_SHOWS.length);
+
+  for (const show of CAT_CINEMA_SHOWS) {
+    const bridgeMeta = getLessonBridgeMetaForCinemaShow(show.id);
+    if (bridgeMeta) {
+      assert.ok(bridgeMeta.id.length > 0);
+      assert.ok(bridgeMeta.title.length > 0);
+      assert.ok(bridgeMeta.estimatedLevel.length > 0);
+    }
+  }
+
+  for (const c of WORD_DETECTIVE_CASES) {
+    const bridgeMeta = getLessonBridgeMetaForDetectiveCase(c);
+    assert.ok(bridgeMeta);
+    assert.ok(bridgeMeta.id.length > 0);
+    assert.ok(bridgeMeta.title.length > 0);
+    assert.ok(bridgeMeta.estimatedLevel.length > 0);
+  }
+});
+
+test('Dashboard lesson stubs and memory anchors bridge cleanly to Meowland, Meowscreeny, and Sleuthpawy', () => {
+  const sampleLesson = DASHBOARD_LESSON_STUBS[0];
+  const bridges = getWorldBridgesForLesson(sampleLesson);
+  assert.equal(bridges.length, 3);
+  assert.deepEqual(
+    bridges.map((b) => b.kind),
+    ['town', 'cinema', 'detective']
+  );
+
+  const cinemaTarget = getBridgeTargetFromMemoryAnchor({
+    originMode: 'cinema',
+    originLabel: 'Meowscreeny',
+    visualTag: 'cinema-stage',
+    showId: CAT_CINEMA_SHOWS[0].id,
+    episodeId: CAT_CINEMA_SHOWS[0].episodes[0].id,
+  });
+  assert.equal(cinemaTarget?.kind, 'cinema');
+
+  const townTarget = getBridgeTargetFromMemoryAnchor({
+    originMode: 'town',
+    originLabel: 'Meowland',
+    visualTag: 'emerald-cove-pier',
+    districtId: 'sunny-cove',
+  });
+  assert.equal(townTarget?.kind, 'town');
+  assert.equal(townTarget?.districtId, 'sunny-cove');
+});

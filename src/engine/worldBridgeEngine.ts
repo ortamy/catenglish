@@ -259,37 +259,97 @@ export function getBridgeTargetFromMemoryAnchor(
   return null;
 }
 
-/**
- * Finds unlocked (prioritizing challenging/due) deck words appearing inside a sentence
- * or text block so Meowscreeny & Meowland can spotlight them gently.
- */
-export function findDeckWordsInText(
-  text: string,
-  cards: HydratedVocabCard[],
-  limit = 6
-): { card: HydratedVocabCard; matchedTerm: string }[] {
-  const lower = text.toLowerCase();
-  const unlocked = cards.filter((c) => c.isUnlocked);
-  const matches: { card: HydratedVocabCard; matchedTerm: string }[] = [];
-
-  for (const card of unlocked) {
-    const raw = card.entry.word.trim();
-    const parts = raw.toLowerCase().includes(' vs. ')
-      ? raw.split(/\s+vs\.\s+/i).map((p) => p.trim())
-      : [raw];
-
-    for (const term of parts) {
-      if (term.length < 2) continue;
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\b${escaped}(?:s|ed|ing|d)?\\b`, 'i');
-      const hit = lower.match(regex);
-      if (hit?.[0]) {
-        matches.push({ card, matchedTerm: term });
-        break;
-      }
-    }
-    if (matches.length >= limit) break;
-  }
-
-  return matches;
+export interface LessonBridgeMeta {
+  id: string;
+  title: string;
+  estimatedLevel: CefrLevel;
 }
+
+const BRIDGE_LESSON_META_BY_ID: Record<string, LessonBridgeMeta> = {
+  'build-a-sentence': { id: 'build-a-sentence', title: 'Build a Sentence', estimatedLevel: 'A1' },
+  'in-on-at': { id: 'in-on-at', title: 'In / On / At', estimatedLevel: 'A1' },
+  'see-watch': { id: 'see-watch', title: 'See vs. Watch', estimatedLevel: 'A1' },
+  'do-make': { id: 'do-make', title: 'Do vs. Make', estimatedLevel: 'A2' },
+  'bring-take': { id: 'bring-take', title: 'Bring vs. Take', estimatedLevel: 'A2' },
+  'bored-boring': { id: 'bored-boring', title: 'Bored vs. Boring', estimatedLevel: 'B1' },
+  'word-parts-noun-suffixes': {
+    id: 'word-parts-noun-suffixes',
+    title: 'Word Parts & Noun Suffixes',
+    estimatedLevel: 'B1',
+  },
+  'b1-passive-voice-blueprint': {
+    id: 'b1-passive-voice-blueprint',
+    title: 'Passive Voice: Agent vs. Receiver Spotlight',
+    estimatedLevel: 'B1',
+  },
+  'b2-modal-perfects-blueprint': {
+    id: 'b2-modal-perfects-blueprint',
+    title: 'Modal Perfects: Past Possibility & Regret',
+    estimatedLevel: 'B2',
+  },
+  'c1-register-hedging': {
+    id: 'c1-register-hedging',
+    title: 'Register & Diplomatic Hedging',
+    estimatedLevel: 'C1',
+  },
+  'c2-precision-mastery': {
+    id: 'c2-precision-mastery',
+    title: 'Lexical Precision & Nuance Mastery',
+    estimatedLevel: 'C2',
+  },
+};
+
+const CINEMA_PREFERRED_LESSON_IDS: Record<string, string> = {
+  'bird-outside-window': 'see-watch',
+  'missing-fish-mystery': 'in-on-at',
+  'whiskers-corner-bookshop': 'bored-boring',
+  'two-sofas-one-purr': 'bring-take',
+  'professor-tiny-box-lab': 'b2-modal-perfects-blueprint',
+  'pedestal-of-passive-fame': 'b1-passive-voice-blueprint',
+};
+
+const DETECTIVE_EXACT_LESSON_IDS: Record<string, string> = {
+  'wd-unhappy': 'word-parts-noun-suffixes',
+  'wd-reread': 'word-parts-noun-suffixes',
+  'wd-brush': 'build-a-sentence',
+  'wd-run': 'do-make',
+  'wd-misjudge': 'word-parts-noun-suffixes',
+  'wd-curiosity': 'word-parts-noun-suffixes',
+  'wd-friendship': 'word-parts-noun-suffixes',
+  'wd-unpredictable': 'word-parts-noun-suffixes',
+  'wd-ostensibly': 'c1-register-hedging',
+  'wd-mitigate': 'c2-precision-mastery',
+};
+
+export function getLessonBridgeMetaForCinemaShow(
+  showId: string
+): LessonBridgeMeta | null {
+  const show = CAT_CINEMA_SHOWS.find((s) => s.id === showId);
+  if (!show) return null;
+  const exactId = CINEMA_PREFERRED_LESSON_IDS[showId];
+  if (exactId && BRIDGE_LESSON_META_BY_ID[exactId]) {
+    return BRIDGE_LESSON_META_BY_ID[exactId];
+  }
+  const targetLevel: CefrLevel = show.level === 'Kids' ? 'A1' : show.level;
+  return (
+    Object.values(BRIDGE_LESSON_META_BY_ID).find((m) => m.estimatedLevel === targetLevel) ??
+    BRIDGE_LESSON_META_BY_ID['in-on-at']
+  );
+}
+
+export function getLessonBridgeMetaForDetectiveCase(caseItem: {
+  id: string;
+  level: CefrLevel;
+}): LessonBridgeMeta | null {
+  const exactId = DETECTIVE_EXACT_LESSON_IDS[caseItem.id];
+  if (exactId && BRIDGE_LESSON_META_BY_ID[exactId]) {
+    return BRIDGE_LESSON_META_BY_ID[exactId];
+  }
+  return (
+    Object.values(BRIDGE_LESSON_META_BY_ID).find((m) => m.estimatedLevel === caseItem.level) ??
+    BRIDGE_LESSON_META_BY_ID['word-parts-noun-suffixes']
+  );
+}
+
+export { findDeckWordsInText } from './vocabMatcher';
+export type { DeckTextMatch } from './vocabMatcher';

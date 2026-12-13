@@ -14,11 +14,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import {
-  getComplexGrammarPreviewScene,
-  getComplexGrammarStructure,
-} from '../data/curriculum';
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { peekCurriculumBundle, peekVocabDeckCatalog } from '../data/lazyDatasets';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
   filterReadyLessons,
@@ -39,6 +36,7 @@ import {
   CurriculumTopicMeta,
   Lesson,
   UserProgress,
+  VocabCardEntry,
 } from '../types/learning';
 
 export type CatalogFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | 'roadmap';
@@ -47,6 +45,7 @@ interface LearnViewProps {
   lessons: Lesson[];
   roadmap: CurriculumTopicMeta[];
   progress: UserProgress;
+  vocabCatalog?: VocabCardEntry[];
   requestedFilter?: { filter: CatalogFilter; nonce: number } | null;
   onStartLesson: (lesson: Lesson) => void;
   onOpenDetective: () => void;
@@ -58,6 +57,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   lessons,
   roadmap,
   progress,
+  vocabCatalog,
   requestedFilter,
   onStartLesson,
   onOpenDetective,
@@ -107,9 +107,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
   }, [filtersOpen]);
 
   const levelInfo = computeLevelFromXp(progress.xp);
+  const resolvedVocabCatalog =
+    vocabCatalog ?? peekVocabDeckCatalog() ?? VOCAB_CARD_SUMMARY_ENTRIES;
   const vocabStats = useMemo(
-    () => extractVocabularyDeck(progress, VOCAB_DECK_CATALOG, getTodayIso()).stats,
-    [progress]
+    () => extractVocabularyDeck(progress, resolvedVocabCatalog, getTodayIso()).stats,
+    [progress, resolvedVocabCatalog]
   );
   const dailyPercent = Math.min(
     100,
@@ -868,8 +870,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
       {/* Preview Modal for Coming-Soon Roadmap Topics (lightweight static preview, zero WebGL overhead) */}
       {selectedTopic && (() => {
-        const structure = getComplexGrammarStructure(selectedTopic.id);
-        const previewSceneSpec = getComplexGrammarPreviewScene(selectedTopic.id);
+        const curriculumBundle = peekCurriculumBundle();
+        const structure = curriculumBundle?.getComplexGrammarStructure(selectedTopic.id);
+        const previewSceneSpec = curriculumBundle?.getComplexGrammarPreviewScene(
+          selectedTopic.id
+        );
         return (
           <div
             role="dialog"

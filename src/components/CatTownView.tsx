@@ -61,10 +61,8 @@ import {
   Vec3Town,
 } from '../engine/catTownWorld';
 import {
-  createInitialCityQuestState,
   evaluateCityQuestProgress,
   GRAND_WORLD_QUESTS,
-  GrandWorldQuestProgressState,
   type CityQuestEvalInput,
 } from '../engine/grandWorldQuests';
 import {
@@ -81,6 +79,18 @@ import {
   type MeowlandPlaceableId,
   type ResolvedCatInteraction,
 } from '../engine/meowlandInventoryEngine';
+import {
+  collectScavengerTrinket,
+  getCompassBearingHint,
+  MEOWLAND_SCAVENGER_TRINKETS,
+} from '../engine/meowlandScavengerEngine';
+import {
+  getFavoriteItemLabel,
+  getNpcDialogueProfile,
+  type NpcDialogueProfile,
+  type NpcRoleplayChoice,
+} from '../engine/meowlandNpcDialogues';
+import { ensureMeowlandProgress } from '../engine/progressEngine';
 import { useGrandWorldMultiplayer } from '../engine/useGrandWorldMultiplayer';
 import { sanitizeRoomId } from '../engine/multiplayerEngine';
 import {
@@ -91,8 +101,8 @@ import {
 import { CatTownStage, CatTownStageSample } from '../three/CatTownStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
-import { findDeckWordsInText } from '../engine/worldBridgeEngine';
-import { UserProgress } from '../types/learning';
+import { findDeckWordsInText } from '../engine/vocabMatcher';
+import { MeowlandProgressState, UserProgress } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandLauncherView } from './MeowlandLauncherView';
 import {
@@ -142,10 +152,14 @@ interface CatTownViewProps {
     coinReward: number
   ) => { awardedCoins: number; awardedXp: number; alreadyCompleted: boolean };
   onVisitLandmark: (landmarkId: string) => void;
+  onUpdateMeowlandProgress?: (
+    updater: (prev: MeowlandProgressState) => MeowlandProgressState
+  ) => void;
   onAwardBonusProgress?: (xp: number, coins: number) => void;
   onSpendCoins?: (amount: number) => boolean;
   onStartLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
+  onBackToGames?: () => void;
 }
 
 const LEVEL_BADGE_STYLES: Record<string, string> = {
@@ -169,15 +183,19 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onOpenOutfitShop,
   onCompleteTownChallenge,
   onVisitLandmark,
+  onUpdateMeowlandProgress,
   onAwardBonusProgress,
   onSpendCoins,
   onStartLessonById,
   onOpenVocabDeck,
+  onBackToGames,
 }) => {
   const [selectedLocationId, setSelectedLocationId] = useState<TownLocationId | null>(() => {
     if (typeof window !== 'undefined') {
-      const roomParam = new URLSearchParams(window.location.search).get('room');
-      if (roomParam && sanitizeRoomId(roomParam)) {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      const townParam = params.get('town');
+      if (townParam === '1' || (roomParam && sanitizeRoomId(roomParam))) {
         return 'grand-world';
       }
     }
@@ -185,7 +203,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   });
   const [levelFilter, setLevelFilter] = useState<TownCefrFilter>('all');
   const [thumbnails, setThumbnails] = useState<Partial<Record<TownLocationId, string>>>({});
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      const townParam = params.get('town');
+      return townParam === '1' || Boolean(roomParam && sanitizeRoomId(roomParam));
+    }
+    return false;
+  });
 
   const activeLocationSpec = useMemo(
     () => (selectedLocationId ? getLocationSpec(selectedLocationId) : null),
@@ -267,8 +293,43 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [inventoryState, setInventoryState] = useState<MeowlandLocalInventoryState>(() =>
     loadInventoryState()
   );
+  const persistedMeowland = useMemo(() => ensureMeowlandProgress(progress), [progress]);
+  const [fallbackMeowland, setFallbackMeowland] = useState<MeowlandProgressState>(
+    () => persistedMeowland
+  );
+  const meowlandState = onUpdateMeowlandProgress ? persistedMeowland : fallbackMeowland;
+  const latestMeowlandRef = useRef<MeowlandProgressState>(meowlandState);
+  latestMeowlandRef.current = meowlandState;
+  const mutateMeowland = useCallback(
+    (updater: (prev: MeowlandProgressState) => MeowlandProgressState): MeowlandProgressState => {
+      const next = updater(latestMeowlandRef.current);
+      latestMeowlandRef.current = next;
+      if (onUpdateMeowlandProgress) {
+        onUpdateMeowlandProgress(updater);
+      } else {
+        setFallbackMeowland(next);
+      }
+      return next;
+    },
+    [onUpdateMeowlandProgress]
+  );
+
+  const scavengerState = meowlandState.scavenger;
+  const cityQuests = meowlandState.cityQuests;
+  const completedFavorHotspots = meowlandState.completedFavorHotspots;
+
+  const [celebrationFxRequest, setCelebrationFxRequest] = useState<{
+    pos: Vec3Town;
+    nonce: number;
+  } | null>(null);
   const [nearInteractTarget, setNearInteractTarget] = useState<InteractableCatTarget | null>(null);
   const [activeInteractCard, setActiveInteractCard] = useState<ResolvedCatInteraction | null>(null);
+  const [activeNpcDialogue, setActiveNpcDialogue] = useState<{
+    profile: NpcDialogueProfile;
+    target: InteractableCatTarget | null;
+    selectedChoice: NpcRoleplayChoice | null;
+    favorFulfilled: boolean;
+  } | null>(null);
   const [signCustomText, setSignCustomText] = useState('Purr-fect English!');
   const [propFeedback, setPropFeedback] = useState<string | null>(null);
   const [questCefrFilter, setQuestCefrFilter] = useState<
@@ -278,22 +339,6 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [friendChatInput, setFriendChatInput] = useState('');
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
   const [questToast, setQuestToast] = useState<string | null>(null);
-  const [cityQuests, setCityQuests] = useState<GrandWorldQuestProgressState>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = window.localStorage.getItem('catenglish_gw_quests_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw) as GrandWorldQuestProgressState;
-          if (Array.isArray(parsed.completedStepIds) && Array.isArray(parsed.completedQuestIds)) {
-            return parsed;
-          }
-        }
-      } catch {
-        // Ignore storage error
-      }
-    }
-    return createInitialCityQuestState();
-  });
 
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const recognitionRef = useRef<TownSpeechRecognitionLike | null>(null);
@@ -341,8 +386,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     equippedOutfits,
     professorAccessories: Boolean(progress.professorAccessories),
     equippedItemId: selectedLocationId === 'grand-world' ? inventoryState.equippedItemId : null,
-    onAwardMultiplayerReward: (_xp, coinsReward) => {
-      onCompleteTownChallenge(`gw-gather-${Date.now()}`, coinsReward);
+    onAwardMultiplayerReward: (xp, coinsReward) => {
+      onAwardBonusProgress?.(xp > 0 ? xp : 10, coinsReward);
       onMeow('happy');
     },
     onCoopQuestUpdate: (payload) => {
@@ -371,29 +416,26 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     },
     onBuddyReachWaypoint: (buddyPos) => {
       if (selectedLocationId !== 'grand-world') return;
-      setCityQuests((prev) => {
-        const res = evaluateCityQuestProgress(prev, { pos: buddyPos });
-        if (
-          res.newlyCompletedSteps.length === 0 &&
-          res.newlyCompletedQuests.length === 0 &&
-          res.next.visitedDistrictIds.length === prev.visitedDistrictIds.length
-        ) {
-          return prev;
-        }
-        try {
-          window.localStorage.setItem('catenglish_gw_quests_v1', JSON.stringify(res.next));
-        } catch {
-          // Ignore storage error
-        }
-        if (res.newlyCompletedQuests.length > 0) {
-          const q = res.newlyCompletedQuests[0];
-          onCompleteTownChallenge(`gw-${q.id}`, q.coinReward);
-          onMeow('happy');
-          setQuestToast(`Buddy Co-Op Quest Complete: ${q.title}! +${q.coinReward}c`);
-          window.setTimeout(() => setQuestToast(null), 4600);
-        }
-        return res.next;
-      });
+      const curQuests = latestMeowlandRef.current.cityQuests;
+      const res = evaluateCityQuestProgress(curQuests, { pos: buddyPos });
+      if (
+        res.newlyCompletedSteps.length === 0 &&
+        res.newlyCompletedQuests.length === 0 &&
+        res.next.visitedDistrictIds.length === curQuests.visitedDistrictIds.length
+      ) {
+        return;
+      }
+      mutateMeowland((m) => ({
+        ...m,
+        cityQuests: evaluateCityQuestProgress(m.cityQuests, { pos: buddyPos }).next,
+      }));
+      if (res.newlyCompletedQuests.length > 0) {
+        const q = res.newlyCompletedQuests[0];
+        onCompleteTownChallenge(`gw-${q.id}`, q.coinReward);
+        onMeow('happy');
+        setQuestToast(`Buddy Co-Op Quest Complete: ${q.title}! +${q.coinReward}c`);
+        window.setTimeout(() => setQuestToast(null), 4600);
+      }
     },
   });
 
@@ -413,39 +455,38 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         mp.reportCoopQuestAction(input);
       }
 
-      setCityQuests((prev) => {
-        const res = evaluateCityQuestProgress(prev, input);
-        if (
-          res.newlyCompletedSteps.length === 0 &&
-          res.newlyCompletedQuests.length === 0 &&
-          res.next.visitedDistrictIds.length === prev.visitedDistrictIds.length
-        ) {
-          return prev;
+      const curQuests = latestMeowlandRef.current.cityQuests;
+      const res = evaluateCityQuestProgress(curQuests, input);
+      if (
+        res.newlyCompletedSteps.length === 0 &&
+        res.newlyCompletedQuests.length === 0 &&
+        res.next.visitedDistrictIds.length === curQuests.visitedDistrictIds.length
+      ) {
+        return;
+      }
+
+      mutateMeowland((m) => ({
+        ...m,
+        cityQuests: evaluateCityQuestProgress(m.cityQuests, input).next,
+      }));
+
+      if (mp.connectionState !== 'connected') {
+        if (res.newlyCompletedQuests.length > 0) {
+          const q = res.newlyCompletedQuests[0];
+          onCompleteTownChallenge(`gw-${q.id}`, q.coinReward);
+          onMeow('happy');
+          const msg = `City Quest Complete: ${q.title}! +${q.coinReward} Coins & +${q.xpReward} XP!`;
+          setQuestToast(msg);
+          setFullscreenCoachNote(msg);
+          window.setTimeout(() => setQuestToast(null), 4800);
+        } else if (res.newlyCompletedSteps.length > 0) {
+          const step = res.newlyCompletedSteps[0];
+          setQuestToast(`Quest step done: ${step.label}`);
+          window.setTimeout(() => setQuestToast(null), 3200);
         }
-        try {
-          window.localStorage.setItem('catenglish_gw_quests_v1', JSON.stringify(res.next));
-        } catch {
-          // Ignore storage error
-        }
-        if (mp.connectionState !== 'connected') {
-          if (res.newlyCompletedQuests.length > 0) {
-            const q = res.newlyCompletedQuests[0];
-            onCompleteTownChallenge(`gw-${q.id}`, q.coinReward);
-            onMeow('happy');
-            const msg = `City Quest Complete: ${q.title}! +${q.coinReward} Coins & +${q.xpReward} XP!`;
-            setQuestToast(msg);
-            setFullscreenCoachNote(msg);
-            window.setTimeout(() => setQuestToast(null), 4800);
-          } else if (res.newlyCompletedSteps.length > 0) {
-            const step = res.newlyCompletedSteps[0];
-            setQuestToast(`Quest step done: ${step.label}`);
-            window.setTimeout(() => setQuestToast(null), 3200);
-          }
-        }
-        return res.next;
-      });
+      }
     },
-    [mp, onCompleteTownChallenge, onMeow, selectedLocationId]
+    [mp, mutateMeowland, onCompleteTownChallenge, onMeow, selectedLocationId]
   );
 
   // Render 3D diorama thumbnails once for the Grand Open World + standalone Location Hub cards
@@ -635,6 +676,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     setDockCollapsed(false);
     setNearInteractTarget(null);
     setActiveInteractCard(null);
+    setActiveNpcDialogue(null);
     setPropFeedback(null);
     setSelectedLocationId(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -660,10 +702,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
   const activeVoiceChallenge = useMemo(() => {
     if (voiceChallenges.length === 0) return null;
+    const solvedVoice = new Set([
+      ...meowlandState.completedVoiceChallengeIds,
+      ...completedIds,
+    ]);
     return (
-      voiceChallenges.find((vc) => !completedIds.includes(vc.id)) ?? voiceChallenges[0]
+      voiceChallenges.find((vc) => !solvedVoice.has(vc.id)) ?? voiceChallenges[0]
     );
-  }, [completedIds, voiceChallenges]);
+  }, [completedIds, meowlandState.completedVoiceChallengeIds, voiceChallenges]);
 
   const handleSampleState = useCallback(
     (sample: CatTownStageSample) => {
@@ -703,12 +749,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const handleCollectPickup = useCallback(
     (pickupId: string) => {
       let collectedName = '';
-      let collectedDistrict: string | undefined;
       updateInventory((prev) => {
         const res = collectWorldPickup(prev, pickupId, Date.now());
         if (res.item) {
           collectedName = `${res.item.icon} ${res.item.name}`;
-          collectedDistrict = res.districtId;
         }
         return res.state;
       });
@@ -718,12 +762,55 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         const msg = `Picked up ${collectedName}! (+3 Coins)`;
         setPhysicsNote(msg);
         setFullscreenCoachNote(msg);
-        if (collectedDistrict) {
-          advanceCityQuests({ commandTargetId: 'noticeboard' });
-        }
       }
     },
-    [advanceCityQuests, onAwardBonusProgress, onMeow, updateInventory]
+    [onAwardBonusProgress, onMeow, updateInventory]
+  );
+
+  const handleCollectTrinket = useCallback(
+    (trinketId: string) => {
+      const prev = latestMeowlandRef.current.scavenger;
+      const res = collectScavengerTrinket(prev, trinketId);
+      if (res.trinket) {
+        if (res.newlyFound) {
+          mutateMeowland((m) => ({
+            ...m,
+            scavenger: collectScavengerTrinket(m.scavenger, trinketId).nextState,
+          }));
+          onAwardBonusProgress?.(res.xpAwarded, res.coinsAwarded);
+          onMeow('happy');
+          onSpeak(res.trinket.foundSentence);
+          setCelebrationFxRequest((prevFx) => ({
+            pos: res.trinket!.pos,
+            nonce: (prevFx?.nonce ?? 0) + 1,
+          }));
+          const foundCount = res.nextState.foundTrinketIds.length;
+          const banner = res.completedAllNow
+            ? `Found all ${MEOWLAND_SCAVENGER_TRINKETS.length} Meowland Trinkets! +${res.coinsAwarded} Coins!`
+            : `Found ${res.trinket.icon} ${res.trinket.name} (${foundCount}/${MEOWLAND_SCAVENGER_TRINKETS.length})! +${res.coinsAwarded}c`;
+          setQuestToast(banner);
+          setPhysicsNote(banner);
+          setFullscreenCoachNote(banner);
+          window.setTimeout(() => setQuestToast(null), 4800);
+          advanceCityQuests({ pos: res.trinket.pos });
+        }
+        mp.reportScavengerCollect(trinketId);
+      }
+    },
+    [advanceCityQuests, mp, mutateMeowland, onAwardBonusProgress, onMeow, onSpeak]
+  );
+
+  const handleSelectHintTrinket = useCallback(
+    (trinketId: string) => {
+      mutateMeowland((m) => ({
+        ...m,
+        scavenger: {
+          ...m.scavenger,
+          activeHintTrinketId: trinketId,
+        },
+      }));
+    },
+    [mutateMeowland]
   );
 
   const handleEquipItem = useCallback(
@@ -823,10 +910,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   ]);
 
   const handleTriggerCatInteraction = useCallback(
-    (explicitTarget?: InteractableCatTarget | null) => {
+    (explicitTarget?: InteractableCatTarget | null, overrideItemId?: MeowlandItemId | null) => {
       const target = explicitTarget ?? nearInteractTarget;
       if (!target) return;
-      const resolved = resolveCatInteractionPrompt(inventoryState.equippedItemId, target);
+      const activeItem = overrideItemId !== undefined ? overrideItemId : inventoryState.equippedItemId;
+      const resolved = resolveCatInteractionPrompt(activeItem, target);
       setActiveInteractCard(resolved);
       mp.sendSocialInteract({
         targetId: target.id,
@@ -841,11 +929,53 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         interactionVerb: resolved.verb,
         completedHotspotId: target.hotspotId ?? null,
       });
-      onAwardBonusProgress?.(resolved.xpReward, resolved.coinReward);
+
+      let extraFavorCoins = 0;
+      let extraFavorXp = 0;
+      let favorText: string | null = null;
+      if (target.kind === 'npc' && target.hotspotId) {
+        const profile = getNpcDialogueProfile(target.hotspotId, target.name);
+        if (
+          resolved.itemId === profile.favoriteItemId &&
+          !latestMeowlandRef.current.completedFavorHotspots.includes(target.hotspotId)
+        ) {
+          extraFavorCoins = profile.favorBonusCoins;
+          extraFavorXp = profile.favorBonusXp;
+          favorText = profile.favorThanks;
+          mutateMeowland((m) =>
+            m.completedFavorHotspots.includes(target.hotspotId!)
+              ? m
+              : {
+                  ...m,
+                  completedFavorHotspots: [...m.completedFavorHotspots, target.hotspotId!],
+                }
+          );
+          setCelebrationFxRequest((prevFx) => ({
+            pos: target.pos,
+            nonce: (prevFx?.nonce ?? 0) + 1,
+          }));
+        }
+        setActiveNpcDialogue((prev) =>
+          prev && prev.profile.hotspotId === target.hotspotId
+            ? { ...prev, favorFulfilled: prev.favorFulfilled || extraFavorCoins > 0 }
+            : prev
+        );
+      }
+
+      const totalXp = resolved.xpReward + extraFavorXp;
+      const totalCoins = resolved.coinReward + extraFavorCoins;
+      onAwardBonusProgress?.(totalXp, totalCoins);
       onMeow('happy');
-      onSpeak(resolved.sentence, { role: 'friend', speakerName: target.name });
-      setPhysicsNote(`${resolved.actionLabel} with ${target.name}! +${resolved.coinReward} Coins`);
-      setFullscreenCoachNote(`${resolved.actionLabel} with ${target.name}! +${resolved.coinReward} Coins`);
+      onSpeak(favorText ?? resolved.sentence, { role: 'friend', speakerName: target.name });
+      const banner = favorText
+        ? `${target.name}: "${favorText}" (+${totalCoins} Coins!)`
+        : `${resolved.actionLabel} with ${target.name}! +${totalCoins} Coins`;
+      setPhysicsNote(banner);
+      setFullscreenCoachNote(banner);
+      if (favorText) {
+        setQuestToast(`Favor Complete with ${target.name}! +${totalCoins}c`);
+        window.setTimeout(() => setQuestToast(null), 4400);
+      }
       updateInventory((prev) => ({
         ...prev,
         completedInteractionCount: prev.completedInteractionCount + 1,
@@ -855,6 +985,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       advanceCityQuests,
       inventoryState.equippedItemId,
       mp,
+      mutateMeowland,
       nearInteractTarget,
       onAwardBonusProgress,
       onMeow,
@@ -943,15 +1074,60 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     (hotspot: TownHotspot) => {
       setActiveHotspot(hotspot);
       onMeow('friendly');
-      const line = hotspot.greetingLine ?? hotspot.sentence;
+      const profile = getNpcDialogueProfile(
+        hotspot.id,
+        hotspot.npcName ?? hotspot.title,
+        hotspot.sentence
+      );
+      const hsIdx = activeLocationSpec?.hotspots.findIndex((h) => h.id === hotspot.id) ?? 0;
+      const npcTarget: InteractableCatTarget = {
+        id: `npc:${hotspot.id}:${Math.max(0, hsIdx)}`,
+        name: profile.npcName,
+        kind: 'npc',
+        pos: { ...hotspot.npcPos },
+        hotspotId: hotspot.id,
+      };
+      setActiveNpcDialogue({
+        profile,
+        target: npcTarget,
+        selectedChoice: null,
+        favorFulfilled: completedFavorHotspots.includes(hotspot.id),
+      });
+      const line = `${profile.npcName}: ${profile.greeting}`;
       setPhysicsNote(line);
       setFullscreenCoachNote(line);
-      onSpeak(hotspot.sentence, {
-        speakerName: hotspot.npcName,
+      onSpeak(profile.greeting, {
+        speakerName: profile.npcName,
         role: hotspot.npcName ? 'shopkeeper' : 'narrator',
       });
     },
-    [onMeow, onSpeak]
+    [activeLocationSpec?.hotspots, completedFavorHotspots, onMeow, onSpeak]
+  );
+
+  const handleSelectNpcRoleplayChoice = useCallback(
+    (choice: NpcRoleplayChoice) => {
+      if (!activeNpcDialogue) return;
+      const choiceKey = `${activeNpcDialogue.profile.hotspotId}:${choice.id}`;
+      const alreadyClaimed = latestMeowlandRef.current.claimedNpcChoiceKeys.includes(choiceKey);
+      if (!alreadyClaimed) {
+        mutateMeowland((m) =>
+          m.claimedNpcChoiceKeys.includes(choiceKey)
+            ? m
+            : { ...m, claimedNpcChoiceKeys: [...m.claimedNpcChoiceKeys, choiceKey] }
+        );
+        onAwardBonusProgress?.(choice.xpReward, choice.coinReward);
+      }
+      setActiveNpcDialogue((prev) =>
+        prev ? { ...prev, selectedChoice: choice } : null
+      );
+      onMeow('happy');
+      onSpeak(choice.replyText, {
+        speakerName: activeNpcDialogue.profile.npcName,
+        role: 'shopkeeper',
+      });
+      advanceCityQuests({ completedHotspotId: activeNpcDialogue.profile.hotspotId });
+    },
+    [activeNpcDialogue, advanceCityQuests, mutateMeowland, onAwardBonusProgress, onMeow, onSpeak]
   );
 
   useEffect(() => {
@@ -1386,7 +1562,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [initialTarget]);
 
   const handleJumpToFriend = (friendPos: Vec3Town, friendName: string) => {
-    const dest = { x: friendPos.x + 1.15, y: 0, z: friendPos.z + 1.15 };
+    const dest = { x: friendPos.x + 1.15, y: friendPos.y ?? 0, z: friendPos.z + 1.15 };
     setFocusDestination((prev) => ({
       pos: dest,
       nonce: (prev?.nonce ?? 0) + 1,
@@ -1454,6 +1630,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           onEnterLocation={(locId) => enterLocation(locId, { fullscreen: true })}
           onMeow={() => onMeow('friendly')}
           onOpenOutfitShop={onOpenOutfitShop}
+          onBackToGames={onBackToGames}
         />
       ) : (
         <div
@@ -1593,7 +1770,28 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   pickupCooldownUntil={isGrandWorld ? inventoryState.pickupCooldownUntil : {}}
                   placedProps={isGrandWorld ? mp.placedProps : []}
                   recentSocialFx={isGrandWorld ? mp.recentSocialFx : []}
+                  localPlayerId={isGrandWorld ? mp.selfPlayerId : undefined}
                   onCollectPickup={isGrandWorld ? handleCollectPickup : undefined}
+                  foundTrinketIds={
+                    isGrandWorld
+                      ? mp.activeMiniGame?.mode === 'scavenger-hunt' &&
+                        mp.activeMiniGame.scavenger &&
+                        !mp.activeMiniGame.scavenger.collectedByPlayerIds.includes(mp.selfPlayerId)
+                        ? scavengerState.foundTrinketIds.filter(
+                            (id) => id !== mp.activeMiniGame!.scavenger!.trinketId
+                          )
+                        : scavengerState.foundTrinketIds
+                      : []
+                  }
+                  highlightTrinketId={
+                    isGrandWorld
+                      ? (mp.activeMiniGame?.mode === 'scavenger-hunt'
+                          ? mp.activeMiniGame.scavenger?.trinketId
+                          : scavengerState.activeHintTrinketId) ?? null
+                      : null
+                  }
+                  celebrationFxRequest={isGrandWorld ? celebrationFxRequest : null}
+                  onCollectTrinket={isGrandWorld ? handleCollectTrinket : undefined}
                   onInteractTargetChange={isGrandWorld ? setNearInteractTarget : undefined}
                   onInteractRequested={isGrandWorld ? handleTriggerCatInteraction : undefined}
                   className={isFullscreen ? 'w-full h-full' : ''}
@@ -1645,13 +1843,254 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   </div>
                 )}
 
-                {/* Contextual Proximity Interact Card / Active Cat Interaction Card */}
-                {(nearInteractTarget || activeInteractCard || voiceCorrection || voiceSuccessBanner || micFallbackNote) && (
+                {/* Contextual Active Mini-Game Widget (non-obstructive, solo or live room) */}
+                {isGrandWorld && mp.activeMiniGame && (
+                  <div
+                    data-testid="town-minigame-card"
+                    className={`pointer-events-auto absolute left-3 z-20 w-[min(320px,calc(100%-24px))] rounded-2xl bg-white/95 border border-slate-200 shadow-lg p-3 space-y-2 ${
+                      isFullscreen ? 'top-14' : 'top-12'
+                    } ${activeToolSheet ? 'hidden sm:block' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">
+                        {mp.activeMiniGame.mode === 'quiz-relay'
+                          ? `Word Relay · ${mp.activeMiniGame.quiz?.question.level ?? 'A2'}`
+                          : mp.activeMiniGame.mode === 'clue-tag'
+                            ? 'Clue Tag · Hide & Seek'
+                            : mp.activeMiniGame.mode === 'scavenger-hunt'
+                              ? `Trinket Hunt · ${mp.activeMiniGame.scavenger?.cefr ?? 'A2'}`
+                              : 'District Dash'}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const m = mp.activeMiniGame?.mode;
+                            if (
+                              m === 'spatial-gather' ||
+                              m === 'quiz-relay' ||
+                              m === 'clue-tag' ||
+                              m === 'scavenger-hunt'
+                            ) {
+                              mp.startMiniGame(m);
+                            }
+                          }}
+                          className="min-h-[26px] px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700"
+                        >
+                          Next
+                        </button>
+                        <button
+                          type="button"
+                          onClick={mp.stopMiniGame}
+                          aria-label="Close mini-game"
+                          className="min-w-[26px] min-h-[26px] rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 inline-flex items-center justify-center"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {mp.activeMiniGame.mode === 'quiz-relay' && mp.activeMiniGame.quiz && (
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-bold text-slate-900 leading-snug">
+                          {mp.activeMiniGame.quiz.question.prompt}
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {mp.activeMiniGame.quiz.question.options.map((opt) => {
+                            const revealed = mp.activeMiniGame!.quiz!.revealed;
+                            const isCorrect =
+                              opt === mp.activeMiniGame!.quiz!.question.correctAnswer;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                disabled={revealed}
+                                onClick={() => mp.submitQuizAnswer(opt)}
+                                className={`min-h-[32px] px-2 rounded-xl border text-[11px] font-semibold transition-colors ${
+                                  revealed && isCorrect
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : revealed
+                                      ? 'bg-slate-50 border-slate-200 text-slate-400'
+                                      : 'bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-slate-800'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {mp.activeMiniGame.quiz.revealed && (
+                          <p className="text-[11px] text-emerald-900 bg-emerald-50 rounded-lg px-2 py-1">
+                            {mp.activeMiniGame.quiz.question.explanation}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {(mp.activeMiniGame.mode === 'spatial-gather' ||
+                      mp.activeMiniGame.mode === 'clue-tag') &&
+                      mp.activeGatherSpot && (
+                        <div className="space-y-1">
+                          <div className="text-xs font-semibold text-slate-900 leading-snug">
+                            <InteractiveText
+                              text={mp.activeGatherSpot.prompt}
+                              showRussian={progress.showRussian}
+                              sourceContext={{
+                                originMode: 'town',
+                                originLabel: 'Meowland · Mini-Game',
+                                originDetail: mp.activeGatherSpot.title,
+                              }}
+                              onSpeak={onSpeak}
+                              onMeow={() => onMeow('curious')}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-violet-700">
+                              {getCompassBearingHint(catPos, mp.activeGatherSpot.targetPos)}
+                            </span>
+                            <span
+                              className={
+                                mp.gatherArrived ? 'text-emerald-700' : 'text-amber-700'
+                              }
+                            >
+                              {mp.gatherArrived ? 'Found! ✓' : 'Follow clues!'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                    {mp.activeMiniGame.mode === 'scavenger-hunt' &&
+                      mp.activeMiniGame.scavenger && (
+                        <div className="space-y-1">
+                          <div className="text-xs font-semibold text-slate-900 leading-snug">
+                            <InteractiveText
+                              text={mp.activeMiniGame.scavenger.clue}
+                              showRussian={progress.showRussian}
+                              sourceContext={{
+                                originMode: 'town',
+                                originLabel: 'Meowland · Trinket Hunt',
+                                originDetail: mp.activeMiniGame.scavenger.name,
+                                districtId: mp.activeMiniGame.scavenger.districtId,
+                              }}
+                              onSpeak={onSpeak}
+                              onMeow={() => onMeow('curious')}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-amber-800">
+                              {mp.activeMiniGame.scavenger.icon}{' '}
+                              {getCompassBearingHint(catPos, mp.activeMiniGame.scavenger.targetPos)}
+                            </span>
+                            <span
+                              className={
+                                mp.activeMiniGame.scavenger.completed
+                                  ? 'text-emerald-700'
+                                  : 'text-slate-600'
+                              }
+                            >
+                              {mp.activeMiniGame.scavenger.completed ? 'Collected! ✓' : 'Walk & tap!'}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                {/* Contextual Proximity Interact Card / Active NPC & Cat Interaction Cards */}
+                {(nearInteractTarget || activeNpcDialogue || activeInteractCard || voiceCorrection || voiceSuccessBanner || micFallbackNote) && (
                   <div
                     className={`pointer-events-none absolute z-20 left-3 right-3 sm:left-4 sm:right-auto sm:max-w-md space-y-2 ${
                       isFullscreen ? 'bottom-[132px] sm:bottom-[118px]' : 'bottom-3'
                     }`}
                   >
+                    {activeNpcDialogue && (
+                      <div
+                        data-testid="town-npc-dialogue-card"
+                        className="pointer-events-auto bg-white/95 rounded-2xl border border-emerald-300 shadow-lg p-3 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-emerald-700">
+                              {activeNpcDialogue.profile.npcName} · {activeNpcDialogue.profile.roleTitle} ({activeNpcDialogue.profile.cefr})
+                            </p>
+                            <div className="text-xs font-semibold text-slate-900 mt-0.5 leading-snug">
+                              <InteractiveText
+                                text={
+                                  activeNpcDialogue.selectedChoice
+                                    ? activeNpcDialogue.selectedChoice.replyText
+                                    : activeNpcDialogue.profile.greeting
+                                }
+                                showRussian={progress.showRussian}
+                                sourceContext={{
+                                  originMode: 'town',
+                                  originLabel: `Meowland · ${activeNpcDialogue.profile.npcName}`,
+                                  originDetail: activeNpcDialogue.profile.roleTitle,
+                                  districtId: currentDistrict?.id,
+                                }}
+                                onSpeak={onSpeak}
+                                onMeow={() => onMeow('curious')}
+                              />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveNpcDialogue(null)}
+                            aria-label="Close NPC conversation"
+                            className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {activeNpcDialogue.selectedChoice ? (
+                          <p className="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
+                            <span className="font-bold">Tip: </span>
+                            {activeNpcDialogue.selectedChoice.vocabTip}
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {activeNpcDialogue.profile.choices.map((ch, idx) => (
+                              <button
+                                key={ch.id}
+                                type="button"
+                                data-testid={`town-npc-choice-${idx}`}
+                                onClick={() => handleSelectNpcRoleplayChoice(ch)}
+                                className="min-h-[34px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-left text-[11px] font-semibold text-slate-800 transition-colors"
+                              >
+                                &ldquo;{ch.label}&rdquo;
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {!activeNpcDialogue.favorFulfilled && (
+                          <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-amber-950 leading-snug">
+                              <span className="font-bold">Favor: </span>
+                              {activeNpcDialogue.profile.favorPrompt}
+                            </span>
+                            {(inventoryState.ownedItemCounts[
+                              activeNpcDialogue.profile.favoriteItemId
+                            ] ?? 0) > 0 &&
+                              activeNpcDialogue.target && (
+                                <button
+                                  type="button"
+                                  data-testid="town-npc-favor-btn"
+                                  onClick={() =>
+                                    handleTriggerCatInteraction(
+                                      activeNpcDialogue.target,
+                                      activeNpcDialogue.profile.favoriteItemId
+                                    )
+                                  }
+                                  className="min-h-[30px] px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold whitespace-nowrap shrink-0"
+                                >
+                                  Give {getFavoriteItemLabel(activeNpcDialogue.profile.favoriteItemId)}
+                                </button>
+                              )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {nearInteractTarget && (
                       <div
                         data-testid="town-cat-interact-bar"
@@ -1846,6 +2285,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onQuickCheckAnswer={handleQuickCheckAnswer}
                       onAdvanceCityQuests={advanceCityQuests}
                       mp={mp}
+                      scavengerState={scavengerState}
+                      onSelectHintTrinket={handleSelectHintTrinket}
                       copiedRoomCode={copiedRoomCode}
                       onCopyInviteCode={handleCopyInviteCode}
                       onJumpToFriend={handleJumpToFriend}
@@ -2375,6 +2816,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onQuickCheckAnswer={handleQuickCheckAnswer}
                   onAdvanceCityQuests={advanceCityQuests}
                   mp={mp}
+                  scavengerState={scavengerState}
+                  onSelectHintTrinket={handleSelectHintTrinket}
                   copiedRoomCode={copiedRoomCode}
                   onCopyInviteCode={handleCopyInviteCode}
                   onJumpToFriend={handleJumpToFriend}

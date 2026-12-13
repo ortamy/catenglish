@@ -83,6 +83,6 @@ export interface CryptoTrackingHooks {
   onQrScanIntent?: (item: CryptoDropItem, address: string) => void;
   onPaymentSubmitted?: (
     item: CryptoDropItem,
-    payload: { txid?: string; simulated: boolean }
+    payload: { txid?: string; simulated: boolean; verified?: boolean }
   ) => void;
 }

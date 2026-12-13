@@ -11,12 +11,14 @@ import {
   Flag,
   Gauge,
   Hand,
+  HelpCircle,
   LogOut,
   MapPin,
   MessageSquare,
   Music,
   Navigation,
   Plus,
+  Search,
   Send,
   ShoppingBag,
   Sparkles,
@@ -46,9 +48,20 @@ import {
   type MeowlandLocalInventoryState,
   type MeowlandPlaceableId,
 } from '../engine/meowlandInventoryEngine';
+import {
+  MEOWLAND_SCAVENGER_TRINKETS,
+  getCompassBearingHint,
+  getScavengerTrinketById,
+  type MeowlandScavengerState,
+} from '../engine/meowlandScavengerEngine';
 import { SlowMoPlaybackRate, formatPlaybackRateLabel } from '../engine/slowMoPhysicsEngine';
 import type { VoiceChallengePrompt } from '../engine/voiceCommandParser';
-import type { MultiplayerGatherSpot, MultiplayerPlayerState, PlacedWorldProp } from '../types/multiplayer';
+import type {
+  MultiplayerActivityState,
+  MultiplayerGatherSpot,
+  MultiplayerPlayerState,
+  PlacedWorldProp,
+} from '../types/multiplayer';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandMinimap } from './MeowlandMinimap';
 
@@ -118,6 +131,7 @@ interface MeowlandWorldDrawersProps {
     placedProps: PlacedWorldProp[];
     activeGatherSpot: MultiplayerGatherSpot | null;
     gatherArrived: boolean;
+    activeMiniGame: MultiplayerActivityState | null;
     demoBuddyActive: boolean;
     setDemoBuddyActive: (fn: (prev: boolean) => boolean) => void;
     chatMessages: Array<{ id: string; nickname: string; text: string; kind: string }>;
@@ -125,10 +139,16 @@ interface MeowlandWorldDrawersProps {
     joinFriendRoom: () => void;
     leaveFriendRoom: () => void;
     startGatherChallenge: () => void;
+    startMiniGame: (
+      mode: 'spatial-gather' | 'quiz-relay' | 'clue-tag' | 'scavenger-hunt'
+    ) => void;
+    stopMiniGame: () => void;
     sendEmote: (emote: 'wave' | 'dance' | 'meow') => void;
     sendChat: (text: string) => void;
     removeWorldProp: (propId: string) => void;
   };
+  scavengerState: MeowlandScavengerState;
+  onSelectHintTrinket: (trinketId: string) => void;
   copiedRoomCode: boolean;
   onCopyInviteCode: () => void;
   onJumpToFriend: (pos: Vec3Town, name: string) => void;
@@ -213,6 +233,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   onQuickCheckAnswer,
   onAdvanceCityQuests,
   mp,
+  scavengerState,
+  onSelectHintTrinket,
   copiedRoomCode,
   onCopyInviteCode,
   onJumpToFriend,
@@ -232,6 +254,17 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   onOpenVocabDeck,
 }) => {
   const meta = SHEET_META[activeSheet];
+  const activeHintTrinket =
+    (scavengerState.activeHintTrinketId
+      ? getScavengerTrinketById(scavengerState.activeHintTrinketId)
+      : undefined) ??
+    MEOWLAND_SCAVENGER_TRINKETS.find((t) => !scavengerState.foundTrinketIds.includes(t.id)) ??
+    null;
+  const activeClueTargetPos =
+    mp.activeGatherSpot?.targetPos ??
+    (mp.activeMiniGame?.mode === 'scavenger-hunt' ? mp.activeMiniGame.scavenger?.targetPos : null) ??
+    activeHintTrinket?.pos ??
+    null;
 
   return (
     <div
@@ -286,7 +319,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-600 inline-flex items-center gap-1">
                   <Navigation className="w-3.5 h-3.5 text-emerald-600" />
-                  5 City Districts
+                  7 Biomes &amp; Districts
                 </span>
                 <span className="text-[11px] text-slate-500 tabular-nums">
                   {effectiveCityQuests.visitedDistrictIds.length}/{GRAND_WORLD_DISTRICTS.length} visited
@@ -327,6 +360,87 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
             </nav>
 
+            {/* City Scavenger Hunt Clue Tracker */}
+            <section
+              data-testid="town-scavenger-panel"
+              className="rounded-xl bg-amber-50/75 border border-amber-200 p-3 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-amber-950 inline-flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-amber-600" />
+                  City Trinket Hunt · {scavengerState.foundTrinketIds.length}/{MEOWLAND_SCAVENGER_TRINKETS.length}
+                </span>
+                <button
+                  type="button"
+                  data-testid="town-scavenger-room-btn"
+                  onClick={() => mp.startMiniGame('scavenger-hunt')}
+                  className="min-h-[28px] px-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold whitespace-nowrap"
+                >
+                  Live Hunt
+                </button>
+              </div>
+
+              {activeHintTrinket ? (
+                <div className="rounded-lg bg-white border border-amber-200/80 p-2 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      {activeHintTrinket.icon} {activeHintTrinket.name} ({activeHintTrinket.cefr})
+                    </span>
+                    <span className="text-[10px] font-semibold text-amber-700 shrink-0">
+                      {getCompassBearingHint(catPos, activeHintTrinket.pos)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-700 leading-snug">
+                    <InteractiveText
+                      text={activeHintTrinket.clue}
+                      showRussian={showRussian}
+                      sourceContext={{
+                        originMode: 'town',
+                        originLabel: 'Meowland · Scavenger Hunt',
+                        originDetail: activeHintTrinket.name,
+                        districtId: activeHintTrinket.districtId,
+                      }}
+                      onSpeak={onSpeak}
+                      onMeow={() => onMeow('curious')}
+                    />
+                  </div>
+                  {showRussian && (
+                    <p className="text-[10px] text-slate-500">{activeHintTrinket.ruClue}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs font-semibold text-emerald-800">
+                  All {MEOWLAND_SCAVENGER_TRINKETS.length} Meowland trinkets discovered!
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-1">
+                {MEOWLAND_SCAVENGER_TRINKETS.map((t) => {
+                  const found = scavengerState.foundTrinketIds.includes(t.id);
+                  const isActiveHint = activeHintTrinket?.id === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={found}
+                      onClick={() => onSelectHintTrinket(t.id)}
+                      title={found ? `${t.name} (Found)` : `Track clue: ${t.shortLabel}`}
+                      className={`min-h-[28px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                        found
+                          ? 'bg-emerald-100 border-emerald-300 text-emerald-900 opacity-85'
+                          : isActiveHint
+                            ? 'bg-amber-200 border-amber-500 text-amber-950'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-100'
+                      }`}
+                    >
+                      <span>{t.icon}</span>
+                      {found && <Check className="w-3 h-3 text-emerald-700" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             <MeowlandMinimap
               playerPos={catPos}
               playerYaw={playerYaw}
@@ -334,6 +448,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               placedProps={mp.placedProps}
               pickupCooldownUntil={inventoryState.pickupCooldownUntil}
               gatherSpot={mp.activeGatherSpot}
+              foundTrinketIds={scavengerState.foundTrinketIds}
+              highlightTrinketPos={activeClueTargetPos}
               onJumpToDistrict={onJumpToDistrict}
             />
           </div>
@@ -818,6 +934,62 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
             )}
 
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                  Mini-Games (Solo &amp; Friends)
+                </span>
+                {mp.activeMiniGame && (
+                  <button
+                    type="button"
+                    onClick={mp.stopMiniGame}
+                    className="text-[10px] font-bold text-rose-600 hover:underline"
+                  >
+                    End Round
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  data-testid="town-friends-gather-btn"
+                  onClick={mp.startGatherChallenge}
+                  className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                >
+                  <Flag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  District Dash
+                </button>
+                <button
+                  type="button"
+                  data-testid="town-minigame-clue-tag"
+                  onClick={() => mp.startMiniGame('clue-tag')}
+                  className="min-h-[36px] px-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                >
+                  <Compass className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  Clue Tag
+                </button>
+                <button
+                  type="button"
+                  data-testid="town-minigame-quiz-relay"
+                  onClick={() => mp.startMiniGame('quiz-relay')}
+                  className="min-h-[36px] px-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  Word Relay
+                </button>
+                <button
+                  type="button"
+                  data-testid="town-minigame-scavenger-hunt"
+                  onClick={() => mp.startMiniGame('scavenger-hunt')}
+                  className="min-h-[36px] px-2.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                >
+                  <Search className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  Trinket Hunt
+                </button>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -831,16 +1003,6 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               >
                 <Cat className="w-3.5 h-3.5" />
                 {mp.demoBuddyActive ? 'Buddy On' : 'Add Buddy'}
-              </button>
-
-              <button
-                type="button"
-                data-testid="town-friends-gather-btn"
-                onClick={mp.startGatherChallenge}
-                className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-semibold inline-flex items-center gap-1.5"
-              >
-                <Flag className="w-3.5 h-3.5 text-amber-600" />
-                District Meetup
               </button>
 
               <button

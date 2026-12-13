@@ -30,6 +30,9 @@ interface PendingSynthRequest {
   reject: (err: Error) => void;
 }
 
+const DEFAULT_WARMUP_TIMEOUT_MS = 60_000;
+const DEFAULT_SYNTH_TIMEOUT_MS = 12_000;
+
 class NeuralTtsService {
   private worker: Worker | null = null;
   private status: NeuralTtsStatusSnapshot = {
@@ -44,6 +47,7 @@ class NeuralTtsService {
   private activePlayToken = 0;
   private activeWorkerRequestId: number | null = null;
   private pendingRequests = new Map<number, PendingSynthRequest>();
+  private warmupTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private playbackCtx: AudioContext | null = null;
   private activeSource: AudioBufferSourceNode | null = null;
 
@@ -76,7 +80,7 @@ class NeuralTtsService {
     return next;
   }
 
-  public warmup(forceRetry = false): void {
+  public warmup(forceRetry = false, timeoutMs = DEFAULT_WARMUP_TIMEOUT_MS): void {
     if (typeof window === 'undefined' || typeof Worker === 'undefined') {
       return;
     }
@@ -86,6 +90,14 @@ class NeuralTtsService {
     if (this.status.state === 'error' && !forceRetry) {
       return;
     }
+    if (forceRetry && this.worker && this.status.state === 'error') {
+      try {
+        this.worker.terminate();
+      } catch {
+        // Ignore terminate error
+      }
+      this.worker = null;
+    }
 
     const worker = this.ensureWorker();
     if (!worker) return;
@@ -93,14 +105,27 @@ class NeuralTtsService {
     this.setStatus({
       state: 'loading',
       device: null,
-      progress: Math.max(1, this.status.progress),
+      progress: this.status.state === 'error' ? 1 : Math.max(1, this.status.progress),
       errorMessage: undefined,
     });
+    this.armWarmupWatchdog(worker, timeoutMs);
+
     const msg: WorkerIncomingMessage = {
       type: 'warmup',
       dtype: this.settings.qualityDtype,
     };
-    worker.postMessage(msg);
+    try {
+      worker.postMessage(msg);
+    } catch {
+      this.clearWarmupWatchdog();
+      this.worker = null;
+      this.setStatus({
+        state: 'error',
+        device: null,
+        progress: 0,
+        errorMessage: 'Unable to reach neural voice worker',
+      });
+    }
   }
 
   public stopSpeaking(): void {
@@ -126,7 +151,11 @@ class NeuralTtsService {
         pending.reject(new Error('Cancelled'));
       }
       const cancelMsg: WorkerIncomingMessage = { type: 'cancel', id };
-      this.worker.postMessage(cancelMsg);
+      try {
+        this.worker.postMessage(cancelMsg);
+      } catch {
+        // Ignore if worker already terminated
+      }
     }
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -227,6 +256,41 @@ class NeuralTtsService {
     this.emitStatus();
   }
 
+  private clearWarmupWatchdog(): void {
+    if (this.warmupTimeoutId !== null) {
+      clearTimeout(this.warmupTimeoutId);
+      this.warmupTimeoutId = null;
+    }
+  }
+
+  private armWarmupWatchdog(worker: Worker, timeoutMs: number): void {
+    this.clearWarmupWatchdog();
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return;
+    this.warmupTimeoutId = setTimeout(() => {
+      this.warmupTimeoutId = null;
+      if (this.status.state !== 'loading') return;
+      try {
+        worker.terminate();
+      } catch {
+        // Ignore terminate error
+      }
+      if (this.worker === worker) {
+        this.worker = null;
+      }
+      for (const [, pending] of this.pendingRequests) {
+        pending.reject(new Error('Neural voice initialization timed out'));
+      }
+      this.pendingRequests.clear();
+      this.activeWorkerRequestId = null;
+      this.setStatus({
+        state: 'error',
+        device: null,
+        progress: 0,
+        errorMessage: 'Neural voice download timed out',
+      });
+    }, timeoutMs);
+  }
+
   private ensureWorker(): Worker | null {
     if (this.worker) return this.worker;
     if (typeof Worker === 'undefined') return null;
@@ -240,6 +304,9 @@ class NeuralTtsService {
         if (!msg) return;
 
         if (msg.type === 'status') {
+          if (msg.status === 'ready' || msg.status === 'error') {
+            this.clearWarmupWatchdog();
+          }
           this.setStatus({
             state: msg.status,
             device: msg.device ?? this.status.device,
@@ -276,6 +343,15 @@ class NeuralTtsService {
       };
 
       worker.onerror = (err) => {
+        this.clearWarmupWatchdog();
+        try {
+          worker.terminate();
+        } catch {
+          // Ignore terminate error
+        }
+        if (this.worker === worker) {
+          this.worker = null;
+        }
         this.setStatus({
           state: 'error',
           device: null,
@@ -316,7 +392,31 @@ class NeuralTtsService {
     this.activeWorkerRequestId = id;
 
     return new Promise((resolve, reject) => {
-      this.pendingRequests.set(id, { resolve, reject });
+      const timeoutId = setTimeout(() => {
+        const pending = this.pendingRequests.get(id);
+        if (!pending) return;
+        this.pendingRequests.delete(id);
+        if (this.activeWorkerRequestId === id) {
+          this.activeWorkerRequestId = null;
+        }
+        try {
+          worker.postMessage({ type: 'cancel', id } satisfies WorkerIncomingMessage);
+        } catch {
+          // Ignore post error
+        }
+        pending.reject(new Error('Neural speech synthesis timed out'));
+      }, DEFAULT_SYNTH_TIMEOUT_MS);
+
+      this.pendingRequests.set(id, {
+        resolve: (clip) => {
+          clearTimeout(timeoutId);
+          resolve(clip);
+        },
+        reject: (err) => {
+          clearTimeout(timeoutId);
+          reject(err);
+        },
+      });
       const msg: WorkerIncomingMessage = {
         type: 'synthesize',
         id,
@@ -325,7 +425,16 @@ class NeuralTtsService {
         speed,
         dtype: this.settings.qualityDtype,
       };
-      worker.postMessage(msg);
+      try {
+        worker.postMessage(msg);
+      } catch (err) {
+        window.clearTimeout(timeoutId);
+        this.pendingRequests.delete(id);
+        if (this.activeWorkerRequestId === id) {
+          this.activeWorkerRequestId = null;
+        }
+        reject(err instanceof Error ? err : new Error('Worker postMessage failed'));
+      }
     });
   }
 
@@ -339,12 +448,19 @@ class NeuralTtsService {
 
   private getPlaybackContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.playbackCtx && this.playbackCtx.state === 'closed') {
+      this.playbackCtx = null;
+    }
     if (!this.playbackCtx) {
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (Ctx) {
-        this.playbackCtx = new Ctx();
+        try {
+          this.playbackCtx = new Ctx();
+        } catch {
+          return null;
+        }
       }
     }
     return this.playbackCtx;

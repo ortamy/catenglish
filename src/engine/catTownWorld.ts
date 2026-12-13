@@ -1,6 +1,8 @@
 import type { CatAction, CatOutfitId } from '../types/learning.ts';
 import {
   type BoxCollider,
+  createAnchoredBoxEntity,
+  createAnchoredCylinderEntity,
   type CylinderCollider,
   type PortalVolume,
   type RampCollider,
@@ -1088,7 +1090,7 @@ export const GRAND_WORLD_DISTRICTS: GrandWorldDistrictSpec[] = [
     subtitle: 'Public library, grammar lectern, grand clocktower, Roman arch & plinth',
     accentHex: '#6366F1',
     center: { x: 6.5, y: 0, z: -11.5 },
-    spawnPoint: { x: 6.4, y: 0, z: -2.8 },
+    spawnPoint: { x: 5.4, y: 0, z: -2.6 },
     spawnYaw: Math.PI * 0.8,
     landmarks: ['library', 'lectern', 'clocktower', 'arch', 'plinth', 'column', 'urn'],
   },
@@ -1626,8 +1628,8 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       verbTag: 'walk',
       prepositionTag: 'to',
       markerPos: { x: 4.6, y: 0, z: -2.4 },
-      npcPos: { x: 5.8, y: 0, z: -3.5 },
-      npcYaw: -0.7,
+      npcPos: { x: 2.95, y: 0, z: -3.2 },
+      npcYaw: 0.7,
       npcVariant: 'companionB',
       npcOutfits: ['detective-loupe'],
       npcAction: 'waitBeside',
@@ -1767,7 +1769,7 @@ export const GRAND_WORLD_SPEC: TownLocationSpec = {
       verbTag: 'put',
       prepositionTag: 'in',
       markerPos: { x: 9.8, y: 0, z: 11.4 },
-      npcPos: { x: 12.95, y: 0, z: 10.6 },
+      npcPos: { x: 12.55, y: 0, z: 9.85 },
       npcYaw: -Math.PI * 0.5,
       npcVariant: 'companionA',
       npcOutfits: ['propeller-beanie'],
@@ -1995,6 +1997,19 @@ export const ALL_TOWN_HOTSPOTS: TownHotspot[] = [
   ...TOWN_HOTSPOTS,
   ...GRAND_WORLD_SPEC.hotspots,
 ];
+export const ALL_TOWN_HOTSPOT_IDS: ReadonlySet<string> = new Set(
+  ALL_TOWN_HOTSPOTS.map((h) => h.id)
+);
+
+export function countSolvedTownHotspots(completedIds: readonly string[] = []): number {
+  const seen = new Set<string>();
+  for (const id of completedIds) {
+    if (ALL_TOWN_HOTSPOT_IDS.has(id)) {
+      seen.add(id);
+    }
+  }
+  return seen.size;
+}
 
 // Backward-compatible aggregate exports for existing callers/tests
 export const TOWN_BOUNDS: TownBounds = TOWN_LOCATIONS[0].bounds;
@@ -2013,6 +2028,63 @@ export const TOWN_PROPS: Record<TownTargetId, TownPropSpec> = [
   },
   {} as Record<TownTargetId, TownPropSpec>
 );
+
+export const GRAND_WORLD_LAMP_COORDS: readonly [string, string, number, number][] = [
+  ['streetlamp', 'Boulevard Streetlamp', -4.8, 10.6],
+  ['streetlamp-east', 'East Streetlamp', 4.8, 10.6],
+  ['streetlamp-far-west', 'West Avenue Streetlamp', -13.5, 10.6],
+  ['streetlamp-far-east', 'East Avenue Streetlamp', 13.5, 10.6],
+];
+
+export const GRAND_WORLD_HARBOR_BOLLARDS: readonly number[] = [-24.2, -22.2, -16.8, -10.2];
+
+export const GRAND_WORLD_CAMPFIRE_TENT = {
+  id: 'campfire-tent',
+  label: 'Highland A-Frame Tent',
+  x: -24.9,
+  z: -39.8,
+  radius: 1.28,
+  height: 1.85,
+  sinkOffset: 0.08,
+} as const;
+
+export const GRAND_WORLD_BEACH_UMBRELLAS: readonly [number, number, number][] = [
+  [14.2, 26.0, 0],
+  [21.6, 25.4, 1],
+  [33.8, 26.8, 0],
+];
+
+/** Single source of truth for all 58 Pine Peaks alpine pine trees ([x, z, scale]). */
+export const GRAND_WORLD_PINE_TREES: readonly [number, number, number][] = [
+  [-42, -26, 1.2], [-37, -33, 1.35], [-31, -39, 1.15], [-28, -44, 1.4], [-15, -28, 1.1],
+  [-10, -34, 1.3], [-12, -45, 1.25], [-4, -42, 1.15], [4, -36, 1.3], [9, -43, 1.4],
+  [14, -33, 1.2], [18, -46, 1.35], [30, -34, 1.25], [34, -40, 1.45], [39, -31, 1.3],
+  [44, -39, 1.5], [49, -29, 1.2], [46, -18, 1.35], [41, -11, 1.15], [36, -24, 1.3],
+  [-35, -19, 1.2], [-41, -12, 1.35], [-46, -21, 1.4], [-38, -2, 1.15], [-44, 6, 1.25],
+  [-34, 9, 1.1], [35, -3, 1.2], [42, 4, 1.3], [49, 11, 1.25], [-29, -30, 1.2],
+  [-48, -36, 1.6], [-52, -45, 1.8], [-39, -46, 1.6], [-21, -46, 1.5], [1, -46, 1.6],
+  [27, -48, 1.7], [42, -47, 1.8], [52, -42, 1.9], [52, -21, 1.5], [50, -6, 1.3],
+  [-51, -12, 1.6], [-50, 2, 1.4], [-47, -28, 1.5], [-17, -33, 1.15], [8, -28, 1.15],
+  [12, -39, 1.25], [32, -27, 1.2], [-25, -27, 1.15], [19, -27, 1.1], [-33, -7, 1.15],
+  [-41, -4, 1.25], [38, 11, 1.15], [46, -1, 1.35], [-45, -14, 1.35], [30, -45, 1.5],
+  [4, -30, 1.1], [-7, -26, 1.05], [16, -30, 1.2],
+];
+
+/** Single source of truth for all 14 Emerald Cove coastal palms ([x, z, scale]). */
+export const GRAND_WORLD_PALM_TREES: readonly [number, number, number][] = [
+  [8.5, 22.8, 1.05], [12.0, 24.5, 1.15], [17.8, 22.4, 1.1], [24.2, 22.2, 1.2],
+  [30.5, 22.5, 1.15], [36.2, 23.8, 1.25], [41.5, 25.4, 1.1], [46.0, 27.2, 1.3],
+  [48.5, 21.8, 1.2], [38.5, 29.8, 1.05], [10.2, 27.6, 1.0], [32.4, 29.6, 1.15],
+  [43.8, 30.8, 1.2], [5.4, 24.4, 1.05],
+];
+
+/** Single source of truth for granite coastal & alpine boulders ([x, z, scale]). */
+export const GRAND_WORLD_BOULDERS: readonly [number, number, number][] = [
+  [-10.2, -39.5, 0.9], [-18.5, -43.2, 1.1], [-7.5, -33.0, 0.75], [2.4, -34.2, 0.8],
+  [15.8, -37.2, 0.95], [29.0, -37.5, 1.1], [37.5, 22.8, 0.85], [44.2, 31.8, 1.2],
+  [6.5, 31.4, 0.75], [3.8, 28.0, 0.9], [-31.5, -24.2, 1.0], [33.5, -18.5, 1.1],
+  [-34.0, 14.5, 0.95], [49.0, 29.0, 1.4], [-25.5, 39.5, 1.2], [-14.0, 42.5, 1.15],
+];
 
 export const LOCATION_TREE_POSITIONS: Partial<
   Record<
@@ -2540,14 +2612,9 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
     }
 
     if (prop.id === 'streetlamp' && (loc.id === 'bus-stop' || loc.id === 'grand-world')) {
-      const lamps: [string, string, number, number][] =
+      const lamps: readonly [string, string, number, number][] =
         loc.id === 'grand-world'
-          ? [
-              ['streetlamp', prop.label, prop.center.x, prop.center.z],
-              ['streetlamp-east', 'East Streetlamp', 4.8, 10.6],
-              ['streetlamp-far-west', 'West Avenue Streetlamp', -13.5, 10.6],
-              ['streetlamp-far-east', 'East Avenue Streetlamp', 13.5, 10.6],
-            ]
+          ? GRAND_WORLD_LAMP_COORDS
           : [
               ['streetlamp', prop.label, prop.center.x, prop.center.z],
               ['streetlamp-east', 'East Streetlamp', 4.2, -1.6],
@@ -2639,7 +2706,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'wall',
         }
       );
-      [-24.2, -22.2, -16.8, -10.2].forEach((bx, idx) => {
+      GRAND_WORLD_HARBOR_BOLLARDS.forEach((bx, idx) => {
         cylinders.push({
           id: `harbor-bollard-${idx}`,
           label: 'Harbor Mooring Bollard',
@@ -2962,31 +3029,127 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
   const treeSpec = LOCATION_TREE_POSITIONS[loc.id];
   if (treeSpec) {
     treeSpec.coords.forEach(([tx, tz], idx) => {
-      const groundY = loc.id === 'grand-world' ? getGrandWorldTerrainHeight(tx, tz) : 0;
-      cylinders.push({
+      const entity = createAnchoredCylinderEntity({
         id: `tree-${loc.id}-${idx}`,
         label: treeSpec.isCypress ? 'Cypress Tree' : 'Park Tree',
         x: tx,
         z: tz,
         radius: (treeSpec.isCypress ? 0.3 : 0.24) * treeSpec.scale,
-        minY: groundY,
-        maxY: groundY + 2.8 * treeSpec.scale,
+        height: 2.8 * treeSpec.scale,
+        terrainHeightAt: loc.id === 'grand-world' ? getGrandWorldTerrainHeight : undefined,
+        minYPad: loc.id === 'grand-world' ? 0.35 : 0,
         kind: 'tree',
       });
+      cylinders.push(entity.collider);
     });
     treeSpec.cypressCoords?.forEach(([tx, tz], idx) => {
-      const groundY = loc.id === 'grand-world' ? getGrandWorldTerrainHeight(tx, tz) : 0;
-      cylinders.push({
+      const entity = createAnchoredCylinderEntity({
         id: `cypress-${loc.id}-${idx}`,
         label: 'Cypress Tree',
         x: tx,
         z: tz,
         radius: 0.3 * treeSpec.scale,
-        minY: groundY,
-        maxY: groundY + 2.8 * treeSpec.scale,
+        height: 2.8 * treeSpec.scale,
+        terrainHeightAt: loc.id === 'grand-world' ? getGrandWorldTerrainHeight : undefined,
+        minYPad: loc.id === 'grand-world' ? 0.35 : 0,
         kind: 'tree',
       });
+      cylinders.push(entity.collider);
     });
+  }
+
+  // Grand Open World biome nature, beach umbrellas + loungers, and highland tent (anchored & collided 1:1)
+  if (loc.id === 'grand-world') {
+    GRAND_WORLD_PINE_TREES.forEach(([px, pz, sc], idx) => {
+      const entity = createAnchoredCylinderEntity({
+        id: `pine-grand-world-${idx}`,
+        label: 'Alpine Pine Tree',
+        x: px,
+        z: pz,
+        // Guards trunk + lower pine bough skirt cleanly at cat head height across slopes
+        radius: Number((0.62 * sc).toFixed(3)),
+        height: 4.1 * sc,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.65,
+        kind: 'tree',
+      });
+      cylinders.push(entity.collider);
+    });
+
+    GRAND_WORLD_PALM_TREES.forEach(([px, pz, sc], idx) => {
+      const entity = createAnchoredCylinderEntity({
+        id: `palm-grand-world-${idx}`,
+        label: 'Coastal Palm Tree',
+        x: px,
+        z: pz,
+        radius: Number((0.24 * sc).toFixed(3)),
+        height: 3.6 * sc,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.4,
+        kind: 'tree',
+      });
+      cylinders.push(entity.collider);
+    });
+
+    GRAND_WORLD_BOULDERS.forEach(([bx, bz, sc], idx) => {
+      const entity = createAnchoredCylinderEntity({
+        id: `boulder-grand-world-${idx}`,
+        label: 'Granite Boulder',
+        x: bx,
+        z: bz,
+        radius: Number((0.66 * sc).toFixed(3)),
+        height: 0.9 * sc,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.4,
+        kind: 'prop',
+      });
+      cylinders.push(entity.collider);
+    });
+
+    GRAND_WORLD_BEACH_UMBRELLAS.forEach(([ux, uz], idx) => {
+      const poleEntity = createAnchoredCylinderEntity({
+        id: `beach-umbrella-${idx}`,
+        label: 'Beach Umbrella Pole',
+        x: ux,
+        z: uz,
+        radius: 0.22,
+        height: 2.3,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.3,
+        kind: 'prop',
+      });
+      cylinders.push(poleEntity.collider);
+
+      const loungerEntity = createAnchoredBoxEntity({
+        id: `beach-lounger-${idx}`,
+        label: 'Beach Lounger',
+        x: ux + 0.95,
+        z: uz + 0.1,
+        halfX: 0.56,
+        halfZ: 0.92,
+        height: 0.26,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.35,
+        walkableTop: true,
+        stepUpTolerance: 0.16,
+        kind: 'furniture',
+      });
+      boxes.push(loungerEntity.collider);
+    });
+
+    const tentEntity = createAnchoredCylinderEntity({
+      id: GRAND_WORLD_CAMPFIRE_TENT.id,
+      label: GRAND_WORLD_CAMPFIRE_TENT.label,
+      x: GRAND_WORLD_CAMPFIRE_TENT.x,
+      z: GRAND_WORLD_CAMPFIRE_TENT.z,
+      radius: GRAND_WORLD_CAMPFIRE_TENT.radius,
+      height: GRAND_WORLD_CAMPFIRE_TENT.height,
+      terrainHeightAt: getGrandWorldTerrainHeight,
+      sinkOffset: GRAND_WORLD_CAMPFIRE_TENT.sinkOffset,
+      minYPad: 0.45,
+      kind: 'prop',
+    });
+    cylinders.push(tentEntity.collider);
   }
 
   return {

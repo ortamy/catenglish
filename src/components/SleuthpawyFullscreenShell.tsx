@@ -15,11 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
-import { CURRICULUM_LESSONS } from '../data/curriculum';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { useClampedCardDrag } from '../hooks/useClampedCardDrag';
 import { shuffleDeterministically } from '../engine/progressEngine';
-import { getLessonBridgeForDetectiveCase } from '../engine/worldBridgeEngine';
+import { getLessonBridgeMetaForDetectiveCase } from '../engine/worldBridgeEngine';
 import { StageWordAssemblyConfig } from '../three/CatStage';
 import type { SpeakOptions } from '../audio/ttsVoices';
 import { SceneSpec, UserProgress, WordDetectiveCase } from '../types/learning';
@@ -68,7 +67,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
     WORD_DETECTIVE_CASES[activeIndex] ?? WORD_DETECTIVE_CASES[0];
   const isSolved = progress.solvedDetectiveIds.includes(activeCase.id);
   const lessonBridge = useMemo(
-    () => getLessonBridgeForDetectiveCase(activeCase, CURRICULUM_LESSONS),
+    () => getLessonBridgeMetaForDetectiveCase(activeCase),
     [activeCase]
   );
 

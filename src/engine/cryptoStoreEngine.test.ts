@@ -7,7 +7,11 @@ import {
   isValidTronTxid,
   resolveEffectiveCryptoLoadout,
   toggleEquipCryptoItemInProgress,
+  TRON_USDT_TRC20_CONTRACT_BASE58,
+  TRON_USDT_TRC20_CONTRACT_HEX,
+  tronBase58ToHex,
   unlockCryptoItemInProgress,
+  verifyTronTransactionPayloads,
 } from './cryptoStoreEngine.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { generateQrCodeMatrix } from '../utils/qrCodeMatrix.ts';
@@ -101,11 +105,91 @@ test('cryptoStoreEngine filters drops and manages unlock/equip state without pay
   assert.equal(resolveEffectiveCryptoLoadout(toggledOff).locationId, 'astral-cat-lounge');
 });
 
-test('isValidTronTxid validates optional hex hashes cleanly', () => {
-  assert.equal(isValidTronTxid(''), true);
+test('isValidTronTxid enforces strict 64-character hexadecimal TRON TXIDs', () => {
+  assert.equal(isValidTronTxid(''), false);
+  assert.equal(isValidTronTxid('9a4f8b21c6e0d123'), false);
   assert.equal(
     isValidTronTxid('9a4f8b21c6e0d123456789abcdef0123456789abcdef0123456789abcdef0123'),
     true
   );
   assert.equal(isValidTronTxid('not-a-hex-hash!'), false);
+});
+
+test('verifyTronTransactionPayloads verifies USDT TRC-20 and native TRX payments and rejects mismatches', () => {
+  assert.equal(tronBase58ToHex(TRON_USDT_TRC20_CONTRACT_BASE58), TRON_USDT_TRC20_CONTRACT_HEX);
+  const recipientHex = tronBase58ToHex(CRYPTO_WALLET_CONFIG.recipientAddress);
+  assert.ok(recipientHex && recipientHex.startsWith('41') && recipientHex.length === 42);
+
+  const item = CRYPTO_DROP_CATALOG.find((d) => d.id === 'neon-rooftop-night')!;
+
+  const validUsdt = verifyTronTransactionPayloads(
+    { data: [{ ret: [{ contractRet: 'SUCCESS' }] }] },
+    {
+      data: [
+        {
+          event_name: 'Transfer',
+          contract_address: TRON_USDT_TRC20_CONTRACT_BASE58,
+          result: {
+            to: `0x${recipientHex!.slice(2)}`,
+            value: String(item.priceUsdt * 1_000_000),
+          },
+        },
+      ],
+    },
+    item
+  );
+  assert.equal(validUsdt.verified, true);
+  assert.equal(validUsdt.asset, 'USDT-TRC20');
+
+  const wrongAmount = verifyTronTransactionPayloads(
+    { data: [{ ret: [{ contractRet: 'SUCCESS' }] }] },
+    {
+      data: [
+        {
+          event_name: 'Transfer',
+          contract_address: TRON_USDT_TRC20_CONTRACT_BASE58,
+          result: {
+            to: CRYPTO_WALLET_CONFIG.recipientAddress,
+            value: '1000000',
+          },
+        },
+      ],
+    },
+    item
+  );
+  assert.equal(wrongAmount.verified, false);
+
+  const failedContract = verifyTronTransactionPayloads(
+    { data: [{ ret: [{ contractRet: 'REVERT' }] }] },
+    { data: [] },
+    item
+  );
+  assert.equal(failedContract.verified, false);
+
+  const validTrx = verifyTronTransactionPayloads(
+    {
+      data: [
+        {
+          ret: [{ contractRet: 'SUCCESS' }],
+          raw_data: {
+            contract: [
+              {
+                type: 'TransferContract',
+                parameter: {
+                  value: {
+                    to_address: recipientHex,
+                    amount: 55_000_000,
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    { data: [] },
+    item
+  );
+  assert.equal(validTrx.verified, true);
+  assert.equal(validTrx.asset, 'TRX');
 });

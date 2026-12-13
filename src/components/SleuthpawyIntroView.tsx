@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeft,
   Blocks,
   Castle,
   ChevronRight,
@@ -15,6 +16,7 @@ interface SleuthpawyIntroViewProps {
   progress: UserProgress;
   onPlayFullscreen: () => void;
   onOpenQuickView: () => void;
+  onBackToGames?: () => void;
 }
 
 const FEATURE_HIGHLIGHTS = [
@@ -69,6 +71,7 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
   progress,
   onPlayFullscreen,
   onOpenQuickView,
+  onBackToGames,
 }) => {
   const solvedCount = progress.solvedDetectiveIds.length;
   const totalCount = WORD_DETECTIVE_CASES.length;
@@ -78,6 +81,23 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
       data-testid="sleuthpawy-intro-view"
       className="max-w-4xl mx-auto space-y-5"
     >
+      {onBackToGames && (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <button
+            type="button"
+            data-testid="sleuthpawy-back-games-btn"
+            onClick={onBackToGames}
+            className="min-h-[44px] px-3 py-2 -ml-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>All Games</span>
+          </button>
+          <span className="text-xs font-medium text-slate-500">
+            Morphology Detective · 3D Clue Rooms
+          </span>
+        </div>
+      )}
+
       {/* Play-Store-style App Storefront Hero Card */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">

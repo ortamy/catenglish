@@ -1,4 +1,4 @@
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { VOCAB_CARD_SUMMARIES } from '../data/vocabCardIndex';
 import {
   AiProviderConfig,
   CatOutfitId,
@@ -211,7 +211,7 @@ export function extractActiveTargetWords(
   const completedLessons = new Set(Object.keys(progress.lessonRecords ?? {}));
 
   const lessonDerived: TalkTargetWord[] = [];
-  for (const entry of VOCAB_DECK_CATALOG) {
+  for (const entry of VOCAB_CARD_SUMMARIES) {
     if (!completedLessons.has(entry.sourceLessonId)) continue;
     const term = cleanTargetWordTerm(entry.word);
     if (!term || excluded.has(term)) continue;

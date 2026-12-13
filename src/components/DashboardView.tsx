@@ -6,10 +6,12 @@ import {
   Check,
   Clapperboard,
   Clock,
+  Cloud,
   Compass,
   Flame,
   HardDrive,
   Layers,
+  LogIn,
   MessageCircle,
   Play,
   RotateCw,
@@ -17,16 +19,18 @@ import {
   ShoppingBag,
   Shuffle,
   Sparkles,
+  UserPlus,
   Users,
   Volume2,
   Zap,
 } from 'lucide-react';
+import { BADGE_DEFINITIONS } from '../data/badges';
 import {
-  BADGE_DEFINITIONS,
-  CURRICULUM_LESSONS,
-  CURRICULUM_ROADMAP,
-} from '../data/curriculum';
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+  DASHBOARD_LESSON_STUBS,
+  TOTAL_CURRICULUM_LESSONS_COUNT,
+  TOTAL_CURRICULUM_ROADMAP_COUNT,
+} from '../data/curriculumIndex';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
   computeDailyGoalState,
@@ -36,7 +40,7 @@ import {
   getInitialQuickCheckIndex,
   getRecommendedNextAction,
 } from '../engine/dashboardEngine';
-import { ALL_TOWN_HOTSPOTS } from '../engine/catTownWorld';
+import { ALL_TOWN_HOTSPOTS, countSolvedTownHotspots } from '../engine/catTownWorld';
 import { getCategoryGroupLabel } from '../engine/learnFilter';
 import {
   computeLevelFromXp,
@@ -56,12 +60,24 @@ import {
   SpatialQuizQuestion,
 } from '../engine/spatialQuizEngine';
 import { CatStage } from '../three/CatStage';
-import { CefrLevel, Lesson, UserProgress } from '../types/learning';
+import {
+  AgeTrack,
+  CatOutfitId,
+  CefrLevel,
+  Lesson,
+  PreferredCefrChoice,
+  UserProgress,
+} from '../types/learning';
+import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
+import { SocialGrowthCard } from './SocialGrowthCard';
 import { AppTab } from './TopNav';
 
 interface DashboardViewProps {
   progress: UserProgress;
+  playerId?: string;
+  authToken?: string | null;
+  linkedAccount?: LinkedAccountSummary | null;
   onStartLesson: (lesson: Lesson) => void;
   onOpenLessonsAtLevel: (level: CefrLevel | 'all' | 'roadmap') => void;
   onSelectTab: (tab: AppTab) => void;
@@ -72,13 +88,53 @@ interface DashboardViewProps {
   onOpenTown?: () => void;
   onOpenOutfitShop?: () => void;
   onSetDailyGoal: (xp: number) => void;
+  onConfirmOnboarding?: (track: AgeTrack, level: PreferredCefrChoice) => void;
+  onReopenOnboarding?: () => void;
   onResolveReviewItem?: (reviewId: string) => void;
   onSpeak: (text: string) => void;
   onCatTap?: () => void;
   onRecordSpatialQuizResult?: (isCorrect: boolean) => void;
+  onClaimSocialCrateSuccess?: (payload: {
+    postUrl: string;
+    followedOfficialHandle: boolean;
+    mysteryOutfitId?: CatOutfitId | null;
+    rarity?: 'common' | 'rare' | 'epic' | 'legendary' | null;
+    bonusCoins?: number;
+  }) => {
+    claimed: boolean;
+    error?: string;
+    coinsAwarded: number;
+  };
+  onApplyReferralCode?: (
+    code: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  onOpenAccountSync?: (
+    prefillReferralCode?: string,
+    initialMode?: 'link' | 'login'
+  ) => void;
 }
 
 const DAILY_GOAL_PRESETS = [30, 60, 100];
+
+const ONBOARDING_TRACK_OPTIONS: {
+  id: AgeTrack;
+  label: string;
+  hint: string;
+}[] = [
+  { id: 'kids', label: 'Kids · 6–11', hint: 'Playful 3D cubes & gentle stories' },
+  { id: 'teens', label: 'Teens · 12–17', hint: 'Open world quests & voice chat' },
+  { id: 'adults', label: 'Adults · 18+', hint: 'Direct grammar physics & fast drills' },
+];
+
+const ONBOARDING_LEVEL_OPTIONS: {
+  id: PreferredCefrChoice;
+  label: string;
+  hint: string;
+}[] = [
+  { id: 'A1', label: 'A1 · Beginner', hint: 'Core sentences, prepositions & basics' },
+  { id: 'A2', label: 'A2 · Elementary', hint: 'Everyday stories, modals & phrasals' },
+  { id: 'B1+', label: 'B1+ · Intermediate & Up', hint: 'Fluency nuance, debates & advanced structure' },
+];
 
 const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
   'sentence-structure': 'Sentence Structure',
@@ -94,6 +150,9 @@ const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
+  playerId = 'guest',
+  authToken,
+  linkedAccount,
   onStartLesson,
   onOpenLessonsAtLevel,
   onSelectTab,
@@ -104,11 +163,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenTown,
   onOpenOutfitShop,
   onSetDailyGoal,
+  onConfirmOnboarding,
+  onReopenOnboarding,
   onSpeak,
   onCatTap,
   onRecordSpatialQuizResult,
+  onClaimSocialCrateSuccess,
+  onApplyReferralCode,
+  onOpenAccountSync,
 }) => {
   const todayIso = getTodayIso();
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
+  const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(progress.track);
+  const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(
+    progress.preferredCefrLevel ?? 'A1'
+  );
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -127,6 +196,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     window.addEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
     return () => window.removeEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
   }, []);
+
+  useEffect(() => {
+    if (!progress.onboardingConfirmed) {
+      setSelectedTrack(progress.track);
+      setSelectedLevel(progress.preferredCefrLevel ?? 'A1');
+    }
+  }, [progress.onboardingConfirmed, progress.track, progress.preferredCefrLevel]);
 
   // Spatial Quiz Mode state (deck-cycled so every 3D scene appears before repeating)
   const [spatialQuestion, setSpatialQuestion] = useState<SpatialQuizQuestion>(() =>
@@ -152,11 +228,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const levelInfo = useMemo(() => computeLevelFromXp(progress.xp), [progress.xp]);
   const accuracy = useMemo(() => computeOverallAccuracy(progress), [progress]);
   const vocabStats = useMemo(
-    () => extractVocabularyDeck(progress, VOCAB_DECK_CATALOG, todayIso).stats,
+    () => extractVocabularyDeck(progress, VOCAB_CARD_SUMMARY_ENTRIES, todayIso).stats,
     [progress, todayIso]
   );
   const recommended = useMemo(
-    () => getRecommendedNextAction(progress, CURRICULUM_LESSONS),
+    () => getRecommendedNextAction(progress, DASHBOARD_LESSON_STUBS),
     [progress]
   );
   const dailyGoal = useMemo(
@@ -164,14 +240,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [progress, vocabStats, todayIso]
   );
   const radarAxes = useMemo(
-    () => computeGrammarRadarProfile(progress, CURRICULUM_LESSONS),
+    () => computeGrammarRadarProfile(progress, DASHBOARD_LESSON_STUBS),
     [progress]
   );
   const proficiencyRecs = useMemo(
     () =>
       computeProficiencyRecommendations(
         progress,
-        CURRICULUM_LESSONS,
+        DASHBOARD_LESSON_STUBS,
         radarAxes,
         3
       ),
@@ -180,7 +256,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const completedLessonsCount = Object.keys(progress.lessonRecords).length;
   const currentQuickCheck = DASHBOARD_QUICK_CHECKS[quickCheckIdx];
-  const quickCheckLesson = CURRICULUM_LESSONS.find(
+  const quickCheckLesson = DASHBOARD_LESSON_STUBS.find(
     (l) => l.id === currentQuickCheck.lessonId
   );
   const dailyNuggetState = useMemo(
@@ -193,7 +269,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [proficiencyRecs.activeCefrLevel, todayIso, nuggetOffset]
   );
   const dailyNugget = dailyNuggetState.nugget;
-  const nuggetLesson = CURRICULUM_LESSONS.find(
+  const nuggetLesson = DASHBOARD_LESSON_STUBS.find(
     (l) => l.id === dailyNugget.lessonId
   );
   const formattedTodayLabel = useMemo(() => {
@@ -218,7 +294,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [spatialQuestion, todayIso, spatialRound]
   );
   const spatialRelatedLesson = useMemo(
-    () => CURRICULUM_LESSONS.find((l) => l.id === spatialQuestion.relatedLessonId),
+    () => DASHBOARD_LESSON_STUBS.find((l) => l.id === spatialQuestion.relatedLessonId),
     [spatialQuestion.relatedLessonId]
   );
 
@@ -292,22 +368,205 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Study Dashboard Header Card */}
       <section
         aria-label="Study dashboard header"
-        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs"
+        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
-        <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
-          <span>English Learning Overview</span>
-          <span aria-hidden="true">·</span>
-          <span>{progress.track} track</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1">
-            <HardDrive className="w-3 h-3 text-slate-400" />
-            Saved locally
-          </span>
-        </p>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
-          Your Study Dashboard
-        </h1>
+        <div>
+          <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
+            <span>English Learning Overview</span>
+            <span aria-hidden="true">·</span>
+            <span>{progress.track} track</span>
+            {progress.preferredCefrLevel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{progress.preferredCefrLevel} level</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            {linkedAccount ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                <Cloud className="w-3 h-3 text-emerald-600" />
+                Cloud synced · {linkedAccount.email}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <HardDrive className="w-3 h-3 text-slate-400" />
+                Saved locally
+              </span>
+            )}
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
+            Your Study Dashboard
+          </h1>
+        </div>
+
+        {progress.onboardingConfirmed && onReopenOnboarding && (
+          <button
+            type="button"
+            data-testid="dashboard-reopen-onboarding"
+            onClick={() => {
+              setOnboardingStep(1);
+              onReopenOnboarding();
+            }}
+            className="self-start sm:self-auto min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
+          >
+            Change track / level
+          </button>
+        )}
       </section>
+
+      {!linkedAccount && onOpenAccountSync && (
+        <section
+          aria-label="Save your progress"
+          data-testid="dashboard-auth-prompt"
+          className="bg-white border border-emerald-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Save Your Progress Across Devices</span>
+            </p>
+            <p className="text-xs text-slate-600 tabular-nums">
+              Playing as a guest ({progress.xp} XP · {coinBalance} Coins). Create a free account or log in so your streak, lessons, and outfits sync everywhere.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="dashboard-create-account-btn"
+              onClick={() => onOpenAccountSync(undefined, 'link')}
+              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+              Create Account
+            </button>
+            <button
+              type="button"
+              data-testid="dashboard-login-btn"
+              onClick={() => onOpenAccountSync(undefined, 'login')}
+              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+              Log In
+            </button>
+          </div>
+        </section>
+      )}
+
+      {!progress.onboardingConfirmed && onConfirmOnboarding && (
+        <section
+          aria-label="Personalize your learning path"
+          data-testid="dashboard-onboarding-card"
+          className="bg-white border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-emerald-700">
+                Quick Setup · Step {onboardingStep} of 2
+              </p>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
+                {onboardingStep === 1
+                  ? 'Who is learning English today?'
+                  : 'Pick your starting English level'}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {onboardingStep === 2 && (
+                <button
+                  type="button"
+                  data-testid="onboarding-back-btn"
+                  onClick={() => setOnboardingStep(1)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
+                >
+                  Back
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="onboarding-dismiss-btn"
+                onClick={() =>
+                  onConfirmOnboarding(
+                    progress.track,
+                    progress.preferredCefrLevel ?? 'A1'
+                  )
+                }
+                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 whitespace-nowrap transition-colors"
+              >
+                Skip for now
+              </button>
+            </div>
+          </div>
+
+          {onboardingStep === 1 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {ONBOARDING_TRACK_OPTIONS.map((opt) => {
+                const active = selectedTrack === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`onboarding-track-${opt.id}`}
+                    onClick={() => {
+                      setSelectedTrack(opt.id);
+                      setOnboardingStep(2);
+                    }}
+                    className={`text-left rounded-xl border p-3.5 transition-colors min-h-[76px] flex flex-col justify-between ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-50/70'
+                        : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <p className="text-sm font-bold text-slate-900">{opt.label}</p>
+                    <p className="text-xs text-slate-600 mt-1">{opt.hint}</p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {ONBOARDING_LEVEL_OPTIONS.map((lvl) => {
+                  const active = selectedLevel === lvl.id;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      data-testid={`onboarding-level-${lvl.id}`}
+                      onClick={() => setSelectedLevel(lvl.id)}
+                      aria-pressed={active}
+                      className={`text-left rounded-xl border p-3.5 transition-colors min-h-[76px] flex flex-col justify-between ${
+                        active
+                          ? 'border-emerald-500 bg-emerald-50/70'
+                          : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <p className="text-sm font-bold text-slate-900">{lvl.label}</p>
+                      <p className="text-xs text-slate-600 mt-1">{lvl.hint}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <p className="text-xs text-slate-500">
+                  Tailors your Recommended Lessons and Games Hub order for{' '}
+                  <strong className="font-semibold text-slate-800">{selectedTrack}</strong>{' '}
+                  at <strong className="font-semibold text-slate-800">{selectedLevel}</strong>.
+                </p>
+                <button
+                  type="button"
+                  data-testid="onboarding-confirm-btn"
+                  onClick={() => onConfirmOnboarding(selectedTrack, selectedLevel)}
+                  className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  Apply Path
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Row 1: Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -359,7 +618,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => onOpenLessonsAtLevel('all')}
                 className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
-                All {CURRICULUM_LESSONS.length} Lessons
+                All {TOTAL_CURRICULUM_LESSONS_COUNT} Lessons
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
@@ -381,7 +640,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onOpenLessonsAtLevel('roadmap')}
               className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
             >
-              Explore {CURRICULUM_ROADMAP.length}-topic roadmap
+              Explore {TOTAL_CURRICULUM_ROADMAP_COUNT}-topic roadmap
             </button>
           </div>
         </section>
@@ -510,10 +769,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <div className="mt-2">
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-              {completedLessonsCount} / {CURRICULUM_LESSONS.length}
+              {completedLessonsCount} / {TOTAL_CURRICULUM_LESSONS_COUNT}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1 tabular-nums">
-              <span>{CURRICULUM_ROADMAP.length} roadmap topics</span>
+              <span>{TOTAL_CURRICULUM_ROADMAP_COUNT} roadmap topics</span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </p>
           </div>
@@ -641,7 +900,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowland</p>
               <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {(progress.townCompletedChallengeIds ?? []).length}/{ALL_TOWN_HOTSPOTS.length} hotspots · 7 zones
+                {countSolvedTownHotspots(progress.townCompletedChallengeIds)}/{ALL_TOWN_HOTSPOTS.length} hotspots · 7 zones
               </p>
             </div>
           </button>
@@ -866,7 +1125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onOpenLessonsAtLevel('all')}
             className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
-            Browse all {CURRICULUM_LESSONS.length} lessons
+            Browse all {TOTAL_CURRICULUM_LESSONS_COUNT} lessons
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -1508,7 +1767,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
-                {completedLessonsCount}/{CURRICULUM_LESSONS.length} lessons completed ·{' '}
+                {completedLessonsCount}/{TOTAL_CURRICULUM_LESSONS_COUNT} lessons completed ·{' '}
                 {progress.reviewQueue.length} item
                 {progress.reviewQueue.length === 1 ? '' : 's'} in review queue · Level{' '}
                 {levelInfo.level} ({levelInfo.title}).
@@ -1533,13 +1792,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-6">
           <CatMoodDiaryWidget
             progress={progress}
-            lessons={CURRICULUM_LESSONS}
+            lessons={DASHBOARD_LESSON_STUBS}
             todayIso={todayIso}
             recommendedLesson={recommended.lesson}
             onStartLesson={onStartLesson}
           />
         </div>
       </div>
+
+      {onClaimSocialCrateSuccess && (
+        <SocialGrowthCard
+          compact
+          progress={progress}
+          playerId={playerId}
+          authToken={authToken}
+          linkedAccount={linkedAccount}
+          onClaimSocialCrateSuccess={onClaimSocialCrateSuccess}
+          onApplyReferralCode={onApplyReferralCode}
+          onOpenAccountSync={onOpenAccountSync}
+          onOpenOutfitShop={onOpenOutfitShop}
+        />
+      )}
     </div>
   );
 };

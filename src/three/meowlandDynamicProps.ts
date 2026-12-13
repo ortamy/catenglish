@@ -7,6 +7,10 @@ import {
   type MeowlandPlaceableId,
 } from '../engine/meowlandInventoryEngine';
 import type { Vec3Town } from '../engine/catTownWorld';
+import {
+  MEOWLAND_SCAVENGER_TRINKETS,
+  type TrinketVisualShape,
+} from '../engine/meowlandScavengerEngine';
 import type { PlacedWorldProp } from '../types/multiplayer';
 
 export interface HeldItemAttachment {
@@ -248,9 +252,18 @@ function createBlanketTexture(): THREE.CanvasTexture {
 export interface MeowlandDynamicLayer {
   root: THREE.Group;
   pickupHitMeshes: THREE.Mesh[];
+  trinketHitMeshes: THREE.Mesh[];
   syncPickupCooldowns: (cooldowns: Record<string, number>, nowMs: number) => void;
+  syncScavengerTrinkets: (foundIds: string[], highlightTrinketId?: string | null) => void;
   syncPlacedProps: (props: PlacedWorldProp[]) => void;
   spawnSocialBurst: (pos: Vec3Town, fxKind: MeowlandFxKind, nowMs?: number) => void;
+  spawnCelebrationBurst: (pos: Vec3Town, nowMs?: number) => void;
+  spawnSocialExchange: (
+    fromPos: Vec3Town,
+    toPos: Vec3Town,
+    itemId: MeowlandItemId | null,
+    nowMs?: number
+  ) => void;
   update: (elapsed: number, nowMs: number, reducedMotion: boolean) => void;
   dispose: () => void;
 }
@@ -335,6 +348,191 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       const available = nowMs >= readyAt;
       slot.available = available;
       slot.holder.visible = available;
+    }
+  };
+
+  // --- 1B. City Scavenger Trinkets (Grounded + Distinct 3D Silhouettes) ---
+  const trinketHitMeshes: THREE.Mesh[] = [];
+  const trinketHitGeo = trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 1.35, 12));
+  const trinketHaloGeo = trackGeo(new THREE.RingGeometry(0.32, 0.44, 24));
+  const trinketHighlightGeo = trackGeo(new THREE.RingGeometry(0.5, 0.62, 24));
+  const trinketSparkGeo = trackGeo(new THREE.OctahedronGeometry(0.065, 0));
+
+  const coinDiscGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 18));
+  const croissantArcGeo = trackGeo(new THREE.TorusGeometry(0.16, 0.065, 10, 16, Math.PI * 1.25));
+  const whistleBodyGeo = trackGeo(new THREE.CylinderGeometry(0.07, 0.09, 0.24, 12));
+  const whistleCapGeo = trackGeo(new THREE.SphereGeometry(0.11, 12, 10));
+  const stampBaseGeo = trackGeo(new THREE.BoxGeometry(0.26, 0.06, 0.32));
+  const stampCapGeo = trackGeo(new THREE.BoxGeometry(0.2, 0.04, 0.24));
+  const keyBowGeo = trackGeo(new THREE.TorusGeometry(0.11, 0.032, 10, 16));
+  const keyShaftGeo = trackGeo(new THREE.CylinderGeometry(0.028, 0.028, 0.26, 10));
+  const keyToothGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.05, 0.03));
+  const bookmarkCardGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.32, 0.04));
+  const shellConeGeo = trackGeo(new THREE.ConeGeometry(0.16, 0.3, 12));
+  const shellRidgeGeo = trackGeo(new THREE.TorusGeometry(0.1, 0.032, 8, 16));
+  const bellBodyGeo = trackGeo(new THREE.ConeGeometry(0.18, 0.26, 16, 1, true));
+  const bellClapperGeo = trackGeo(new THREE.SphereGeometry(0.055, 10, 8));
+  const pineLayerGeo = trackGeo(new THREE.ConeGeometry(0.16, 0.16, 10));
+  const astrolabeOuterGeo = trackGeo(new THREE.TorusGeometry(0.21, 0.026, 10, 20));
+  const astrolabeInnerGeo = trackGeo(new THREE.TorusGeometry(0.13, 0.022, 10, 18));
+
+  const highlightRingMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+    })
+  );
+  const creamTrinketMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 }));
+  const darkTrimMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 }));
+
+  const createTrinketSculpture = (
+    shape: TrinketVisualShape,
+    mat: THREE.MeshStandardMaterial
+  ): THREE.Group => {
+    const g = new THREE.Group();
+    if (shape === 'coin') {
+      const disc = new THREE.Mesh(coinDiscGeo, mat);
+      disc.rotation.x = Math.PI / 2;
+      disc.castShadow = true;
+      const star = new THREE.Mesh(trinketSparkGeo, creamTrinketMat);
+      star.position.z = 0.035;
+      g.add(disc, star);
+    } else if (shape === 'croissant') {
+      const arc = new THREE.Mesh(croissantArcGeo, mat);
+      arc.rotation.x = Math.PI * 0.42;
+      arc.castShadow = true;
+      g.add(arc);
+    } else if (shape === 'whistle') {
+      const body = new THREE.Mesh(whistleBodyGeo, mat);
+      body.rotation.z = 0.35;
+      body.castShadow = true;
+      const cap = new THREE.Mesh(whistleCapGeo, creamTrinketMat);
+      cap.position.set(-0.04, 0.1, 0);
+      g.add(body, cap);
+    } else if (shape === 'stamp') {
+      const card = new THREE.Mesh(stampBaseGeo, creamTrinketMat);
+      card.rotation.x = -0.35;
+      card.castShadow = true;
+      const crest = new THREE.Mesh(stampCapGeo, mat);
+      crest.rotation.x = -0.35;
+      crest.position.set(0, 0.02, 0.025);
+      g.add(card, crest);
+    } else if (shape === 'key') {
+      const bow = new THREE.Mesh(keyBowGeo, mat);
+      bow.position.set(0, 0.12, 0);
+      bow.castShadow = true;
+      const shaft = new THREE.Mesh(keyShaftGeo, mat);
+      shaft.position.set(0, -0.06, 0);
+      shaft.castShadow = true;
+      const tooth = new THREE.Mesh(keyToothGeo, mat);
+      tooth.position.set(0.05, -0.15, 0);
+      g.add(bow, shaft, tooth);
+    } else if (shape === 'bookmark') {
+      const card = new THREE.Mesh(bookmarkCardGeo, mat);
+      card.castShadow = true;
+      const tassel = new THREE.Mesh(trinketSparkGeo, creamTrinketMat);
+      tassel.position.set(0, 0.2, 0);
+      g.add(card, tassel);
+    } else if (shape === 'shell') {
+      const cone = new THREE.Mesh(shellConeGeo, mat);
+      cone.rotation.x = 0.4;
+      cone.castShadow = true;
+      const ridge = new THREE.Mesh(shellRidgeGeo, creamTrinketMat);
+      ridge.rotation.x = Math.PI / 2 + 0.4;
+      ridge.position.set(0, -0.04, 0.01);
+      g.add(cone, ridge);
+    } else if (shape === 'bell') {
+      const bell = new THREE.Mesh(bellBodyGeo, mat);
+      bell.castShadow = true;
+      const clapper = new THREE.Mesh(bellClapperGeo, creamTrinketMat);
+      clapper.position.set(0, -0.12, 0);
+      g.add(bell, clapper);
+    } else if (shape === 'pinecone') {
+      const l1 = new THREE.Mesh(pineLayerGeo, mat);
+      l1.position.y = -0.08;
+      l1.castShadow = true;
+      const l2 = new THREE.Mesh(pineLayerGeo, mat);
+      l2.scale.setScalar(0.84);
+      l2.position.y = 0.03;
+      const l3 = new THREE.Mesh(pineLayerGeo, creamTrinketMat);
+      l3.scale.setScalar(0.62);
+      l3.position.y = 0.13;
+      g.add(l1, l2, l3);
+    } else {
+      // astrolabe
+      const outer = new THREE.Mesh(astrolabeOuterGeo, mat);
+      outer.castShadow = true;
+      const inner = new THREE.Mesh(astrolabeInnerGeo, creamTrinketMat);
+      inner.rotation.y = Math.PI / 3;
+      const core = new THREE.Mesh(trinketSparkGeo, darkTrimMat);
+      g.add(outer, inner, core);
+    }
+    return g;
+  };
+
+  const trinketSlots = MEOWLAND_SCAVENGER_TRINKETS.map((trinket, index) => {
+    const holder = new THREE.Group();
+    holder.position.set(trinket.pos.x, trinket.pos.y, trinket.pos.z);
+
+    const haloMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: trinket.accentHex,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+      })
+    );
+    const halo = new THREE.Mesh(trinketHaloGeo, haloMat);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.035;
+
+    const highlightRing = new THREE.Mesh(trinketHighlightGeo, highlightRingMat);
+    highlightRing.rotation.x = -Math.PI / 2;
+    highlightRing.position.y = 0.04;
+    highlightRing.visible = false;
+
+    const bodyMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: trinket.accentHex,
+        emissive: trinket.accentHex,
+        emissiveIntensity: 0.42,
+        roughness: 0.28,
+        metalness: 0.24,
+      })
+    );
+    const visual = createTrinketSculpture(trinket.shape, bodyMat);
+    visual.position.y = 0.56;
+
+    const hitMesh = new THREE.Mesh(trinketHitGeo, pickupHitMat);
+    hitMesh.position.y = 0.65;
+    hitMesh.userData.trinketId = trinket.id;
+    trinketHitMeshes.push(hitMesh);
+
+    holder.add(halo, highlightRing, visual, hitMesh);
+    root.add(holder);
+
+    return {
+      id: trinket.id,
+      holder,
+      visual,
+      halo,
+      highlightRing,
+      phase: index * 0.85,
+      available: true,
+      highlighted: false,
+    };
+  });
+
+  const syncScavengerTrinkets = (foundIds: string[], highlightTrinketId?: string | null) => {
+    const foundSet = new Set(foundIds);
+    for (const slot of trinketSlots) {
+      const available = !foundSet.has(slot.id);
+      slot.available = available;
+      slot.highlighted = available && highlightTrinketId === slot.id;
+      slot.holder.visible = available;
+      slot.highlightRing.visible = slot.highlighted;
     }
   };
 
@@ -498,6 +696,13 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
   });
   let burstCursor = 0;
 
+  const celebrationMats: THREE.MeshBasicMaterial[] = [
+    burstMats.sparkles,
+    burstMats.notes,
+    burstMats.hearts,
+    burstMats.camera,
+  ];
+
   const spawnSocialBurst = (
     pos: Vec3Town,
     fxKind: MeowlandFxKind,
@@ -517,6 +722,123 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     });
   };
 
+  const spawnCelebrationBurst = (
+    pos: Vec3Town,
+    nowMs: number = performance.now()
+  ) => {
+    for (let wave = 0; wave < 2; wave++) {
+      const slot = burstPool[burstCursor % BURST_POOL_SIZE];
+      burstCursor = (burstCursor + 1) % BURST_POOL_SIZE;
+      slot.active = true;
+      slot.startedAt = nowMs - wave * 120;
+      slot.group.visible = true;
+      slot.group.position.set(pos.x, pos.y + 0.85 + wave * 0.35, pos.z);
+      slot.particles.forEach((p, idx) => {
+        p.mesh.material = celebrationMats[(idx + wave) % celebrationMats.length];
+        p.mesh.position.set(0, 0, 0);
+        p.mesh.scale.setScalar(1.25);
+      });
+    }
+  };
+
+  // --- 4. Pooled 3D Item Exchange FX (arc prop / brush sweep / camera flash) ---
+  const exchangeOrbGeo = trackGeo(new THREE.SphereGeometry(0.14, 14, 12));
+  const exchangeBoxGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.2, 0.22));
+  const exchangeCupGeo = trackGeo(new THREE.CylinderGeometry(0.085, 0.065, 0.14, 12));
+  const exchangeFlashGeo = trackGeo(new THREE.RingGeometry(0.15, 0.42, 20));
+  const exchangeFlashMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    })
+  );
+  const exchangeItemMats: Record<string, THREE.MeshStandardMaterial> = {
+    'soft-brush': trackMat(new THREE.MeshStandardMaterial({ color: 0x34d399, roughness: 0.4 })),
+    'fish-treat': trackMat(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })),
+    'yarn-ball': trackMat(new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.45 })),
+    'espresso-cup': trackMat(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.45 })),
+    'snapshot-camera': trackMat(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 })),
+    magnifier: trackMat(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35 })),
+    'ribbon-gift': trackMat(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })),
+    greeting: trackMat(new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 })),
+  };
+
+  interface ExchangeSlot {
+    active: boolean;
+    startedAt: number;
+    durationMs: number;
+    itemId: MeowlandItemId | null;
+    fromX: number;
+    fromY: number;
+    fromZ: number;
+    toX: number;
+    toY: number;
+    toZ: number;
+    tokenMesh: THREE.Mesh;
+    flashMesh: THREE.Mesh;
+  }
+
+  const EXCHANGE_POOL_SIZE = 4;
+  const exchangePool: ExchangeSlot[] = Array.from({ length: EXCHANGE_POOL_SIZE }, () => {
+    const tokenMesh = new THREE.Mesh(exchangeOrbGeo, exchangeItemMats.greeting);
+    tokenMesh.visible = false;
+    tokenMesh.castShadow = true;
+    const flashMesh = new THREE.Mesh(exchangeFlashGeo, exchangeFlashMat);
+    flashMesh.visible = false;
+    root.add(tokenMesh, flashMesh);
+    return {
+      active: false,
+      startedAt: 0,
+      durationMs: 1100,
+      itemId: null,
+      fromX: 0,
+      fromY: 0,
+      fromZ: 0,
+      toX: 0,
+      toY: 0,
+      toZ: 0,
+      tokenMesh,
+      flashMesh,
+    };
+  });
+  let exchangeCursor = 0;
+
+  const spawnSocialExchange = (
+    fromPos: Vec3Town,
+    toPos: Vec3Town,
+    itemId: MeowlandItemId | null,
+    nowMs: number = performance.now()
+  ) => {
+    const slot = exchangePool[exchangeCursor % EXCHANGE_POOL_SIZE];
+    exchangeCursor = (exchangeCursor + 1) % EXCHANGE_POOL_SIZE;
+    slot.active = true;
+    slot.startedAt = nowMs;
+    slot.itemId = itemId;
+    slot.durationMs = itemId === 'yarn-ball' ? 1200 : itemId === 'snapshot-camera' ? 950 : 1050;
+    slot.fromX = fromPos.x;
+    slot.fromY = fromPos.y + 0.86;
+    slot.fromZ = fromPos.z;
+    slot.toX = toPos.x;
+    slot.toY = toPos.y + 0.86;
+    slot.toZ = toPos.z;
+
+    slot.tokenMesh.geometry =
+      itemId === 'ribbon-gift'
+        ? exchangeBoxGeo
+        : itemId === 'espresso-cup'
+          ? exchangeCupGeo
+          : exchangeOrbGeo;
+    slot.tokenMesh.material = exchangeItemMats[itemId ?? 'greeting'] ?? exchangeItemMats.greeting;
+    slot.tokenMesh.visible = itemId !== 'snapshot-camera';
+    slot.tokenMesh.position.set(slot.fromX, slot.fromY, slot.fromZ);
+    slot.tokenMesh.scale.setScalar(1);
+    slot.flashMesh.visible = itemId === 'snapshot-camera';
+    slot.flashMesh.position.set(fromPos.x, fromPos.y + 1.05, fromPos.z);
+    slot.flashMesh.scale.setScalar(0.3);
+  };
+
   const update = (elapsed: number, nowMs: number, reducedMotion: boolean) => {
     for (const slot of pickupSlots) {
       if (!slot.available) continue;
@@ -528,6 +850,23 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
         slot.orb.rotation.y = elapsed * 1.4 + slot.phase;
         const pulse = 1 + Math.sin(elapsed * 3.4 + slot.phase) * 0.08;
         slot.ring.scale.setScalar(pulse);
+      }
+    }
+
+    for (const slot of trinketSlots) {
+      if (!slot.available) continue;
+      if (reducedMotion) {
+        slot.visual.position.y = 0.54;
+        slot.visual.rotation.y = 0.45;
+        slot.highlightRing.scale.setScalar(1);
+      } else {
+        slot.visual.position.y = 0.52 + Math.sin(elapsed * 2.5 + slot.phase) * 0.09;
+        slot.visual.rotation.y = elapsed * 1.55 + slot.phase;
+        const haloPulse = 1 + Math.sin(elapsed * 3.1 + slot.phase) * 0.07;
+        slot.halo.scale.setScalar(haloPulse);
+        if (slot.highlighted) {
+          slot.highlightRing.scale.setScalar(1.04 + Math.sin(elapsed * 4.4) * 0.12);
+        }
       }
     }
 
@@ -544,6 +883,51 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       for (const p of b.particles) {
         p.mesh.position.set(p.vx * ageSec, p.vy * ageSec, p.vz * ageSec);
         p.mesh.scale.setScalar(scale);
+      }
+    }
+
+    for (const ex of exchangePool) {
+      if (!ex.active) continue;
+      if (reducedMotion) {
+        ex.active = false;
+        ex.tokenMesh.visible = false;
+        ex.flashMesh.visible = false;
+        continue;
+      }
+      const age = nowMs - ex.startedAt;
+      if (age < 0 || age >= ex.durationMs) {
+        ex.active = false;
+        ex.tokenMesh.visible = false;
+        ex.flashMesh.visible = false;
+        continue;
+      }
+      const t = age / ex.durationMs;
+      if (ex.itemId === 'snapshot-camera') {
+        const flashWindow = t >= 0.25 && t <= 0.65;
+        ex.flashMesh.visible = flashWindow;
+        if (flashWindow) {
+          const ft = (t - 0.25) / 0.4;
+          const dx = ex.toX - ex.fromX;
+          const dz = ex.toZ - ex.fromZ;
+          ex.flashMesh.position.set(
+            ex.fromX + dx * 0.3,
+            ex.fromY + 0.18,
+            ex.fromZ + dz * 0.3
+          );
+          ex.flashMesh.rotation.y = Math.atan2(dx, dz);
+          ex.flashMesh.scale.setScalar(0.5 + ft * 1.65);
+        }
+      } else {
+        const arcHeight = ex.itemId === 'yarn-ball' ? 0.88 : 0.36;
+        const x = THREE.MathUtils.lerp(ex.fromX, ex.toX, t);
+        const z = THREE.MathUtils.lerp(ex.fromZ, ex.toZ, t);
+        const y = THREE.MathUtils.lerp(ex.fromY, ex.toY, t) + Math.sin(t * Math.PI) * arcHeight;
+        ex.tokenMesh.visible = true;
+        ex.tokenMesh.position.set(x, y, z);
+        ex.tokenMesh.rotation.y = elapsed * 5.2;
+        ex.tokenMesh.rotation.x = ex.itemId === 'yarn-ball' ? elapsed * 6.5 : 0;
+        const popScale = t > 0.85 ? Math.max(0.05, (1 - t) / 0.15) : 1;
+        ex.tokenMesh.scale.setScalar(popScale);
       }
     }
   };
@@ -564,9 +948,13 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
   return {
     root,
     pickupHitMeshes,
+    trinketHitMeshes,
     syncPickupCooldowns,
+    syncScavengerTrinkets,
     syncPlacedProps,
     spawnSocialBurst,
+    spawnCelebrationBurst,
+    spawnSocialExchange,
     update,
     dispose,
   };

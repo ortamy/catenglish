@@ -7,6 +7,9 @@ import type {
 } from '../types/cryptoStore.ts';
 import type { UserProgress } from '../types/learning.ts';
 
+export const TRON_USDT_TRC20_CONTRACT_BASE58 = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+export const TRON_USDT_TRC20_CONTRACT_HEX = '41a614f803b6fd780986a42c78ec9c7f77e6ded13c';
+
 export const CRYPTO_FILTER_TABS: { id: CryptoFilterTab; label: string }[] = [
   { id: 'all', label: 'All Crypto' },
   { id: 'location-bundles', label: 'Location Bundles' },
@@ -31,12 +34,12 @@ export const CRYPTO_DROP_CATALOG: CryptoDropItem[] = [
     secondaryHex: '#EC4899',
     noPayToWinNote: 'Purely cosmetic 3D atmosphere — zero gameplay shortcuts.',
     locationTheme: {
-      skyHex: '#070B14',
-      fogHex: '#0B1222',
-      floorHex: '#111827',
-      gridHex: '#0891B2',
-      keyLightHex: '#38BDF8',
-      rimLightHex: '#F472B6',
+      skyHex: '#F4F7F5',
+      fogHex: '#F4F7F5',
+      floorHex: '#FFFFFF',
+      gridHex: '#D5E3DC',
+      keyLightHex: '#FFF7ED',
+      rimLightHex: '#BAE6FD',
       accentPropStyle: 'neon',
     },
   },
@@ -49,19 +52,19 @@ export const CRYPTO_DROP_CATALOG: CryptoDropItem[] = [
     rarity: 'Limited Vault',
     dropCode: 'DROP-02',
     priceUsdt: 7.5,
-    tagline: 'Midnight amber desk lamp, falling rain streaks, and warm slate oak.',
+    tagline: 'Bright conservatory study with amber lamp, gentle rain, and light oak.',
     description:
-      'Brings a tranquil lo-fi rainy conservatory atmosphere to 3D scenes with amber lamp lighting, drifting silver raindrops, and indigo glass windows.',
+      'Brings a tranquil sunlit rainy conservatory atmosphere to 3D scenes with warm amber lamp highlights, silver raindrops, and crisp light studio framing.',
     accentHex: '#F59E0B',
     secondaryHex: '#60A5FA',
     noPayToWinNote: 'Purely cosmetic 3D atmosphere — zero gameplay shortcuts.',
     locationTheme: {
-      skyHex: '#0E1525',
-      fogHex: '#131D31',
-      floorHex: '#1E2530',
-      gridHex: '#475569',
-      keyLightHex: '#FBBF24',
-      rimLightHex: '#60A5FA',
+      skyHex: '#F6F4EF',
+      fogHex: '#F6F4EF',
+      floorHex: '#FFFFFF',
+      gridHex: '#E2DDD3',
+      keyLightHex: '#FEF3C7',
+      rimLightHex: '#BFDBFE',
       accentPropStyle: 'rainy',
     },
   },
@@ -74,19 +77,19 @@ export const CRYPTO_DROP_CATALOG: CryptoDropItem[] = [
     rarity: 'Edition 100',
     dropCode: 'DROP-03',
     priceUsdt: 12.0,
-    tagline: 'Zero-gravity observatory with orbiting golden rings and starlight fog.',
+    tagline: 'Daylight observatory with orbiting golden rings and crystal stars.',
     description:
-      'Surrounds the stage in deep celestial twilight with suspended gold-brass astrolabe rings, floating crystal stars, and violet rim illumination.',
-    accentHex: '#A78BFA',
-    secondaryHex: '#FBBF24',
+      'Surrounds the white studio stage with suspended gold-brass astrolabe rings, floating crystal stars, and soft lavender rim illumination.',
+    accentHex: '#8B5CF6',
+    secondaryHex: '#F59E0B',
     noPayToWinNote: 'Purely cosmetic 3D atmosphere — zero gameplay shortcuts.',
     locationTheme: {
-      skyHex: '#0D0A1E',
-      fogHex: '#161130',
-      floorHex: '#1B1638',
-      gridHex: '#7C3AED',
-      keyLightHex: '#DDD6FE',
-      rimLightHex: '#FBBF24',
+      skyHex: '#F5F4FA',
+      fogHex: '#F5F4FA',
+      floorHex: '#FFFFFF',
+      gridHex: '#DDD6FE',
+      keyLightHex: '#FFFBEB',
+      rimLightHex: '#DDD6FE',
       accentPropStyle: 'astral',
     },
   },
@@ -272,8 +275,169 @@ export function filterCryptoCatalog(tab: CryptoFilterTab): CryptoDropItem[] {
 
 export function isValidTronTxid(txid: string): boolean {
   const trimmed = txid.trim();
-  if (!trimmed) return true; // TXID is optional
-  return /^[0-9a-fA-F]{16,64}$/.test(trimmed);
+  return /^[0-9a-fA-F]{64}$/.test(trimmed);
+}
+
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+export function tronBase58ToHex(address: string): string | null {
+  const clean = address.trim();
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(clean)) return null;
+
+  const bytes = new Uint8Array(25);
+  for (const ch of clean) {
+    const idx = BASE58_ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    let carry = idx;
+    for (let j = bytes.length - 1; j >= 0; j--) {
+      carry += bytes[j] * 58;
+      bytes[j] = carry & 0xff;
+      carry >>= 8;
+    }
+    if (carry !== 0) return null;
+  }
+
+  if (bytes[0] !== 0x41) return null;
+  return Array.from(bytes.slice(0, 21), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function normalizeTronAddressVariants(raw: string): Set<string> {
+  const out = new Set<string>();
+  const trimmed = raw.trim();
+  if (!trimmed) return out;
+  const lower = trimmed.toLowerCase();
+  out.add(lower);
+
+  if (lower.startsWith('0x') && lower.length === 42) {
+    out.add(`41${lower.slice(2)}`);
+    out.add(lower.slice(2));
+  } else if (lower.startsWith('41') && lower.length === 42) {
+    out.add(`0x${lower.slice(2)}`);
+    out.add(lower.slice(2));
+  } else {
+    const hex = tronBase58ToHex(trimmed);
+    if (hex) {
+      out.add(hex);
+      out.add(`0x${hex.slice(2)}`);
+      out.add(hex.slice(2));
+    }
+  }
+  return out;
+}
+
+export interface TronVerificationResult {
+  verified: boolean;
+  asset?: 'USDT-TRC20' | 'TRX';
+  reason: string;
+}
+
+export function verifyTronTransactionPayloads(
+  txPayload: unknown,
+  eventsPayload: unknown,
+  item: Pick<CryptoDropItem, 'priceUsdt'>,
+  recipientAddress = CRYPTO_WALLET_CONFIG.recipientAddress,
+  options?: { minTrxSun?: number }
+): TronVerificationResult {
+  const txObj = (
+    Array.isArray((txPayload as { data?: unknown[] } | null)?.data)
+      ? (txPayload as { data: unknown[] }).data[0]
+      : txPayload
+  ) as
+    | {
+        ret?: Array<{ contractRet?: string }>;
+        raw_data?: {
+          contract?: Array<{
+            type?: string;
+            parameter?: {
+              value?: {
+                to_address?: string;
+                amount?: number | string;
+              };
+            };
+          }>;
+        };
+      }
+    | undefined;
+
+  if (!txObj || typeof txObj !== 'object') {
+    return { verified: false, reason: 'Transaction not found on TRON yet.' };
+  }
+
+  const contractRet = txObj.ret?.[0]?.contractRet;
+  if (contractRet && contractRet !== 'SUCCESS') {
+    return { verified: false, reason: `Transaction status is ${contractRet}, not SUCCESS.` };
+  }
+
+  const recipientVariants = normalizeTronAddressVariants(recipientAddress);
+  const usdtContractVariants = new Set([
+    ...normalizeTronAddressVariants(TRON_USDT_TRC20_CONTRACT_BASE58),
+    ...normalizeTronAddressVariants(TRON_USDT_TRC20_CONTRACT_HEX),
+  ]);
+  const requiredUsdtUnits = BigInt(Math.round(item.priceUsdt * 1_000_000));
+
+  const eventsList = Array.isArray((eventsPayload as { data?: unknown[] } | null)?.data)
+    ? (eventsPayload as { data: unknown[] }).data
+    : Array.isArray(eventsPayload)
+      ? eventsPayload
+      : [];
+
+  for (const rawEv of eventsList) {
+    if (!rawEv || typeof rawEv !== 'object') continue;
+    const ev = rawEv as {
+      event_name?: string;
+      contract_address?: string;
+      result?: Record<string, unknown>;
+    };
+    if (String(ev.event_name ?? '').toLowerCase() !== 'transfer') continue;
+
+    const contractVariants = normalizeTronAddressVariants(String(ev.contract_address ?? ''));
+    const isUsdtContract = Array.from(contractVariants).some((v) => usdtContractVariants.has(v));
+    if (!isUsdtContract) continue;
+
+    const toRaw = String(ev.result?.to ?? ev.result?._to ?? '');
+    const toVariants = normalizeTronAddressVariants(toRaw);
+    const matchesRecipient = Array.from(toVariants).some((v) => recipientVariants.has(v));
+    if (!matchesRecipient) continue;
+
+    const rawVal = ev.result?.value ?? ev.result?._value;
+    try {
+      const amountUnits = BigInt(String(rawVal ?? '0').trim());
+      if (amountUnits >= requiredUsdtUnits) {
+        return {
+          verified: true,
+          asset: 'USDT-TRC20',
+          reason: 'Verified USDT (TRC-20) payment on TRON.',
+        };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  const minTrxSun =
+    options?.minTrxSun ??
+    Math.floor(estimateTrxAmount(item.priceUsdt) * 1_000_000 * 0.95);
+  const contracts = txObj.raw_data?.contract ?? [];
+  for (const contract of contracts) {
+    if (contract?.type !== 'TransferContract') continue;
+    const toAddr = String(contract.parameter?.value?.to_address ?? '');
+    const toVariants = normalizeTronAddressVariants(toAddr);
+    const matchesRecipient = Array.from(toVariants).some((v) => recipientVariants.has(v));
+    if (!matchesRecipient) continue;
+    const sunAmount = Number(contract.parameter?.value?.amount ?? 0);
+    if (Number.isFinite(sunAmount) && sunAmount >= minTrxSun) {
+      return {
+        verified: true,
+        asset: 'TRX',
+        reason: 'Verified TRX transfer on TRON.',
+      };
+    }
+  }
+
+  return {
+    verified: false,
+    reason: 'Transaction does not match the recipient address, USDT/TRX asset, or required amount.',
+  };
 }
 
 export function resolveEffectiveCryptoLoadout(progress: UserProgress): CryptoLoadout {

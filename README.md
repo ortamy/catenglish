@@ -46,11 +46,19 @@ Most language apps trap you in static flashcards and multiple-choice repetition.
 
 ---
 
+## Engineering & Architecture Docs
+
+* [`AGENTS.md`](./AGENTS.md) — Persistent repository rules for pre-flight audits, anchored physical entities, cat animations, Three.js performance, and doc-sync checks.
+* [`docs/MEOWLAND_PHYSICS.md`](./docs/MEOWLAND_PHYSICS.md) — *Meowland* terrain elevation, single-source biome colliders (*Pine Peaks*, *Emerald Cove*, placed props), and bidirectional social interaction animations.
+* [`docs/ARCHITECTURE_AND_PRELAUNCH.md`](./docs/ARCHITECTURE_AND_PRELAUNCH.md) — Bundle splitting, lazy dataset architecture, neural TTS fallback resilience, and release verification commands.
+
+---
+
 ## Getting Started
 
 ```bash
 # 1. Clone the repository
-git clone [https://github.com/ortamy/catenglish.git](https://github.com/ortamy/catenglish.git)
+git clone https://github.com/ortamy/catenglish.git
 cd catenglish
 
 # 2. Install dependencies
@@ -58,3 +66,4 @@ npm install
 
 # 3. Run the development server
 npm run dev
+```

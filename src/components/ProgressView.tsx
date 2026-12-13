@@ -18,8 +18,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BADGE_DEFINITIONS, CURRICULUM_LESSONS, CURRICULUM_ROADMAP } from '../data/curriculum';
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { BADGE_DEFINITIONS } from '../data/badges';
+import {
+  DASHBOARD_LESSON_STUBS,
+  TOTAL_CURRICULUM_LESSONS_COUNT,
+  TOTAL_CURRICULUM_ROADMAP_COUNT,
+} from '../data/curriculumIndex';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
   buildRollingWeek,
@@ -108,10 +113,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
 }) => {
   const levelInfo = computeLevelFromXp(progress.xp);
   const accuracy = computeOverallAccuracy(progress);
-  const mastery = computeMasteryByCategory(progress, CURRICULUM_LESSONS);
-  const radarAxes = computeGrammarRadarProfile(progress, CURRICULUM_LESSONS);
+  const mastery = computeMasteryByCategory(progress, DASHBOARD_LESSON_STUBS);
+  const radarAxes = computeGrammarRadarProfile(progress, DASHBOARD_LESSON_STUBS);
   const todayIso = getTodayIso();
-  const vocabStats = extractVocabularyDeck(progress, VOCAB_DECK_CATALOG, todayIso).stats;
+  const vocabStats = extractVocabularyDeck(progress, VOCAB_CARD_SUMMARY_ENTRIES, todayIso).stats;
   const completedLessons = Object.keys(progress.lessonRecords).length;
 
   const activityChartData: ActivityChartDatum[] = useMemo(() => {
@@ -144,7 +149,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
   const yAxisMax = Math.ceil((maxDayXp + 15) / 10) * 10;
 
   const levelCoverage = (['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as CefrLevel[]).map((lvl) => {
-    const levelLessons = CURRICULUM_LESSONS.filter((l) => l.estimatedLevel === lvl);
+    const levelLessons = DASHBOARD_LESSON_STUBS.filter((l) => l.estimatedLevel === lvl);
     const done = levelLessons.filter((l) => Boolean(progress.lessonRecords[l.id])).length;
     return { level: lvl, done, total: levelLessons.length };
   });
@@ -229,7 +234,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 <span>Lessons</span>
               </div>
               <p className="font-display text-xl font-bold text-slate-900 tabular-nums mt-0.5">
-                {completedLessons}/{CURRICULUM_LESSONS.length}
+                {completedLessons}/{TOTAL_CURRICULUM_LESSONS_COUNT}
               </p>
             </div>
           </div>
@@ -247,7 +252,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
         <div className="lg:col-span-7 space-y-5">
           <GrammarRadarChart
             axes={radarAxes}
-            lessons={CURRICULUM_LESSONS}
+            lessons={DASHBOARD_LESSON_STUBS}
             reducedMotion={progress.reducedMotion}
             onPracticeLesson={onPracticeLesson}
           />
@@ -327,7 +332,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                 Curriculum Coverage
               </h2>
               <span className="text-xs text-slate-500 tabular-nums">
-                {CURRICULUM_ROADMAP.length} roadmap · {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases
+                {TOTAL_CURRICULUM_ROADMAP_COUNT} roadmap · {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
@@ -345,7 +350,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
           {/* 5-Week Activity & Streak History (D3) */}
           <WeeklyStreakChart
             progress={progress}
-            lessons={CURRICULUM_LESSONS}
+            lessons={DASHBOARD_LESSON_STUBS}
             todayIso={todayIso}
             onPracticeLesson={onPracticeLesson}
           />
@@ -470,7 +475,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             ) : (
               <div className="space-y-2">
                 {progress.reviewQueue.map((item) => {
-                  const targetLesson = CURRICULUM_LESSONS.find(
+                  const targetLesson = DASHBOARD_LESSON_STUBS.find(
                     (l) => l.id === item.lessonId
                   );
                   return (

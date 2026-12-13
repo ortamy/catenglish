@@ -15,9 +15,11 @@ import {
   CatPhysicsBody,
   CatPhysicsEvents,
   createCatPhysicsBody,
+  mergeDynamicLayoutColliders,
   resolveCatWorldCollisions,
   resolveSupportSurface,
   stepCatPhysics,
+  type WorldPhysicsLayout,
 } from '../engine/catPhysicsEngine';
 import { ParsedCatTownCommand } from '../engine/catTownParser';
 import {
@@ -48,11 +50,13 @@ import { isPlayerWithinGatherRadius } from '../engine/multiplayerEngine';
 import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import {
+  buildPlacedPropColliders,
   findNearestInteractableCat,
   MEOWLAND_WORLD_PICKUPS,
   type InteractableCatTarget,
   type MeowlandItemId,
 } from '../engine/meowlandInventoryEngine';
+import { findNearestUnfoundTrinket } from '../engine/meowlandScavengerEngine';
 import {
   MultiplayerActionState,
   MultiplayerGatherSpot,
@@ -60,6 +64,12 @@ import {
   type PlacedWorldProp,
   type SocialInteractionEvent,
 } from '../types/multiplayer';
+import {
+  applySocialPoseToRig,
+  createSocialAnimRecord,
+  evaluateSocialPose,
+  type ActiveSocialAnim,
+} from './catInteractionAnims';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig } from './catModel';
 import { buildCatTownEnvironment } from './catTownProps';
@@ -126,7 +136,12 @@ interface CatTownStageProps {
   pickupCooldownUntil?: Record<string, number>;
   placedProps?: PlacedWorldProp[];
   recentSocialFx?: SocialInteractionEvent[];
+  localPlayerId?: string;
   onCollectPickup?: (pickupId: string) => void;
+  foundTrinketIds?: string[];
+  highlightTrinketId?: string | null;
+  celebrationFxRequest?: { pos: Vec3Town; nonce: number } | null;
+  onCollectTrinket?: (trinketId: string) => void;
   onInteractRequested?: (target: InteractableCatTarget | null) => void;
   onInteractTargetChange?: (target: InteractableCatTarget | null) => void;
   className?: string;
@@ -246,7 +261,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   pickupCooldownUntil = {},
   placedProps = [],
   recentSocialFx = [],
+  localPlayerId,
   onCollectPickup,
+  foundTrinketIds = [],
+  highlightTrinketId = null,
+  celebrationFxRequest = null,
+  onCollectTrinket,
   onInteractRequested,
   onInteractTargetChange,
   className = '',
@@ -331,7 +351,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     pickupCooldownUntil,
     placedProps,
     recentSocialFx,
+    localPlayerId,
+    activeSocialAnim: null as ActiveSocialAnim | null,
     onCollectPickup,
+    foundTrinketIds,
+    highlightTrinketId,
+    celebrationFxRequest,
+    lastCelebrationNonce: 0,
+    onCollectTrinket,
     onInteractRequested,
     onInteractTargetChange,
     lastNearInteractTargetId: null as string | null,
@@ -370,13 +397,22 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.pickupCooldownUntil = pickupCooldownUntil;
     s.placedProps = placedProps;
     s.recentSocialFx = recentSocialFx;
+    s.localPlayerId = localPlayerId;
     s.onCollectPickup = onCollectPickup;
+    s.foundTrinketIds = foundTrinketIds;
+    s.highlightTrinketId = highlightTrinketId;
+    s.celebrationFxRequest = celebrationFxRequest;
+    s.onCollectTrinket = onCollectTrinket;
     s.onInteractRequested = onInteractRequested;
     s.onInteractTargetChange = onInteractTargetChange;
 
     if (focusDestination && focusDestination.nonce !== s.lastFocusDestNonce) {
       s.lastFocusDestNonce = focusDestination.nonce;
-      const layout = getLocationPhysicsLayout(locationId);
+      const baseLayout = getLocationPhysicsLayout(locationId);
+      const layout =
+        locationId === 'grand-world' && placedProps.length > 0
+          ? mergeDynamicLayoutColliders(baseLayout, buildPlacedPropColliders(placedProps))
+          : baseLayout;
       const clamped = clampToLocationBounds(focusDestination.pos, locationId);
       const safe = resolveCatWorldCollisions(clamped, layout);
       s.scriptedCommand = null;
@@ -517,7 +553,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     pickupCooldownUntil,
     placedProps,
     recentSocialFx,
+    localPlayerId,
     onCollectPickup,
+    foundTrinketIds,
+    highlightTrinketId,
+    celebrationFxRequest,
+    onCollectTrinket,
     onInteractRequested,
     onInteractTargetChange,
   ]);
@@ -527,7 +568,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     if (!container) return;
 
     const spec = getLocationSpec(locationId);
-    const physicsLayout = getLocationPhysicsLayout(locationId);
+    const basePhysicsLayout = getLocationPhysicsLayout(locationId);
+    let activePhysicsLayout: WorldPhysicsLayout =
+      locationId === 'grand-world' && stateRef.current.placedProps.length > 0
+        ? mergeDynamicLayoutColliders(
+            basePhysicsLayout,
+            buildPlacedPropColliders(stateRef.current.placedProps)
+          )
+        : basePhysicsLayout;
     stateRef.current.physicsBody = createCatPhysicsBody(spec.spawn.position);
     stateRef.current.catPos = { ...spec.spawn.position };
     stateRef.current.catYaw = spec.spawn.yaw;
@@ -705,6 +753,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         loopElapsed: idx * 0.9,
         greetCooldownUntil: 0,
         waveUntil: 0,
+        activeSocialAnim: null as ActiveSocialAnim | null,
       };
     });
 
@@ -754,10 +803,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       professorAccessories: boolean;
       equippedItemId: MeowlandItemId | null;
       socialWaveUntil: number;
+      activeSocialAnim: ActiveSocialAnim | null;
     }
     const remoteSlots = new Map<string, RemoteFriendSlot>();
 
-    // Dynamic Meowland Layer (pickups, placed props, 3D interaction FX bursts)
+    // Dynamic Meowland Layer (pickups, placed props, 3D interaction FX bursts & exchanges)
     const dynamicLayer: MeowlandDynamicLayer | null =
       locationId === 'grand-world' ? createMeowlandDynamicLayer(threeScene) : null;
     const seenSocialFxIds = new Set<string>();
@@ -765,18 +815,81 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const syncMeowlandDynamic = () => {
       const s = stateRef.current;
       playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
+      if (locationId === 'grand-world') {
+        const placedList = s.placedProps ?? [];
+        activePhysicsLayout =
+          placedList.length > 0
+            ? mergeDynamicLayoutColliders(basePhysicsLayout, buildPlacedPropColliders(placedList))
+            : basePhysicsLayout;
+      }
       if (!dynamicLayer) return;
       dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, Date.now());
+      dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
       dynamicLayer.syncPlacedProps(s.placedProps ?? []);
       const perfNow = performance.now();
+      if (s.celebrationFxRequest && s.celebrationFxRequest.nonce !== s.lastCelebrationNonce) {
+        s.lastCelebrationNonce = s.celebrationFxRequest.nonce;
+        dynamicLayer.spawnCelebrationBurst(s.celebrationFxRequest.pos, perfNow);
+      }
       for (const fx of s.recentSocialFx ?? []) {
         if (!seenSocialFxIds.has(fx.id)) {
           seenSocialFxIds.add(fx.id);
-          dynamicLayer.spawnSocialBurst(fx.pos, fx.fxKind, perfNow);
+
           const actorSlot = remoteSlots.get(fx.actorId);
-          if (actorSlot) actorSlot.socialWaveUntil = perfNow + 1800;
           const targetSlot = remoteSlots.get(fx.targetId);
-          if (targetSlot) targetSlot.socialWaveUntil = perfNow + 1800;
+          let npcTargetSlot: (typeof npcSlots)[number] | null = null;
+          for (let i = 0; i < npcSlots.length; i++) {
+            const slot = npcSlots[i];
+            if (`npc:${slot.hs.id}:${i}` === fx.targetId) {
+              npcTargetSlot = slot;
+              break;
+            }
+          }
+
+          const isLocalActor =
+            (Boolean(s.localPlayerId) && fx.actorId === s.localPlayerId) ||
+            fx.actorId.startsWith('local_') ||
+            (!actorSlot && !fx.actorId.startsWith('gw_'));
+          const isLocalTarget = Boolean(s.localPlayerId && fx.targetId === s.localPlayerId);
+
+          const actorPos: Vec3Town = isLocalActor
+            ? { x: s.catPos.x, y: s.catPos.y, z: s.catPos.z }
+            : actorSlot
+              ? { ...actorSlot.currentPos }
+              : fx.pos;
+
+          const targetPos: Vec3Town = isLocalTarget
+            ? { x: s.catPos.x, y: s.catPos.y, z: s.catPos.z }
+            : npcTargetSlot
+              ? {
+                  x: npcTargetSlot.rig.root.position.x,
+                  y: npcTargetSlot.rig.root.position.y,
+                  z: npcTargetSlot.rig.root.position.z,
+                }
+              : targetSlot
+                ? { ...targetSlot.currentPos }
+                : fx.pos;
+
+          dynamicLayer.spawnSocialBurst(targetPos, fx.fxKind, perfNow);
+          dynamicLayer.spawnSocialExchange(actorPos, targetPos, fx.itemId, perfNow);
+
+          if (isLocalActor) {
+            s.activeSocialAnim = createSocialAnimRecord(fx, 'actor', targetPos, perfNow);
+          } else if (isLocalTarget) {
+            s.activeSocialAnim = createSocialAnimRecord(fx, 'target', actorPos, perfNow);
+          }
+
+          if (npcTargetSlot) {
+            npcTargetSlot.activeSocialAnim = createSocialAnimRecord(fx, 'target', actorPos, perfNow);
+          }
+          if (actorSlot) {
+            actorSlot.socialWaveUntil = perfNow + 1800;
+            actorSlot.activeSocialAnim = createSocialAnimRecord(fx, 'actor', targetPos, perfNow);
+          }
+          if (targetSlot) {
+            targetSlot.socialWaveUntil = perfNow + 1800;
+            targetSlot.activeSocialAnim = createSocialAnimRecord(fx, 'target', actorPos, perfNow);
+          }
         }
       }
     };
@@ -873,6 +986,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             professorAccessories: p.professorAccessories,
             equippedItemId: itemId,
             socialWaveUntil: 0,
+            activeSocialAnim: null,
           });
         } else {
           existing.nickname = p.nickname;
@@ -1010,6 +1124,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       if (dynamicLayer) {
+        const trinketHits = raycaster.intersectObjects(dynamicLayer.trinketHitMeshes, false);
+        if (trinketHits.length > 0) {
+          const trinketId = trinketHits[0].object.userData.trinketId as string | undefined;
+          if (
+            trinketId &&
+            !(stateRef.current.foundTrinketIds ?? []).includes(trinketId)
+          ) {
+            stateRef.current.onCollectTrinket?.(trinketId);
+            return;
+          }
+        }
+
         const pickupHits = raycaster.intersectObjects(dynamicLayer.pickupHitMeshes, false);
         if (pickupHits.length > 0) {
           const pickupId = pickupHits[0].object.userData.pickupId as string | undefined;
@@ -1063,10 +1189,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           { x: _hitPoint.x, y: terrainY, z: _hitPoint.z },
           locationId
         );
-        const resolved = resolveCatWorldCollisions(clamped, physicsLayout, {
+        const resolved = resolveCatWorldCollisions(clamped, activePhysicsLayout, {
           otherCats: npcColliderPool,
         });
-        const support = resolveSupportSurface(resolved, physicsLayout);
+        const support = resolveSupportSurface(resolved, activePhysicsLayout);
         const safe = {
           x: resolved.x,
           y: Math.max(resolved.y, support.y),
@@ -1226,6 +1352,33 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     ) {
       const { rig, hs, phaseOffset, waveUntil } = slot;
       rig.root.visible = true;
+
+      // Priority: active bidirectional cat-to-cat item interaction pose (freezes patrol cleanly)
+      const socialPose = evaluateSocialPose(
+        slot.activeSocialAnim,
+        rig.root.position,
+        nowMs,
+        reduced
+      );
+      if (socialPose.active) {
+        if (socialPose.partnerYaw !== null) {
+          rig.root.rotation.y +=
+            shortestAngleDiff(rig.root.rotation.y, socialPose.partnerYaw) * Math.min(1, dt * 12);
+        }
+        applySocialPoseToRig(rig, socialPose);
+        return;
+      }
+
+      // Reset social-only joint overrides before running normal NPC locomotion/idle
+      rig.bodyPivot.rotation.x = 0;
+      rig.leftEye.scale.y = 1;
+      rig.rightEye.scale.y = 1;
+      rig.leftEar.rotation.z = 0;
+      rig.rightEar.rotation.z = 0;
+      rig.headGroup.rotation.x = 0;
+      rig.headGroup.rotation.z = 0;
+      rig.leftArm.rotation.z = 0;
+
       const isWaving = nowMs < waveUntil && !reduced;
       const peerPool = npcSlotPeerPools[slotIndex] ?? [];
 
@@ -1256,7 +1409,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         if (isFarInGrandWorld) {
           rig.root.position.set(npcProbePos.x, npcProbePos.y, npcProbePos.z);
         } else {
-          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+          const safe = resolveCatWorldCollisions(npcProbePos, activePhysicsLayout, {
             catRadius: 0.38,
             otherCats: peerPool,
           });
@@ -1292,7 +1445,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           npcProbePos.x = pose.x;
           npcProbePos.y = pose.y;
           npcProbePos.z = pose.z;
-          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+          const safe = resolveCatWorldCollisions(npcProbePos, activePhysicsLayout, {
             catRadius: 0.36,
             otherCats: peerPool,
           });
@@ -1314,7 +1467,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         if (isFarInGrandWorld) {
           rig.root.position.set(npcProbePos.x, npcProbePos.y, npcProbePos.z);
         } else {
-          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+          const safe = resolveCatWorldCollisions(npcProbePos, activePhysicsLayout, {
             catRadius: 0.36,
             otherCats: peerPool,
           });
@@ -1329,7 +1482,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           npcProbePos.x = pose.x;
           npcProbePos.y = pose.y;
           npcProbePos.z = pose.z;
-          const safe = resolveCatWorldCollisions(npcProbePos, physicsLayout, {
+          const safe = resolveCatWorldCollisions(npcProbePos, activePhysicsLayout, {
             catRadius: 0.36,
             otherCats: peerPool,
           });
@@ -1431,7 +1584,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         const jumpReq = s.jumpQueued;
         s.jumpQueued = false;
 
-        latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+        latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
           rawDt,
           playbackRate: s.playbackRate,
           moveDir: moveVec,
@@ -1473,7 +1626,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         });
         townEnv.setTrajectoryPath(pts, pts[pts.length - 1] ?? null);
 
-        let stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, physicsLayout, {
+        let stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, activePhysicsLayout, {
           rawDt: s.reducedMotion ? 1 / 60 : rawDt,
           playbackRate: s.reducedMotion ? 1 : s.playbackRate,
           otherCats: allOtherCatsPool,
@@ -1490,7 +1643,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             if (stepRes.events.grounded && stepRes.events.standingOnSurfaceId) {
               verif.landedSurfaceIds.add(stepRes.events.standingOnSurfaceId);
             }
-            stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, physicsLayout, {
+            stepRes = advanceVoicePlanPhysics(s.physicsBody, activePlan, runtime, activePhysicsLayout, {
               rawDt: 1 / 60,
               playbackRate: 1,
               otherCats: allOtherCatsPool,
@@ -1551,7 +1704,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
         const tNorm = cmd.durationSec > 0 ? Math.min(1, s.scriptedTimer / cmd.durationSec) : 1;
         const pose = evaluateScriptedCommandPose(cmd, tNorm);
-        const safePose = resolveCatWorldCollisions(pose.pos, physicsLayout, {
+        const safePose = resolveCatWorldCollisions(pose.pos, activePhysicsLayout, {
           otherCats: allOtherCatsPool,
         });
         s.catPos.x = safePose.x;
@@ -1561,7 +1714,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.physicsBody.pos.y = safePose.y;
         s.physicsBody.pos.z = safePose.z;
         s.physicsBody.velY = 0;
-        const sup = resolveSupportSurface(s.physicsBody.pos, physicsLayout);
+        const sup = resolveSupportSurface(s.physicsBody.pos, activePhysicsLayout);
         const groundedScripted = safePose.y <= sup.y + 0.05;
         s.physicsBody.grounded = groundedScripted;
         s.physicsBody.standingOnSurfaceId = groundedScripted ? sup.surfaceId : null;
@@ -1603,7 +1756,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           townEnv.setTrajectoryPath([], null);
           moveVec.x = 0;
           moveVec.z = 0;
-          latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+          latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
             rawDt,
             playbackRate: s.playbackRate,
             moveDir: moveVec,
@@ -1612,7 +1765,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             reducedMotion: s.reducedMotion,
           });
         } else if (s.reducedMotion) {
-          const snapped = resolveCatWorldCollisions(s.clickTarget, physicsLayout, {
+          const snapped = resolveCatWorldCollisions(s.clickTarget, activePhysicsLayout, {
             otherCats: allOtherCatsPool,
           });
           s.physicsBody.pos.x = snapped.x;
@@ -1622,7 +1775,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         } else {
           moveVec.x = dx / dist;
           moveVec.z = dz / dist;
-          latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+          latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
             rawDt,
             playbackRate: s.playbackRate,
             moveDir: moveVec,
@@ -1655,7 +1808,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         const jumpReq = s.jumpQueued;
         s.jumpQueued = false;
 
-        latestPhysics = stepCatPhysics(s.physicsBody, physicsLayout, {
+        latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
           rawDt,
           playbackRate: s.playbackRate,
           moveDir: moveVec,
@@ -1698,27 +1851,48 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      // Apply Player Cat transform + lively gait/idle kinematics + contact shadow
+      // Apply Player Cat transform + lively gait/idle/social-interaction kinematics + contact shadow
       playerCat.root.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
-      playerCat.root.rotation.y = s.catYaw;
-      const floorSupportY = resolveSupportSurface(s.catPos, physicsLayout).y;
+      const floorSupportY = resolveSupportSurface(s.catPos, activePhysicsLayout).y;
       contactShadow.position.set(s.catPos.x, floorSupportY + 0.018, s.catPos.z);
       const heightAboveFloor = Math.max(0, s.catPos.y - contactShadow.position.y);
       contactShadow.scale.setScalar(Math.max(0.5, 1 - heightAboveFloor * 0.25));
 
       const isPinkTeacher = s.catPersona === 'pink-teacher';
+      const playerSocialPose =
+        !isMoving
+          ? evaluateSocialPose(s.activeSocialAnim, s.catPos, now, s.reducedMotion)
+          : null;
+
+      if (playerSocialPose?.active && playerSocialPose.partnerYaw !== null && !s.reducedMotion) {
+        s.catYaw += shortestAngleDiff(s.catYaw, playerSocialPose.partnerYaw) * Math.min(1, 14 * dt);
+      }
+      playerCat.root.rotation.y = s.catYaw;
+
       if (isMoving && !s.reducedMotion) {
+        s.activeSocialAnim = null;
         s.walkCycle += dt * (s.scriptedCommand?.verb === 'run' ? 13 : isPinkTeacher ? 10.4 : 9.5);
         playerCat.bodyPivot.position.y =
           Math.abs(Math.sin(s.walkCycle)) * (isPinkTeacher ? 0.08 : 0.065);
+        playerCat.bodyPivot.rotation.x = 0;
         playerCat.leftArm.rotation.x = Math.sin(s.walkCycle) * (isPinkTeacher ? 0.54 : 0.45);
         playerCat.rightArm.rotation.x = -Math.sin(s.walkCycle) * (isPinkTeacher ? 0.54 : 0.45);
         playerCat.tailPivot.rotation.y = Math.sin(s.walkCycle * 0.8) * 0.34;
         playerCat.headGroup.rotation.z = isPinkTeacher ? Math.sin(s.walkCycle * 0.5) * 0.055 : 0;
+        playerCat.leftEar.rotation.z = 0;
+        playerCat.rightEar.rotation.z = 0;
+        playerCat.leftEye.scale.y = 1;
+        playerCat.rightEye.scale.y = 1;
+      } else if (playerSocialPose?.active) {
+        playerCat.lowBatteryGroup.visible = false;
+        applySocialPoseToRig(playerCat, playerSocialPose);
       } else {
         const isNap = s.scriptedCommand?.motionKind === 'sleepNap' && s.scriptedCompleted;
         const isWave = s.scriptedCommand?.motionKind === 'waveMeow' && s.scriptedCompleted;
         playerCat.lowBatteryGroup.visible = isNap;
+        playerCat.bodyPivot.rotation.x = THREE.MathUtils.damp(playerCat.bodyPivot.rotation.x, 0, 10, dt);
+        playerCat.leftEar.rotation.z = THREE.MathUtils.damp(playerCat.leftEar.rotation.z, 0, 10, dt);
+        playerCat.rightEar.rotation.z = THREE.MathUtils.damp(playerCat.rightEar.rotation.z, 0, 10, dt);
         if (isNap) {
           const hasVeryTallHeadgear =
             playerCat.wizardHatGroup.visible || playerCat.bunnyEarsGroup.visible;
@@ -1870,9 +2044,25 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }
         }
 
+        if (dynamicLayer && locationId === 'grand-world') {
+          dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
+          if (s.onCollectTrinket) {
+            const nearTrinket = findNearestUnfoundTrinket(
+              s.catPos,
+              s.foundTrinketIds ?? [],
+              1.48
+            );
+            if (nearTrinket) {
+              s.onCollectTrinket(nearTrinket.id);
+            }
+          }
+        }
+
         const npcTargets: InteractableCatTarget[] = npcSlots.map((slot, idx) => ({
           id: `npc:${slot.hs.id}:${idx}`,
-          name: slot.hs.npcVariant === 'companionA' ? 'Ginger Buddy' : 'Mochi Cat',
+          name:
+            slot.hs.npcName ??
+            (slot.hs.npcVariant === 'companionA' ? 'Ginger Buddy' : 'Mochi Cat'),
           kind: 'npc',
           pos: {
             x: slot.rig.root.position.x,
@@ -1950,27 +2140,43 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         rSlot.currentPos.x += dx * friendLerpAlpha;
         rSlot.currentPos.y += (rSlot.targetPos.y - rSlot.currentPos.y) * friendLerpAlpha;
         rSlot.currentPos.z += dz * friendLerpAlpha;
-        rSlot.currentYaw += shortestAngleDiff(rSlot.currentYaw, rSlot.targetYaw) * friendLerpAlpha;
         if (movingRemote) {
           rSlot.walkPhase += dt * 10.5;
         }
+        const rSocialPose = !movingRemote
+          ? evaluateSocialPose(rSlot.activeSocialAnim, rSlot.currentPos, now, s.reducedMotion)
+          : null;
+        const desiredRemoteYaw =
+          rSocialPose?.active && rSocialPose.partnerYaw !== null
+            ? rSocialPose.partnerYaw
+            : rSlot.targetYaw;
+        rSlot.currentYaw += shortestAngleDiff(rSlot.currentYaw, desiredRemoteYaw) * friendLerpAlpha;
         rSlot.rig.root.position.set(rSlot.currentPos.x, rSlot.currentPos.y, rSlot.currentPos.z);
         rSlot.rig.root.rotation.y = rSlot.currentYaw;
-        const rFloorY = resolveSupportSurface(rSlot.currentPos, physicsLayout).y;
+        const rFloorY = resolveSupportSurface(rSlot.currentPos, activePhysicsLayout).y;
         rSlot.shadow.position.set(rSlot.currentPos.x, rFloorY + 0.018, rSlot.currentPos.z);
-        const effectiveAction =
-          movingRemote
-            ? 'walk'
-            : now < rSlot.socialWaveUntil
-              ? 'wave'
-              : rSlot.action;
-        applyFriendRigPose(
-          rSlot.rig,
-          effectiveAction,
-          rSlot.walkPhase,
-          elapsed,
-          rSlot.persona === 'pink-teacher'
-        );
+        if (rSocialPose?.active) {
+          applySocialPoseToRig(rSlot.rig, rSocialPose);
+        } else {
+          rSlot.rig.bodyPivot.rotation.x = 0;
+          rSlot.rig.leftEye.scale.y = 1;
+          rSlot.rig.rightEye.scale.y = 1;
+          rSlot.rig.leftEar.rotation.z = 0;
+          rSlot.rig.rightEar.rotation.z = 0;
+          const effectiveAction =
+            movingRemote
+              ? 'walk'
+              : now < rSlot.socialWaveUntil
+                ? 'wave'
+                : rSlot.action;
+          applyFriendRigPose(
+            rSlot.rig,
+            effectiveAction,
+            rSlot.walkPhase,
+            elapsed,
+            rSlot.persona === 'pink-teacher'
+          );
+        }
       }
 
       const currentMpAction: MultiplayerActionState = !latestPhysics.grounded
@@ -2005,8 +2211,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         beaconGroup.position.set(s.gatherSpot.targetPos.x, beaconY, s.gatherSpot.targetPos.z);
         const pulse = s.reducedMotion ? 1 : 1 + Math.sin(elapsed * 4.2) * 0.08;
         beaconRing.scale.setScalar(pulse);
-        beaconRingMat.color.setHex(s.gatherArrived ? 0xf59e0b : 0x10b981);
-        beaconCoreMat.color.setHex(s.gatherArrived ? 0xfbbf24 : 0x34d399);
+        const isClueBeacon = s.gatherSpot.id.startsWith('clue-');
+        beaconRingMat.color.setHex(
+          s.gatherArrived ? 0xf59e0b : isClueBeacon ? 0x8b5cf6 : 0x10b981
+        );
+        beaconCoreMat.color.setHex(
+          s.gatherArrived ? 0xfbbf24 : isClueBeacon ? 0xa78bfa : 0x34d399
+        );
         if (
           !s.gatherArrived &&
           now - s.lastGatherEmitMs >= 260 &&

@@ -1,45 +1,52 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import type { UserProgress } from '../types/learning.ts';
+import type { CatOutfitId, UserProgress } from '../types/learning.ts';
+import type { ClaimSocialCrateServerResponse, GrowthStatusResponse } from '../types/growth.ts';
 import type { LinkedAccountSummary } from '../types/multiplayer.ts';
+import {
+  type AccountPersistenceAdapter,
+  FileAccountPersistenceAdapter,
+  type StoredAccountFile,
+  type StoredAccountRecord,
+  type StoredSessionRecord,
+} from './accountPersistenceAdapter.ts';
+import { mergeUserProgress } from './progressMergeEngine.ts';
+import {
+  REFERRAL_INVITER_COINS,
+  SOCIAL_ALREADY_OWNED_FALLBACK_COINS,
+  SOCIAL_CRATE_BONUS_COINS,
+  SOCIAL_CRATE_COOLDOWN_MS,
+  SOCIAL_CRATE_MAX_CLAIMS,
+  activateReferralAttributionInProgress,
+  claimSocialCrateInProgress,
+  createDefaultSocialGrowthState,
+  generateReferralCode,
+  normalizeReferralCode,
+  rollWeightedMysteryOutfit,
+  sanitizeSocialGrowthState,
+  validateAndNormalizeSocialPostUrl,
+} from './socialGrowthEngine.ts';
 
-interface StoredAccountRecord {
-  emailNormalized: string;
-  emailDisplay: string;
-  playerId: string;
-  nickname: string;
-  saltHex: string;
-  passcodeHashHex: string;
-  linkedAt: string;
-  lastSyncedAt: string;
-  progress: UserProgress;
-}
-
-interface StoredAccountFile {
-  version: 1;
-  accounts: Record<string, StoredAccountRecord>;
-}
-
-interface ActiveSession {
-  emailNormalized: string;
-  playerId: string;
-  expiresAt: number;
-}
-
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days in-memory session
+export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 const AUTH_WINDOW_MS = 60_000;
 const AUTH_MAX_ATTEMPTS = 20;
+const SCRYPT_OPTIONS: crypto.ScryptOptions = { N: 16384, r: 8, p: 1 };
 
 export function normalizeEmailAddress(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase();
   if (clean.length < 5 || clean.length > 120) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return null;
   return clean;
 }
 
+export function sanitizeAuthNickname(raw: string | undefined | null): string {
+  if (typeof raw !== 'string') return 'CatLearner';
+  const cleaned = raw.replace(/\s+/g, ' ').trim().slice(0, 20);
+  return cleaned.length >= 2 ? cleaned : 'CatLearner';
+}
+
 function hashPasscode(passcode: string, saltHex: string): string {
-  return crypto.scryptSync(passcode, saltHex, 64).toString('hex');
+  return crypto.scryptSync(passcode, saltHex, 64, SCRYPT_OPTIONS).toString('hex');
 }
 
 function verifyPasscode(passcode: string, saltHex: string, expectedHex: string): boolean {
@@ -49,52 +56,105 @@ function verifyPasscode(passcode: string, saltHex: string, expectedHex: string):
   return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
+function hashSessionToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
 export class ServerAccountStore {
-  private readonly baseDir: string;
-  private readonly storePath: string;
-  private readonly sessions = new Map<string, ActiveSession>();
+  private readonly adapter: AccountPersistenceAdapter;
   private readonly authAttempts = new Map<string, number[]>();
+  private writeQueue: Promise<void> = Promise.resolve();
 
-  constructor(dataDir: string) {
-    this.baseDir = path.resolve(dataDir);
-    const candidate = path.resolve(this.baseDir, 'accounts.json');
-    if (!candidate.startsWith(this.baseDir + path.sep)) {
-      throw new Error('Invalid account store path configuration.');
-    }
-    this.storePath = candidate;
-    fs.mkdirSync(this.baseDir, { recursive: true });
+  constructor(dataDirOrAdapter: string | AccountPersistenceAdapter) {
+    this.adapter =
+      typeof dataDirOrAdapter === 'string'
+        ? new FileAccountPersistenceAdapter(dataDirOrAdapter)
+        : dataDirOrAdapter;
   }
 
-  private readStore(): StoredAccountFile {
-    try {
-      if (!fs.existsSync(this.storePath)) {
-        return { version: 1, accounts: {} };
-      }
-      const raw = fs.readFileSync(this.storePath, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<StoredAccountFile>;
-      if (parsed && parsed.accounts && typeof parsed.accounts === 'object') {
-        return { version: 1, accounts: parsed.accounts };
-      }
-      return { version: 1, accounts: {} };
-    } catch {
-      return { version: 1, accounts: {} };
-    }
+  get storageDriver(): AccountPersistenceAdapter['driver'] {
+    return this.adapter.driver;
   }
 
-  private writeStore(data: StoredAccountFile): void {
-    const tmpPath = path.resolve(
-      this.baseDir,
-      `accounts.${process.pid}.${Date.now()}.tmp`
+  get storageDescription(): string {
+    return this.adapter.description;
+  }
+
+  private withLock<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.writeQueue.then(task, task);
+    this.writeQueue = run.then(
+      () => undefined,
+      () => undefined
     );
-    if (!tmpPath.startsWith(this.baseDir + path.sep)) {
-      throw new Error('Confined path check failed.');
+    return run;
+  }
+
+  private pruneExpiredSessions(store: StoredAccountFile, nowMs = Date.now()): boolean {
+    let changed = false;
+    for (const [hashKey, session] of Object.entries(store.sessions)) {
+      if (!session || session.expiresAt <= nowMs || !store.accounts[session.emailNormalized]) {
+        delete store.sessions[hashKey];
+        changed = true;
+      }
     }
-    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.storePath);
+    return changed;
+  }
+
+  private createSessionInStore(
+    store: StoredAccountFile,
+    emailNormalized: string,
+    playerId: string,
+    nowMs = Date.now()
+  ): { token: string; expiresAt: number } {
+    this.pruneExpiredSessions(store, nowMs);
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHashHex = hashSessionToken(token);
+    const expiresAt = nowMs + SESSION_TTL_MS;
+    const record: StoredSessionRecord = {
+      tokenHashHex,
+      emailNormalized,
+      playerId,
+      createdAtIso: new Date(nowMs).toISOString(),
+      expiresAt,
+    };
+    store.sessions[tokenHashHex] = record;
+    return { token, expiresAt };
+  }
+
+  private findValidSessionInStore(
+    store: StoredAccountFile,
+    token: string | undefined | null,
+    nowMs = Date.now()
+  ): StoredSessionRecord | null {
+    if (!token || typeof token !== 'string' || token.trim().length < 16) {
+      return null;
+    }
+    const tokenHashHex = hashSessionToken(token.trim());
+    const session = store.sessions[tokenHashHex];
+    if (!session) return null;
+    if (session.expiresAt <= nowMs || !store.accounts[session.emailNormalized]) {
+      delete store.sessions[tokenHashHex];
+      return null;
+    }
+    return session;
+  }
+
+  private pruneExpiredAuthAttempts(now = Date.now()): void {
+    for (const [key, timestamps] of this.authAttempts.entries()) {
+      const recent = timestamps.filter((t) => now - t < AUTH_WINDOW_MS);
+      if (recent.length === 0) {
+        this.authAttempts.delete(key);
+      } else if (recent.length !== timestamps.length) {
+        this.authAttempts.set(key, recent);
+      }
+    }
   }
 
   checkAuthRateLimit(key: string): boolean {
     const now = Date.now();
+    if (this.authAttempts.size > 500) {
+      this.pruneExpiredAuthAttempts(now);
+    }
     const recent = (this.authAttempts.get(key) ?? []).filter(
       (t) => now - t < AUTH_WINDOW_MS
     );
@@ -107,164 +167,803 @@ export class ServerAccountStore {
     return true;
   }
 
-  private issueToken(emailNormalized: string, playerId: string): string {
-    const token = crypto.randomBytes(32).toString('hex');
-    this.sessions.set(token, {
-      emailNormalized,
-      playerId,
-      expiresAt: Date.now() + SESSION_TTL_MS,
-    });
-    return token;
-  }
-
-  verifyToken(token: string | undefined | null): ActiveSession | null {
-    if (!token || typeof token !== 'string') return null;
-    const session = this.sessions.get(token);
-    if (!session) return null;
-    if (Date.now() > session.expiresAt) {
-      this.sessions.delete(token);
-      return null;
+  private allocateUniqueReferralCode(
+    store: StoredAccountFile,
+    preferred: string | null | undefined,
+    seed: string
+  ): string {
+    const normPref = normalizeReferralCode(preferred);
+    if (normPref && !store.referralCodes[normPref]) {
+      return normPref;
     }
-    return session;
+    const deterministic = generateReferralCode(seed);
+    if (!store.referralCodes[deterministic]) {
+      return deterministic;
+    }
+    for (let i = 0; i < 8; i++) {
+      const candidate = generateReferralCode();
+      if (!store.referralCodes[candidate]) {
+        return candidate;
+      }
+    }
+    return `CAT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   }
 
-  revokeToken(token: string | undefined | null): void {
-    if (token) this.sessions.delete(token);
+  private buildAccountSummary(
+    record: StoredAccountRecord,
+    referralCode: string
+  ): LinkedAccountSummary {
+    return {
+      email: record.emailDisplay,
+      playerId: record.playerId,
+      nickname: record.nickname,
+      linkedAt: record.linkedAt,
+      lastSyncedAt: record.lastSyncedAt,
+      referralCode,
+    };
   }
 
-  linkAccount(params: {
+  private resolveAccountProgress(
+    store: StoredAccountFile,
+    record: StoredAccountRecord,
+    emailNormalized: string
+  ): { progress: UserProgress; referralCode: string } {
+    const referralCode =
+      normalizeReferralCode(record.referralCode) ??
+      this.allocateUniqueReferralCode(
+        store,
+        record.progress?.socialGrowth?.myReferralCode,
+        emailNormalized
+      );
+    record.referralCode = referralCode;
+    if (!store.referralCodes[referralCode]) {
+      store.referralCodes[referralCode] = emailNormalized;
+    }
+    const growth = sanitizeSocialGrowthState(record.progress.socialGrowth, referralCode);
+    const resolved: UserProgress = {
+      ...record.progress,
+      socialGrowth: {
+        ...growth,
+        myReferralCode: referralCode,
+        referredByCode: record.referredByCode ?? growth.referredByCode,
+        referralCount: Math.max(record.referralCount ?? 0, growth.referralCount),
+        referralCoinsEarned: Math.max(record.referralCoinsEarned ?? 0, growth.referralCoinsEarned),
+      },
+    };
+    return { progress: resolved, referralCode };
+  }
+
+  private applyReferralAttributionBetweenAccounts(
+    store: StoredAccountFile,
+    params: {
+      newcomerRecord: StoredAccountRecord;
+      rawReferralCode: string | null | undefined;
+      nowIso: string;
+    }
+  ): {
+    activated: boolean;
+    referredByCode: string | null;
+    newcomerCoinsAwarded: number;
+    error?: string;
+  } {
+    const code = normalizeReferralCode(params.rawReferralCode);
+    if (!code) {
+      return {
+        activated: false,
+        referredByCode: null,
+        newcomerCoinsAwarded: 0,
+        error: 'Invalid referral code format.',
+      };
+    }
+
+    const existingReferred =
+      normalizeReferralCode(params.newcomerRecord.referredByCode) ??
+      normalizeReferralCode(params.newcomerRecord.progress?.socialGrowth?.referredByCode);
+    if (existingReferred) {
+      return {
+        activated: false,
+        referredByCode: existingReferred,
+        newcomerCoinsAwarded: 0,
+        error: `Referral already activated (${existingReferred}).`,
+      };
+    }
+
+    const referrerEmail = store.referralCodes[code];
+    if (!referrerEmail || !store.accounts[referrerEmail]) {
+      return {
+        activated: false,
+        referredByCode: null,
+        newcomerCoinsAwarded: 0,
+        error: 'Referral code was not found. Double-check your friend’s invite code.',
+      };
+    }
+
+    if (referrerEmail === params.newcomerRecord.emailNormalized) {
+      return {
+        activated: false,
+        referredByCode: null,
+        newcomerCoinsAwarded: 0,
+        error: 'You cannot refer your own account.',
+      };
+    }
+
+    const newcomerResult = activateReferralAttributionInProgress(params.newcomerRecord.progress, {
+      refCode: code,
+      nowIso: params.nowIso,
+      awardNewcomerCoins: true,
+    });
+    if (!newcomerResult.activated) {
+      return {
+        activated: false,
+        referredByCode: null,
+        newcomerCoinsAwarded: 0,
+        error: newcomerResult.error ?? 'Could not apply referral code.',
+      };
+    }
+
+    params.newcomerRecord.progress = newcomerResult.nextProgress;
+    params.newcomerRecord.referredByCode = code;
+
+    // Credit the referrer atomically in the same store write
+    const referrerRecord = store.accounts[referrerEmail];
+    const referrerGrowth = sanitizeSocialGrowthState(
+      referrerRecord.progress.socialGrowth,
+      referrerRecord.referralCode
+    );
+    const nextReferrerCount =
+      Math.max(referrerRecord.referralCount ?? 0, referrerGrowth.referralCount) + 1;
+    const nextReferrerCoinsEarned =
+      Math.max(referrerRecord.referralCoinsEarned ?? 0, referrerGrowth.referralCoinsEarned) +
+      REFERRAL_INVITER_COINS;
+
+    referrerRecord.referralCount = nextReferrerCount;
+    referrerRecord.referralCoinsEarned = nextReferrerCoinsEarned;
+    referrerRecord.progress = {
+      ...referrerRecord.progress,
+      coins: (referrerRecord.progress.coins ?? 60) + REFERRAL_INVITER_COINS,
+      socialGrowth: {
+        ...referrerGrowth,
+        myReferralCode: referrerRecord.referralCode ?? referrerGrowth.myReferralCode,
+        referralCount: nextReferrerCount,
+        referralCoinsEarned: nextReferrerCoinsEarned,
+      },
+    };
+    referrerRecord.lastSyncedAt = params.nowIso;
+
+    return {
+      activated: true,
+      referredByCode: code,
+      newcomerCoinsAwarded: newcomerResult.coinsAwarded,
+    };
+  }
+
+  async verifyToken(
+    token: string | undefined | null,
+    nowMs = Date.now()
+  ): Promise<{ emailNormalized: string; playerId: string; expiresAt: number } | null> {
+    if (!token || typeof token !== 'string') return null;
+    const store = await this.adapter.load();
+    const sess = this.findValidSessionInStore(store, token, nowMs);
+    if (!sess) return null;
+    return {
+      emailNormalized: sess.emailNormalized,
+      playerId: sess.playerId,
+      expiresAt: sess.expiresAt,
+    };
+  }
+
+  async getSessionAccount(
+    token: string | undefined | null,
+    nowMs = Date.now()
+  ): Promise<
+    | { ok: true; account: LinkedAccountSummary; progress: UserProgress; expiresAt: number }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      if (!token || typeof token !== 'string' || token.trim().length < 16) {
+        return { ok: false, status: 401, error: 'Not signed in.' };
+      }
+      const store = await this.adapter.load();
+      const hadExpired = this.pruneExpiredSessions(store, nowMs);
+      const sess = this.findValidSessionInStore(store, token, nowMs);
+      if (!sess) {
+        if (hadExpired) {
+          await this.adapter.save(store);
+        }
+        return { ok: false, status: 401, error: 'Session expired or invalid.' };
+      }
+
+      const record = store.accounts[sess.emailNormalized];
+      if (!record) {
+        return { ok: false, status: 401, error: 'Account not found for session.' };
+      }
+
+      const { progress, referralCode } = this.resolveAccountProgress(
+        store,
+        record,
+        sess.emailNormalized
+      );
+      if (hadExpired) {
+        await this.adapter.save(store);
+      }
+
+      return {
+        ok: true,
+        account: this.buildAccountSummary(record, referralCode),
+        progress,
+        expiresAt: sess.expiresAt,
+      };
+    });
+  }
+
+  async revokeToken(token: string | undefined | null): Promise<void> {
+    if (!token || typeof token !== 'string') return;
+    await this.withLock(async () => {
+      const store = await this.adapter.load();
+      const tokenHashHex = hashSessionToken(token.trim());
+      const pruned = this.pruneExpiredSessions(store);
+      const existed = Boolean(store.sessions[tokenHashHex]);
+      if (existed) {
+        delete store.sessions[tokenHashHex];
+      }
+      if (existed || pruned) {
+        await this.adapter.save(store);
+      }
+    });
+  }
+
+  async linkAccount(params: {
     email: string;
     passcode: string;
     playerId: string;
     nickname: string;
     progress: UserProgress;
-  }):
-    | { ok: true; account: LinkedAccountSummary; token: string }
-    | { ok: false; status: number; error: string } {
-    const emailNormalized = normalizeEmailAddress(params.email);
-    if (!emailNormalized) {
-      return { ok: false, status: 400, error: 'Please enter a valid email address.' };
-    }
-    if (typeof params.passcode !== 'string' || params.passcode.trim().length < 6) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'Please choose a passcode of at least 6 characters to protect your save.',
+    referralCode?: string | null;
+    nowMs?: number;
+  }): Promise<
+    | {
+        ok: true;
+        account: LinkedAccountSummary;
+        token: string;
+        expiresAt: number;
+        progress: UserProgress;
+        referralApplied: boolean;
+        referralCoinsAwarded: number;
+      }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const emailNormalized = normalizeEmailAddress(params.email);
+      if (!emailNormalized) {
+        return { ok: false, status: 400, error: 'Please enter a valid email address.' };
+      }
+      if (typeof params.passcode !== 'string' || params.passcode.trim().length < 6) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Please choose a password of at least 6 characters to protect your save.',
+        };
+      }
+      if (params.passcode.length > 128) {
+        return { ok: false, status: 400, error: 'Password must be 128 characters or fewer.' };
+      }
+
+      const store = await this.adapter.load();
+      if (store.accounts[emailNormalized]) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'An account with this email already exists. Log in to load or merge your save.',
+        };
+      }
+
+      const nowMs = params.nowMs ?? Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const saltHex = crypto.randomBytes(16).toString('hex');
+      const passcodeHashHex = hashPasscode(params.passcode, saltHex);
+      const cleanNick = sanitizeAuthNickname(params.nickname);
+      const playerId =
+        params.playerId.trim().slice(0, 48) ||
+        `acct_${crypto.randomBytes(8).toString('hex')}`;
+
+      const myReferralCode = this.allocateUniqueReferralCode(
+        store,
+        params.progress?.socialGrowth?.myReferralCode,
+        emailNormalized
+      );
+      const sanitizedGrowth = sanitizeSocialGrowthState(
+        params.progress?.socialGrowth,
+        myReferralCode
+      );
+
+      const record: StoredAccountRecord = {
+        emailNormalized,
+        emailDisplay: params.email.trim().slice(0, 120),
+        playerId,
+        nickname: cleanNick,
+        saltHex,
+        passcodeHashHex,
+        linkedAt: nowIso,
+        lastSyncedAt: nowIso,
+        referralCode: myReferralCode,
+        referredByCode: null,
+        referralCount: 0,
+        referralCoinsEarned: 0,
+        progress: {
+          ...params.progress,
+          socialGrowth: {
+            ...sanitizedGrowth,
+            myReferralCode,
+            referredByCode: null,
+            referralCount: 0,
+            referralCoinsEarned: 0,
+          },
+        },
       };
-    }
 
-    const store = this.readStore();
-    if (store.accounts[emailNormalized]) {
+      store.accounts[emailNormalized] = record;
+      store.referralCodes[myReferralCode] = emailNormalized;
+
+      let referralApplied = false;
+      let referralCoinsAwarded = 0;
+      const candidateRefCode = normalizeReferralCode(params.referralCode);
+      if (candidateRefCode) {
+        const refOutcome = this.applyReferralAttributionBetweenAccounts(store, {
+          newcomerRecord: record,
+          rawReferralCode: candidateRefCode,
+          nowIso,
+        });
+        if (refOutcome.activated) {
+          referralApplied = true;
+          referralCoinsAwarded = refOutcome.newcomerCoinsAwarded;
+        }
+      }
+
+      const { token, expiresAt } = this.createSessionInStore(
+        store,
+        emailNormalized,
+        playerId,
+        nowMs
+      );
+      await this.adapter.save(store);
+
       return {
-        ok: false,
-        status: 409,
-        error: 'An account with this email already exists. Sign in to load or sync it.',
+        ok: true,
+        token,
+        expiresAt,
+        progress: record.progress,
+        referralApplied,
+        referralCoinsAwarded,
+        account: this.buildAccountSummary(record, myReferralCode),
       };
-    }
-
-    const nowIso = new Date().toISOString();
-    const saltHex = crypto.randomBytes(16).toString('hex');
-    const passcodeHashHex = hashPasscode(params.passcode, saltHex);
-    const cleanNick = params.nickname.trim().slice(0, 18) || 'CatLearner';
-    const playerId =
-      params.playerId.trim().slice(0, 48) ||
-      `acct_${crypto.randomBytes(8).toString('hex')}`;
-
-    const record: StoredAccountRecord = {
-      emailNormalized,
-      emailDisplay: params.email.trim().slice(0, 120),
-      playerId,
-      nickname: cleanNick,
-      saltHex,
-      passcodeHashHex,
-      linkedAt: nowIso,
-      lastSyncedAt: nowIso,
-      progress: params.progress,
-    };
-
-    store.accounts[emailNormalized] = record;
-    this.writeStore(store);
-
-    const token = this.issueToken(emailNormalized, playerId);
-    return {
-      ok: true,
-      token,
-      account: {
-        email: record.emailDisplay,
-        playerId: record.playerId,
-        nickname: record.nickname,
-        linkedAt: record.linkedAt,
-        lastSyncedAt: record.lastSyncedAt,
-      },
-    };
+    });
   }
 
-  loginAccount(params: {
+  async registerAccount(params: {
+    email: string;
+    password: string;
+    playerId: string;
+    nickname: string;
+    progress: UserProgress;
+    referralCode?: string | null;
+    nowMs?: number;
+  }) {
+    return this.linkAccount({
+      email: params.email,
+      passcode: params.password,
+      playerId: params.playerId,
+      nickname: params.nickname,
+      progress: params.progress,
+      referralCode: params.referralCode,
+      nowMs: params.nowMs,
+    });
+  }
+
+  async loginAccount(params: {
     email: string;
     passcode: string;
-  }):
-    | { ok: true; account: LinkedAccountSummary; token: string; progress: UserProgress }
-    | { ok: false; status: number; error: string } {
-    const emailNormalized = normalizeEmailAddress(params.email);
-    if (!emailNormalized || typeof params.passcode !== 'string') {
-      return { ok: false, status: 400, error: 'Email and passcode are required.' };
+    guestProgress?: UserProgress;
+    nowMs?: number;
+  }): Promise<
+    | {
+        ok: true;
+        account: LinkedAccountSummary;
+        token: string;
+        expiresAt: number;
+        progress: UserProgress;
+        mergedGuestProgress: boolean;
+      }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const emailNormalized = normalizeEmailAddress(params.email);
+      if (!emailNormalized || typeof params.passcode !== 'string' || !params.passcode) {
+        return { ok: false, status: 400, error: 'Email and password are required.' };
+      }
+
+      const store = await this.adapter.load();
+      const record = store.accounts[emailNormalized];
+      if (!record || !verifyPasscode(params.passcode, record.saltHex, record.passcodeHashHex)) {
+        return { ok: false, status: 401, error: 'Email or password did not match.' };
+      }
+
+      const nowMs = params.nowMs ?? Date.now();
+      const { progress: cloudProgress, referralCode } = this.resolveAccountProgress(
+        store,
+        record,
+        emailNormalized
+      );
+
+      let finalProgress = cloudProgress;
+      let mergedGuestProgress = false;
+      if (params.guestProgress && typeof params.guestProgress === 'object') {
+        finalProgress = mergeUserProgress(params.guestProgress, cloudProgress);
+        record.progress = finalProgress;
+        record.lastSyncedAt = new Date(nowMs).toISOString();
+        mergedGuestProgress = true;
+      }
+
+      const { token, expiresAt } = this.createSessionInStore(
+        store,
+        emailNormalized,
+        record.playerId,
+        nowMs
+      );
+      await this.adapter.save(store);
+
+      return {
+        ok: true,
+        token,
+        expiresAt,
+        progress: finalProgress,
+        mergedGuestProgress,
+        account: this.buildAccountSummary(record, referralCode),
+      };
+    });
+  }
+
+  async syncProgress(
+    token: string,
+    progress: UserProgress,
+    nickname?: string,
+    options?: { merge?: boolean }
+  ): Promise<
+    | { ok: true; account: LinkedAccountSummary; progress: UserProgress }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const store = await this.adapter.load();
+      const session = this.findValidSessionInStore(store, token);
+      if (!session) {
+        return { ok: false, status: 401, error: 'Session expired. Sign in again to sync.' };
+      }
+
+      const record = store.accounts[session.emailNormalized];
+      if (!record) {
+        return { ok: false, status: 404, error: 'Linked account not found.' };
+      }
+
+      const referralCode =
+        normalizeReferralCode(record.referralCode) ??
+        this.allocateUniqueReferralCode(
+          store,
+          record.progress?.socialGrowth?.myReferralCode,
+          session.emailNormalized
+        );
+      record.referralCode = referralCode;
+      if (!store.referralCodes[referralCode]) {
+        store.referralCodes[referralCode] = session.emailNormalized;
+      }
+
+      const prevServerGrowth = sanitizeSocialGrowthState(record.progress?.socialGrowth, referralCode);
+      const clientGrowth = sanitizeSocialGrowthState(progress.socialGrowth, referralCode);
+
+      const serverCount = Math.max(record.referralCount ?? 0, prevServerGrowth.referralCount);
+      const serverCoinsEarned = Math.max(
+        record.referralCoinsEarned ?? 0,
+        prevServerGrowth.referralCoinsEarned
+      );
+      const unseenReferralCoins = Math.max(0, serverCoinsEarned - clientGrowth.referralCoinsEarned);
+
+      const mergedClaimsMap = new Map(
+        prevServerGrowth.socialClaims.map((c) => [c.normalizedUrl, c] as const)
+      );
+      for (const c of clientGrowth.socialClaims) {
+        mergedClaimsMap.set(c.normalizedUrl, c);
+      }
+
+      const baseSynced: UserProgress = options?.merge
+        ? mergeUserProgress(progress, record.progress)
+        : progress;
+
+      const mergedProgress: UserProgress = {
+        ...baseSynced,
+        coins: (baseSynced.coins ?? 60) + (options?.merge ? 0 : unseenReferralCoins),
+        socialGrowth: {
+          ...(baseSynced.socialGrowth ?? clientGrowth),
+          myReferralCode: referralCode,
+          referredByCode:
+            normalizeReferralCode(record.referredByCode) ??
+            prevServerGrowth.referredByCode ??
+            clientGrowth.referredByCode,
+          referralCount: Math.max(serverCount, clientGrowth.referralCount),
+          referralCoinsEarned: serverCoinsEarned,
+          socialClaims: Array.from(mergedClaimsMap.values()).slice(-10),
+        },
+      };
+
+      record.progress = mergedProgress;
+      if (nickname && nickname.trim().length >= 2) {
+        record.nickname = sanitizeAuthNickname(nickname);
+      }
+      record.lastSyncedAt = new Date().toISOString();
+      await this.adapter.save(store);
+
+      return {
+        ok: true,
+        progress: mergedProgress,
+        account: this.buildAccountSummary(record, referralCode),
+      };
+    });
+  }
+
+  async activateReferralForSession(params: {
+    token: string;
+    referralCode: string;
+  }): Promise<
+    | {
+        ok: true;
+        referredByCode: string;
+        coinsAwarded: number;
+        progress: UserProgress;
+      }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const store = await this.adapter.load();
+      const session = this.findValidSessionInStore(store, params.token);
+      if (!session) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Sign in or create an account to activate a friend’s referral code and credit both accounts.',
+        };
+      }
+
+      const record = store.accounts[session.emailNormalized];
+      if (!record) {
+        return { ok: false, status: 404, error: 'Linked account not found.' };
+      }
+
+      const nowIso = new Date().toISOString();
+      const outcome = this.applyReferralAttributionBetweenAccounts(store, {
+        newcomerRecord: record,
+        rawReferralCode: params.referralCode,
+        nowIso,
+      });
+
+      if (!outcome.activated || !outcome.referredByCode) {
+        return {
+          ok: false,
+          status: 400,
+          error: outcome.error ?? 'Could not activate referral code.',
+        };
+      }
+
+      record.lastSyncedAt = nowIso;
+      await this.adapter.save(store);
+
+      return {
+        ok: true,
+        referredByCode: outcome.referredByCode,
+        coinsAwarded: outcome.newcomerCoinsAwarded,
+        progress: record.progress,
+      };
+    });
+  }
+
+  async getGrowthStatus(params: {
+    token?: string | null;
+    playerId?: string;
+    clientIp?: string;
+    nowMs?: number;
+  }): Promise<GrowthStatusResponse & { syncedCoins?: number }> {
+    const nowMs = params.nowMs ?? Date.now();
+    const store = await this.adapter.load();
+    const session = this.findValidSessionInStore(store, params.token, nowMs);
+
+    if (session && store.accounts[session.emailNormalized]) {
+      const rec = store.accounts[session.emailNormalized];
+      const code =
+        normalizeReferralCode(rec.referralCode) ??
+        normalizeReferralCode(rec.progress.socialGrowth?.myReferralCode) ??
+        generateReferralCode(rec.emailNormalized);
+      const growth = sanitizeSocialGrowthState(rec.progress.socialGrowth, code);
+      const actorQuota = store.socialCooldownByActor[`acct:${rec.emailNormalized}`];
+      const lastMs = Math.max(
+        actorQuota?.lastClaimMs ?? 0,
+        growth.lastSocialClaimAtIso ? Date.parse(growth.lastSocialClaimAtIso) || 0 : 0
+      );
+      const remainingMs =
+        lastMs > 0 ? Math.max(0, SOCIAL_CRATE_COOLDOWN_MS - (nowMs - lastMs)) : 0;
+
+      return {
+        ok: true,
+        referralCode: code,
+        referredByCode: rec.referredByCode ?? growth.referredByCode,
+        referralCount: Math.max(rec.referralCount ?? 0, growth.referralCount),
+        referralCoinsEarned: Math.max(rec.referralCoinsEarned ?? 0, growth.referralCoinsEarned),
+        socialClaimsCount: Math.max(actorQuota?.claimCount ?? 0, growth.socialClaims.length),
+        maxSocialClaims: SOCIAL_CRATE_MAX_CLAIMS,
+        cooldownRemainingMs: remainingMs,
+        nextEligibleAtIso: remainingMs > 0 ? new Date(nowMs + remainingMs).toISOString() : null,
+        syncedCoins: rec.progress.coins,
+      };
     }
 
-    const store = this.readStore();
-    const record = store.accounts[emailNormalized];
-    if (!record || !verifyPasscode(params.passcode, record.saltHex, record.passcodeHashHex)) {
-      return { ok: false, status: 401, error: 'Email or passcode did not match.' };
-    }
+    const guestActorKey = `guest:${(params.playerId || params.clientIp || 'anon').slice(0, 48)}`;
+    const guestQuota = store.socialCooldownByActor[guestActorKey];
+    const remainingMs =
+      guestQuota && guestQuota.lastClaimMs > 0
+        ? Math.max(0, SOCIAL_CRATE_COOLDOWN_MS - (nowMs - guestQuota.lastClaimMs))
+        : 0;
 
-    const token = this.issueToken(emailNormalized, record.playerId);
     return {
       ok: true,
-      token,
-      progress: record.progress,
-      account: {
-        email: record.emailDisplay,
-        playerId: record.playerId,
-        nickname: record.nickname,
-        linkedAt: record.linkedAt,
-        lastSyncedAt: record.lastSyncedAt,
-      },
+      referralCode: createDefaultSocialGrowthState().myReferralCode,
+      referredByCode: null,
+      referralCount: 0,
+      referralCoinsEarned: 0,
+      socialClaimsCount: guestQuota?.claimCount ?? 0,
+      maxSocialClaims: SOCIAL_CRATE_MAX_CLAIMS,
+      cooldownRemainingMs: remainingMs,
+      nextEligibleAtIso: remainingMs > 0 ? new Date(nowMs + remainingMs).toISOString() : null,
     };
   }
 
-  syncProgress(
-    token: string,
-    progress: UserProgress,
-    nickname?: string
-  ):
-    | { ok: true; account: LinkedAccountSummary }
-    | { ok: false; status: number; error: string } {
-    const session = this.verifyToken(token);
-    if (!session) {
-      return { ok: false, status: 401, error: 'Session expired. Sign in again to sync.' };
-    }
+  async claimSocialCrate(params: {
+    token?: string | null;
+    playerId?: string;
+    clientIp?: string;
+    postUrl: string;
+    followedOfficialHandle: boolean;
+    ownedOutfitIds?: CatOutfitId[];
+    nowMs?: number;
+    rng?: () => number;
+  }): Promise<{ status: number; body: ClaimSocialCrateServerResponse }> {
+    return this.withLock(async () => {
+      if (!params.followedOfficialHandle) {
+        return {
+          status: 400,
+          body: {
+            ok: false,
+            error: 'Confirm Step 2 (Follow @Catenglish) before unlocking the Mystery Crate.',
+          },
+        };
+      }
 
-    const store = this.readStore();
-    const record = store.accounts[session.emailNormalized];
-    if (!record) {
-      return { ok: false, status: 404, error: 'Linked account not found.' };
-    }
+      const urlCheck = validateAndNormalizeSocialPostUrl(params.postUrl);
+      if (!urlCheck.ok || !urlCheck.normalizedUrl || !urlCheck.platform) {
+        return {
+          status: 400,
+          body: {
+            ok: false,
+            error: urlCheck.error ?? 'Please enter a valid X or Threads post URL.',
+          },
+        };
+      }
 
-    record.progress = progress;
-    if (nickname && nickname.trim().length >= 2) {
-      record.nickname = nickname.trim().slice(0, 18);
-    }
-    record.lastSyncedAt = new Date().toISOString();
-    this.writeStore(store);
+      const nowMs = params.nowMs ?? Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const store = await this.adapter.load();
 
-    return {
-      ok: true,
-      account: {
-        email: record.emailDisplay,
-        playerId: record.playerId,
-        nickname: record.nickname,
-        linkedAt: record.linkedAt,
-        lastSyncedAt: record.lastSyncedAt,
-      },
-    };
+      if (store.claimedSocialPosts[urlCheck.normalizedUrl]) {
+        return {
+          status: 409,
+          body: {
+            ok: false,
+            error:
+              'This post URL has already been used to unlock a Mystery Crate. Share a fresh post to claim again.',
+          },
+        };
+      }
+
+      const session = this.findValidSessionInStore(store, params.token, nowMs);
+      const linkedRecord = session ? store.accounts[session.emailNormalized] : undefined;
+      const actorKey = linkedRecord
+        ? `acct:${linkedRecord.emailNormalized}`
+        : `guest:${(params.playerId || params.clientIp || 'anon').trim().slice(0, 48)}`;
+
+      const existingQuota = store.socialCooldownByActor[actorKey] ?? {
+        lastClaimMs: 0,
+        claimCount: 0,
+      };
+      const accountClaimsCount = linkedRecord?.progress?.socialGrowth?.socialClaims?.length ?? 0;
+      const effectiveClaimsCount = Math.max(existingQuota.claimCount, accountClaimsCount);
+
+      if (effectiveClaimsCount >= SOCIAL_CRATE_MAX_CLAIMS) {
+        return {
+          status: 429,
+          body: {
+            ok: false,
+            error: `Maximum of ${SOCIAL_CRATE_MAX_CLAIMS} Social Mystery Crates claimed for this profile.`,
+          },
+        };
+      }
+
+      const accountLastMs = linkedRecord?.progress?.socialGrowth?.lastSocialClaimAtIso
+        ? Date.parse(linkedRecord.progress.socialGrowth.lastSocialClaimAtIso) || 0
+        : 0;
+      const lastClaimMs = Math.max(existingQuota.lastClaimMs, accountLastMs);
+      if (lastClaimMs > 0) {
+        const remainingMs = SOCIAL_CRATE_COOLDOWN_MS - (nowMs - lastClaimMs);
+        if (remainingMs > 0) {
+          return {
+            status: 429,
+            body: {
+              ok: false,
+              cooldownRemainingMs: remainingMs,
+              nextEligibleAtIso: new Date(nowMs + remainingMs).toISOString(),
+              error: 'Cooldown active: you can claim another Social Mystery Crate once every 24 hours.',
+            },
+          };
+        }
+      }
+
+      const ownedPool = Array.from(
+        new Set<CatOutfitId>([
+          ...(params.ownedOutfitIds ?? []),
+          ...(linkedRecord?.progress?.ownedOutfitIds ?? []),
+        ])
+      );
+
+      const roll = rollWeightedMysteryOutfit(ownedPool, params.rng);
+      const fallbackCoins = roll?.allAlreadyOwned ? SOCIAL_ALREADY_OWNED_FALLBACK_COINS : 0;
+      const bonusCoins = SOCIAL_CRATE_BONUS_COINS + fallbackCoins;
+
+      store.claimedSocialPosts[urlCheck.normalizedUrl] = {
+        emailNormalized: linkedRecord?.emailNormalized ?? null,
+        playerId: (params.playerId || linkedRecord?.playerId || 'guest').slice(0, 48),
+        claimedAtIso: nowIso,
+      };
+      store.socialCooldownByActor[actorKey] = {
+        lastClaimMs: nowMs,
+        claimCount: effectiveClaimsCount + 1,
+      };
+
+      if (linkedRecord) {
+        const updated = claimSocialCrateInProgress(linkedRecord.progress, {
+          postUrl: urlCheck.normalizedUrl,
+          followedOfficialHandle: true,
+          forcedOutfitId: roll?.outfit.id ?? null,
+          forcedRarity: roll?.rarity ?? null,
+          forcedBonusCoins: SOCIAL_CRATE_BONUS_COINS,
+          nowMs,
+          nowIso,
+        });
+        if (updated.claimed) {
+          linkedRecord.progress = updated.nextProgress;
+          linkedRecord.lastSyncedAt = nowIso;
+        }
+      }
+
+      await this.adapter.save(store);
+
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          platform: urlCheck.platform,
+          normalizedUrl: urlCheck.normalizedUrl,
+          mysteryOutfitId: roll?.outfit.id ?? null,
+          rarity: roll?.rarity ?? null,
+          bonusCoins,
+          alreadyOwnedFallbackCoins: fallbackCoins || undefined,
+          claimedAtIso: nowIso,
+          nextEligibleAtIso: new Date(nowMs + SOCIAL_CRATE_COOLDOWN_MS).toISOString(),
+          cooldownRemainingMs: SOCIAL_CRATE_COOLDOWN_MS,
+        },
+      };
+    });
   }
 }

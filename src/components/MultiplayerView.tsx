@@ -309,6 +309,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [selectedQuizOption, setSelectedQuizOption] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const intentionalLeaveRef = useRef(false);
   const pendingRoomTargetRef = useRef<{
     roomId: string;
@@ -572,6 +573,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       intentionalLeaveRef.current = false;
       pendingRoomTargetRef.current = target;
 
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
@@ -614,7 +620,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       ws.onclose = () => {
         if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
           setConnectionState('reconnecting');
-          window.setTimeout(() => {
+          if (reconnectTimerRef.current !== null) {
+            window.clearTimeout(reconnectTimerRef.current);
+          }
+          reconnectTimerRef.current = window.setTimeout(() => {
+            reconnectTimerRef.current = null;
             if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
               connectAndJoin(pendingRoomTargetRef.current);
             }
@@ -639,6 +649,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const handleLeaveRoom = useCallback(() => {
     intentionalLeaveRef.current = true;
     pendingRoomTargetRef.current = null;
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
     if (wsRef.current) {
       sendWs({ type: 'room:leave' });
       wsRef.current.close();
@@ -657,6 +671,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   useEffect(() => {
     return () => {
       intentionalLeaveRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;

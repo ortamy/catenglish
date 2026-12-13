@@ -103,3 +103,118 @@ test('Node environment gracefully loads defaults and safely no-ops speech withou
   neuralTts.stopSpeaking();
   assert.equal(neuralTts.getStatus().state, 'idle');
 });
+
+test('neuralTts terminates crashed worker and spawns a fresh worker on retry warmup', () => {
+  const globalObj = globalThis as unknown as {
+    window?: unknown;
+    Worker?: unknown;
+  };
+  const prevWindow = globalObj.window;
+  const prevWorker = globalObj.Worker;
+
+  const createdWorkers: Array<{
+    posted: unknown[];
+    terminated: boolean;
+    onerror: ((err: { message?: string }) => void) | null;
+    onmessage: ((event: MessageEvent) => void) | null;
+    postMessage: (msg: unknown) => void;
+    terminate: () => void;
+  }> = [];
+
+  class FakeWorker {
+    public posted: unknown[] = [];
+    public terminated = false;
+    public onerror: ((err: { message?: string }) => void) | null = null;
+    public onmessage: ((event: MessageEvent) => void) | null = null;
+    constructor() {
+      createdWorkers.push(this);
+    }
+    postMessage(msg: unknown) {
+      this.posted.push(msg);
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  try {
+    globalObj.window = {};
+    globalObj.Worker = FakeWorker;
+
+    neuralTts.warmup(true);
+    assert.equal(createdWorkers.length, 1);
+    assert.equal(neuralTts.getStatus().state, 'loading');
+
+    createdWorkers[0].onerror?.({ message: 'CDN offline' });
+    assert.equal(createdWorkers[0].terminated, true);
+    assert.equal(neuralTts.getStatus().state, 'error');
+
+    neuralTts.warmup(true);
+    assert.equal(createdWorkers.length, 2);
+    assert.equal(neuralTts.getStatus().state, 'loading');
+
+    // Leave singleton cleanly reset back to ready/idle? Simulate ready & reset state cleanly via message
+    createdWorkers[1].onmessage?.({
+      data: { type: 'status', status: 'error', error: 'cleanup' },
+    } as MessageEvent);
+    createdWorkers[1].onerror?.({ message: 'cleanup' });
+  } finally {
+    globalObj.window = prevWindow;
+    globalObj.Worker = prevWorker;
+  }
+});
+
+test('neuralTts warmup watchdog terminates stalled worker and recovers to error state', async () => {
+  const globalObj = globalThis as unknown as {
+    window?: unknown;
+    Worker?: unknown;
+  };
+  const prevWindow = globalObj.window;
+  const prevWorker = globalObj.Worker;
+
+  const createdWorkers: Array<{
+    terminated: boolean;
+    onerror: ((err: { message?: string }) => void) | null;
+    onmessage: ((event: MessageEvent) => void) | null;
+    postMessage: (msg: unknown) => void;
+    terminate: () => void;
+  }> = [];
+
+  class StallingWorker {
+    public terminated = false;
+    public onerror: ((err: { message?: string }) => void) | null = null;
+    public onmessage: ((event: MessageEvent) => void) | null = null;
+    constructor() {
+      createdWorkers.push(this);
+    }
+    postMessage() {
+      // Simulate silent network hang: never posts ready/error back
+    }
+    terminate() {
+      this.terminated = true;
+    }
+  }
+
+  try {
+    globalObj.window = {};
+    globalObj.Worker = StallingWorker;
+
+    neuralTts.warmup(true, 25);
+    assert.equal(createdWorkers.length, 1);
+    assert.equal(neuralTts.getStatus().state, 'loading');
+
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    assert.equal(createdWorkers[0].terminated, true);
+    assert.equal(neuralTts.getStatus().state, 'error');
+    assert.match(neuralTts.getStatus().errorMessage ?? '', /timed out/i);
+
+    // Speaking while in error state safely falls back without throwing
+    await neuralTts.speak('Gentle rain outside', true);
+    neuralTts.stopSpeaking();
+  } finally {
+    globalObj.window = prevWindow;
+    globalObj.Worker = prevWorker;
+  }
+});
+

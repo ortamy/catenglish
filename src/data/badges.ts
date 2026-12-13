@@ -1,0 +1,88 @@
+import type { BadgeDefinition } from '../types/learning.ts';
+
+export const BADGE_DEFINITIONS: BadgeDefinition[] = [
+  {
+    id: 'first-purr',
+    title: 'First Purr',
+    description: 'Complete your first interactive Catenglish lesson.',
+    category: 'explorer',
+    targetValue: 1,
+  },
+  {
+    id: 'early-bird',
+    title: 'Early Bird',
+    description: 'Complete an interactive lesson during morning hours (5:00 AM–11:59 AM).',
+    category: 'streak',
+    targetValue: 1,
+  },
+  {
+    id: 'spatial-whisker',
+    title: 'Spatial Whisker',
+    description: 'Complete the IN · ON · AT place & time lesson.',
+    category: 'mastery',
+    targetValue: 1,
+  },
+  {
+    id: 'sharp-ears',
+    title: 'Sharp Ears',
+    description: 'Finish any lesson with 100% first-attempt accuracy.',
+    category: 'accuracy',
+    targetValue: 100,
+  },
+  {
+    id: 'grammar-guru',
+    title: 'Grammar Guru',
+    description: 'Score 80%+ accuracy across at least 5 Spatial Quiz 3D scenes.',
+    category: 'accuracy',
+    targetValue: 5,
+  },
+  {
+    id: 'three-day-streak',
+    title: '3-Day Streak',
+    description: 'Practice English 3 days in a row.',
+    category: 'streak',
+    targetValue: 3,
+  },
+  {
+    id: 'all-age-scholar',
+    title: 'Curious Explorer',
+    description: 'Complete at least 3 lessons across the Catenglish curriculum.',
+    category: 'explorer',
+    targetValue: 3,
+  },
+  {
+    id: 'word-detective',
+    title: 'Sleuthpawy',
+    description: 'Solve at least 3 Sleuthpawy mystery cases using clues.',
+    category: 'explorer',
+    targetValue: 3,
+  },
+  {
+    id: 'vocab-collector',
+    title: 'Deck Purr-fector',
+    description: 'Review at least 5 flashcards in your 3D Vocab Deck.',
+    category: 'mastery',
+    targetValue: 5,
+  },
+  {
+    id: 'cat-chronicler',
+    title: 'Mood Whisperer',
+    description: 'Log at least 5 reflections in your Cat Mood Diary.',
+    category: 'explorer',
+    targetValue: 5,
+  },
+  {
+    id: 'upper-level-explorer',
+    title: 'Nuance Seeker',
+    description: 'Complete any B1, B2, C1, or C2 interactive lesson.',
+    category: 'mastery',
+    targetValue: 1,
+  },
+  {
+    id: 'grammar-professor',
+    title: 'Professor Whiskers',
+    description: 'Earn 500 XP across exercises, reviews, and clues.',
+    category: 'mastery',
+    targetValue: 500,
+  },
+];

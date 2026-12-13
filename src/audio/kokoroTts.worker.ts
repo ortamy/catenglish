@@ -1,7 +1,47 @@
-import { KokoroTTS } from 'kokoro-js';
 import type { KokoroVoiceId } from './ttsVoices';
 
 const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+const KOKORO_MODULE_URLS = [
+  'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js',
+  'https://unpkg.com/kokoro-js@1.2.1/dist/kokoro.web.js',
+];
+const KOKORO_IMPORT_TIMEOUT_MS = 10_000;
+const KOKORO_MODEL_LOAD_TIMEOUT_MS = 45_000;
+
+interface KokoroProgressInfo {
+  status?: string;
+  progress?: number;
+  loaded?: number;
+  total?: number;
+}
+
+interface KokoroRawAudio {
+  audio: Float32Array;
+  sampling_rate?: number;
+}
+
+interface KokoroTtsInstance {
+  generate(
+    text: string,
+    options: {
+      voice: KokoroVoiceId;
+      speed: number;
+    }
+  ): Promise<KokoroRawAudio>;
+}
+
+interface KokoroModule {
+  KokoroTTS: {
+    from_pretrained(
+      modelId: string,
+      options: {
+        dtype?: 'fp32' | 'fp16' | 'q8' | 'q4' | 'q4f16';
+        device?: 'wasm' | 'webgpu' | 'cpu' | null;
+        progress_callback?: (info: KokoroProgressInfo) => void;
+      }
+    ): Promise<KokoroTtsInstance>;
+  };
+}
 
 export type WorkerIncomingMessage =
   | { type: 'warmup'; dtype?: 'q8' | 'q4' }
@@ -35,8 +75,8 @@ export type WorkerOutgoingMessage =
       error: string;
     };
 
-let ttsInstance: KokoroTTS | null = null;
-let loadPromise: Promise<KokoroTTS> | null = null;
+let ttsInstance: KokoroTtsInstance | null = null;
+let loadPromise: Promise<KokoroTtsInstance> | null = null;
 let loadedDevice: 'webgpu' | 'wasm' | null = null;
 let loadedDtype: 'q8' | 'q4' = 'q8';
 const cancelledIds = new Set<number>();
@@ -68,7 +108,47 @@ async function detectWebGpuSupport(): Promise<boolean> {
   }
 }
 
-async function ensureModelLoaded(dtype: 'q8' | 'q4' = 'q8'): Promise<KokoroTTS> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  message: string
+): Promise<T> {
+  let timerId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(message));
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
+    }
+  });
+}
+
+async function loadKokoroRuntime(): Promise<KokoroModule> {
+  let lastError: unknown = null;
+  for (const url of KOKORO_MODULE_URLS) {
+    try {
+      const mod = await withTimeout(
+        import(/* @vite-ignore */ url) as Promise<KokoroModule>,
+        KOKORO_IMPORT_TIMEOUT_MS,
+        `Timed out loading neural speech runtime from ${url}`
+      );
+      if (typeof mod?.KokoroTTS?.from_pretrained === 'function') {
+        return mod;
+      }
+      lastError = new Error(`Invalid Kokoro module export from ${url}`);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Unable to load Kokoro TTS runtime');
+}
+
+async function ensureModelLoaded(dtype: 'q8' | 'q4' = 'q8'): Promise<KokoroTtsInstance> {
   if (ttsInstance && loadedDtype === dtype) {
     return ttsInstance;
   }
@@ -76,6 +156,8 @@ async function ensureModelLoaded(dtype: 'q8' | 'q4' = 'q8'): Promise<KokoroTTS> 
     return loadPromise;
   }
 
+  ttsInstance = null;
+  loadPromise = null;
   loadedDtype = dtype;
   let lastProgress = 0;
 
@@ -85,7 +167,7 @@ async function ensureModelLoaded(dtype: 'q8' | 'q4' = 'q8'): Promise<KokoroTTS> 
     progress: 2,
   });
 
-  const handleProgress = (info: { status?: string; progress?: number; loaded?: number; total?: number }) => {
+  const handleProgress = (info: KokoroProgressInfo) => {
     let pct = lastProgress;
     if (typeof info.progress === 'number' && Number.isFinite(info.progress)) {
       pct = Math.round(info.progress);
@@ -108,40 +190,51 @@ async function ensureModelLoaded(dtype: 'q8' | 'q4' = 'q8'): Promise<KokoroTTS> 
   };
 
   loadPromise = (async () => {
-    const hasWebGpu = await detectWebGpuSupport();
-    const candidates: Array<'webgpu' | 'wasm'> = hasWebGpu ? ['webgpu', 'wasm'] : ['wasm'];
-    let lastError: unknown = null;
+    try {
+      const { KokoroTTS } = await loadKokoroRuntime();
+      const hasWebGpu = await detectWebGpuSupport();
+      const candidates: Array<'webgpu' | 'wasm'> = hasWebGpu ? ['webgpu', 'wasm'] : ['wasm'];
+      let lastError: unknown = null;
 
-    for (const device of candidates) {
-      try {
-        const instance = await KokoroTTS.from_pretrained(KOKORO_MODEL_ID, {
-          dtype,
-          device,
-          progress_callback: handleProgress,
-        });
-        ttsInstance = instance;
-        loadedDevice = device;
-        postToMain({
-          type: 'status',
-          status: 'ready',
-          device,
-          progress: 100,
-        });
-        return instance;
-      } catch (err) {
-        lastError = err;
+      for (const device of candidates) {
+        try {
+          const instance = await withTimeout(
+            KokoroTTS.from_pretrained(KOKORO_MODEL_ID, {
+              dtype,
+              device,
+              progress_callback: handleProgress,
+            }),
+            KOKORO_MODEL_LOAD_TIMEOUT_MS,
+            `Timed out initializing Kokoro TTS (${device})`
+          );
+          ttsInstance = instance;
+          loadedDevice = device;
+          postToMain({
+            type: 'status',
+            status: 'ready',
+            device,
+            progress: 100,
+          });
+          return instance;
+        } catch (err) {
+          lastError = err;
+        }
       }
-    }
 
-    const message =
-      lastError instanceof Error ? lastError.message : 'Unable to initialize Kokoro TTS';
-    postToMain({
-      type: 'status',
-      status: 'error',
-      error: message,
-    });
-    loadPromise = null;
-    throw new Error(message);
+      const message =
+        lastError instanceof Error ? lastError.message : 'Unable to initialize Kokoro TTS';
+      throw new Error(message);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to initialize Kokoro TTS';
+      postToMain({
+        type: 'status',
+        status: 'error',
+        error: message,
+      });
+      loadPromise = null;
+      throw err instanceof Error ? err : new Error(message);
+    }
   })();
 
   return loadPromise;

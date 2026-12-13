@@ -7,6 +7,7 @@ import {
   isPlayerWithinGatherRadius,
   MAX_ROOM_CAPACITY,
   MOVE_MIN_INTERVAL_MS,
+  MULTIPLAYER_CLUE_TAG_SPOTS,
   MULTIPLAYER_GATHER_SPOTS,
   MULTIPLAYER_QUIZ_POOL,
   PRESET_MULTIPLAYER_ROOMS,
@@ -16,6 +17,10 @@ import {
   sanitizeRoomId,
   sanitizeRoomTitle,
 } from './multiplayerEngine.ts';
+import {
+  getScavengerTrinketById,
+  MEOWLAND_SCAVENGER_TRINKETS,
+} from './meowlandScavengerEngine.ts';
 import {
   advanceTopicQuestion,
   buildAiCoHostChatMessage,
@@ -90,6 +95,8 @@ interface InternalRoom {
   pendingCoopBroadcasts?: ServerToClientEvent[];
   quizDeckCursor: number;
   gatherCursor: number;
+  scavengerCursor: number;
+  clueTagCursor: number;
   lastMoveAtByPlayer: Map<string, number>;
 }
 
@@ -209,6 +216,8 @@ export class MultiplayerRoomManager {
         activity: themeSpec ? makeSpeakingClubActivity() : makeFreeRoamActivity(),
         quizDeckCursor: 0,
         gatherCursor: 0,
+        scavengerCursor: 0,
+        clueTagCursor: 0,
         lastMoveAtByPlayer: new Map(),
       });
     }
@@ -394,6 +403,8 @@ export class MultiplayerRoomManager {
         coopQuests: locId === 'grand-world' ? createInitialCityQuestState() : undefined,
         quizDeckCursor: 0,
         gatherCursor: 0,
+        scavengerCursor: 0,
+        clueTagCursor: 0,
         lastMoveAtByPlayer: new Map(),
       };
       this.rooms.set(cleanRoomId, room);
@@ -605,9 +616,11 @@ export class MultiplayerRoomManager {
       return null;
     }
 
+    const minY = room.locationId === 'grand-world' ? -0.5 : 0;
+    const maxY = room.locationId === 'grand-world' ? 6.5 : 4.5;
     const rounded = {
       x: Number(rawPos.x.toFixed(3)),
-      y: Math.max(0, Math.min(4.5, Number(rawPos.y.toFixed(3)))),
+      y: Math.max(minY, Math.min(maxY, Number(rawPos.y.toFixed(3)))),
       z: Number(rawPos.z.toFixed(3)),
     };
     const clamped = room.themeId
@@ -679,10 +692,12 @@ export class MultiplayerRoomManager {
       return null;
     }
 
+    const minPropY = room.locationId === 'grand-world' ? -0.5 : 0;
+    const maxPropY = room.locationId === 'grand-world' ? 6.5 : 2.5;
     const clamped = clampToLocationBounds(
       {
         x: Number(payload.pos.x.toFixed(2)),
-        y: Math.max(0, Math.min(2.5, Number(payload.pos.y.toFixed(2)))),
+        y: Math.max(minPropY, Math.min(maxPropY, Number(payload.pos.y.toFixed(2)))),
         z: Number(payload.pos.z.toFixed(2)),
       },
       room.locationId
@@ -1022,6 +1037,52 @@ export class MultiplayerRoomManager {
           revealed: false,
         },
       };
+    } else if (mode === 'scavenger-hunt') {
+      const trinket =
+        MEOWLAND_SCAVENGER_TRINKETS[room.scavengerCursor % MEOWLAND_SCAVENGER_TRINKETS.length];
+      room.scavengerCursor += 1;
+      room.activity = {
+        mode: 'scavenger-hunt',
+        roundId: `scav_${now.toString(36)}_${room.scavengerCursor}`,
+        startedAt: now,
+        endsAt: now + 90_000,
+        roundIndex:
+          room.activity.mode === 'scavenger-hunt' ? (room.activity.roundIndex % 3) + 1 : 1,
+        totalRounds: 3,
+        scavenger: {
+          trinketId: trinket.id,
+          name: trinket.name,
+          icon: trinket.icon,
+          cefr: trinket.cefr,
+          clue: trinket.clue,
+          districtId: trinket.districtId,
+          targetPos: { ...trinket.pos },
+          collectedByPlayerIds: [],
+          completed: false,
+        },
+      };
+    } else if (mode === 'clue-tag') {
+      const spot =
+        MULTIPLAYER_CLUE_TAG_SPOTS[room.clueTagCursor % MULTIPLAYER_CLUE_TAG_SPOTS.length];
+      room.clueTagCursor += 1;
+      room.activity = {
+        mode: 'clue-tag',
+        roundId: `tag_${now.toString(36)}_${room.clueTagCursor}`,
+        startedAt: now,
+        endsAt: now + 75_000,
+        roundIndex: room.activity.mode === 'clue-tag' ? (room.activity.roundIndex % 3) + 1 : 1,
+        totalRounds: 3,
+        clueTag: {
+          spotId: spot.id,
+          title: spot.title,
+          clue: spot.clue,
+          districtId: spot.districtId,
+          targetPos: { ...spot.targetPos },
+          radius: spot.radius,
+          taggedPlayerIds: [],
+          completed: false,
+        },
+      };
     } else {
       const spots = MULTIPLAYER_GATHER_SPOTS[room.locationId] ?? MULTIPLAYER_GATHER_SPOTS.plaza;
       const spot = spots[room.gatherCursor % spots.length];
@@ -1089,6 +1150,53 @@ export class MultiplayerRoomManager {
     };
   }
 
+  collectScavengerTarget(
+    roomId: string,
+    playerId: string,
+    roundId: string,
+    trinketId: string
+  ): {
+    event: Extract<ServerToClientEvent, { type: 'activity:state' }>;
+    newlyCollected: boolean;
+  } | null {
+    const room = this.rooms.get(roomId);
+    if (!room) return null;
+    const player = room.players.get(playerId);
+    if (!player) return null;
+    const scav = room.activity.scavenger;
+    if (
+      room.activity.mode !== 'scavenger-hunt' ||
+      !scav ||
+      room.activity.roundId !== roundId ||
+      scav.trinketId !== trinketId
+    ) {
+      return null;
+    }
+    const spec = getScavengerTrinketById(trinketId);
+    if (!spec) return null;
+    if (scav.collectedByPlayerIds.includes(playerId)) {
+      return null;
+    }
+    if (!isPlayerWithinGatherRadius(player.pos, spec.pos, 2.5)) {
+      return null;
+    }
+
+    scav.collectedByPlayerIds.push(playerId);
+    player.score += 20;
+    if (scav.collectedByPlayerIds.length >= room.players.size) {
+      scav.completed = true;
+    }
+
+    return {
+      newlyCollected: true,
+      event: {
+        type: 'activity:state',
+        activity: room.activity,
+        players: Array.from(room.players.values()),
+      },
+    };
+  }
+
   checkGatherTarget(
     roomId: string,
     playerId: string,
@@ -1101,6 +1209,28 @@ export class MultiplayerRoomManager {
     if (!room) return null;
     const player = room.players.get(playerId);
     if (!player) return null;
+
+    if (room.activity.mode === 'clue-tag' && room.activity.clueTag && room.activity.roundId === roundId) {
+      const clueTag = room.activity.clueTag;
+      if (clueTag.taggedPlayerIds.includes(playerId)) return null;
+      if (!isPlayerWithinGatherRadius(player.pos, clueTag.targetPos, clueTag.radius)) {
+        return null;
+      }
+      clueTag.taggedPlayerIds.push(playerId);
+      player.score += 20;
+      if (clueTag.taggedPlayerIds.length >= room.players.size) {
+        clueTag.completed = true;
+      }
+      return {
+        newlyArrived: true,
+        event: {
+          type: 'activity:state',
+          activity: room.activity,
+          players: Array.from(room.players.values()),
+        },
+      };
+    }
+
     const gather = room.activity.gather;
     if (
       room.activity.mode !== 'spatial-gather' ||

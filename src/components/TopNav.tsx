@@ -1,21 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
+  BarChart3,
   BookOpen,
-  Box,
-  ChevronDown,
-  Clapperboard,
+  Cloud,
   Coins,
-  Compass,
+  Gamepad2,
   Home,
-  LayoutGrid,
-  MessageCircle,
-  Search,
+  Layers,
   Settings,
   ShoppingBag,
   Sparkles,
-  Users,
   Zap,
 } from 'lucide-react';
+import { isGameModeTab } from '../engine/gamesCatalog';
+import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatBrandMark } from './CatBrandMark';
 
 const CatProfileIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -53,6 +51,7 @@ const CatProfileIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4
 export type AppTab =
   | 'dashboard'
   | 'learn'
+  | 'games'
   | 'alphabet'
   | 'detective'
   | 'lab'
@@ -67,10 +66,14 @@ export type AppTab =
 
 interface TopNavProps {
   activeTab: AppTab;
+  showVocabDeck?: boolean;
+  onOpenVocabDeck?: () => void;
   onSelectTab: (tab: AppTab) => void;
   xp: number;
   coins: number;
   streakDays: number;
+  linkedAccount?: LinkedAccountSummary | null;
+  onOpenAccountSync?: (mode?: 'link' | 'login') => void;
   onQuickPractice: () => void;
   onOpenOutfitShop: () => void;
   onOpenSettings: () => void;
@@ -81,86 +84,37 @@ interface TopNavProps {
 }
 
 const DESKTOP_NAV_ITEMS: {
-  id: AppTab;
+  id: 'dashboard' | 'learn' | 'games';
   label: string;
 }[] = [
   { id: 'dashboard', label: 'Home' },
   { id: 'learn', label: 'Lessons' },
+  { id: 'games', label: 'Games' },
 ];
 
 const MOBILE_NAV_ITEMS: {
-  id: AppTab;
+  id: 'dashboard' | 'learn' | 'deck' | 'progress' | 'games';
   label: string;
   mobileLabel?: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
   { id: 'dashboard', label: 'Home', icon: Home },
   { id: 'learn', label: 'Lessons', icon: BookOpen },
-  { id: 'shop', label: 'Outfit Shop', mobileLabel: 'Outfits', icon: ShoppingBag },
-];
-
-const MORE_LAB_ITEMS: {
-  id: AppTab;
-  label: string;
-  description: string;
-  icon: React.FC<{ className?: string }>;
-}[] = [
-  {
-    id: 'town',
-    label: 'Meowland',
-    description: 'Explore 3D zones, physics & spatial quests',
-    icon: Compass,
-  },
-  {
-    id: 'talk',
-    label: 'PurrChat',
-    description: 'Live English chat & 3D cat reactions',
-    icon: MessageCircle,
-  },
-  {
-    id: 'multiplayer',
-    label: 'Meowhub',
-    description: 'Shared 3D rooms, chat & co-op modes',
-    icon: Users,
-  },
-  {
-    id: 'lab',
-    label: 'Tinkerdeny',
-    description: 'Verb Lab, Arcade & Physics Puzzles',
-    icon: Box,
-  },
-  {
-    id: 'detective',
-    label: 'Sleuthpawy',
-    description: 'Prefixes, roots & context clues',
-    icon: Search,
-  },
-  {
-    id: 'alphabet',
-    label: 'Meowbloxy',
-    description: '3D letter cubes & first words',
-    icon: Sparkles,
-  },
-  {
-    id: 'cinema',
-    label: 'Meowscreeny',
-    description: '3D mini-series & interactive subtitles',
-    icon: Clapperboard,
-  },
-  {
-    id: 'gambit',
-    label: 'Meowclawy',
-    description: 'High-stakes risk/reward rounds & pact scars',
-    icon: Zap,
-  },
+  { id: 'deck', label: 'Vocab Deck', mobileLabel: 'Deck', icon: Layers },
+  { id: 'progress', label: 'Progress', icon: BarChart3 },
+  { id: 'games', label: 'Games', icon: Gamepad2 },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({
   activeTab,
+  showVocabDeck = false,
+  onOpenVocabDeck,
   onSelectTab,
   xp,
   coins,
   streakDays,
+  linkedAccount = null,
+  onOpenAccountSync,
   onQuickPractice,
   onOpenOutfitShop,
   onOpenSettings,
@@ -169,90 +123,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenLanding,
   settingsOpen = false,
 }) => {
-  const [desktopMoreOpen, setDesktopMoreOpen] = useState(false);
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const desktopMenuRef = useRef<HTMLDivElement | null>(null);
-  const desktopMoreBtnRef = useRef<HTMLButtonElement | null>(null);
-  const desktopItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
-
-  const isMoreTabActive = MORE_LAB_ITEMS.some((item) => item.id === activeTab);
-
-  useEffect(() => {
-    if (!desktopMoreOpen && !mobileMoreOpen) return;
-
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as Node | null;
-      if (!target) return;
-      if (
-        desktopMoreOpen &&
-        desktopMenuRef.current &&
-        !desktopMenuRef.current.contains(target)
-      ) {
-        setDesktopMoreOpen(false);
-      }
-      if (
-        mobileMoreOpen &&
-        mobileMenuRef.current &&
-        !mobileMenuRef.current.contains(target)
-      ) {
-        setMobileMoreOpen(false);
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        const hadDesktopOpen = desktopMoreOpen;
-        setDesktopMoreOpen(false);
-        setMobileMoreOpen(false);
-        if (hadDesktopOpen) {
-          desktopMoreBtnRef.current?.focus();
-        }
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [desktopMoreOpen, mobileMoreOpen]);
+  const isGamesActive = !showVocabDeck && (activeTab === 'games' || isGameModeTab(activeTab));
 
   const handleNavClick = (tab: AppTab) => {
-    setDesktopMoreOpen(false);
-    setMobileMoreOpen(false);
     onSelectTab(tab);
-  };
-
-  const handleDesktopTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setDesktopMoreOpen(true);
-      requestAnimationFrame(() => {
-        desktopItemRefs.current[0]?.focus();
-      });
-    }
-  };
-
-  const handleDesktopMenuKeyDown = (
-    e: React.KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) => {
-    const count = MORE_LAB_ITEMS.length;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      desktopItemRefs.current[(index + 1) % count]?.focus();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      desktopItemRefs.current[(index - 1 + count) % count]?.focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      desktopItemRefs.current[0]?.focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      desktopItemRefs.current[count - 1]?.focus();
-    }
   };
 
   return (
@@ -272,13 +146,16 @@ export const TopNav: React.FC<TopNavProps> = ({
             </span>
           </button>
 
-          {/* Zone 2: Focused Primary Links (Home, Lessons) + More Dropdown */}
+          {/* Zone 2: Focused Primary Links (Home, Lessons, Games, Showcase) */}
           <nav
             aria-label="Primary navigation"
             className="flex items-center gap-5 lg:gap-6 shrink-0"
           >
             {DESKTOP_NAV_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
+              const isActive =
+                item.id === 'games'
+                  ? isGamesActive
+                  : !showVocabDeck && activeTab === item.id;
               return (
                 <button
                   key={item.id}
@@ -303,92 +180,11 @@ export const TopNav: React.FC<TopNavProps> = ({
               );
             })}
 
-            <div ref={desktopMenuRef} className="relative">
-              <button
-                ref={desktopMoreBtnRef}
-                type="button"
-                data-testid="nav-more-btn"
-                aria-expanded={desktopMoreOpen}
-                aria-haspopup="menu"
-                onClick={() => setDesktopMoreOpen((open) => !open)}
-                onKeyDown={handleDesktopTriggerKeyDown}
-                className={`relative py-2 text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded ${
-                  isMoreTabActive || desktopMoreOpen
-                    ? 'text-slate-900'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <span>More</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${
-                    desktopMoreOpen ? 'rotate-180' : ''
-                  }`}
-                />
-                {isMoreTabActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500 rounded-full"
-                  />
-                )}
-              </button>
-
-              {desktopMoreOpen && (
-                <div
-                  role="menu"
-                  aria-label="Worlds, chat, and study labs"
-                  data-testid="nav-more-menu"
-                  className="absolute left-0 top-full mt-2 w-76 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50"
-                >
-                  {MORE_LAB_ITEMS.map((item, idx) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        ref={(el) => {
-                          desktopItemRefs.current[idx] = el;
-                        }}
-                        type="button"
-                        role="menuitem"
-                        data-testid={`nav-tab-${item.id}`}
-                        onClick={() => handleNavClick(item.id)}
-                        onKeyDown={(e) => handleDesktopMenuKeyDown(e, idx)}
-                        className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600 ${
-                          active
-                            ? 'bg-emerald-50 text-emerald-950'
-                            : 'hover:bg-slate-50 text-slate-800'
-                        }`}
-                      >
-                        <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                            active
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold leading-tight">{item.label}</p>
-                          <p className="text-[11px] text-slate-500 leading-snug mt-0.5 truncate">
-                            {item.description}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
             {onOpenLanding && (
               <button
                 type="button"
                 data-testid="topnav-showcase-btn"
-                onClick={() => {
-                  setDesktopMoreOpen(false);
-                  onOpenLanding();
-                }}
+                onClick={onOpenLanding}
                 className="relative py-2 text-xs font-semibold text-slate-400 hover:text-slate-700 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded"
               >
                 Showcase
@@ -396,13 +192,12 @@ export const TopNav: React.FC<TopNavProps> = ({
             )}
           </nav>
 
-          {/* Zone 3: Uniform h-9 (36px) Stat Pills, Outfit Shop, Settings, Profile & Primary CTA */}
+          {/* Zone 3: Uniform Stat Chips, Outfit Shop, Settings, Profile & Daily Lesson CTA */}
           <div className="flex flex-wrap items-center justify-end gap-1.5 lg:gap-2 shrink-0">
             <button
               type="button"
               data-testid="topnav-streak-btn"
               onClick={() => {
-                setDesktopMoreOpen(false);
                 if (onOpenStreakDetails) {
                   onOpenStreakDetails();
                 } else {
@@ -421,7 +216,6 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               data-testid="topnav-xp-btn"
               onClick={() => {
-                setDesktopMoreOpen(false);
                 if (onOpenXpRank) {
                   onOpenXpRank();
                 } else {
@@ -439,10 +233,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <button
               type="button"
               data-testid="topnav-coins-btn"
-              onClick={() => {
-                setDesktopMoreOpen(false);
-                onOpenOutfitShop();
-              }}
+              onClick={onOpenOutfitShop}
               aria-label={`Coins balance: ${coins}. Open Cat Outfit Shop`}
               title="Coins balance"
               className="h-9 px-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
@@ -454,10 +245,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <button
               type="button"
               data-testid="topnav-outfit-shop-btn"
-              onClick={() => {
-                setDesktopMoreOpen(false);
-                onOpenOutfitShop();
-              }}
+              onClick={onOpenOutfitShop}
               aria-label="Outfit Shop"
               title="Outfit Shop"
               aria-current={activeTab === 'shop' ? 'page' : undefined}
@@ -473,10 +261,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <button
               type="button"
               data-testid="topnav-settings-btn"
-              onClick={() => {
-                setDesktopMoreOpen(false);
-                onOpenSettings();
-              }}
+              onClick={onOpenSettings}
               aria-label="Settings"
               title="Settings"
               aria-expanded={settingsOpen}
@@ -505,13 +290,38 @@ export const TopNav: React.FC<TopNavProps> = ({
               <CatProfileIcon className="w-[18px] h-[18px]" />
             </button>
 
+            {onOpenAccountSync && (
+              <button
+                type="button"
+                data-testid="topnav-auth-btn"
+                onClick={() => onOpenAccountSync(linkedAccount ? undefined : 'link')}
+                aria-label={
+                  linkedAccount
+                    ? `Cloud synced as ${linkedAccount.nickname}. Manage account`
+                    : 'Save progress or sign in'
+                }
+                title={
+                  linkedAccount
+                    ? `Synced: ${linkedAccount.email}`
+                    : 'Save progress or sign in'
+                }
+                className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                  linkedAccount
+                    ? 'border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100/80 text-emerald-900'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
+                }`}
+              >
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="max-w-[96px] truncate">
+                  {linkedAccount ? linkedAccount.nickname : 'Save / Sign In'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="topnav-daily-lesson-btn"
-              onClick={() => {
-                setDesktopMoreOpen(false);
-                onQuickPractice();
-              }}
+              onClick={onQuickPractice}
               aria-label="Daily Lesson"
               title="Daily Lesson"
               className="min-h-[40px] min-w-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
@@ -554,10 +364,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             data-testid="mobile-topnav-coins-btn"
-            onClick={() => {
-              setMobileMoreOpen(false);
-              onOpenOutfitShop();
-            }}
+            onClick={onOpenOutfitShop}
             aria-label={`Open Cat Outfit Shop (${coins} coins)`}
             className="min-h-[40px] px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0"
           >
@@ -568,10 +375,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             data-testid="mobile-topnav-settings-btn"
-            onClick={() => {
-              setMobileMoreOpen(false);
-              onOpenSettings();
-            }}
+            onClick={onOpenSettings}
             aria-label="Settings"
             title="Settings"
             className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
@@ -600,168 +404,49 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </header>
 
-      {/* Mobile Bottom Thumb-Zone Navigation Bar (4 clean slots: 3 primary + grouped More sheet) */}
-      <div ref={mobileMenuRef} className="md:hidden">
-        {mobileMoreOpen && (
-          <div
-            role="menu"
-            aria-label="Worlds, chat, and study labs"
-            data-testid="mobile-more-menu"
-            className="fixed bottom-16 right-3 left-3 z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-3 space-y-3"
-          >
-            <div className="space-y-1.5">
-              <p className="px-1 text-xs font-semibold text-slate-500">
-                Worlds &amp; Speaking
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {MORE_LAB_ITEMS.slice(0, 3).map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="menuitem"
-                      data-testid={`mobile-nav-tab-${item.id}`}
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full min-h-[48px] px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-colors ${
-                        active
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                          : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800'
-                      }`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          active
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold leading-tight truncate">{item.label}</p>
-                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              <p className="px-1 text-xs font-semibold text-slate-500">
-                3D Labs &amp; Play
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {MORE_LAB_ITEMS.slice(3).map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="menuitem"
-                      data-testid={`mobile-nav-tab-${item.id}`}
-                      onClick={() => handleNavClick(item.id)}
-                      className={`w-full min-h-[48px] px-2.5 py-2 rounded-xl border flex items-center gap-2 text-left transition-colors ${
-                        active
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                          : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800'
-                      }`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          active
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold leading-tight truncate">{item.label}</p>
-                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMobileMoreOpen(false);
-                onQuickPractice();
-              }}
-              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold text-center transition-colors"
-            >
-              Start Daily Lesson
-            </button>
-
-            {onOpenLanding && (
-              <button
-                type="button"
-                role="menuitem"
-                data-testid="mobile-nav-open-landing"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  onOpenLanding();
-                }}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-semibold text-center transition-colors"
-              >
-                View Landing Showcase
-              </button>
-            )}
-          </div>
-        )}
-
+      {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Progress, Games) */}
+      <div className="md:hidden">
         <nav
           aria-label="Mobile bottom navigation"
           className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 pb-safe"
         >
-          <div className="grid grid-cols-4 h-14">
+          <div className="grid grid-cols-5 h-14">
             {MOBILE_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isActive =
+                item.id === 'deck'
+                  ? showVocabDeck
+                  : item.id === 'games'
+                    ? isGamesActive
+                    : !showVocabDeck && activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   data-testid={`mobile-nav-tab-${item.id}`}
-                  onClick={() => handleNavClick(item.id)}
+                  onClick={() => {
+                    if (item.id === 'deck') {
+                      if (onOpenVocabDeck) {
+                        onOpenVocabDeck();
+                      } else {
+                        handleNavClick('learn');
+                      }
+                    } else {
+                      handleNavClick(item.id);
+                    }
+                  }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
+                  className={`flex flex-col items-center justify-center min-h-[44px] px-0.5 transition-colors ${
                     isActive ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span className="text-[10px] font-semibold tracking-tight mt-0.5 whitespace-nowrap">
                     {item.mobileLabel ?? item.label}
                   </span>
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              data-testid="mobile-nav-tab-more"
-              aria-expanded={mobileMoreOpen}
-              aria-haspopup="menu"
-              onClick={() => setMobileMoreOpen((open) => !open)}
-              className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
-                isMoreTabActive || mobileMoreOpen
-                  ? 'text-emerald-700'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-              <span className="text-[10px] font-semibold tracking-tight mt-0.5 whitespace-nowrap">
-                More
-              </span>
-            </button>
           </div>
         </nav>
       </div>

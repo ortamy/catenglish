@@ -4,6 +4,7 @@ import {
   Check,
   Cloud,
   Coins,
+  CreditCard,
   Eye,
   Layers,
   RotateCw,
@@ -22,12 +23,16 @@ import {
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
 import { CRYPTO_DROP_CATALOG } from '../engine/cryptoStoreEngine';
+import { PLATEGA_TARIFFS } from '../engine/plategaEngine';
 import { CatStage } from '../three/CatStage';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
-import type { CryptoItemId, CryptoTrackingHooks } from '../types/cryptoStore';
+import type { CryptoItemId, CryptoLoadout, CryptoTrackingHooks } from '../types/cryptoStore';
 import { CatOutfitId, CatPersonaId, SceneSpec, UserProgress } from '../types/learning';
 import { LinkedAccountSummary } from '../types/multiplayer';
+import type { LegalDocTab } from '../types/platega';
 import { CryptoStorefrontView } from './CryptoStorefrontView';
+import { PlategaTariffsSection } from './PlategaTariffsSection';
+import { SocialGrowthCard } from './SocialGrowthCard';
 
 type ShopSlotFilter = 'all' | CatOutfitSlot;
 type ShopPreviewPose = 'wave' | 'celebrate';
@@ -72,6 +77,14 @@ const SHOP_PREVIEW_SCENES: Record<ShopPreviewPose, SceneSpec> = {
 interface CatOutfitShopViewProps {
   progress: UserProgress;
   linkedAccount?: LinkedAccountSummary | null;
+  authToken?: string | null;
+  playerId?: string;
+  requestedSection?: {
+    section: 'wardrobe' | 'rub' | 'crypto';
+    nonce: number;
+  } | null;
+  previewCryptoLoadout?: CryptoLoadout | null;
+  onChangePreviewCryptoLoadout?: React.Dispatch<React.SetStateAction<CryptoLoadout | null>>;
   onSelectPersona: (persona: CatPersonaId) => void;
   onPurchaseOrToggleOutfit: (outfitId: CatOutfitId) => {
     purchased: boolean;
@@ -85,29 +98,54 @@ interface CatOutfitShopViewProps {
   };
   onUnlockCryptoItem?: (
     itemId: CryptoItemId,
-    meta: { txid?: string; simulated: boolean }
+    meta: { txid?: string; simulated: boolean; verified?: boolean }
   ) => { newlyUnlocked: boolean };
   onToggleEquipCryptoItem?: (itemId: CryptoItemId) => void;
+  onClaimSocialCrateSuccess?: (payload: {
+    postUrl: string;
+    followedOfficialHandle: boolean;
+    mysteryOutfitId?: CatOutfitId | null;
+    rarity?: 'common' | 'rare' | 'epic' | 'legendary' | null;
+    bonusCoins?: number;
+  }) => {
+    claimed: boolean;
+    error?: string;
+    coinsAwarded: number;
+  };
+  onApplyReferralCode?: (
+    code: string
+  ) => Promise<{ ok: boolean; message: string }>;
   cryptoTrackingHooks?: CryptoTrackingHooks;
   onMeow?: () => void;
   onBack?: () => void;
-  onOpenAccountSync?: () => void;
+  onOpenAccountSync?: (prefillReferralCode?: string) => void;
+  onOpenLegalDoc?: (tab: LegalDocTab) => void;
 }
 
 export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   progress,
   linkedAccount,
+  authToken,
+  playerId = 'guest',
+  requestedSection,
+  previewCryptoLoadout,
+  onChangePreviewCryptoLoadout,
   onSelectPersona,
   onPurchaseOrToggleOutfit,
   onPurchaseOrToggleOutfitSet,
   onUnlockCryptoItem,
   onToggleEquipCryptoItem,
+  onClaimSocialCrateSuccess,
+  onApplyReferralCode,
   cryptoTrackingHooks,
   onMeow,
   onBack,
   onOpenAccountSync,
+  onOpenLegalDoc,
 }) => {
-  const [shopSection, setShopSection] = useState<'wardrobe' | 'crypto'>('wardrobe');
+  const [shopSection, setShopSection] = useState<'wardrobe' | 'rub' | 'crypto'>(
+    requestedSection?.section ?? 'wardrobe'
+  );
   const [feedback, setFeedback] = useState<{
     message: string;
     tone: 'success' | 'warning';
@@ -120,6 +158,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   const [previewReactionNonce, setPreviewReactionNonce] = useState(0);
   const [previewReplayNonce, setPreviewReplayNonce] = useState(0);
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (requestedSection?.section) {
+      setShopSection(requestedSection.section);
+    }
+  }, [requestedSection?.nonce, requestedSection?.section]);
 
   useEffect(() => {
     if (!isPreviewFullscreen) return;
@@ -250,16 +294,31 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <button
               type="button"
               role="tab"
+              aria-selected={shopSection === 'rub'}
+              data-testid="shop-tab-rub-tariffs"
+              onClick={() => setShopSection('rub')}
+              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                shopSection === 'rub'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              RUB Tariffs ({PLATEGA_TARIFFS.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={shopSection === 'crypto'}
               data-testid="shop-tab-crypto-vault"
               onClick={() => setShopSection('crypto')}
-              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-lg text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
                 shopSection === 'crypto'
-                  ? 'bg-slate-950 text-emerald-300 shadow-xs'
-                  : 'text-slate-700 hover:text-slate-950'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Wallet className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              <Wallet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               Crypto Only ({CRYPTO_DROP_CATALOG.length})
             </button>
           </div>
@@ -275,7 +334,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <button
               type="button"
               data-testid="shop-save-account-btn"
-              onClick={onOpenAccountSync}
+              onClick={() => onOpenAccountSync()}
               className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
                 linkedAccount
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
@@ -302,6 +361,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       {shopSection === 'crypto' ? (
         <CryptoStorefrontView
           progress={progress}
+          previewCryptoLoadout={previewCryptoLoadout}
+          onChangePreviewCryptoLoadout={onChangePreviewCryptoLoadout}
           onUnlockCryptoItem={(itemId, meta) =>
             onUnlockCryptoItem
               ? onUnlockCryptoItem(itemId, meta)
@@ -310,6 +371,14 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           onToggleEquipCryptoItem={(itemId) => onToggleEquipCryptoItem?.(itemId)}
           onMeow={onMeow}
           trackingHooks={cryptoTrackingHooks}
+        />
+      ) : shopSection === 'rub' ? (
+        <PlategaTariffsSection
+          progress={progress}
+          linkedAccount={linkedAccount}
+          playerId={playerId}
+          onOpenAccountSync={() => onOpenAccountSync?.()}
+          onOpenLegalDoc={onOpenLegalDoc}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -504,6 +573,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             >
               {feedback.message}
             </div>
+          )}
+
+          {onClaimSocialCrateSuccess && (
+            <SocialGrowthCard
+              progress={progress}
+              playerId={playerId}
+              authToken={authToken}
+              linkedAccount={linkedAccount}
+              onClaimSocialCrateSuccess={(payload) => {
+                const res = onClaimSocialCrateSuccess(payload);
+                if (res.claimed) {
+                  onMeow?.();
+                  setPreviewReactionNonce((n) => n + 1);
+                }
+                return res;
+              }}
+              onApplyReferralCode={onApplyReferralCode}
+              onOpenAccountSync={onOpenAccountSync}
+            />
           )}
 
           {/* Curated Outfit Sets / Bundles */}

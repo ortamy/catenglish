@@ -1,4 +1,6 @@
 import type { CryptoItemId, CryptoLoadout } from './cryptoStore.ts';
+import type { SocialGrowthState } from './growth.ts';
+import type { GrandWorldDistrictId } from '../engine/catTownWorld.ts';
 
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
@@ -611,8 +613,29 @@ export type TalkDifficultyPreference = 'auto' | 'kids' | 'easy-a2' | 'natural-b1
 
 export type TalkFocusMode = 'friendly' | 'coach' | 'quiz';
 
+export type PreferredCefrChoice = 'A1' | 'A2' | 'B1+';
+
+export interface MeowlandProgressState {
+  cityQuests: {
+    visitedDistrictIds: GrandWorldDistrictId[];
+    completedStepIds: string[];
+    completedQuestIds: string[];
+  };
+  scavenger: {
+    foundTrinketIds: string[];
+    activeHintTrinketId: string | null;
+    completedAllBonusClaimed: boolean;
+  };
+  claimedNpcChoiceKeys: string[];
+  completedFavorHotspots: string[];
+  completedVoiceChallengeIds: string[];
+  completedCityQuestIds: string[];
+}
+
 export interface UserProgress {
   track: AgeTrack;
+  onboardingConfirmed?: boolean;
+  preferredCefrLevel?: PreferredCefrChoice;
   xp: number;
   coins: number;
   streakDays: number;
@@ -642,6 +665,8 @@ export interface UserProgress {
   kidsAlphabetWords?: string[];
   townCompletedChallengeIds?: string[];
   townVisitedLandmarks?: string[];
+  townActivityCount?: number;
+  meowlandProgress?: MeowlandProgressState;
   talkCompletedTaskIds?: string[];
   completedCinemaEpisodeIds?: string[];
   gambitBestScore?: number;
@@ -662,6 +687,7 @@ export interface UserProgress {
   firstAttemptTotal: number;
   totalCorrectAnswers: number;
   totalAnswers: number;
+  socialGrowth?: SocialGrowthState;
 }
 
 export interface LevelInfo {

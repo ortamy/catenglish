@@ -1,4 +1,4 @@
-import { VOCAB_DECK_CATALOG } from '../data/vocabDeck';
+import { VOCAB_CARD_SUMMARIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
   CuratedWordSpec,
@@ -7,7 +7,7 @@ import {
   SINGLE_WORD_DICTIONARY,
   WORD_GLOSSARY_RU,
 } from '../data/wordDictionaryData';
-import { AgeTrack, CefrLevel } from '../types/learning';
+import { AgeTrack, CefrLevel, VocabCardEntry } from '../types/learning';
 
 export interface WordLookupEntry {
   word: string;
@@ -500,7 +500,7 @@ for (const [key, spec] of Object.entries(PHRASE_DICTIONARY)) {
   PHRASE_DICTIONARY_NORMALIZED[key] = toEntry(spec, true);
 }
 
-// Lazily augment with Word Detective cases & single-word Vocab Deck entries
+// Lazily augment with Word Detective cases & Vocab index entries without bundling full vocabDeck.ts
 let curriculumAugmented = false;
 function ensureCurriculumDictionaryAugmented() {
   if (curriculumAugmented) return;
@@ -510,7 +510,7 @@ function ensureCurriculumDictionaryAugmented() {
     const lemma = normalizeLookupToken(item.word);
     if (!lemma) continue;
     const existing = WORD_DICTIONARY[lemma];
-    const matchedVocab = VOCAB_DECK_CATALOG.find((v) => v.sourceDetectiveId === item.id);
+    const matchedVocab = VOCAB_CARD_SUMMARIES.find((v) => v.sourceDetectiveId === item.id);
     if (!existing) {
       WORD_DICTIONARY[lemma] = {
         word: item.word,
@@ -534,11 +534,38 @@ function ensureCurriculumDictionaryAugmented() {
     }
   }
 
-  for (const card of VOCAB_DECK_CATALOG) {
-    const clean = normalizeLookupToken(card.word);
+  for (const summary of VOCAB_CARD_SUMMARIES) {
+    const clean = normalizeLookupToken(summary.word);
     if (!clean || clean.includes(':') || clean.includes('vs.')) continue;
     const targetDict = clean.includes(' ') ? PHRASE_DICTIONARY_NORMALIZED : WORD_DICTIONARY;
     if (!targetDict[clean]) {
+      targetDict[clean] = {
+        word: summary.word.replace(/\s*\(.*?\)/g, '').trim(),
+        lemma: clean,
+        level: summary.level,
+        phonetic: '',
+        partOfSpeech: clean.includes(' ') ? 'phrasal verb' : 'vocabulary',
+        definition: summary.meaning,
+        kidsDefinition: summary.meaning,
+        ruTranslation: summary.word,
+        example: summary.word,
+        vocabCardId: summary.id,
+        isPhrase: clean.includes(' '),
+      };
+    } else if (!targetDict[clean].vocabCardId) {
+      targetDict[clean].vocabCardId = summary.id;
+    }
+  }
+}
+
+export function augmentWordLookupWithVocabCatalog(catalog: VocabCardEntry[]): void {
+  ensureCurriculumDictionaryAugmented();
+  for (const card of catalog) {
+    const clean = normalizeLookupToken(card.word);
+    if (!clean || clean.includes(':') || clean.includes('vs.')) continue;
+    const targetDict = clean.includes(' ') ? PHRASE_DICTIONARY_NORMALIZED : WORD_DICTIONARY;
+    const existing = targetDict[clean];
+    if (!existing || !existing.phonetic) {
       targetDict[clean] = {
         word: card.word.replace(/\s*\(.*?\)/g, '').trim(),
         lemma: clean,
@@ -553,8 +580,8 @@ function ensureCurriculumDictionaryAugmented() {
         vocabCardId: card.id,
         isPhrase: clean.includes(' '),
       };
-    } else if (!targetDict[clean].vocabCardId) {
-      targetDict[clean].vocabCardId = card.id;
+    } else if (!existing.vocabCardId) {
+      existing.vocabCardId = card.id;
     }
   }
 }

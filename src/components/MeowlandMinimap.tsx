@@ -9,6 +9,7 @@ import {
 import {
   MEOWLAND_WORLD_PICKUPS,
 } from '../engine/meowlandInventoryEngine';
+import { MEOWLAND_SCAVENGER_TRINKETS } from '../engine/meowlandScavengerEngine';
 import type {
   MultiplayerGatherSpot,
   MultiplayerPlayerState,
@@ -22,6 +23,8 @@ interface MeowlandMinimapProps {
   placedProps: PlacedWorldProp[];
   pickupCooldownUntil: Record<string, number>;
   gatherSpot: MultiplayerGatherSpot | null;
+  foundTrinketIds?: string[];
+  highlightTrinketPos?: Vec3Town | null;
   onJumpToDistrict: (district: GrandWorldDistrictSpec) => void;
   onClose?: () => void;
 }
@@ -46,6 +49,8 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
   placedProps,
   pickupCooldownUntil,
   gatherSpot,
+  foundTrinketIds = [],
+  highlightTrinketPos = null,
   onJumpToDistrict,
   onClose,
 }) => {
@@ -341,7 +346,39 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
             );
           })}
 
-          {/* Gather Meetup Beacon */}
+          {/* Scavenger Trinkets (Unfound) */}
+          {MEOWLAND_SCAVENGER_TRINKETS.map((trinket) => {
+            if (foundTrinketIds.includes(trinket.id)) return null;
+            const tt = toMapCoords(trinket.pos.x, trinket.pos.z);
+            return (
+              <circle
+                key={trinket.id}
+                cx={tt.mx}
+                cy={tt.my}
+                r="2.9"
+                fill="#fbbf24"
+                stroke="#78350f"
+                strokeWidth="0.9"
+              />
+            );
+          })}
+
+          {highlightTrinketPos && (() => {
+            const ht = toMapCoords(highlightTrinketPos.x, highlightTrinketPos.z);
+            return (
+              <circle
+                cx={ht.mx}
+                cy={ht.my}
+                r="6.2"
+                fill="none"
+                stroke="#d97706"
+                strokeWidth="1.8"
+                strokeDasharray="2.5 2"
+              />
+            );
+          })()}
+
+          {/* Gather / Clue Tag Beacon */}
           {gatherSpot && (() => {
             const gt = toMapCoords(gatherSpot.targetPos.x, gatherSpot.targetPos.z);
             return (
@@ -350,7 +387,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
                 cy={gt.my}
                 r="7"
                 fill="none"
-                stroke="#f59e0b"
+                stroke={gatherSpot.id.startsWith('clue-') ? '#8b5cf6' : '#f59e0b'}
                 strokeWidth="2.2"
               />
             );
@@ -397,6 +434,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> You
             <span className="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block ml-1.5" /> Friends
             <span className="w-2.5 h-2.5 rotate-45 bg-emerald-500 inline-block ml-1.5" /> Pickups
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-900 inline-block ml-1.5" /> Trinkets
           </span>
           <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 tabular-nums">
             <MapPin className="w-3 h-3 text-emerald-600" />

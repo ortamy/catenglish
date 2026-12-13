@@ -8,12 +8,25 @@ import {
 } from './catNpcLoops.ts';
 import {
   CAT_PHYSICS_FIXED_DT,
+  createAnchoredBoxEntity,
+  createAnchoredCylinderEntity,
   createCatPhysicsBody,
   DEFAULT_CAT_RADIUS,
+  mergeDynamicLayoutColliders,
   resolveCatWorldCollisions,
   stepCatPhysics,
 } from './catPhysicsEngine.ts';
-import { getLocationPhysicsLayout, TOWN_LOCATIONS, TOWN_PROPS } from './catTownWorld.ts';
+import {
+  getGrandWorldTerrainHeight,
+  getLocationPhysicsLayout,
+  GRAND_WORLD_BOULDERS,
+  GRAND_WORLD_CAMPFIRE_TENT,
+  GRAND_WORLD_PALM_TREES,
+  GRAND_WORLD_PINE_TREES,
+  TOWN_LOCATIONS,
+  TOWN_PROPS,
+} from './catTownWorld.ts';
+import { buildPlacedPropColliders } from './meowlandInventoryEngine.ts';
 
 test('Every Cat Town location with trees, twin columns, or arches exposes explicit colliders', () => {
   const plaza = getLocationPhysicsLayout('plaza');
@@ -278,7 +291,14 @@ test('Grand Open World exposes unified district colliders, portals, plinth, tree
   const grand = getLocationPhysicsLayout('grand-world');
   const trees = grand.cylinders.filter((c) => c.kind === 'tree');
   const columns = grand.cylinders.filter((c) => c.kind === 'column');
-  assert.equal(trees.length, 15);
+  const pines = trees.filter((c) => c.id.startsWith('pine-grand-world-'));
+  const palms = trees.filter((c) => c.id.startsWith('palm-grand-world-'));
+  assert.equal(pines.length, GRAND_WORLD_PINE_TREES.length);
+  assert.equal(palms.length, GRAND_WORLD_PALM_TREES.length);
+  assert.equal(
+    trees.length,
+    15 + GRAND_WORLD_PINE_TREES.length + GRAND_WORLD_PALM_TREES.length
+  );
   assert.equal(columns.length, 6);
   assert.ok(grand.cylinders.some((c) => c.id === 'fountain'));
   assert.ok(grand.boxes.some((b) => b.id === 'sofa'));
@@ -411,5 +431,89 @@ test('Cat walks smoothly onto Emerald Cove beach, Ocean Pier to Lighthouse, and 
   }
   assert.ok(hillBody.pos.y < peakY - 1.5, 'Cat should descend cleanly down the mountain slope');
 });
+
+test('Pine Peaks alpine pines, boulders, beach loungers, and highland tent block clipping across sloped terrain', () => {
+  const grand = getLocationPhysicsLayout('grand-world');
+
+  // Verify every Pine Peaks pine blocks direct entry from both downhill and uphill sides
+  const pine = grand.cylinders.find((c) => c.id === 'pine-grand-world-56')!; // [-7, -26, 1.05] on mountain slope
+  const pineGroundY = getGrandWorldTerrainHeight(pine.x, pine.z);
+  assert.ok(pine.minY <= pineGroundY, 'Slope pine must extend minY below center ground for uphill approaches');
+
+  const approachBody = createCatPhysicsBody({ x: pine.x, y: getGrandWorldTerrainHeight(pine.x, pine.z + 2.2), z: pine.z + 2.2 });
+  for (let i = 0; i < 90; i++) {
+    stepCatPhysics(approachBody, grand, {
+      rawDt: CAT_PHYSICS_FIXED_DT,
+      moveDir: { x: 0, z: -1 },
+      moveSpeed: 4.6,
+    });
+    const radialDist = Math.hypot(approachBody.pos.x - pine.x, approachBody.pos.z - pine.z);
+    assert.ok(
+      radialDist >= pine.radius + DEFAULT_CAT_RADIUS - 1e-3,
+      `Cat clipped into Pine Peaks pine (${pine.id}): dist=${radialDist.toFixed(3)} < ${(pine.radius + DEFAULT_CAT_RADIUS).toFixed(3)}`
+    );
+  }
+
+  // Verify granite boulders & highland A-frame tent have solid colliders grounded to terrain
+  assert.equal(
+    grand.cylinders.filter((c) => c.id.startsWith('boulder-grand-world-')).length,
+    GRAND_WORLD_BOULDERS.length
+  );
+  const tent = grand.cylinders.find((c) => c.id === GRAND_WORLD_CAMPFIRE_TENT.id)!;
+  assert.ok(tent, 'Campfire tent must register an anchored cylinder collider');
+  const tentPush = resolveCatWorldCollisions({ x: tent.x, y: getGrandWorldTerrainHeight(tent.x, tent.z), z: tent.z }, grand);
+  assert.ok(Math.hypot(tentPush.x - tent.x, tentPush.z - tent.z) >= tent.radius + DEFAULT_CAT_RADIUS - 1e-4);
+
+  // Verify beach loungers are independently grounded & walkable
+  const lounger = grand.boxes.find((b) => b.id === 'beach-lounger-0')!;
+  assert.ok(lounger && lounger.topSurfaceY !== undefined);
+});
+
+test('Anchored entity factories & placed prop colliders enforce bottom-center grounding and live collision', () => {
+  const anchoredCyl = createAnchoredCylinderEntity({
+    id: 'test-pine',
+    label: 'Test Pine',
+    x: -22,
+    z: -38,
+    radius: 0.7,
+    height: 3.5,
+    terrainHeightAt: getGrandWorldTerrainHeight,
+    minYPad: 0.5,
+    kind: 'tree',
+  });
+  assert.ok(Math.abs(anchoredCyl.position.y - 3.2) < 0.05);
+  assert.ok(anchoredCyl.collider.minY < anchoredCyl.position.y);
+  assert.ok(anchoredCyl.collider.maxY > anchoredCyl.position.y + 3.4);
+
+  const anchoredBox = createAnchoredBoxEntity({
+    id: 'test-crate',
+    label: 'Test Crate',
+    x: 0,
+    z: 0,
+    halfX: 0.6,
+    halfZ: 0.6,
+    height: 0.8,
+    walkableTop: true,
+  });
+  assert.equal(anchoredBox.collider.minY, 0);
+  assert.equal(anchoredBox.collider.topSurfaceY, 0.8);
+
+  const grand = getLocationPhysicsLayout('grand-world');
+  const placedColliders = buildPlacedPropColliders([
+    { id: 'lantern-1', propType: 'paper-lantern', pos: { x: 0, y: 0, z: 4.5 }, yaw: 0 },
+    { id: 'sign-1', propType: 'message-sign', pos: { x: 2.0, y: 0, z: 4.5 }, yaw: 0 },
+    { id: 'blanket-1', propType: 'picnic-blanket', pos: { x: -2.0, y: 0, z: 4.5 }, yaw: 0 },
+  ]);
+  assert.equal(placedColliders.cylinders.length, 1);
+  assert.equal(placedColliders.boxes.length, 1);
+
+  const merged = mergeDynamicLayoutColliders(grand, placedColliders);
+  const blocked = resolveCatWorldCollisions({ x: 0, y: 0, z: 4.55 }, merged);
+  assert.equal(blocked.blockedByColliderId, 'placed-lantern-1');
+
+  const signBlocked = resolveCatWorldCollisions({ x: 2.0, y: 0, z: 4.55 }, merged);
+  assert.equal(signBlocked.blockedByColliderId, 'placed-sign-1');
+});
+
 
 

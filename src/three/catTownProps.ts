@@ -2,7 +2,15 @@ import * as THREE from 'three';
 import {
   getGrandWorldTerrainHeight,
   getLocationSpec,
+  GRAND_WORLD_BEACH_UMBRELLAS,
+  GRAND_WORLD_BOULDERS,
+  GRAND_WORLD_CAMPFIRE_TENT,
+  GRAND_WORLD_HARBOR_BOLLARDS,
+  GRAND_WORLD_LAMP_COORDS,
+  GRAND_WORLD_PALM_TREES,
+  GRAND_WORLD_PINE_TREES,
   GRAND_WORLD_WATER_LEVEL,
+  LOCATION_TREE_POSITIONS,
   TownHotspot,
   TownLocationId,
   TownTargetId,
@@ -1334,14 +1342,9 @@ export function buildCatTownEnvironment(
     registerClickableProp(cwGroup, 'crosswalk');
     root.add(cwGroup);
 
-    // Boulevard Streetlamps (matching cylinder colliders)
-    const lampCoords: [number, number, boolean][] = [
-      [propById.streetlamp!.center.x, propById.streetlamp!.center.z, true],
-      [4.8, 10.6, false],
-      [-13.5, 10.6, false],
-      [13.5, 10.6, false],
-    ];
-    lampCoords.forEach(([lx, lz, interactive]) => {
+    // Boulevard Streetlamps (matching single-source cylinder colliders)
+    GRAND_WORLD_LAMP_COORDS.forEach(([id, _label, lx, lz]) => {
+      const interactive = id === 'streetlamp';
       const sg = new THREE.Group();
       sg.position.set(lx, 0, lz);
       const base = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.25, 0.45, 12)), mats.glassesMetal);
@@ -1903,7 +1906,7 @@ export function buildCatTownEnvironment(
       registerClickableProp(dockGroup, 'harbor-dock');
       root.add(dockGroup);
     }
-    [-24.2, -19.5, -14.8, -10.2].forEach((bx) => {
+    GRAND_WORLD_HARBOR_BOLLARDS.forEach((bx) => {
       const bollard = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.22, 0.68, 12)), mats.woodDark);
       bollard.position.set(bx, 0.34, 20.6);
       bollard.castShadow = true;
@@ -2041,19 +2044,8 @@ export function buildCatTownEnvironment(
     }
 
     // --- Instanced Perimeter & District Trees (matching LOCATION_TREE_POSITIONS['grand-world']) ---
-    const parkTrees: [number, number][] = [
-      [-6.2, 6.2],
-      [6.2, 6.2],
-      [-6.2, -6.2],
-      [4.2, -6.2],
-      [-26.5, -13.5],
-      [-25.8, 4.2],
-      [-12.2, 8.2],
-      [25.2, 3.2],
-      [25.2, 16.8],
-      [14.2, 18.4],
-      [-26.2, 12.2],
-    ];
+    const grandTreeSpec = LOCATION_TREE_POSITIONS['grand-world']!;
+    const parkTrees = grandTreeSpec.coords;
     const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.15, 0.22, 1.1, 12));
     const crown1Geo = trackGeo(new THREE.SphereGeometry(0.72, 14, 12));
     const crown2Geo = trackGeo(new THREE.SphereGeometry(0.52, 14, 12));
@@ -2066,7 +2058,7 @@ export function buildCatTownEnvironment(
 
     const dummy = new THREE.Object3D();
     parkTrees.forEach(([tx, tz], idx) => {
-      const s = 1.0;
+      const s = grandTreeSpec.scale;
       const ty = getGrandWorldTerrainHeight(tx, tz);
       dummy.position.set(tx, ty + 0.55 * s, tz);
       dummy.scale.setScalar(s);
@@ -2091,10 +2083,9 @@ export function buildCatTownEnvironment(
     instCrown2.computeBoundingSphere();
     root.add(instTrunks, instCrown1, instCrown2);
 
-    addVinylTree(23.8, -12.5, 1.0, true);
-    addVinylTree(5.4, -18.6, 1.0, true);
-    addVinylTree(-8.8, -18.4, 1.0, true);
-    addVinylTree(23.2, -20.5, 1.0, true);
+    grandTreeSpec.cypressCoords?.forEach(([cx, cz]) => {
+      addVinylTree(cx, cz, grandTreeSpec.scale, true);
+    });
 
     // --- District 6: Emerald Cove Ocean Pier, Striped Lighthouse & Golden Beach ---
     const pierSpec = propById['ocean-pier'];
@@ -2193,14 +2184,10 @@ export function buildCatTownEnvironment(
       root.add(lhGroup);
     }
 
-    // Beach Umbrellas, Loungers & Surfboard Rack on Emerald Cove Golden Beach
-    const beachUmbrellaSpots: [number, number, number][] = [
-      [14.2, 26.0, 0],
-      [21.6, 25.4, 1],
-      [33.8, 26.8, 0],
-    ];
-    beachUmbrellaSpots.forEach(([ux, uz, matIdx]) => {
+    // Beach Umbrellas, Loungers & Surfboard Rack on Emerald Cove Golden Beach (each anchored independently to sand)
+    GRAND_WORLD_BEACH_UMBRELLAS.forEach(([ux, uz, matIdx]) => {
       const uy = getGrandWorldTerrainHeight(ux, uz);
+      const ly = getGrandWorldTerrainHeight(ux + 0.95, uz + 0.1);
       const bg = new THREE.Group();
       bg.position.set(ux, uy, uz);
       const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.055, 0.06, 2.3, 10)), mats.woodDark);
@@ -2212,10 +2199,11 @@ export function buildCatTownEnvironment(
       );
       canopy.position.y = 2.25;
       canopy.castShadow = true;
-      const lounger = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.85, 0.14, 1.75)), mats.creamPorcelain);
-      lounger.position.set(0.95, 0.16, 0.1);
+      const lounger = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.85, 0.16, 1.75)), mats.creamPorcelain);
+      lounger.position.set(0.95, ly - uy + 0.12, 0.1);
       lounger.rotation.y = 0.25;
       lounger.castShadow = true;
+      lounger.receiveShadow = true;
       bg.add(pole, canopy, lounger);
       registerClickableProp(bg, 'beach');
       root.add(bg);
@@ -2332,11 +2320,19 @@ export function buildCatTownEnvironment(
         { mesh: flameOuter, baseScaleY: 1.0, phase: 0 },
         { mesh: flameInner, baseScaleY: 1.0, phase: 1.2 }
       );
-      // A-frame camper tent nearby (pure scenic accent outside ring)
+      // A-frame camper tent anchored directly to highland terrain with solid collider
       const tent = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.55, 1.75, 4)), mats.mintPrimary);
-      tent.position.set(-2.9, 0.85, -1.8);
+      const tentGroundY =
+        getGrandWorldTerrainHeight(GRAND_WORLD_CAMPFIRE_TENT.x, GRAND_WORLD_CAMPFIRE_TENT.z) -
+        GRAND_WORLD_CAMPFIRE_TENT.sinkOffset;
+      tent.position.set(
+        GRAND_WORLD_CAMPFIRE_TENT.x - cfSpec.center.x,
+        tentGroundY - cfSpec.center.y + 0.875,
+        GRAND_WORLD_CAMPFIRE_TENT.z - cfSpec.center.z
+      );
       tent.rotation.y = Math.PI / 4;
       tent.castShadow = true;
+      tent.receiveShadow = true;
       cfGroup.add(flameOuter, flameInner, tent);
       registerClickableProp(cfGroup, 'campfire');
       root.add(cfGroup);
@@ -2378,21 +2374,8 @@ export function buildCatTownEnvironment(
       root.add(ovGroup);
     }
 
-    // --- Instanced Biome Nature: Alpine Pine Groves (58), Coastal Palms (14), Boulders (44) & Clouds (10) ---
-    const alpinePineCoords: [number, number, number][] = [
-      [-42, -26, 1.2], [-37, -33, 1.35], [-31, -39, 1.15], [-28, -44, 1.4], [-15, -28, 1.1],
-      [-10, -34, 1.3], [-12, -45, 1.25], [-4, -42, 1.15], [4, -36, 1.3], [9, -43, 1.4],
-      [14, -33, 1.2], [18, -46, 1.35], [30, -34, 1.25], [34, -40, 1.45], [39, -31, 1.3],
-      [44, -39, 1.5], [49, -29, 1.2], [46, -18, 1.35], [41, -11, 1.15], [36, -24, 1.3],
-      [-35, -19, 1.2], [-41, -12, 1.35], [-46, -21, 1.4], [-38, -2, 1.15], [-44, 6, 1.25],
-      [-34, 9, 1.1], [35, -3, 1.2], [42, 4, 1.3], [49, 11, 1.25], [-29, -30, 1.2],
-      [-48, -36, 1.6], [-52, -45, 1.8], [-39, -46, 1.6], [-21, -46, 1.5], [1, -46, 1.6],
-      [27, -48, 1.7], [42, -47, 1.8], [52, -42, 1.9], [52, -21, 1.5], [50, -6, 1.3],
-      [-51, -12, 1.6], [-50, 2, 1.4], [-47, -28, 1.5], [-17, -33, 1.15], [8, -28, 1.15],
-      [12, -39, 1.25], [32, -27, 1.2], [-25, -27, 1.15], [19, -27, 1.1], [-33, -7, 1.15],
-      [-41, -4, 1.25], [38, 11, 1.15], [46, -1, 1.35], [-45, -14, 1.35], [30, -45, 1.5],
-      [4, -30, 1.1], [-7, -26, 1.05], [16, -30, 1.2],
-    ];
+    // --- Instanced Biome Nature: Alpine Pine Groves (58), Coastal Palms (14), Boulders (16) ---
+    const alpinePineCoords = GRAND_WORLD_PINE_TREES;
     const pineTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.24, 1.4, 8));
     const pineTier1Geo = trackGeo(new THREE.ConeGeometry(0.95, 2.2, 8));
     const pineTier2Geo = trackGeo(new THREE.ConeGeometry(0.68, 1.8, 8));
@@ -2429,12 +2412,7 @@ export function buildCatTownEnvironment(
     root.add(instPineTrunks, instPineTier1, instPineTier2);
 
     // Coastal Palms along Emerald Cove beach
-    const palmCoords: [number, number, number][] = [
-      [8.5, 22.8, 1.05], [12.0, 24.5, 1.15], [17.8, 22.4, 1.1], [24.2, 22.2, 1.2],
-      [30.5, 22.5, 1.15], [36.2, 23.8, 1.25], [41.5, 25.4, 1.1], [46.0, 27.2, 1.3],
-      [48.5, 21.8, 1.2], [38.5, 29.8, 1.05], [10.2, 27.6, 1.0], [32.4, 29.6, 1.15],
-      [43.8, 30.8, 1.2], [5.4, 24.4, 1.05],
-    ];
+    const palmCoords = GRAND_WORLD_PALM_TREES;
     const palmTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.19, 3.1, 8));
     const palmCrownGeo = trackGeo(new THREE.ConeGeometry(1.45, 0.65, 7));
     const palmLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x34b87c, roughness: 0.75 }));
@@ -2463,12 +2441,7 @@ export function buildCatTownEnvironment(
     root.add(instPalmTrunks, instPalmCrowns);
 
     // Granite Coastal & Alpine Boulders (InstancedMesh)
-    const boulderCoords: [number, number, number][] = [
-      [-10.2, -39.5, 0.9], [-18.5, -43.2, 1.1], [-7.5, -33.0, 0.75], [2.4, -34.2, 0.8],
-      [15.8, -37.2, 0.95], [29.0, -37.5, 1.1], [37.5, 22.8, 0.85], [44.2, 31.8, 1.2],
-      [6.5, 31.4, 0.75], [3.8, 28.0, 0.9], [-31.5, -24.2, 1.0], [33.5, -18.5, 1.1],
-      [-34.0, 14.5, 0.95], [49.0, 29.0, 1.4], [-25.5, 39.5, 1.2], [-14.0, 42.5, 1.15],
-    ];
+    const boulderCoords = GRAND_WORLD_BOULDERS;
     const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.65, 0));
     const boulderMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8d9aa6, roughness: 0.9 }));
     const instBoulders = new THREE.InstancedMesh(boulderGeo, boulderMat, boulderCoords.length);

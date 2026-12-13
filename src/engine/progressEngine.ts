@@ -1,5 +1,5 @@
-import { BADGE_DEFINITIONS } from '../data/curriculum';
-import {
+import { BADGE_DEFINITIONS } from '../data/badges.ts';
+import type {
   AgeTrack,
   AiProviderConfig,
   BadgeDefinition,
@@ -9,11 +9,12 @@ import {
   LevelInfo,
   ReviewItem,
   UserProgress,
-} from '../types/learning';
+} from '../types/learning.ts';
 import {
   createMoodDiaryEntryForLesson,
   mergeMoodDiaryEntries,
-} from './catMoodDiaryEngine';
+} from './catMoodDiaryEngine.ts';
+import { createDefaultSocialGrowthState } from './socialGrowthEngine.ts';
 
 export const DEFAULT_AI_PROVIDER_CONFIG: AiProviderConfig = {
   mode: 'free',
@@ -35,12 +36,33 @@ export const LEVEL_THRESHOLDS: { level: number; minXp: number; title: string }[]
 
 export const DAILY_GOAL_COIN_BONUS = 25;
 
+export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowlandProgress']> {
+  return {
+    cityQuests: {
+      visitedDistrictIds: ['fountain-plaza'],
+      completedStepIds: [],
+      completedQuestIds: [],
+    },
+    scavenger: {
+      foundTrinketIds: [],
+      activeHintTrinketId: 'trinket-plaza-coin',
+      completedAllBonusClaimed: false,
+    },
+    claimedNpcChoiceKeys: [],
+    completedFavorHotspots: [],
+    completedVoiceChallengeIds: [],
+    completedCityQuestIds: [],
+  };
+}
+
 export function createInitialProgress(
   track: AgeTrack = 'teens',
   todayIso = getTodayIso()
 ): UserProgress {
   return {
     track,
+    onboardingConfirmed: false,
+    preferredCefrLevel: undefined,
     xp: 0,
     streakDays: 0,
     lastActiveDateIso: null,
@@ -70,6 +92,8 @@ export function createInitialProgress(
     profileBio: '',
     townCompletedChallengeIds: [],
     townVisitedLandmarks: [],
+    townActivityCount: 0,
+    meowlandProgress: createDefaultMeowlandProgress(),
     talkCompletedTaskIds: [],
     completedCinemaEpisodeIds: [],
     gambitBestScore: 0,
@@ -110,6 +134,7 @@ export function createInitialProgress(
     firstAttemptTotal: 0,
     totalCorrectAnswers: 0,
     totalAnswers: 0,
+    socialGrowth: createDefaultSocialGrowthState(),
   };
 }
 
@@ -795,31 +820,73 @@ export function recordKidsAlphabetProgressInProgress(
   };
 }
 
-export function recordTownChallengeInProgress(
+export function ensureMeowlandProgress(
+  prev: UserProgress
+): NonNullable<UserProgress['meowlandProgress']> {
+  const cur = prev.meowlandProgress;
+  if (!cur) return createDefaultMeowlandProgress();
+  return {
+    cityQuests: {
+      visitedDistrictIds: cur.cityQuests?.visitedDistrictIds ?? ['fountain-plaza'],
+      completedStepIds: cur.cityQuests?.completedStepIds ?? [],
+      completedQuestIds: cur.cityQuests?.completedQuestIds ?? [],
+    },
+    scavenger: {
+      foundTrinketIds: cur.scavenger?.foundTrinketIds ?? [],
+      activeHintTrinketId: cur.scavenger?.activeHintTrinketId ?? 'trinket-plaza-coin',
+      completedAllBonusClaimed: Boolean(cur.scavenger?.completedAllBonusClaimed),
+    },
+    claimedNpcChoiceKeys: cur.claimedNpcChoiceKeys ?? [],
+    completedFavorHotspots: cur.completedFavorHotspots ?? [],
+    completedVoiceChallengeIds: cur.completedVoiceChallengeIds ?? [],
+    completedCityQuestIds: cur.completedCityQuestIds ?? [],
+  };
+}
+
+export function updateMeowlandProgressInProgress(
   prev: UserProgress,
-  challengeId: string,
-  coinReward = 15,
-  xpReward = 15,
-  todayIso = getTodayIso()
+  updater: (
+    cur: NonNullable<UserProgress['meowlandProgress']>
+  ) => NonNullable<UserProgress['meowlandProgress']>
+): UserProgress {
+  const current = ensureMeowlandProgress(prev);
+  const next = updater(current);
+  if (next === current) return prev;
+  return {
+    ...prev,
+    meowlandProgress: next,
+  };
+}
+
+export function awardActivityProgress(
+  prev: UserProgress,
+  payload: {
+    xpReward?: number;
+    coinReward?: number;
+    category?: LessonCategory;
+    incrementTownActivity?: boolean;
+    todayIso?: string;
+  }
 ): {
   nextProgress: UserProgress;
-  awardedCoins: number;
   awardedXp: number;
-  alreadyCompleted: boolean;
+  awardedCoins: number;
   dailyGoalCoinsAwarded: number;
 } {
-  const existing = prev.townCompletedChallengeIds ?? [];
-  const alreadyCompleted = existing.includes(challengeId);
-  const baseCoins = alreadyCompleted ? 0 : Math.max(0, coinReward);
-  const awardedXp = alreadyCompleted ? 0 : Math.max(0, xpReward);
-  const nextCompleted = alreadyCompleted ? existing : [...existing, challengeId];
+  const todayIso = payload.todayIso ?? getTodayIso();
+  const awardedXp = Math.max(0, Math.round(payload.xpReward ?? 0));
+  const baseCoins = Math.max(0, Math.round(payload.coinReward ?? 0));
+  const category = payload.category ?? 'fluency';
 
-  const nextStreak =
-    awardedXp > 0
-      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
-      : prev.streakDays;
   const isSameDay = prev.lastActiveDateIso === todayIso;
-  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+  const baseTodayXp = isSameDay ? prev.todayXp : 0;
+  const nextTodayXp = baseTodayXp + awardedXp;
+
+  const hasEngagement = awardedXp > 0 || baseCoins > 0;
+  const nextStreak = hasEngagement
+    ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+    : prev.streakDays;
+  const nextLastActiveDateIso = hasEngagement ? todayIso : prev.lastActiveDateIso;
 
   const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
     xp: awardedXp,
@@ -838,13 +905,14 @@ export function recordTownChallengeInProgress(
     xp: prev.xp + awardedXp,
     coins: (prev.coins ?? 60) + awardedCoins,
     streakDays: nextStreak,
-    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastActiveDateIso: nextLastActiveDateIso,
     lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
     todayXp: nextTodayXp,
-    townCompletedChallengeIds: nextCompleted,
+    townActivityCount:
+      (prev.townActivityCount ?? 0) + (payload.incrementTownActivity ? 1 : 0),
     categoryXp: {
       ...prev.categoryXp,
-      prepositions: (prev.categoryXp.prepositions ?? 0) + awardedXp,
+      [category]: (prev.categoryXp[category] ?? 0) + awardedXp,
     },
     activityHistory: nextHistory,
   };
@@ -854,10 +922,134 @@ export function recordTownChallengeInProgress(
       ...draft,
       unlockedBadgeIds: evaluateUnlockedBadges(draft),
     },
-    awardedCoins,
     awardedXp,
-    alreadyCompleted,
+    awardedCoins,
     dailyGoalCoinsAwarded,
+  };
+}
+
+export function recordTownChallengeInProgress(
+  prev: UserProgress,
+  challengeId: string,
+  coinReward = 15,
+  xpReward = 15,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedCoins: number;
+  awardedXp: number;
+  alreadyCompleted: boolean;
+  dailyGoalCoinsAwarded: number;
+} {
+  // Repeatable spatial / mini-game events must not inflate unique hotspot completion counts
+  if (challengeId.startsWith('gw-gather-')) {
+    const res = awardActivityProgress(prev, {
+      xpReward,
+      coinReward,
+      category: 'prepositions',
+      incrementTownActivity: true,
+      todayIso,
+    });
+    return {
+      ...res,
+      alreadyCompleted: false,
+    };
+  }
+
+  const meowland = ensureMeowlandProgress(prev);
+
+  // City quest completions persist in meowlandProgress.completedCityQuestIds
+  if (challengeId.startsWith('gw-')) {
+    const existingQuests = meowland.completedCityQuestIds;
+    const alreadyCompleted = existingQuests.includes(challengeId);
+    if (alreadyCompleted) {
+      return {
+        nextProgress: prev,
+        awardedCoins: 0,
+        awardedXp: 0,
+        alreadyCompleted: true,
+        dailyGoalCoinsAwarded: 0,
+      };
+    }
+    const reward = awardActivityProgress(
+      {
+        ...prev,
+        meowlandProgress: {
+          ...meowland,
+          completedCityQuestIds: [...existingQuests, challengeId],
+        },
+      },
+      {
+        xpReward,
+        coinReward,
+        category: 'prepositions',
+        incrementTownActivity: true,
+        todayIso,
+      }
+    );
+    return { ...reward, alreadyCompleted: false };
+  }
+
+  // Voice challenge completions persist in meowlandProgress.completedVoiceChallengeIds
+  if (challengeId.startsWith('vc-')) {
+    const existingVoice = meowland.completedVoiceChallengeIds;
+    const alreadyCompleted = existingVoice.includes(challengeId);
+    if (alreadyCompleted) {
+      return {
+        nextProgress: prev,
+        awardedCoins: 0,
+        awardedXp: 0,
+        alreadyCompleted: true,
+        dailyGoalCoinsAwarded: 0,
+      };
+    }
+    const reward = awardActivityProgress(
+      {
+        ...prev,
+        meowlandProgress: {
+          ...meowland,
+          completedVoiceChallengeIds: [...existingVoice, challengeId],
+        },
+      },
+      {
+        xpReward,
+        coinReward,
+        category: 'prepositions',
+        incrementTownActivity: true,
+        todayIso,
+      }
+    );
+    return { ...reward, alreadyCompleted: false };
+  }
+
+  const existing = prev.townCompletedChallengeIds ?? [];
+  const alreadyCompleted = existing.includes(challengeId);
+  if (alreadyCompleted) {
+    return {
+      nextProgress: prev,
+      awardedCoins: 0,
+      awardedXp: 0,
+      alreadyCompleted: true,
+      dailyGoalCoinsAwarded: 0,
+    };
+  }
+
+  const reward = awardActivityProgress(
+    {
+      ...prev,
+      townCompletedChallengeIds: [...existing, challengeId],
+    },
+    {
+      xpReward,
+      coinReward,
+      category: 'prepositions',
+      incrementTownActivity: true,
+      todayIso,
+    }
+  );
+  return {
+    ...reward,
+    alreadyCompleted: false,
   };
 }
 
@@ -888,54 +1080,30 @@ export function recordTalkMicroTaskInProgress(
 } {
   const existing = prev.talkCompletedTaskIds ?? [];
   const alreadyCompleted = existing.includes(taskId);
-  const baseCoins = alreadyCompleted ? 0 : Math.max(0, coinReward);
-  const awardedXp = alreadyCompleted ? 0 : Math.max(0, xpReward);
-  const nextCompleted = alreadyCompleted ? existing : [...existing, taskId];
-
-  const nextStreak =
-    awardedXp > 0
-      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
-      : prev.streakDays;
-  const isSameDay = prev.lastActiveDateIso === todayIso;
-  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
-
-  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
-    xp: awardedXp,
-    lessonsCompleted: 0,
-  });
-
-  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
-    prev,
-    nextTodayXp,
-    todayIso
+  if (alreadyCompleted) {
+    return {
+      nextProgress: prev,
+      awardedCoins: 0,
+      awardedXp: 0,
+      alreadyCompleted: true,
+      dailyGoalCoinsAwarded: 0,
+    };
+  }
+  const reward = awardActivityProgress(
+    {
+      ...prev,
+      talkCompletedTaskIds: [...existing, taskId],
+    },
+    {
+      xpReward,
+      coinReward,
+      category: 'fluency',
+      todayIso,
+    }
   );
-  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
-
-  const draft: UserProgress = {
-    ...prev,
-    xp: prev.xp + awardedXp,
-    coins: (prev.coins ?? 60) + awardedCoins,
-    streakDays: nextStreak,
-    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
-    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
-    todayXp: nextTodayXp,
-    talkCompletedTaskIds: nextCompleted,
-    categoryXp: {
-      ...prev.categoryXp,
-      fluency: (prev.categoryXp.fluency ?? 0) + awardedXp,
-    },
-    activityHistory: nextHistory,
-  };
-
   return {
-    nextProgress: {
-      ...draft,
-      unlockedBadgeIds: evaluateUnlockedBadges(draft),
-    },
-    awardedCoins,
-    awardedXp,
-    alreadyCompleted,
-    dailyGoalCoinsAwarded,
+    ...reward,
+    alreadyCompleted: false,
   };
 }
 
@@ -949,52 +1117,12 @@ export function awardTalkStudioXpAndCoinsInProgress(
   awardedCoins: number;
   dailyGoalCoinsAwarded: number;
 } {
-  const awardedXp = Math.max(0, Math.round(payload.xpReward));
-  const baseCoins = Math.max(0, Math.round(payload.coinReward ?? 0));
-
-  const nextStreak =
-    awardedXp > 0
-      ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
-      : prev.streakDays;
-  const isSameDay = prev.lastActiveDateIso === todayIso;
-  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
-
-  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
-    xp: awardedXp,
-    lessonsCompleted: 0,
+  return awardActivityProgress(prev, {
+    xpReward: payload.xpReward,
+    coinReward: payload.coinReward ?? 0,
+    category: 'fluency',
+    todayIso,
   });
-
-  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
-    prev,
-    nextTodayXp,
-    todayIso
-  );
-  const awardedCoins = baseCoins + dailyGoalCoinsAwarded;
-
-  const draft: UserProgress = {
-    ...prev,
-    xp: prev.xp + awardedXp,
-    coins: (prev.coins ?? 60) + awardedCoins,
-    streakDays: nextStreak,
-    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
-    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
-    todayXp: nextTodayXp,
-    categoryXp: {
-      ...prev.categoryXp,
-      fluency: (prev.categoryXp.fluency ?? 0) + awardedXp,
-    },
-    activityHistory: nextHistory,
-  };
-
-  return {
-    nextProgress: {
-      ...draft,
-      unlockedBadgeIds: evaluateUnlockedBadges(draft),
-    },
-    awardedXp,
-    awardedCoins,
-    dailyGoalCoinsAwarded,
-  };
 }
 
 export function recordCatGambitRunInProgress(
