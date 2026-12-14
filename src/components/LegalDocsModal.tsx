@@ -6,6 +6,7 @@ import {
   PRIVACY_POLICY_SECTIONS,
   TERMS_OF_USE_SECTIONS,
 } from '../config/legalAndModerationConfig';
+import { useI18n } from '../context/I18nContext';
 import type { LegalDocTab } from '../types/platega';
 
 interface LegalDocsModalProps {
@@ -23,7 +24,9 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
   onChangeTab,
   onClose,
 }) => {
+  const { t, locale } = useI18n();
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const effectiveRu = showRussian || locale === 'ru';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -72,10 +75,10 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
           <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-slate-900">
               {activeTab === 'privacy'
-                ? 'Политика конфиденциальности · Privacy Policy'
+                ? t('legal.privacyTitle')
                 : activeTab === 'terms'
-                  ? 'Пользовательское соглашение · Terms of Use'
-                  : 'Служба поддержки · Direct Support'}
+                  ? t('legal.termsTitle')
+                  : t('legal.supportTitle')}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {LEGAL_SUPPORT_CONFIG.projectName} · Effective {LEGAL_SUPPORT_CONFIG.effectiveDate}
@@ -113,7 +116,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
               }`}
             >
               <Shield className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Privacy Policy</span>
+              <span>{t('footer.privacy')}</span>
             </button>
             <button
               type="button"
@@ -128,7 +131,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
               }`}
             >
               <FileText className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Terms of Use</span>
+              <span>{t('footer.terms')}</span>
             </button>
             <button
               type="button"
@@ -143,7 +146,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
               }`}
             >
               <LifeBuoy className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Direct Support</span>
+              <span>{t('footer.support')}</span>
             </button>
           </div>
         </div>
@@ -154,12 +157,10 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
             <div data-testid="legal-support-content" className="space-y-4">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                  Direct Support Contact (Email)
+                  {t('legal.directSupportHeading')}
                 </p>
                 <p className="text-sm text-slate-700 leading-relaxed">
-                  {showRussian
-                    ? 'По всем вопросам оплаты, возвратов, восстановления покупок или работы уроков пишите напрямую в службу поддержки Catenglish (без групповых чатов и ботов):'
-                    : 'For receipt inquiries, refund requests, account sync help, or technical issues, contact Catenglish direct support directly via email:'}
+                  {t('legal.directSupportIntro')}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <a
@@ -179,18 +180,18 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
                     {copiedEmail ? (
                       <>
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Copied</span>
+                        <span>{t('legal.copied')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Copy email</span>
+                        <span>{t('legal.copyEmail')}</span>
                       </>
                     )}
                   </button>
                 </div>
                 <p className="text-xs text-slate-600">
-                  {showRussian
+                  {effectiveRu
                     ? LEGAL_SUPPORT_CONFIG.supportHoursRu
                     : LEGAL_SUPPORT_CONFIG.supportHours}
                 </p>
@@ -198,18 +199,14 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
 
               <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 text-xs text-slate-600 leading-relaxed">
                 <p className="font-bold text-slate-900">
-                  {showRussian
-                    ? 'Что указать в обращении по оплате'
-                    : 'What to include for billing inquiries'}
+                  {t('legal.billingHeading')}
                 </p>
                 <p>
-                  {showRussian
-                    ? 'Укажите email, на который оформлялась заявка, ID заказа (например, CAT-...) и дату обращения. Максимальная сумма любой разовой операции на сайте — 10 000 RUB.'
-                    : 'Please include your receipt email, Order ID (e.g. CAT-...), and a brief summary. Every single transaction on Catenglish is strictly capped at 10,000 RUB.'}
+                  {t('legal.billingBody')}
                 </p>
                 {PLATEGA_MODERATION_CODE && (
                   <p className="font-mono text-slate-800 pt-1">
-                    Moderation verification code: <strong>{PLATEGA_MODERATION_CODE}</strong>
+                    {t('legal.verificationCode')} <strong>{PLATEGA_MODERATION_CODE}</strong>
                   </p>
                 )}
               </div>
@@ -246,14 +243,14 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs text-slate-500 shrink-0">
           <span className="truncate">
-            Support: {LEGAL_SUPPORT_CONFIG.supportEmail}
+            {t('footer.support')}: {LEGAL_SUPPORT_CONFIG.supportEmail}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="min-h-[36px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0"
           >
-            Close
+            {t('common.close')}
           </button>
         </div>
       </div>

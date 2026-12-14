@@ -69,17 +69,30 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
   }
 });
 
-test('TopNav replaces More dropdown with unified Games tab across desktop and mobile', () => {
+test('TopNav replaces More dropdown with unified Games tab across desktop and mobile and places navigation/account items inside burger menu', () => {
   const topNavSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'),
     'utf8'
   );
-  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games' }"));
-  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games', icon: Gamepad2 }"));
+  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games', labelKey: 'nav.games' }"));
+  assert.ok(
+    topNavSource.includes(
+      "{ id: 'games', label: 'Games', labelKey: 'nav.games', icon: Gamepad2 }"
+    )
+  );
   assert.ok(topNavSource.includes('nav-tab-${item.id}'));
   assert.ok(topNavSource.includes('mobile-nav-tab-${item.id}'));
   assert.equal(topNavSource.includes('nav-more-btn'), false);
   assert.equal(topNavSource.includes('mobile-nav-tab-more'), false);
+  assert.equal(topNavSource.includes('topnav-showcase-btn'), false);
+  assert.ok(topNavSource.includes('topnav-burger-btn'));
+  assert.ok(topNavSource.includes('topnav-burger-menu'));
+  assert.ok(topNavSource.includes('aria-expanded={menuOpen}'));
+  assert.ok(topNavSource.includes('topnav-landing-btn'));
+  assert.ok(topNavSource.includes('topnav-settings-btn'));
+  assert.ok(topNavSource.includes('topnav-profile-btn'));
+  assert.ok(topNavSource.includes('topnav-auth-btn'));
+  assert.ok(topNavSource.includes("event.key === 'Escape'"));
 });
 
 test('Games storefront catalog covers all 8 interactive modes with valid specs and progress summaries', () => {

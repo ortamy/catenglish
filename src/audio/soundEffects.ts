@@ -171,6 +171,17 @@ import type { SpeakOptions } from './ttsVoices';
 
 export type { SpeakOptions };
 
+export const PHRASE_NORMAL_SPEED = 1.0;
+export const PHRASE_SLOW_SPEED = 0.78;
+
+export function isSpeechPlaybackSupported(): boolean {
+  return neuralTts.isSpeechSupported();
+}
+
+export function resolvePhraseSpeedRate(slow = false): number {
+  return slow ? PHRASE_SLOW_SPEED : PHRASE_NORMAL_SPEED;
+}
+
 export function speakEnglish(
   text: string,
   enabled: boolean,
@@ -187,6 +198,31 @@ export function speakEnglish(
     rate: options?.rate ?? rate,
     pitch: options?.pitch ?? pitch,
   });
+}
+
+export async function speakEnglishPhrase(
+  text: string,
+  enabled: boolean,
+  options?: {
+    slow?: boolean;
+    rate?: number;
+    pitch?: number;
+    onUnavailable?: () => void;
+  }
+): Promise<boolean> {
+  if (!enabled) {
+    neuralTts.stopSpeaking();
+    return false;
+  }
+  const rate = options?.rate ?? resolvePhraseSpeedRate(Boolean(options?.slow));
+  const played = await neuralTts.speak(text, enabled, {
+    rate,
+    pitch: options?.pitch,
+  });
+  if (!played) {
+    options?.onUnavailable?.();
+  }
+  return played;
 }
 
 export function stopSpeaking(): void {

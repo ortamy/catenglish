@@ -34,6 +34,9 @@ export interface SocialGrowthState {
   giftDropClaimed: boolean;
   referralCount: number;
   referralCoinsEarned: number;
+  referralMilestoneUnlocked?: boolean;
+  referralMilestoneUnlockedAtIso?: string | null;
+  referralMilestonesCompleted?: number;
   lastMysteryDrop: MysteryDropRecord | null;
   mysteryDropHistory: MysteryDropRecord[];
   socialClaims: SocialClaimRecord[];
@@ -47,6 +50,8 @@ export interface GrowthStatusResponse {
   referredByCode: string | null;
   referralCount: number;
   referralCoinsEarned: number;
+  referralMilestonesCompleted?: number;
+  referralMilestoneUnlocked?: boolean;
   socialClaimsCount: number;
   maxSocialClaims: number;
   cooldownRemainingMs: number;

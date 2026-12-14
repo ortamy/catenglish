@@ -55,6 +55,16 @@ class NeuralTtsService {
 
   public getSettings = (): TtsSettings => this.settings;
 
+  public isSpeechSupported = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const hasWebSpeech = 'speechSynthesis' in window;
+    const hasNeuralReady =
+      typeof Worker !== 'undefined' &&
+      this.canUseWebAudio() &&
+      this.status.state === 'ready';
+    return hasWebSpeech || hasNeuralReady;
+  };
+
   public subscribeStatus = (listener: () => void): (() => void) => {
     this.statusListeners.add(listener);
     return () => {
@@ -171,11 +181,11 @@ class NeuralTtsService {
     text: string,
     enabled: boolean,
     options?: SpeakOptions
-  ): Promise<void> {
+  ): Promise<boolean> {
     const cleaned = text.trim();
     if (!enabled || !cleaned) {
       this.stopSpeaking();
-      return;
+      return false;
     }
 
     this.stopSpeaking();
@@ -186,10 +196,10 @@ class NeuralTtsService {
 
     // 1. Check in-memory / IndexedDB cache first (plays immediately even before worker warms up)
     const cached = await getPersistedCachedClip(cacheKey);
-    if (myToken !== this.activePlayToken) return;
+    if (myToken !== this.activePlayToken) return true;
     if (cached) {
       const played = await this.playPcmClip(cached, myToken);
-      if (played) return;
+      if (played) return true;
     }
 
     // 2. If browser doesn't support Workers or Web Audio, use browser fallback
@@ -198,8 +208,12 @@ class NeuralTtsService {
       typeof Worker === 'undefined' ||
       !this.canUseWebAudio()
     ) {
-      this.speakFallbackBrowser(cleaned, target.speechLang, target.speed, target.fallbackPitch);
-      return;
+      return this.speakFallbackBrowser(
+        cleaned,
+        target.speechLang,
+        target.speed,
+        target.fallbackPitch
+      );
     }
 
     // 3. If neural model is not ready yet, kick off background warmup and play instant fallback now
@@ -207,8 +221,12 @@ class NeuralTtsService {
       if (this.status.state === 'idle') {
         this.warmup();
       }
-      this.speakFallbackBrowser(cleaned, target.speechLang, target.speed, target.fallbackPitch);
-      return;
+      return this.speakFallbackBrowser(
+        cleaned,
+        target.speechLang,
+        target.speed,
+        target.fallbackPitch
+      );
     }
 
     // 4. Synthesize off the main thread in the Kokoro Web Worker
@@ -218,15 +236,26 @@ class NeuralTtsService {
         target.voiceId,
         target.speed
       );
-      if (myToken !== this.activePlayToken) return;
+      if (myToken !== this.activePlayToken) return true;
       void persistCachedClip(cacheKey, clip);
       const played = await this.playPcmClip(clip, myToken);
       if (!played && myToken === this.activePlayToken) {
-        this.speakFallbackBrowser(cleaned, target.speechLang, target.speed, target.fallbackPitch);
+        return this.speakFallbackBrowser(
+          cleaned,
+          target.speechLang,
+          target.speed,
+          target.fallbackPitch
+        );
       }
+      return played;
     } catch {
-      if (myToken !== this.activePlayToken) return;
-      this.speakFallbackBrowser(cleaned, target.speechLang, target.speed, target.fallbackPitch);
+      if (myToken !== this.activePlayToken) return true;
+      return this.speakFallbackBrowser(
+        cleaned,
+        target.speechLang,
+        target.speed,
+        target.fallbackPitch
+      );
     }
   }
 
@@ -501,9 +530,13 @@ class NeuralTtsService {
     lang: 'en-US' | 'en-GB',
     speed: number,
     pitch: number
-  ): void {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      return;
+  ): boolean {
+    if (
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof SpeechSynthesisUtterance === 'undefined'
+    ) {
+      return false;
     }
     try {
       window.speechSynthesis.cancel();
@@ -512,8 +545,9 @@ class NeuralTtsService {
       utterance.rate = Math.max(0.7, Math.min(1.25, speed * 0.94));
       utterance.pitch = pitch;
       window.speechSynthesis.speak(utterance);
+      return true;
     } catch {
-      // Graceful no-op if speech synthesis is blocked
+      return false;
     }
   }
 }

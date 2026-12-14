@@ -3,6 +3,11 @@ import type { GrandWorldDistrictId } from './catTownWorld';
 import { isValidCryptoItemId } from './cryptoStoreEngine';
 import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG } from './progressEngine';
 import { sanitizeSocialGrowthState } from './socialGrowthEngine';
+import {
+  computeShowRussianFlag,
+  sanitizeScaffoldingMode,
+  sanitizeUiLocale,
+} from '../i18n/index.ts';
 import { AiProviderConfig, TalkDifficultyPreference, UserProgress } from '../types/learning';
 
 const STORAGE_KEY = 'catenglish_progress_v2';
@@ -225,6 +230,51 @@ export function loadProgress(): UserProgress {
         parsed.socialGrowth,
         base.socialGrowth?.myReferralCode
       ),
+      claimedRewardIds: sanitizeStringList(parsed.claimedRewardIds).slice(-200),
+      quickSessionsCompleted:
+        typeof parsed.quickSessionsCompleted === 'number' && parsed.quickSessionsCompleted >= 0
+          ? Math.round(parsed.quickSessionsCompleted)
+          : 0,
+      lastQuickSessionDateIso:
+        typeof parsed.lastQuickSessionDateIso === 'string'
+          ? parsed.lastQuickSessionDateIso
+          : null,
+      first60sOnboarding:
+        parsed.first60sOnboarding && typeof parsed.first60sOnboarding === 'object'
+          ? {
+              completed: Boolean(parsed.first60sOnboarding.completed),
+              completedAtIso:
+                typeof parsed.first60sOnboarding.completedAtIso === 'string'
+                  ? parsed.first60sOnboarding.completedAtIso
+                  : null,
+              calibratedLevel:
+                parsed.first60sOnboarding.calibratedLevel === 'A1' ||
+                parsed.first60sOnboarding.calibratedLevel === 'B1-B2'
+                  ? parsed.first60sOnboarding.calibratedLevel
+                  : null,
+              rewardClaimed: Boolean(parsed.first60sOnboarding.rewardClaimed),
+              rewardCoinsAwarded:
+                typeof parsed.first60sOnboarding.rewardCoinsAwarded === 'number' &&
+                parsed.first60sOnboarding.rewardCoinsAwarded >= 0
+                  ? Math.round(parsed.first60sOnboarding.rewardCoinsAwarded)
+                  : 0,
+              selectedPromptsCount:
+                typeof parsed.first60sOnboarding.selectedPromptsCount === 'number' &&
+                parsed.first60sOnboarding.selectedPromptsCount >= 0
+                  ? Math.round(parsed.first60sOnboarding.selectedPromptsCount)
+                  : 0,
+              skipped: Boolean(parsed.first60sOnboarding.skipped),
+            }
+          : undefined,
+      ...(() => {
+        const uiLocale = sanitizeUiLocale(parsed.uiLocale, parsed.showRussian);
+        const scaffoldingMode = sanitizeScaffoldingMode(parsed.scaffoldingMode);
+        const showRussian =
+          parsed.uiLocale !== undefined || parsed.scaffoldingMode !== undefined
+            ? computeShowRussianFlag(uiLocale, scaffoldingMode)
+            : Boolean(parsed.showRussian);
+        return { uiLocale, scaffoldingMode, showRussian };
+      })(),
     };
   } catch {
     return createInitialProgress('teens');

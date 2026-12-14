@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { CryptoItemId } from '../types/cryptoStore.ts';
 import type { CatOutfitId, UserProgress } from '../types/learning.ts';
 import type { ClaimSocialCrateServerResponse, GrowthStatusResponse } from '../types/growth.ts';
 import type { LinkedAccountSummary } from '../types/multiplayer.ts';
@@ -9,17 +10,27 @@ import {
   type StoredAccountRecord,
   type StoredSessionRecord,
 } from './accountPersistenceAdapter.ts';
+import {
+  type EconomyRewardKind,
+  normalizeClaimedRewardIds,
+  reconcileSyncedProgressWithServer,
+  resolveAuthoritativeRewardSpec,
+} from './economySecurity.ts';
+import { awardActivityProgress, getTodayIso } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
 import {
   REFERRAL_INVITER_COINS,
+  REFERRAL_MILESTONE_INVITER_COINS,
   SOCIAL_ALREADY_OWNED_FALLBACK_COINS,
   SOCIAL_CRATE_BONUS_COINS,
   SOCIAL_CRATE_COOLDOWN_MS,
   SOCIAL_CRATE_MAX_CLAIMS,
   activateReferralAttributionInProgress,
+  applyReferralMilestoneInProgress,
   claimSocialCrateInProgress,
   createDefaultSocialGrowthState,
   generateReferralCode,
+  hasEarnedReferralMilestoneActivity,
   normalizeReferralCode,
   rollWeightedMysteryOutfit,
   sanitizeSocialGrowthState,
@@ -228,6 +239,13 @@ export class ServerAccountStore {
         referredByCode: record.referredByCode ?? growth.referredByCode,
         referralCount: Math.max(record.referralCount ?? 0, growth.referralCount),
         referralCoinsEarned: Math.max(record.referralCoinsEarned ?? 0, growth.referralCoinsEarned),
+        referralMilestoneUnlocked: Boolean(
+          record.referralMilestoneGrantedToReferrer || growth.referralMilestoneUnlocked
+        ),
+        referralMilestonesCompleted: Math.max(
+          record.referralMilestonesCompleted ?? 0,
+          growth.referralMilestonesCompleted ?? 0
+        ),
       },
     };
     return { progress: resolved, referralCode };
@@ -476,6 +494,9 @@ export class ServerAccountStore {
         myReferralCode
       );
 
+      const initialCryptoIds = Array.isArray(params.progress?.ownedCryptoItemIds)
+        ? [...params.progress.ownedCryptoItemIds]
+        : [];
       const record: StoredAccountRecord = {
         emailNormalized,
         emailDisplay: params.email.trim().slice(0, 120),
@@ -489,8 +510,10 @@ export class ServerAccountStore {
         referredByCode: null,
         referralCount: 0,
         referralCoinsEarned: 0,
+        verifiedCryptoItemIds: initialCryptoIds,
         progress: {
           ...params.progress,
+          claimedRewardIds: normalizeClaimedRewardIds(params.progress?.claimedRewardIds),
           socialGrowth: {
             ...sanitizedGrowth,
             myReferralCode,
@@ -663,6 +686,13 @@ export class ServerAccountStore {
         record.referralCoinsEarned ?? 0,
         prevServerGrowth.referralCoinsEarned
       );
+      const serverMilestonesCompleted = Math.max(
+        record.referralMilestonesCompleted ?? 0,
+        prevServerGrowth.referralMilestonesCompleted ?? 0
+      );
+      const serverMilestoneUnlocked = Boolean(
+        record.referralMilestoneGrantedToReferrer || prevServerGrowth.referralMilestoneUnlocked
+      );
       const unseenReferralCoins = Math.max(0, serverCoinsEarned - clientGrowth.referralCoinsEarned);
 
       const mergedClaimsMap = new Map(
@@ -676,19 +706,34 @@ export class ServerAccountStore {
         ? mergeUserProgress(progress, record.progress)
         : progress;
 
+      const reconciled = reconcileSyncedProgressWithServer({
+        clientProgress: baseSynced,
+        serverProgress: record.progress,
+        verifiedCryptoItemIds: record.verifiedCryptoItemIds,
+        serverReferralCode: referralCode,
+        serverReferredByCode:
+          normalizeReferralCode(record.referredByCode) ?? prevServerGrowth.referredByCode ?? null,
+        serverReferralCount: serverCount,
+        serverReferralCoinsEarned: serverCoinsEarned,
+        serverReferralMilestonesCompleted: serverMilestonesCompleted,
+        serverReferralMilestoneUnlocked: serverMilestoneUnlocked,
+        unseenReferralCoins: options?.merge ? 0 : unseenReferralCoins,
+      });
+
       const mergedProgress: UserProgress = {
-        ...baseSynced,
-        coins: (baseSynced.coins ?? 60) + (options?.merge ? 0 : unseenReferralCoins),
+        ...reconciled,
         socialGrowth: {
-          ...(baseSynced.socialGrowth ?? clientGrowth),
+          ...(reconciled.socialGrowth ?? clientGrowth),
           myReferralCode: referralCode,
           referredByCode:
             normalizeReferralCode(record.referredByCode) ??
             prevServerGrowth.referredByCode ??
             clientGrowth.referredByCode,
-          referralCount: Math.max(serverCount, clientGrowth.referralCount),
+          referralCount: serverCount,
           referralCoinsEarned: serverCoinsEarned,
-          socialClaims: Array.from(mergedClaimsMap.values()).slice(-10),
+          referralMilestoneUnlocked: serverMilestoneUnlocked,
+          referralMilestonesCompleted: serverMilestonesCompleted,
+          socialClaims: Array.from(mergedClaimsMap.values()).slice(-SOCIAL_CRATE_MAX_CLAIMS),
         },
       };
 
@@ -704,6 +749,116 @@ export class ServerAccountStore {
         progress: mergedProgress,
         account: this.buildAccountSummary(record, referralCode),
       };
+    });
+  }
+
+  async claimEconomyReward(params: {
+    token?: string | null;
+    kind: EconomyRewardKind;
+    claimId: string;
+    todayIso?: string;
+    nowMs?: number;
+  }): Promise<
+    | {
+        ok: true;
+        authenticated: boolean;
+        alreadyClaimed: boolean;
+        claimId: string;
+        coinsAwarded: number;
+        xpAwarded: number;
+        progress?: UserProgress;
+      }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const nowMs = params.nowMs ?? Date.now();
+      const todayIso = params.todayIso ?? getTodayIso(new Date(nowMs));
+      const specResult = resolveAuthoritativeRewardSpec(params.kind, params.claimId, todayIso);
+      if (!specResult.ok) {
+        return { ok: false, status: 400, error: specResult.error };
+      }
+
+      const store = await this.adapter.load();
+      const session = this.findValidSessionInStore(store, params.token, nowMs);
+      if (!session || !store.accounts[session.emailNormalized]) {
+        return {
+          ok: true,
+          authenticated: false,
+          alreadyClaimed: false,
+          claimId: specResult.normalizedClaimId,
+          coinsAwarded: specResult.spec.coins,
+          xpAwarded: specResult.spec.xp,
+        };
+      }
+
+      const record = store.accounts[session.emailNormalized];
+      const existingClaims = normalizeClaimedRewardIds(record.progress.claimedRewardIds);
+      if (existingClaims.includes(specResult.normalizedClaimId)) {
+        return {
+          ok: true,
+          authenticated: true,
+          alreadyClaimed: true,
+          claimId: specResult.normalizedClaimId,
+          coinsAwarded: 0,
+          xpAwarded: 0,
+          progress: record.progress,
+        };
+      }
+
+      const awarded = awardActivityProgress(
+        {
+          ...record.progress,
+          claimedRewardIds: [...existingClaims, specResult.normalizedClaimId],
+        },
+        {
+          xpReward: specResult.spec.xp,
+          coinReward: specResult.spec.coins,
+          category: specResult.spec.category,
+          todayIso,
+        }
+      );
+
+      record.progress = awarded.nextProgress;
+      record.lastSyncedAt = new Date(nowMs).toISOString();
+      await this.adapter.save(store);
+
+      return {
+        ok: true,
+        authenticated: true,
+        alreadyClaimed: false,
+        claimId: specResult.normalizedClaimId,
+        coinsAwarded: awarded.awardedCoins,
+        xpAwarded: awarded.awardedXp,
+        progress: record.progress,
+      };
+    });
+  }
+
+  async recordVerifiedCryptoUnlock(params: {
+    token?: string | null;
+    itemId: CryptoItemId;
+    nowMs?: number;
+  }): Promise<void> {
+    if (!params.token) return;
+    await this.withLock(async () => {
+      const store = await this.adapter.load();
+      const session = this.findValidSessionInStore(store, params.token, params.nowMs ?? Date.now());
+      if (!session) return;
+      const record = store.accounts[session.emailNormalized];
+      if (!record) return;
+      const nextVerified = Array.from(
+        new Set<CryptoItemId>([...(record.verifiedCryptoItemIds ?? []), params.itemId])
+      );
+      const nextOwned = Array.from(
+        new Set<CryptoItemId>([...(record.progress.ownedCryptoItemIds ?? []), params.itemId])
+      );
+      record.verifiedCryptoItemIds = nextVerified;
+      record.progress = {
+        ...record.progress,
+        ownedCryptoItemIds: nextOwned,
+      };
+      record.lastSyncedAt = new Date(params.nowMs ?? Date.now()).toISOString();
+      await this.adapter.save(store);
     });
   }
 
@@ -762,6 +917,149 @@ export class ServerAccountStore {
     });
   }
 
+  async completeReferralMilestone(params: {
+    token: string;
+    hasActivityCompleted?: boolean;
+    nowMs?: number;
+  }): Promise<
+    | {
+        ok: true;
+        unlocked: boolean;
+        alreadyUnlocked: boolean;
+        newcomerCoinsAwarded: number;
+        inviterCoinsAwarded: number;
+        progress: UserProgress;
+      }
+    | { ok: false; status: number; error: string }
+  > {
+    return this.withLock(async () => {
+      const nowMs = params.nowMs ?? Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const store = await this.adapter.load();
+      const session = this.findValidSessionInStore(store, params.token, nowMs);
+      if (!session) {
+        return { ok: false, status: 401, error: 'Sign in required to claim milestone bonus.' };
+      }
+
+      const record = store.accounts[session.emailNormalized];
+      if (!record) {
+        return { ok: false, status: 404, error: 'Linked account not found.' };
+      }
+
+      const referredByCode =
+        normalizeReferralCode(record.referredByCode) ??
+        normalizeReferralCode(record.progress?.socialGrowth?.referredByCode);
+      if (!referredByCode) {
+        return {
+          ok: true,
+          unlocked: false,
+          alreadyUnlocked: false,
+          newcomerCoinsAwarded: 0,
+          inviterCoinsAwarded: 0,
+          progress: record.progress,
+        };
+      }
+
+      if (
+        record.referralMilestoneGrantedToReferrer ||
+        record.progress?.socialGrowth?.referralMilestoneUnlocked
+      ) {
+        return {
+          ok: true,
+          unlocked: false,
+          alreadyUnlocked: true,
+          newcomerCoinsAwarded: 0,
+          inviterCoinsAwarded: 0,
+          progress: record.progress,
+        };
+      }
+
+      const eligible =
+        Boolean(params.hasActivityCompleted) ||
+        hasEarnedReferralMilestoneActivity(record.progress);
+      if (!eligible) {
+        return {
+          ok: false,
+          status: 400,
+          error:
+            'Complete the 60s Warm-Up, a 2-Min Quick Session, or the Daily 30s Challenge first.',
+        };
+      }
+
+      const referrerEmail = store.referralCodes[referredByCode];
+      if (!referrerEmail || !store.accounts[referrerEmail] || referrerEmail === record.emailNormalized) {
+        return {
+          ok: true,
+          unlocked: false,
+          alreadyUnlocked: false,
+          newcomerCoinsAwarded: 0,
+          inviterCoinsAwarded: 0,
+          progress: record.progress,
+        };
+      }
+
+      const milestoneOutcome = applyReferralMilestoneInProgress(record.progress, {
+        nowIso,
+        awardNewcomerCoins: true,
+      });
+      if (!milestoneOutcome.unlocked) {
+        return {
+          ok: true,
+          unlocked: false,
+          alreadyUnlocked: true,
+          newcomerCoinsAwarded: 0,
+          inviterCoinsAwarded: 0,
+          progress: record.progress,
+        };
+      }
+
+      record.referralMilestoneGrantedToReferrer = true;
+      record.progress = milestoneOutcome.nextProgress;
+      record.lastSyncedAt = nowIso;
+
+      const referrerRecord = store.accounts[referrerEmail];
+      const referrerGrowth = sanitizeSocialGrowthState(
+        referrerRecord.progress.socialGrowth,
+        referrerRecord.referralCode
+      );
+      const nextMilestonesCount =
+        Math.max(
+          referrerRecord.referralMilestonesCompleted ?? 0,
+          referrerGrowth.referralMilestonesCompleted ?? 0
+        ) + 1;
+      const nextCoinsEarned =
+        Math.max(
+          referrerRecord.referralCoinsEarned ?? 0,
+          referrerGrowth.referralCoinsEarned
+        ) + REFERRAL_MILESTONE_INVITER_COINS;
+
+      referrerRecord.referralMilestonesCompleted = nextMilestonesCount;
+      referrerRecord.referralCoinsEarned = nextCoinsEarned;
+      referrerRecord.progress = {
+        ...referrerRecord.progress,
+        coins: (referrerRecord.progress.coins ?? 60) + REFERRAL_MILESTONE_INVITER_COINS,
+        socialGrowth: {
+          ...referrerGrowth,
+          myReferralCode: referrerRecord.referralCode ?? referrerGrowth.myReferralCode,
+          referralCoinsEarned: nextCoinsEarned,
+          referralMilestonesCompleted: nextMilestonesCount,
+        },
+      };
+      referrerRecord.lastSyncedAt = nowIso;
+
+      await this.adapter.save(store);
+
+      return {
+        ok: true,
+        unlocked: true,
+        alreadyUnlocked: false,
+        newcomerCoinsAwarded: milestoneOutcome.coinsAwarded,
+        inviterCoinsAwarded: REFERRAL_MILESTONE_INVITER_COINS,
+        progress: record.progress,
+      };
+    });
+  }
+
   async getGrowthStatus(params: {
     token?: string | null;
     playerId?: string;
@@ -793,6 +1091,13 @@ export class ServerAccountStore {
         referredByCode: rec.referredByCode ?? growth.referredByCode,
         referralCount: Math.max(rec.referralCount ?? 0, growth.referralCount),
         referralCoinsEarned: Math.max(rec.referralCoinsEarned ?? 0, growth.referralCoinsEarned),
+        referralMilestoneUnlocked: Boolean(
+          rec.referralMilestoneGrantedToReferrer || growth.referralMilestoneUnlocked
+        ),
+        referralMilestonesCompleted: Math.max(
+          rec.referralMilestonesCompleted ?? 0,
+          growth.referralMilestonesCompleted ?? 0
+        ),
         socialClaimsCount: Math.max(actorQuota?.claimCount ?? 0, growth.socialClaims.length),
         maxSocialClaims: SOCIAL_CRATE_MAX_CLAIMS,
         cooldownRemainingMs: remainingMs,
@@ -814,6 +1119,8 @@ export class ServerAccountStore {
       referredByCode: null,
       referralCount: 0,
       referralCoinsEarned: 0,
+      referralMilestoneUnlocked: false,
+      referralMilestonesCompleted: 0,
       socialClaimsCount: guestQuota?.claimCount ?? 0,
       maxSocialClaims: SOCIAL_CRATE_MAX_CLAIMS,
       cooldownRemainingMs: remainingMs,

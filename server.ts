@@ -23,6 +23,8 @@ import {
 } from './src/engine/plategaEngine.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
 import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
+import type { EconomyRewardKind } from './src/engine/economySecurity.ts';
+import { sanitizeDiagnosticPayload } from './src/engine/errorDiagnostics.ts';
 import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
 import { createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
 import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
@@ -154,6 +156,8 @@ async function startServer() {
   const verifyTronRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 12 });
   const plategaRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
   const growthRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 20 });
+  const economyRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 25 });
+  const diagnosticsRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
   const authRegisterRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 10 });
   const authLoginRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
   const authSyncRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
@@ -515,6 +519,76 @@ async function startServer() {
     });
 
     res.status(outcome.status).json(outcome.body);
+  });
+
+  app.post('/api/growth/complete-referral-milestone', async (req, res) => {
+    if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
+
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+
+    const hasActivityCompleted = Boolean(req.body?.hasActivityCompleted);
+    const result = await accountStore.completeReferralMilestone({
+      token,
+      hasActivityCompleted,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ ok: false, error: result.error });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      unlocked: result.unlocked,
+      alreadyUnlocked: result.alreadyUnlocked,
+      newcomerCoinsAwarded: result.newcomerCoinsAwarded,
+      inviterCoinsAwarded: result.inviterCoinsAwarded,
+      progress: result.progress,
+    });
+  });
+
+  app.post('/api/diagnostics/client-error', (req, res) => {
+    if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
+    const sanitized = sanitizeDiagnosticPayload(req.body);
+    if (!sanitized) {
+      res.status(400).json({ ok: false, error: 'Diagnostic message is required.' });
+      return;
+    }
+
+    console.warn('[Catenglish Client Diagnostic]', JSON.stringify(sanitized));
+    res.json({ ok: true, accepted: true, event: sanitized });
+  });
+
+  app.post('/api/economy/claim-reward', async (req, res) => {
+    if (!enforceIpRateLimit(economyRateLimiter, req, res)) return;
+
+    const { token, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+
+    const kind = typeof req.body?.kind === 'string' ? (req.body.kind as EconomyRewardKind) : '';
+    const claimId = typeof req.body?.claimId === 'string' ? req.body.claimId : '';
+    const todayIso =
+      typeof req.body?.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.todayIso)
+        ? req.body.todayIso
+        : undefined;
+
+    if (!kind || !claimId) {
+      res.status(400).json({ ok: false, error: 'Reward kind and claimId are required.' });
+      return;
+    }
+
+    const result = await accountStore.claimEconomyReward({
+      token,
+      kind: kind as EconomyRewardKind,
+      claimId,
+      todayIso,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ ok: false, error: result.error });
+      return;
+    }
+
+    res.json(result);
   });
 
   app.post('/api/cat-town/interpret', async (req, res) => {
@@ -1053,6 +1127,14 @@ async function startServer() {
           error: verification.reason,
         });
         return;
+      }
+
+      const { token: sessionToken } = extractSessionToken(req);
+      if (sessionToken) {
+        await accountStore.recordVerifiedCryptoUnlock({
+          token: sessionToken,
+          itemId: item.id,
+        });
       }
 
       res.json({

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { CryptoItemId } from '../types/cryptoStore.ts';
 import type { UserProgress } from '../types/learning.ts';
 import {
   generateReferralCode,
@@ -20,6 +21,9 @@ export interface StoredAccountRecord {
   referredByCode?: string | null;
   referralCount?: number;
   referralCoinsEarned?: number;
+  referralMilestoneGrantedToReferrer?: boolean;
+  referralMilestonesCompleted?: number;
+  verifiedCryptoItemIds?: CryptoItemId[];
   progress: UserProgress;
 }
 

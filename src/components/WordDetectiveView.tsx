@@ -31,6 +31,7 @@ import {
   WordDetectiveCase,
 } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
+import { useI18n } from '../context/I18nContext';
 
 interface WordDetectiveViewProps {
   progress: UserProgress;
@@ -72,6 +73,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   onBackToIntro,
   onPracticeLesson,
 }) => {
+  const { locale, scaffolding, t } = useI18n();
+  const showRuNotes = Boolean(progress.showRussian) && !scaffolding.englishImmersionOnly;
   const [levelFilter, setLevelFilter] = useState<DetectiveLevelFilter>('all');
   const [activeCaseId, setActiveCaseId] = useState<string>(WORD_DETECTIVE_CASES[0].id);
   const [selectedContrast, setSelectedContrast] = useState<'A' | 'B'>('A');
@@ -458,15 +461,15 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <button
               type="button"
               onClick={onToggleRussian}
-              aria-pressed={progress.showRussian}
+              aria-pressed={showRuNotes}
               className={`min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                progress.showRussian
+                showRuNotes
                   ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
                   : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
             >
               <Languages className="w-3.5 h-3.5" />
-              RU {progress.showRussian ? 'On' : 'Off'}
+              RU {showRuNotes ? t('common.on') : t('common.off')}
             </button>
           </div>
         </div>
@@ -709,8 +712,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 className="shrink-0 min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
               >
                 <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden sm:inline">Hear sentence</span>
-                <span className="sm:hidden">Listen</span>
+                <span className="hidden sm:inline">{t('common.listen')}</span>
+                <span className="sm:hidden">{t('common.listen')}</span>
               </button>
 
               <button
@@ -734,6 +737,12 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           {!clueCollapsed && (
             <>
 
+          {locale !== 'en' && (
+            <p className="text-[11px] text-slate-500">
+              {t('lesson.englishImmersionNotice')}
+            </p>
+          )}
+
           <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-1.5">
             <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
               <InteractiveText
@@ -746,7 +755,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 onSpeak={onSpeak}
               />
             </p>
-            {progress.showRussian && (
+            {showRuNotes && (
               <p className="text-xs text-slate-600 pt-1 border-t border-slate-100">
                 {activeCase.sentenceRu}
               </p>
@@ -962,7 +971,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center justify-center gap-1.5"
               >
                 <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-                {dictionaryOpen ? 'Hide Dictionary' : 'Check Dictionary'}
+                {dictionaryOpen ? t('detective.hideDictionary') : t('detective.checkDictionary')}
               </button>
 
               <button
@@ -971,7 +980,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 disabled={!selectedOption}
                 className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
               >
-                {isCaseSolved ? 'Check Guess' : 'Check Guess (+15 XP)'}
+                {isCaseSolved ? t('detective.checkGuess') : t('detective.checkGuessXp')}
               </button>
             </div>
 
@@ -992,7 +1001,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     onSpeak={onSpeak}
                   />
                 </p>
-                {caseFeedback.correct && progress.showRussian && (
+                {caseFeedback.correct && showRuNotes && (
                   <p className="mt-1 text-emerald-900">{activeCase.ruExplanation}</p>
                 )}
               </div>
@@ -1025,7 +1034,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     className="min-h-[38px] sm:min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
                   >
                     <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                    Speak
+                    {t('common.speak')}
                   </button>
                   <button
                     type="button"
@@ -1045,7 +1054,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   onSpeak={onSpeak}
                 />
               </p>
-              {progress.showRussian && (
+              {showRuNotes && (
                 <p className="text-xs font-semibold text-emerald-800">
                   RU: {activeCase.ruTranslation}
                 </p>
@@ -1063,7 +1072,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                           onSpeak={onSpeak}
                         />
                       </p>
-                      {progress.showRussian && activeCase.ruPhysicsCue && (
+                      {showRuNotes && activeCase.ruPhysicsCue && (
                         <p className="text-[11px] text-slate-500 italic mt-0.5">
                           {activeCase.ruPhysicsCue}
                         </p>
@@ -1134,10 +1143,10 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <div className="min-w-0">
               <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Search className="w-4 h-4 text-emerald-700 shrink-0" />
-                Word Clue Scanner
+                {t('detective.scannerTitle')}
               </h2>
               <p className="text-xs text-slate-600 mt-0.5 truncate sm:whitespace-normal">
-                Test any word in a short sentence to inspect affixes and role clues.
+                {t('detective.scannerSubtitle')}
               </p>
             </div>
             <ChevronDown
@@ -1153,7 +1162,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               onClick={handlePreviewScannedWord}
               className="hidden lg:inline-flex shrink-0 min-h-[36px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors items-center"
             >
-              Show on 3D Stage
+              {t('detective.showOn3d')}
             </button>
           )}
         </div>
@@ -1165,7 +1174,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               onClick={handlePreviewScannedWord}
               className="lg:hidden w-full min-h-[42px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors inline-flex items-center justify-center"
             >
-              Show “{scannerReport.cleanWord}” on 3D Stage
+              {t('detective.showOn3d')} · “{scannerReport.cleanWord}”
             </button>
           )}
 
@@ -1193,7 +1202,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
             <div className="sm:col-span-2">
               <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 mb-1">
-                Target word
+                {t('detective.targetWord')}
               </label>
               <input
                 id="scanner-word-input"
@@ -1206,7 +1215,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             </div>
             <div className="sm:col-span-3">
               <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 mb-1">
-                Context sentence (optional)
+                {t('detective.contextSentence')}
               </label>
               <input
                 id="scanner-sentence-input"
@@ -1255,18 +1264,18 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
             <div className="text-xs text-slate-700 space-y-1">
               <p>
-                <span className="font-bold text-slate-900">How it is used:</span>{' '}
+                <span className="font-bold text-slate-900">{t('detective.howUsed')}</span>{' '}
                 {scannerReport.roleClue}
               </p>
               {scannerReport.possiblePos.length > 0 && (
                 <p>
-                  <span className="font-bold text-slate-900">Likely role(s):</span>{' '}
+                  <span className="font-bold text-slate-900">{t('detective.likelyRoles')}</span>{' '}
                   {scannerReport.possiblePos.join(' · ')}
                 </p>
               )}
               {scannerReport.polysemyNote && (
                 <p>
-                  <span className="font-bold text-slate-900">Context watch:</span>{' '}
+                  <span className="font-bold text-slate-900">{t('detective.contextWatch')}</span>{' '}
                   {scannerReport.polysemyNote}
                 </p>
               )}

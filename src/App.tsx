@@ -24,6 +24,7 @@ import { SiteFooter } from './components/SiteFooter';
 import type { CatalogFilter } from './components/LearnView';
 import type { LessonCompletionSummary } from './components/LessonCompleteOverlay';
 import { AppTab, TopNav } from './components/TopNav';
+import { I18nProvider, useI18n } from './context/I18nContext';
 import { WordLookupProvider } from './context/WordLookupContext';
 
 const MysteryDropBanner = lazy(() =>
@@ -53,6 +54,9 @@ const CatTownView = lazy(() =>
 );
 const DashboardView = lazy(() =>
   import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const First60sExperience = lazy(() =>
+  import('./components/First60sExperience').then((m) => ({ default: m.First60sExperience }))
 );
 const GamesHubView = lazy(() =>
   import('./components/GamesHubView').then((m) => ({ default: m.GamesHubView }))
@@ -86,6 +90,9 @@ const ProfileView = lazy(() =>
 );
 const ProgressView = lazy(() =>
   import('./components/ProgressView').then((m) => ({ default: m.ProgressView }))
+);
+const QuickSessionModal = lazy(() =>
+  import('./components/QuickSessionModal').then((m) => ({ default: m.QuickSessionModal }))
 );
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -161,6 +168,13 @@ import {
   solvePhysicsPuzzleInProgress,
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
+import {
+  completeFirst60sOnboardingInProgress,
+  completeQuickSessionInProgress,
+  enqueueStumbleItemInProgress,
+  type CalibrationTrackLevel,
+  type StumbleRating,
+} from './engine/retentionEngine';
 import { buildSceneForTalkAction } from './engine/talkWithCatEngine';
 import {
   formatSrsIntervalLabel,
@@ -175,6 +189,14 @@ import {
 import type { WorldBridgeTarget } from './engine/worldBridgeEngine';
 import { WordLookupEntry } from './engine/wordLookupEngine';
 import {
+  applyLanguagePreference,
+  resolveScaffoldingMode,
+  resolveUiLocale,
+  toggleRussianHintsPreference,
+  translate,
+} from './i18n/index';
+import type { ScaffoldingMode, UiLocale, UiTranslationKey } from './i18n/index';
+import {
   clearProgress,
   hasVisitedLanding,
   loadProgress,
@@ -188,6 +210,7 @@ import {
 } from './engine/slowMoPhysicsEngine';
 import type {
   StagePhysicsOverride,
+  StageReactionType,
   StageThinkingBubbleConfig,
   StageWordAssemblyConfig,
 } from './three/CatStage';
@@ -264,15 +287,25 @@ const DEFAULT_HOME_SCENE: SceneSpec = {
   caption: 'The cat is in the box. Tap a scene or start a lesson!',
 };
 
-const ViewLoadingFallback: React.FC<{ label?: string }> = ({ label }) => (
-  <CatLoadingStage label={label} testId="view-loading-fallback" />
-);
+const ViewLoadingFallback: React.FC<{
+  label?: string;
+  labelKey?: UiTranslationKey;
+}> = ({ label, labelKey }) => {
+  const { t } = useI18n();
+  return (
+    <CatLoadingStage
+      label={labelKey ? t(labelKey) : label}
+      testId="view-loading-fallback"
+    />
+  );
+};
 
 const ActiveModeBreadcrumb: React.FC<{
   modeId: GameModeId;
   onBackToOverview: () => void;
   onBackToGames: () => void;
 }> = ({ modeId, onBackToOverview, onBackToGames }) => {
+  const { t } = useI18n();
   const spec = getGameModeSpec(modeId);
   return (
     <div
@@ -287,7 +320,7 @@ const ActiveModeBreadcrumb: React.FC<{
           className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-          <span>{spec.title} Overview</span>
+          <span>{spec.title} · {t('common.open')}</span>
         </button>
         <span className="text-slate-300 select-none" aria-hidden="true">
           /
@@ -298,7 +331,7 @@ const ActiveModeBreadcrumb: React.FC<{
           onClick={onBackToGames}
           className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors whitespace-nowrap"
         >
-          Games
+          {t('nav.games')}
         </button>
       </div>
 
@@ -381,7 +414,7 @@ export default function App() {
 
   const [stageScene, setStageScene] = useState<SceneSpec>(DEFAULT_HOME_SCENE);
   const [reactionNonce, setReactionNonce] = useState(0);
-  const [reactionType, setReactionType] = useState<'happy' | 'oops' | 'pet'>('happy');
+  const [reactionType, setReactionType] = useState<StageReactionType>('happy');
   const [replayNonce, setReplayNonce] = useState(0);
   const [slowMoEnabled, setSlowMoEnabled] = useState(false);
   const [slowMoSpeed, setSlowMoSpeed] = useState<SlowMoSpeedPreset>(0.5);
@@ -411,6 +444,9 @@ export default function App() {
   const [accountSyncPrefillRefCode, setAccountSyncPrefillRefCode] = useState<string | null>(null);
   const [activeMysteryDrop, setActiveMysteryDrop] = useState<MysteryDropRecord | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showQuickSession, setShowQuickSession] = useState(false);
+  const [showFirst60sReplay, setShowFirst60sReplay] = useState(false);
+  const [first60sBannerMsg, setFirst60sBannerMsg] = useState<string | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [shopTargetSection, setShopTargetSection] = useState<{
     section: 'wardrobe' | 'rub' | 'crypto';
@@ -538,9 +574,18 @@ export default function App() {
     }
   }, []);
 
+  const activeUiLocale = resolveUiLocale(progress);
+  const activeScaffoldingMode = resolveScaffoldingMode(progress);
+
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = activeUiLocale;
+    }
+  }, [activeUiLocale]);
 
   useEffect(() => {
     saveGuestProfile(guestProfile);
@@ -782,11 +827,117 @@ export default function App() {
       });
       if (dropOutcome.result.dropped) {
         setActiveMysteryDrop(dropOutcome.result.dropped);
-        setReactionType('happy');
+        setReactionType('tryon');
         setReactionNonce((n) => n + 1);
       }
     }
   }, [runProgressMutation]);
+
+  const claimAuthoritativeEconomyReward = useCallback(
+    async (
+      kind: 'first-60s-welcome' | 'quick-session-daily' | 'gift-drop-welcome',
+      claimId: string
+    ) => {
+      if (!linkedAccount) return;
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'CatenglishApp',
+        };
+        if (authToken) {
+          headers.Authorization = `Bearer ${authToken}`;
+        }
+        await fetch('/api/economy/claim-reward', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({
+            kind,
+            claimId,
+            todayIso: getTodayIso(),
+          }),
+        });
+      } catch {
+        // Offline / static preview fallback persists locally
+      }
+    },
+    [authToken, linkedAccount]
+  );
+
+  const handleCompleteFirst60s = useCallback(
+    (payload: {
+      calibratedLevel: CalibrationTrackLevel;
+      selectedPromptsCount: number;
+      skipped: boolean;
+    }) => {
+      const todayIso = getTodayIso();
+      const outcome = runProgressMutation((prev) =>
+        completeFirst60sOnboardingInProgress(prev, { ...payload, todayIso })
+      );
+      setShowFirst60sReplay(false);
+      if (!payload.skipped) {
+        setReactionType('celebrate');
+        setReactionNonce((n) => n + 1);
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+        if (outcome.coinsAwarded > 0) {
+          setFirst60sBannerMsg(translate(activeUiLocale, 'first60s.claimedNotice'));
+          void claimAuthoritativeEconomyReward('first-60s-welcome', 'first-60s-welcome');
+        }
+      }
+    },
+    [activeUiLocale, claimAuthoritativeEconomyReward, runProgressMutation]
+  );
+
+  const handleEnqueueStumbleItem = useCallback(
+    (payload: {
+      id: string;
+      lessonId: string;
+      exerciseId: string;
+      reviewTag: string;
+      prompt: string;
+      correctAnswer: string;
+      missed?: boolean;
+      hesitatedMs?: number;
+    }) => {
+      updateProgress((prev) =>
+        enqueueStumbleItemInProgress(prev, {
+          ...payload,
+          sourceKind: 'lesson',
+          todayIso: getTodayIso(),
+        })
+      );
+    },
+    [updateProgress]
+  );
+
+  const handleCompleteQuickSession = useCallback(
+    (payload: {
+      outcomes: Array<{ reviewItemId?: string; rating: StumbleRating }>;
+      correctCount: number;
+      totalCount: number;
+    }) => {
+      const todayIso = getTodayIso();
+      const outcome = runProgressMutation((prev) =>
+        completeQuickSessionInProgress(prev, { ...payload, todayIso })
+      );
+      setReactionType('celebrate');
+      setReactionNonce((n) => n + 1);
+      playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      if (outcome.dailyBonusClaimed) {
+        void claimAuthoritativeEconomyReward(
+          'quick-session-daily',
+          `quick-session:${todayIso}`
+        );
+      }
+      return {
+        awardedXp: outcome.awardedXp,
+        awardedCoins: outcome.awardedCoins,
+        dailyGoalCoinsAwarded: outcome.dailyGoalCoinsAwarded,
+        dailyBonusClaimed: outcome.dailyBonusClaimed,
+      };
+    },
+    [claimAuthoritativeEconomyReward, runProgressMutation]
+  );
 
   useEffect(() => {
     if (activeTab !== 'learn' || activeLesson || showVocabDeck) return;
@@ -1343,7 +1494,7 @@ export default function App() {
     (state: {
       scene: SceneSpec;
       reactionNonce?: number;
-      reactionType?: 'happy' | 'oops' | 'pet';
+      reactionType?: StageReactionType;
       replayNonce?: number;
     }) => {
       setStageScene(state.scene);
@@ -1364,6 +1515,26 @@ export default function App() {
     },
     [updateProgress]
   );
+
+  const handleSelectUiLocale = useCallback(
+    (nextLocale: UiLocale) => {
+      updateProgress((prev) => applyLanguagePreference(prev, nextLocale));
+    },
+    [updateProgress]
+  );
+
+  const handleSelectScaffoldingMode = useCallback(
+    (nextMode: ScaffoldingMode) => {
+      updateProgress((prev) =>
+        applyLanguagePreference(prev, resolveUiLocale(prev), nextMode)
+      );
+    },
+    [updateProgress]
+  );
+
+  const handleToggleRussianHints = useCallback(() => {
+    updateProgress((prev) => toggleRussianHintsPreference(prev));
+  }, [updateProgress]);
 
   const handleTabSelect = useCallback(
     (tab: AppTab) => {
@@ -1585,7 +1756,7 @@ export default function App() {
   );
 
   const handleSyncDetectiveScene = useCallback(
-    (scene: SceneSpec, react?: 'happy' | 'oops' | 'pet') => {
+    (scene: SceneSpec, react?: StageReactionType) => {
       setStageScene(scene);
       setReplayNonce((n) => n + 1);
       if (react) {
@@ -1737,13 +1908,18 @@ export default function App() {
   );
 
   return (
-    <WordLookupProvider
-      track={progress.track}
-      isWordSaved={isLookupWordSaved}
-      onToggleSaveWord={handleToggleSaveLookupWord}
-      onSpeak={handleSpeak}
-      onMeow={() => handleMeow('curious')}
+    <I18nProvider
+      locale={activeUiLocale}
+      scaffoldingMode={activeScaffoldingMode}
+      showRussian={progress.showRussian}
     >
+      <WordLookupProvider
+        track={progress.track}
+        isWordSaved={isLookupWordSaved}
+        onToggleSaveWord={handleToggleSaveLookupWord}
+        onSpeak={handleSpeak}
+        onMeow={() => handleMeow('curious')}
+      >
       <ErrorBoundary
         resetKeys={[
           showLanding,
@@ -1781,6 +1957,8 @@ export default function App() {
               className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
               data-active-tab={showVocabDeck ? 'vocab' : activeTab}
               data-track={progress.track}
+              data-locale={activeUiLocale}
+              data-scaffolding={activeScaffoldingMode}
             >
       <TopNav
         activeTab={activeTab}
@@ -1823,49 +2001,73 @@ export default function App() {
           </div>
         )}
         {isLoadingCurriculum ? (
-          <ViewLoadingFallback label="Loading interactive 3D lesson..." />
+          <ViewLoadingFallback labelKey="common.loading3d" />
         ) : !activeLesson && !showVocabDeck && activeTab === 'dashboard' ? (
-          <DashboardView
-            progress={progress}
-            playerId={guestProfile.playerId}
-            authToken={authToken}
-            linkedAccount={linkedAccount}
-            onStartLesson={handleStartLesson}
-            onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
-            onSelectTab={handleTabSelect}
-            onOpenVocabDeck={handleOpenVocabDeck}
-            onOpenArcade={handleOpenArcade}
-            onOpenPuzzles={handleOpenPuzzles}
-            onOpenAlphabet={() => handleTabSelect('alphabet')}
-            onOpenTown={() => handleTabSelect('town')}
-            onOpenOutfitShop={handleOpenOutfitShop}
-            onSetDailyGoal={(dailyGoalXp) =>
-              updateProgress((p) => ({ ...p, dailyGoalXp }))
-            }
-            onConfirmOnboarding={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) =>
-              updateProgress((p) => ({
-                ...p,
-                track,
-                preferredCefrLevel,
-                onboardingConfirmed: true,
-              }))
-            }
-            onReopenOnboarding={() =>
-              updateProgress((p) => ({
-                ...p,
-                onboardingConfirmed: false,
-              }))
-            }
-            onResolveReviewItem={(reviewId) =>
-              updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
-            }
-            onSpeak={handleSpeak}
-            onCatTap={handleCatTap}
-            onRecordSpatialQuizResult={handleRecordSpatialQuizResult}
-            onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
-            onApplyReferralCode={handleApplyReferralCode}
-            onOpenAccountSync={handleOpenAccountSyncWithCode}
-          />
+          <div className="space-y-5">
+            {first60sBannerMsg && (
+              <div
+                data-testid="first60s-claimed-banner"
+                className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-emerald-950"
+              >
+                <span>{first60sBannerMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setFirst60sBannerMsg(null)}
+                  className="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  {translate(activeUiLocale, 'common.close')}
+                </button>
+              </div>
+            )}
+            {(!progress.first60sOnboarding?.completed || showFirst60sReplay) && (
+              <Suspense fallback={null}>
+                <First60sExperience progress={progress} onComplete={handleCompleteFirst60s} />
+              </Suspense>
+            )}
+            <DashboardView
+              progress={progress}
+              playerId={guestProfile.playerId}
+              authToken={authToken}
+              linkedAccount={linkedAccount}
+              onStartLesson={handleStartLesson}
+              onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
+              onSelectTab={handleTabSelect}
+              onOpenVocabDeck={handleOpenVocabDeck}
+              onOpenArcade={handleOpenArcade}
+              onOpenPuzzles={handleOpenPuzzles}
+              onOpenAlphabet={() => handleTabSelect('alphabet')}
+              onOpenTown={() => handleTabSelect('town')}
+              onOpenOutfitShop={handleOpenOutfitShop}
+              onOpenQuickSession={() => setShowQuickSession(true)}
+              onReplayFirst60s={() => setShowFirst60sReplay(true)}
+              onSetDailyGoal={(dailyGoalXp) =>
+                updateProgress((p) => ({ ...p, dailyGoalXp }))
+              }
+              onConfirmOnboarding={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) =>
+                updateProgress((p) => ({
+                  ...p,
+                  track,
+                  preferredCefrLevel,
+                  onboardingConfirmed: true,
+                }))
+              }
+              onReopenOnboarding={() =>
+                updateProgress((p) => ({
+                  ...p,
+                  onboardingConfirmed: false,
+                }))
+              }
+              onResolveReviewItem={(reviewId) =>
+                updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
+              }
+              onSpeak={handleSpeak}
+              onCatTap={handleCatTap}
+              onRecordSpatialQuizResult={handleRecordSpatialQuizResult}
+              onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
+              onApplyReferralCode={handleApplyReferralCode}
+              onOpenAccountSync={handleOpenAccountSyncWithCode}
+            />
+          </div>
         ) : !activeLesson && !showVocabDeck && activeTab === 'progress' ? (
           <ProgressView
             progress={progress}
@@ -2001,9 +2203,7 @@ export default function App() {
               initialTarget={cinemaTarget}
               onSpeak={handleSpeak}
               onMeow={handleMeow}
-              onToggleRussian={() =>
-                updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-              }
+              onToggleRussian={handleToggleRussianHints}
               onCompleteEpisode={handleCompleteCinemaEpisode}
               onOpenLessonById={handleOpenLessonById}
               onOpenVocabDeck={handleOpenVocabDeck}
@@ -2098,10 +2298,11 @@ export default function App() {
               onStartLesson={handleStartLesson}
               onOpenDetective={() => handleTabSelect('detective')}
               onOpenVocabDeck={handleOpenVocabDeck}
+              onOpenQuickSession={() => setShowQuickSession(true)}
               onOpenWorldBridge={handleOpenWorldBridge}
             />
           ) : (
-            <ViewLoadingFallback label="Loading 311 A1–C2 curriculum lessons..." />
+            <ViewLoadingFallback labelKey="common.loading3d" />
           )
         ) : !activeLesson && !showVocabDeck && activeTab === 'lab' ? (
           <div className="space-y-4">
@@ -2227,9 +2428,7 @@ export default function App() {
                       onSyncPuzzleStage={handleSyncPuzzleStage}
                       onToggleSlowMo={handleToggleSlowMo}
                       onSpeak={handleSpeak}
-                      onToggleRussian={() =>
-                        updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-                      }
+                      onToggleRussian={handleToggleRussianHints}
                       onSolvePuzzle={handleSolvePuzzle}
                     />
                   ) : (
@@ -2334,11 +2533,10 @@ export default function App() {
                   showRussian={progress.showRussian}
                   slowMoEnabled={slowMoEnabled}
                   onToggleSlowMo={handleToggleSlowMo}
-                  onToggleRussian={() =>
-                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-                  }
+                  onToggleRussian={handleToggleRussianHints}
                   onSyncStage={handleSyncStage}
                   onSyncWordAssembly={setLessonWordAssembly}
+                  onEnqueueStumbleItem={handleEnqueueStumbleItem}
                   onSpeak={handleSpeak}
                   onComplete={handleLessonComplete}
                   onExit={() => {
@@ -2358,9 +2556,7 @@ export default function App() {
                   }}
                   onSyncScene={handleSyncDetectiveScene}
                   onSpeak={handleSpeak}
-                  onToggleRussian={() =>
-                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-                  }
+                  onToggleRussian={handleToggleRussianHints}
                   onRateCard={handleRateVocabCard}
                   onToggleSaveCard={handleToggleSaveVocabCard}
                   onSeedStarterDeck={handleSeedStarterDeck}
@@ -2392,9 +2588,7 @@ export default function App() {
                   onSyncScene={handleSyncDetectiveScene}
                   onSyncWordAssembly={setDetectiveWordAssembly}
                   onSpeak={handleSpeak}
-                  onToggleRussian={() =>
-                    updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-                  }
+                  onToggleRussian={handleToggleRussianHints}
                   onSolveCase={handleSolveDetectiveCase}
                   onPlayFullscreen={() => setDetectiveViewMode('fullscreen')}
                   onBackToIntro={() => setDetectiveViewMode('intro')}
@@ -2448,9 +2642,9 @@ export default function App() {
             progress={progress}
             linkedAccount={linkedAccount}
             onSelectTrack={handleSelectTrack}
-            onToggleRussian={() =>
-              updateProgress((p) => ({ ...p, showRussian: !p.showRussian }))
-            }
+            onSelectUiLocale={handleSelectUiLocale}
+            onSelectScaffoldingMode={handleSelectScaffoldingMode}
+            onToggleRussian={handleToggleRussianHints}
             onSetDailyGoal={(dailyGoalXp) =>
               updateProgress((p) => ({ ...p, dailyGoalXp }))
             }
@@ -2487,6 +2681,18 @@ export default function App() {
               setShowSettingsModal(false);
               handleTabSelect('profile');
             }}
+          />
+        </Suspense>
+      )}
+
+      {showQuickSession && (
+        <Suspense fallback={null}>
+          <QuickSessionModal
+            isOpen={showQuickSession}
+            progress={progress}
+            onClose={() => setShowQuickSession(false)}
+            onCompleteSession={handleCompleteQuickSession}
+            onSpeak={handleSpeak}
           />
         </Suspense>
       )}
@@ -2560,18 +2766,21 @@ export default function App() {
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 shrink-0" />
             <span className="font-medium tabular-nums">
-              Preparing neural voice ({ttsStatus.progress}%)
+              {translate(activeUiLocale, 'settings.voiceDownloading', {
+                progress: ttsStatus.progress,
+              })}
             </span>
             <button
               type="button"
               onClick={() => setDismissedVoiceNotice(true)}
-              aria-label="Hide voice preparation notice"
+              aria-label={translate(activeUiLocale, 'common.close')}
               className="w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center"
             >
               <X className="w-3 h-3" />
             </button>
           </div>
         )}
-    </WordLookupProvider>
+      </WordLookupProvider>
+    </I18nProvider>
   );
 }

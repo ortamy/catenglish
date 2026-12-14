@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type * as THREE_NS from 'three';
+import { useI18n } from '../context/I18nContext';
 import {
   computeLoaderCameraDistance,
   evaluateTailRingPoint,
@@ -88,6 +89,7 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
   reducedMotion: reducedMotionOverride,
   testId = 'view-loading-fallback',
 }) => {
+  const { t, locale } = useI18n();
   const reducedMotion = usePrefersReducedMotion(reducedMotionOverride);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef<number | undefined>(progress);
@@ -927,7 +929,13 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
       {/* Minimal Charming Bottom Status Copy */}
       <div className="pointer-events-none fixed inset-x-0 bottom-8 sm:bottom-12 px-6 flex flex-col items-center gap-1.5 text-center">
         <p className="text-base sm:text-lg font-display font-semibold tracking-tight text-slate-800">
-          {contextLost ? 'Restoring 3D stage...' : statusLine}
+          {contextLost
+            ? t('common.restoring3d')
+            : label
+              ? statusLine
+              : locale === 'en'
+                ? statusLine
+                : t('common.loading3d')}
         </p>
         {displayPercent !== null ? (
           <p className="text-xs font-semibold tabular-nums text-emerald-700">
@@ -935,7 +943,7 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
           </p>
         ) : showInteractiveTapHint ? (
           <p className="text-xs font-medium text-slate-500">
-            {tapHintActive ? 'Purr! Almost ready...' : 'Tap the cat to say hi'}
+            {tapHintActive ? t('common.tapCatPurr') : t('common.tapCatHi')}
           </p>
         ) : null}
       </div>

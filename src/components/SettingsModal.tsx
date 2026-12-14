@@ -34,6 +34,12 @@ import {
   AiConnectionTestResult,
   testAiProviderConnection,
 } from '../engine/talkAiService';
+import { useI18n } from '../context/I18nContext';
+import {
+  SUPPORTED_UI_LOCALES,
+  type ScaffoldingMode,
+  type UiLocale,
+} from '../i18n/index';
 import {
   AgeTrack,
   AiProviderConfig,
@@ -52,6 +58,8 @@ interface SettingsModalProps {
   progress: UserProgress;
   linkedAccount?: LinkedAccountSummary | null;
   onSelectTrack: (track: AgeTrack) => void;
+  onSelectUiLocale?: (locale: UiLocale) => void;
+  onSelectScaffoldingMode?: (mode: ScaffoldingMode) => void;
   onToggleRussian: () => void;
   onSetDailyGoal: (dailyGoalXp: number) => void;
   onToggleSound: () => void;
@@ -67,13 +75,6 @@ interface SettingsModalProps {
   onResetProgress: () => void;
   onOpenProfile: () => void;
 }
-
-const SETTINGS_TABS: { id: SettingsSectionTab; label: string }[] = [
-  { id: 'learning', label: 'Learning' },
-  { id: 'audio-3d', label: 'Audio & 3D' },
-  { id: 'ai', label: 'PurrChat AI' },
-  { id: 'account', label: 'Account & Data' },
-];
 
 const TRACK_OPTIONS: { id: AgeTrack; label: string; ageNote: string; subtitle: string }[] = [
   {
@@ -104,6 +105,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   progress,
   linkedAccount,
   onSelectTrack,
+  onSelectUiLocale,
+  onSelectScaffoldingMode,
   onToggleRussian,
   onSetDailyGoal,
   onToggleSound,
@@ -119,11 +122,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetProgress,
   onOpenProfile,
 }) => {
+  const { locale, scaffoldingMode, t } = useI18n();
   const [activeSection, setActiveSection] = useState<SettingsSectionTab>('learning');
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [showPaidApiKey, setShowPaidApiKey] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
   const [connectionResult, setConnectionResult] = useState<AiConnectionTestResult | null>(null);
+
+  const settingsTabs: { id: SettingsSectionTab; label: string }[] = [
+    { id: 'learning', label: t('settings.tab.learning') },
+    { id: 'audio-3d', label: t('settings.tab.audio3d') },
+    { id: 'ai', label: t('settings.tab.ai') },
+    { id: 'account', label: t('settings.tab.account') },
+  ];
+
+  const scaffoldingOptions: {
+    id: ScaffoldingMode;
+    title: string;
+    desc: string;
+  }[] = [
+    {
+      id: 'guided',
+      title: t('settings.scaffolding.guided.title'),
+      desc: t('settings.scaffolding.guided.desc'),
+    },
+    {
+      id: 'light',
+      title: t('settings.scaffolding.light.title'),
+      desc: t('settings.scaffolding.light.desc'),
+    },
+    {
+      id: 'english-only',
+      title: t('settings.scaffolding.englishOnly.title'),
+      desc: t('settings.scaffolding.englishOnly.desc'),
+    },
+  ];
 
   const ttsStatus = useSyncExternalStore(
     neuralTts.subscribeStatus,
@@ -198,17 +231,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               id="settings-modal-title"
               className="font-display text-lg font-bold text-slate-900"
             >
-              System &amp; Learning Settings
+              {t('settings.title')}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Configure track, Russian hints, daily goal, audio, 3D preferences, PurrChat AI, and account sync.
+              {t('settings.subtitle')}
             </p>
           </div>
           <button
             type="button"
             data-testid="settings-modal-close-btn"
             onClick={onClose}
-            aria-label="Close settings"
+            aria-label={t('common.close')}
             className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
@@ -219,10 +252,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-slate-100 bg-slate-50/70">
           <div
             role="tablist"
-            aria-label="Settings sections"
+            aria-label={t('settings.title')}
             className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 p-1 bg-slate-100 rounded-xl border border-slate-200"
           >
-            {SETTINGS_TABS.map((tab) => {
+            {settingsTabs.map((tab) => {
               const active = activeSection === tab.id;
               return (
                 <button
@@ -249,23 +282,147 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="p-4 sm:p-5 overflow-y-auto space-y-5 flex-1">
           {activeSection === 'learning' && (
             <div className="space-y-5" data-testid="settings-section-learning">
+              {/* Interface Language Selector */}
+              <div
+                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5"
+                data-testid="settings-language-selector"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Languages className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      {t('settings.languageTitle')}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      {t('settings.languageSubtitle')}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  role="group"
+                  aria-label={t('settings.languageTitle')}
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {SUPPORTED_UI_LOCALES.map((loc) => {
+                    const active = locale === loc.code;
+                    return (
+                      <button
+                        key={loc.code}
+                        type="button"
+                        data-testid={`settings-locale-${loc.code}`}
+                        onClick={() => onSelectUiLocale?.(loc.code)}
+                        aria-pressed={active}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-500 text-slate-900 shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold">{loc.nativeName}</span>
+                          <span
+                            className={`text-[10px] font-bold uppercase ${
+                              active ? 'text-emerald-700' : 'text-slate-400'
+                            }`}
+                          >
+                            {loc.shortCode}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                          {loc.englishName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 leading-snug">
+                  {t('settings.languageExtensible')}
+                </p>
+              </div>
+
+              {/* Study Scaffolding Mode Selector */}
+              <div
+                className="space-y-2"
+                data-testid="settings-scaffolding-selector"
+              >
+                <div>
+                  <label className="text-xs font-bold text-slate-900 block">
+                    {t('settings.scaffoldingTitle')}
+                  </label>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {t('settings.scaffoldingSubtitle')}
+                  </p>
+                </div>
+                <div
+                  role="group"
+                  aria-label={t('settings.scaffoldingTitle')}
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                >
+                  {scaffoldingOptions.map((modeOpt) => {
+                    const active = scaffoldingMode === modeOpt.id;
+                    return (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        data-testid={`settings-scaffolding-${modeOpt.id}`}
+                        onClick={() => onSelectScaffoldingMode?.(modeOpt.id)}
+                        aria-pressed={active}
+                        className={`p-3 rounded-xl border text-left transition-colors ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-500 text-slate-900'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="text-xs font-bold block">
+                          {modeOpt.title}
+                        </span>
+                        <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                          {modeOpt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                  {t('settings.scaffolding.ruleNotice')}
+                </p>
+              </div>
+
               {/* Age / Learning Track */}
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <label className="text-xs font-bold text-slate-900">
-                    Audience / Learning Track
+                    {t('settings.trackTitle')}
                   </label>
                   <span className="text-[11px] text-slate-500">
-                    Independent from estimated CEFR level (A1–C2)
+                    {t('settings.trackIndependent')}
                   </span>
                 </div>
                 <div
                   role="group"
-                  aria-label="Age or learning track"
+                  aria-label={t('settings.trackTitle')}
                   className="grid grid-cols-1 sm:grid-cols-3 gap-2"
                 >
                   {TRACK_OPTIONS.map((opt) => {
                     const active = progress.track === opt.id;
+                    const labelKey =
+                      opt.id === 'kids'
+                        ? 'settings.track.kids.label'
+                        : opt.id === 'teens'
+                          ? 'settings.track.teens.label'
+                          : 'settings.track.adults.label';
+                    const ageKey =
+                      opt.id === 'kids'
+                        ? 'settings.track.kids.age'
+                        : opt.id === 'teens'
+                          ? 'settings.track.teens.age'
+                          : 'settings.track.adults.age';
+                    const descKey =
+                      opt.id === 'kids'
+                        ? 'settings.track.kids.desc'
+                        : opt.id === 'teens'
+                          ? 'settings.track.teens.desc'
+                          : 'settings.track.adults.desc';
                     return (
                       <button
                         key={opt.id}
@@ -280,13 +437,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }`}
                       >
                         <div className="flex items-baseline justify-between gap-1">
-                          <span className="text-xs font-bold">{opt.label}</span>
+                          <span className="text-xs font-bold">{t(labelKey)}</span>
                           <span className="text-[10px] font-medium text-slate-500">
-                            {opt.ageNote}
+                            {t(ageKey)}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 mt-1 leading-snug">
-                          {opt.subtitle}
+                          {t(descKey)}
                         </p>
                       </button>
                     );
@@ -308,10 +465,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900">
-                      Russian Hints (EN + RU)
+                      {t('settings.ruHintsTitle')}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Show Russian translations in lessons and clickable word popovers
+                      {t('settings.ruHintsDesc')}
                     </p>
                   </div>
                 </div>
@@ -322,14 +479,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       : 'bg-slate-200 text-slate-700'
                   }`}
                 >
-                  {progress.showRussian ? 'On' : 'Off'}
+                  {progress.showRussian ? t('common.on') : t('common.off')}
                 </span>
               </button>
 
               {/* Daily XP Target */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-900 block">
-                  Daily XP Goal
+                  {t('settings.dailyGoalTitle')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {DAILY_GOAL_PRESETS.map((goal) => {
@@ -347,7 +504,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                         }`}
                       >
-                        {goal} XP / day
+                        {t('settings.dailyGoalPerDay', { goal })}
                       </button>
                     );
                   })}
@@ -375,10 +532,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     )}
                     <div>
                       <span className="text-xs font-semibold text-slate-800 block">
-                        Sound Effects &amp; Cat Meows
+                        {t('settings.soundTitle')}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Chimes and cat chirps during lessons
+                        {t('settings.soundDesc')}
                       </span>
                     </div>
                   </div>
@@ -389,7 +546,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {progress.soundEnabled ? 'On' : 'Off'}
+                    {progress.soundEnabled ? t('common.on') : t('common.off')}
                   </span>
                 </button>
 
@@ -404,10 +561,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
                     <div>
                       <span className="text-xs font-semibold text-slate-800 block">
-                        English Voice Pronunciation
+                        {t('settings.voiceTitle')}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Plays when you tap Listen or Hear
+                        {t('settings.voiceDesc')}
                       </span>
                     </div>
                   </div>
@@ -418,7 +575,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {progress.voiceEnabled ? 'On' : 'Off'}
+                    {progress.voiceEnabled ? t('common.on') : t('common.off')}
                   </span>
                 </button>
 
@@ -433,10 +590,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <SlidersHorizontal className="w-4 h-4 text-slate-600 shrink-0" />
                     <div>
                       <span className="text-xs font-semibold text-slate-800 block">
-                        Reduced Motion Mode
+                        {t('settings.reducedMotionTitle')}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Snap cat scenes directly to endpoint states
+                        {t('settings.reducedMotionDesc')}
                       </span>
                     </div>
                   </div>
@@ -447,7 +604,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {progress.reducedMotion ? 'On' : 'Off'}
+                    {progress.reducedMotion ? t('common.on') : t('common.off')}
                   </span>
                 </button>
 
@@ -462,10 +619,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Eye className="w-4 h-4 text-slate-600 shrink-0" />
                     <div>
                       <span className="text-xs font-semibold text-slate-800 block">
-                        Static 2D Scene Mode
+                        {t('settings.staticSceneTitle')}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Use lightweight 2D illustrations instead of interactive 3D
+                        {t('settings.staticSceneDesc')}
                       </span>
                     </div>
                   </div>
@@ -476,7 +633,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {progress.staticSceneMode ? 'On' : 'Off'}
+                    {progress.staticSceneMode ? t('common.on') : t('common.off')}
                   </span>
                 </button>
 
@@ -491,10 +648,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Glasses className="w-4 h-4 text-slate-600 shrink-0" />
                     <div>
                       <span className="text-xs font-semibold text-slate-800 block">
-                        Professor Whiskers Outfit
+                        {t('settings.professorTitle')}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        Keep glasses and bow tie on across scenes
+                        {t('settings.professorDesc')}
                       </span>
                     </div>
                   </div>
@@ -505,7 +662,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {progress.professorAccessories ? 'On' : 'Off'}
+                    {progress.professorAccessories ? t('common.on') : t('common.off')}
                   </span>
                 </button>
               </div>
@@ -518,10 +675,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold text-slate-900">
-                      Neural Voice &amp; Accent
+                      {t('settings.voiceStudioTitle')}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Offline-cached studio voices with US and UK presets and distinct character casting in Meowscreeny.
+                      {t('settings.voiceStudioDesc')}
                     </p>
                   </div>
 
@@ -532,7 +689,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5 tabular-nums"
                       >
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
-                        Downloading {ttsStatus.progress}%
+                        {t('settings.voiceDownloading', { progress: ttsStatus.progress })}
                       </span>
                     ) : ttsStatus.state === 'ready' ? (
                       <span
@@ -540,7 +697,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Neural Ready{ttsStatus.device ? ` (${ttsStatus.device.toUpperCase()})` : ''}
+                        {t('settings.voiceReady')}
+                        {ttsStatus.device ? ` (${ttsStatus.device.toUpperCase()})` : ''}
                       </span>
                     ) : ttsStatus.state === 'error' ? (
                       <button
@@ -550,7 +708,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="min-h-[34px] px-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 inline-flex items-center gap-1"
                       >
                         <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
-                        Retry Neural Voice
+                        {t('settings.voiceRetry')}
                       </button>
                     ) : (
                       <button
@@ -560,7 +718,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5"
                       >
                         <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                        Load Neural Voice
+                        {t('settings.voiceLoad')}
                       </button>
                     )}
                   </div>
@@ -647,10 +805,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <div className="min-w-0">
                     <span className="text-xs font-semibold text-slate-800 block">
-                      Slow Word Clarity (0.8× on single-word taps)
+                      {t('settings.slowClarityTitle')}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      Pronounces individual word popovers clearly while keeping sentences at 1.0×
+                      {t('settings.slowClarityDesc')}
                     </span>
                   </div>
                   <span
@@ -660,7 +818,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {ttsSettings.slowWordClarity ? 'On' : 'Off'}
+                    {ttsSettings.slowWordClarity ? t('common.on') : t('common.off')}
                   </span>
                 </button>
               </div>
@@ -669,9 +827,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-2.5" data-testid="settings-mascot-switcher">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">Teacher Mascot</p>
+                    <p className="text-xs font-bold text-slate-900">{t('settings.mascotTitle')}</p>
                     <p className="text-[11px] text-slate-500">
-                      Applied across lessons, Tinkerdeny, Meowbloxy, Arcade, and Meowland
+                      {t('settings.mascotDesc')}
                     </p>
                   </div>
                   {onOpenOutfitShop && (
@@ -685,7 +843,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="w-full sm:w-auto min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-                      Outfit Shop ({equippedCount})
+                      {t('nav.outfitShop')} ({equippedCount})
                     </button>
                   )}
                 </div>
@@ -727,7 +885,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               isSelected ? 'text-emerald-700' : 'text-slate-400'
                             }`}
                           >
-                            {isSelected ? 'Active' : 'Select'}
+                            {isSelected ? t('common.active') : t('common.select')}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 leading-snug">
@@ -746,17 +904,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Bot className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Cozy Lounge AI &amp; Conversation Level
+                  {t('settings.aiTitle')}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Choose the English level and AI backend used in PurrChat and voice challenges. Automatic local fallback keeps chat working offline.
+                  {t('settings.aiDesc')}
                 </p>
               </div>
 
               {/* Conversation Difficulty Setting */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 block">
-                  Conversation Level (PurrChat &amp; Voice)
+                  {t('settings.aiLevelLabel')}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(
@@ -791,7 +949,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* AI Provider Tier Selector */}
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-slate-700 block">
-                  AI Model Provider
+                  {t('settings.aiProviderLabel')}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {(
@@ -983,7 +1141,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   ) : (
                     <Wifi className="w-3.5 h-3.5 text-emerald-700" />
                   )}
-                  {testingConnection ? 'Checking...' : 'Test Connection'}
+                  {testingConnection ? t('settings.aiChecking') : t('settings.aiTestConnection')}
                 </button>
 
                 {connectionResult && (
@@ -1014,13 +1172,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
                       {linkedAccount
-                        ? `Synced: ${linkedAccount.email}`
-                        : 'Save Across Devices (Optional)'}
+                        ? t('settings.accountSynced', { email: linkedAccount.email })
+                        : t('settings.accountSaveOptional')}
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {linkedAccount
-                        ? 'Progress, outfits, and profile sync automatically.'
-                        : 'Link an email anytime to back up progress & purchases.'}
+                        ? t('settings.accountSyncedDesc')
+                        : t('settings.accountGuestDesc')}
                     </p>
                   </div>
                   <button
@@ -1032,7 +1190,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                     className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center shrink-0"
                   >
-                    {linkedAccount ? 'Manage' : 'Link Email'}
+                    {linkedAccount ? t('settings.accountManage') : t('settings.accountLinkEmail')}
                   </button>
                 </div>
               )}
@@ -1040,7 +1198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600">
                 <HardDrive className="w-4 h-4 text-slate-400 shrink-0" />
                 <span>
-                  Progress and preferences are saved automatically on this device in local browser storage.
+                  {t('settings.localSaveDesc')}
                 </span>
               </div>
 
@@ -1049,10 +1207,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold text-slate-900">
-                        Reset Learning Progress
+                        {t('settings.resetBtn')}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Clear XP, badges, review queue, and completed lessons on this device.
+                        {t('settings.localSaveDesc')}
                       </p>
                     </div>
                     <button
@@ -1062,13 +1220,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      Reset Progress
+                      {t('settings.resetBtn')}
                     </button>
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-xs font-medium text-slate-800">
-                      Clear all XP, review queue, badges, and completed lessons?
+                      {t('settings.resetConfirmPrompt')}
                     </p>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
                       <button
@@ -1076,7 +1234,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={() => setConfirmingReset(false)}
                         className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 inline-flex items-center justify-center"
                       >
-                        Cancel
+                        {t('settings.resetCancel')}
                       </button>
                       <button
                         type="button"
@@ -1088,7 +1246,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }}
                         className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center justify-center"
                       >
-                        Confirm Reset
+                        {t('settings.resetConfirmBtn')}
                       </button>
                     </div>
                   </div>
@@ -1107,7 +1265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             <Award className="w-3.5 h-3.5 text-emerald-600" />
-            View Profile &amp; Badges
+            {t('settings.profileStatsTitle')}
           </button>
 
           <button
@@ -1115,7 +1273,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             onClick={onClose}
             className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center transition-colors"
           >
-            Done
+            {t('common.close')}
           </button>
         </div>
       </div>

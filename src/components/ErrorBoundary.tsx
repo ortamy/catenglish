@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -13,6 +14,54 @@ interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
 }
+
+const ErrorFallbackCard: React.FC<{
+  title?: string;
+  description?: string;
+  onRetry: () => void;
+  onReturnHome?: () => void;
+}> = ({ title, description, onRetry, onReturnHome }) => {
+  const { t } = useI18n();
+  return (
+    <div
+      role="alert"
+      data-testid="app-error-boundary"
+      className="w-full max-w-lg mx-auto my-8 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"
+    >
+      <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
+        <AlertTriangle className="w-5 h-5" />
+      </div>
+      <h2 className="font-display text-lg font-bold text-slate-900">
+        {title ?? t('error.boundaryTitle')}
+      </h2>
+      <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+        {description ?? t('error.boundaryDesc')}
+      </p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={onRetry}
+          data-testid="error-boundary-retry"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
+        >
+          <RefreshCw className="w-4 h-4" />
+          {t('common.tryAgain')}
+        </button>
+        {onReturnHome && (
+          <button
+            type="button"
+            onClick={onReturnHome}
+            data-testid="error-boundary-home"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            {t('common.returnHome')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
 
 function areResetKeysDifferent(
   prevKeys?: ReadonlyArray<unknown>,
@@ -69,44 +118,12 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div
-        role="alert"
-        data-testid="app-error-boundary"
-        className="w-full max-w-lg mx-auto my-8 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"
-      >
-        <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-3">
-          <AlertTriangle className="w-5 h-5" />
-        </div>
-        <h2 className="font-display text-lg font-bold text-slate-900">
-          {this.props.title ?? 'Something paused in this view'}
-        </h2>
-        <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-          {this.props.description ??
-            'Your progress is saved safely. Try reloading this view or return to your home workspace.'}
-        </p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={this.handleRetry}
-            data-testid="error-boundary-retry"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Try Again
-          </button>
-          {this.props.onResetHome && (
-            <button
-              type="button"
-              onClick={this.handleReturnHome}
-              data-testid="error-boundary-home"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
-            >
-              <Home className="w-4 h-4" />
-              Return Home
-            </button>
-          )}
-        </div>
-      </div>
+      <ErrorFallbackCard
+        title={this.props.title}
+        description={this.props.description}
+        onRetry={this.handleRetry}
+        onReturnHome={this.props.onResetHome ? this.handleReturnHome : undefined}
+      />
     );
   }
 }

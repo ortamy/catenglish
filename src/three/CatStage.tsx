@@ -56,7 +56,15 @@ export interface StageThinkingBubbleConfig {
 }
 
 export type StageCameraAngle = 'front' | 'back' | 'left' | 'right' | 'wide' | 'closeup';
-export type StageReactionType = 'happy' | 'oops' | 'pet' | 'gasp' | 'investigate';
+export type StageReactionType =
+  | 'happy'
+  | 'oops'
+  | 'pet'
+  | 'gasp'
+  | 'investigate'
+  | 'celebrate'
+  | 'thinking'
+  | 'tryon';
 
 interface CatStageProps {
   scene: SceneSpec;
@@ -303,6 +311,9 @@ export const CatStage: React.FC<CatStageProps> = ({
     oopsTimer: 0,
     gaspTimer: 0,
     investigateTimer: 0,
+    celebrateTimer: 0,
+    thinkingTimer: 0,
+    tryonTimer: 0,
     lastReactionNonce: reactionNonce,
     lastReplayNonce: replayNonce,
     lastFullSeqNonce: fullSeqNonce,
@@ -470,6 +481,12 @@ export const CatStage: React.FC<CatStageProps> = ({
           stateRef.current.gaspTimer = 0.62;
         } else if (reactionType === 'investigate') {
           stateRef.current.investigateTimer = 0.85;
+        } else if (reactionType === 'celebrate') {
+          stateRef.current.celebrateTimer = 0.95;
+        } else if (reactionType === 'thinking') {
+          stateRef.current.thinkingTimer = 1.1;
+        } else if (reactionType === 'tryon') {
+          stateRef.current.tryonTimer = 1.05;
         } else {
           stateRef.current.jumpTimer = 0.72;
         }
@@ -1421,6 +1438,33 @@ export const CatStage: React.FC<CatStageProps> = ({
         s.oopsTimer = Math.max(0, s.oopsTimer - dt);
         headShakeZ = Math.sin(s.oopsTimer * 24) * 0.14;
       }
+      let celebrateHop = 0;
+      let celebrateSpinY = 0;
+      let celebrateActive = false;
+      if (!reduced && s.celebrateTimer > 0) {
+        s.celebrateTimer = Math.max(0, s.celebrateTimer - dt);
+        const cp = 1 - s.celebrateTimer / 0.95;
+        celebrateHop = Math.abs(Math.sin(cp * Math.PI * 2)) * 0.32;
+        celebrateSpinY = cp * Math.PI * 2;
+        celebrateActive = true;
+      }
+      let thinkingFactor = 0;
+      if (!reduced && s.thinkingTimer > 0) {
+        s.thinkingTimer = Math.max(0, s.thinkingTimer - dt);
+        const tp = 1 - s.thinkingTimer / 1.1;
+        thinkingFactor = Math.sin(tp * Math.PI);
+      }
+      let tryonHop = 0;
+      let tryonSpinY = 0;
+      let tryonActive = false;
+      if (!reduced && s.tryonTimer > 0) {
+        s.tryonTimer = Math.max(0, s.tryonTimer - dt);
+        const trp = 1 - s.tryonTimer / 1.05;
+        const smoothTp = trp * trp * (3 - 2 * trp);
+        tryonHop = Math.sin(trp * Math.PI) * 0.14;
+        tryonSpinY = smoothTp * Math.PI * 2;
+        tryonActive = true;
+      }
 
       const isStretch = spec.action === 'stretchBow';
       const isCrouched = spec.action === 'pounceSpring' && p < 0.36;
@@ -1433,8 +1477,16 @@ export const CatStage: React.FC<CatStageProps> = ({
         ? 0.34 * Math.sin(Math.min(1, p * 1.15) * Math.PI)
         : isCrouched
           ? 0.24
-          : tiredPose.bodyPitchX + gaspPitch + investigateLean;
-      primaryCat.bodyPivot.position.y = hopY + gaspHop + (isCrouched ? -0.07 : tiredPose.bodyDropY);
+          : tiredPose.bodyPitchX + gaspPitch + investigateLean - thinkingFactor * 0.08;
+      primaryCat.bodyPivot.position.y =
+        hopY + gaspHop + celebrateHop + tryonHop + (isCrouched ? -0.07 : tiredPose.bodyDropY);
+      primaryCat.bodyPivot.rotation.y = reduced
+        ? 0
+        : celebrateActive
+          ? celebrateSpinY
+          : tryonActive
+            ? tryonSpinY
+            : 0;
       primaryCat.bodyPivot.rotation.x = reduced
         ? targetBodyPitch
         : THREE.MathUtils.damp(primaryCat.bodyPivot.rotation.x, targetBodyPitch, 9, dt);
@@ -1473,11 +1525,13 @@ export const CatStage: React.FC<CatStageProps> = ({
       const tailSpeed =
         spec.action === 'pounceSpring' && p < 0.36
           ? 18.0
-          : tiredPose.factor > 0.05
-            ? tiredPose.tailSpeed
-            : spec.action === 'eatFish' || spec.mood === 'happy' || s.jumpTimer > 0
-              ? 6.4
-              : 2.0;
+          : celebrateActive || tryonActive
+            ? 9.4
+            : tiredPose.factor > 0.05
+              ? tiredPose.tailSpeed
+              : spec.action === 'eatFish' || spec.mood === 'happy' || s.jumpTimer > 0
+                ? 6.4
+                : 2.0;
       primaryCat.tailPivot.rotation.y = reduced ? 0.12 : Math.sin(elapsed * tailSpeed) * (0.28 - tiredPose.factor * 0.12);
       primaryCat.tailPivot.rotation.x =
         isStretch ? 0.35 : spec.action === 'noticeSound' || spec.sceneId === 'fallen-bowl' ? 0.52 : -0.18 * tiredPose.factor;
@@ -1495,7 +1549,9 @@ export const CatStage: React.FC<CatStageProps> = ({
               ? 0.24
               : spec.mood === 'curious'
                 ? -0.05
-                : listenBob)) + eatBob;
+                : listenBob)) +
+        eatBob -
+        thinkingFactor * 0.09;
       const doubleTakeRoll =
         !reduced && (spec.gagEffect === 'doubleTake' || (spec.mood === 'surprised' && spec.propItem === 'mouse'))
           ? Math.sin(elapsed * 5.6) * 0.16
@@ -1513,7 +1569,8 @@ export const CatStage: React.FC<CatStageProps> = ({
                   : headShakeZ ||
                     doubleTakeRoll ||
                     (spec.action === 'listenTo' && !reduced ? Math.sin(elapsed * 2.2) * 0.08 : 0))) +
-        investigateRoll;
+        investigateRoll +
+        thinkingFactor * 0.24;
 
       primaryCat.headGroup.rotation.x = reduced
         ? targetHeadPitch
@@ -1535,30 +1592,51 @@ export const CatStage: React.FC<CatStageProps> = ({
           spec.action === 'climbUp' ||
           spec.action === 'climbDown');
       const isTeacherCelebrating =
-        isPinkTeacher &&
-        tiredPose.factor < 0.1 &&
-        (s.jumpTimer > 0 || spec.action === 'smileHappy');
+        (isPinkTeacher &&
+          tiredPose.factor < 0.1 &&
+          (s.jumpTimer > 0 || spec.action === 'smileHappy')) ||
+        celebrateActive;
 
-      let targetRightArmZ = isTeaching
-        ? (isPinkTeacher ? 0.78 + (reduced ? 0 : Math.sin(elapsed * 3.1) * 0.14) : 0.65 + (reduced ? 0 : Math.sin(elapsed * 2.6) * 0.08))
-        : isTeacherCelebrating
-          ? 0.95 + (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
-          : tiredPose.armRelaxZ;
-      let targetRightArmX = isTeaching
-        ? (isPinkTeacher ? -0.68 : -0.55)
-        : isTeacherCelebrating
-          ? -0.82
-          : tiredPose.armRelaxX;
-      let targetLeftArmZ = s.jumpTimer > 0
-        ? -0.85
-        : isTeacherCelebrating
-          ? -0.95 - (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
-          : isPinkTeacher && isTeaching && !reduced
-            ? -0.22 - Math.sin(elapsed * 2.4) * 0.06
-            : -tiredPose.armRelaxZ;
-      let targetLeftArmX = isTeacherCelebrating
-        ? -0.82
-        : tiredPose.armRelaxX;
+      let targetRightArmZ = celebrateActive
+        ? 1.02 + (reduced ? 0 : Math.sin(elapsed * 8.4) * 0.16)
+        : tryonActive
+          ? 0.48
+          : thinkingFactor > 0.05
+            ? 0.24
+            : isTeaching
+              ? (isPinkTeacher ? 0.78 + (reduced ? 0 : Math.sin(elapsed * 3.1) * 0.14) : 0.65 + (reduced ? 0 : Math.sin(elapsed * 2.6) * 0.08))
+              : isTeacherCelebrating
+                ? 0.95 + (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
+                : tiredPose.armRelaxZ;
+      let targetRightArmX = celebrateActive
+        ? -0.92
+        : tryonActive
+          ? -0.35
+          : thinkingFactor > 0.05
+            ? -1.04 * thinkingFactor
+            : isTeaching
+              ? (isPinkTeacher ? -0.68 : -0.55)
+              : isTeacherCelebrating
+                ? -0.82
+                : tiredPose.armRelaxX;
+      let targetLeftArmZ = celebrateActive
+        ? -1.02 - (reduced ? 0 : Math.sin(elapsed * 8.4) * 0.16)
+        : tryonActive
+          ? -0.48
+          : s.jumpTimer > 0
+            ? -0.85
+            : isTeacherCelebrating
+              ? -0.95 - (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
+              : isPinkTeacher && isTeaching && !reduced
+                ? -0.22 - Math.sin(elapsed * 2.4) * 0.06
+                : -tiredPose.armRelaxZ;
+      let targetLeftArmX = celebrateActive
+        ? -0.92
+        : tryonActive
+          ? -0.35
+          : isTeacherCelebrating
+            ? -0.82
+            : tiredPose.armRelaxX;
 
       if (assemblyPose && assemblyPose.catArmReach > 0.02) {
         targetLeftArmX = -1.05 * assemblyPose.catArmReach;

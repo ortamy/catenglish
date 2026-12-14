@@ -72,6 +72,8 @@ export function createInitialProgress(
     soundEnabled: true,
     voiceEnabled: true,
     professorAccessories: false,
+    uiLocale: 'en',
+    scaffoldingMode: 'guided',
     showRussian: false,
     reducedMotion: false,
     staticSceneMode: false,
@@ -135,6 +137,10 @@ export function createInitialProgress(
     totalCorrectAnswers: 0,
     totalAnswers: 0,
     socialGrowth: createDefaultSocialGrowthState(),
+    first60sOnboarding: undefined,
+    claimedRewardIds: [],
+    quickSessionsCompleted: 0,
+    lastQuickSessionDateIso: null,
   };
 }
 
@@ -485,6 +491,7 @@ export function completeLessonInProgress(
   for (const ex of missedList) {
     const key = `${params.lesson.id}:${ex.id}`;
     const existing = queueMap.get(key);
+    const prevEase = existing?.easeFactor ?? 2.5;
     queueMap.set(key, {
       id: key,
       lessonId: params.lesson.id,
@@ -495,6 +502,11 @@ export function completeLessonInProgress(
       missedAtIso: todayIso,
       timesMissed: (existing?.timesMissed ?? 0) + 1,
       timesResolved: existing?.timesResolved ?? 0,
+      hesitatedMs: existing?.hesitatedMs,
+      easeFactor: Math.max(1.3, Number((prevEase - 0.2).toFixed(2))),
+      intervalDays: 0,
+      nextReviewDateIso: todayIso,
+      sourceKind: 'lesson',
     });
   }
 

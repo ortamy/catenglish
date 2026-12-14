@@ -10,7 +10,9 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { CAT_OUTFIT_CATALOG } from '../engine/catOutfitShopEngine';
+import { ShareCatCardPanel } from './ShareCatCardPanel';
 import {
   OFFICIAL_SOCIAL_HANDLE,
   OFFICIAL_THREADS_PROFILE_URL,
@@ -69,7 +71,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
   onOpenAccountSync,
   onOpenOutfitShop,
 }) => {
-  const showRu = Boolean(progress.showRussian);
+  const { t } = useI18n();
   const growth = useMemo(
     () => sanitizeSocialGrowthState(progress.socialGrowth),
     [progress.socialGrowth]
@@ -309,21 +311,18 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
           <div className="flex items-center gap-2">
             <Gift className="w-4 h-4 text-emerald-600 shrink-0" />
             <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-              {showRu
-                ? 'Тайный сундук за пост и подарки друзьям'
-                : 'Share & Unlock Mystery Crate'}
+              {t('social.title')}
             </h2>
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">
-            {showRu
-              ? `2 шага: опубликуйте пост в X/Threads и подпишитесь на ${OFFICIAL_SOCIAL_HANDLE}, чтобы получить редкий наряд и +${SOCIAL_CRATE_BONUS_COINS} монет.`
-              : `Two quick steps for a weighted random 3D outfit + ${SOCIAL_CRATE_BONUS_COINS} Coins, plus shareable gift links for friends.`}
-          </p>
+          <p className="text-xs text-slate-600 mt-0.5">{t('social.subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 tabular-nums shrink-0">
           <span>
-            Crates: {claimsCount}/{SOCIAL_CRATE_MAX_CLAIMS}
+            {t('social.claimsUsed', {
+              used: claimsCount,
+              max: SOCIAL_CRATE_MAX_CLAIMS,
+            })}
           </span>
           <span className="text-slate-300">·</span>
           <span>
@@ -344,6 +343,12 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
         </div>
       </div>
 
+      <ShareCatCardPanel
+        progress={progress}
+        shareUrl={shareUrl}
+        nickname={linkedAccount?.nickname}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column: 2-Step Share & Unlock Crate */}
         <form
@@ -353,9 +358,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
           {/* Step 1 */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold text-slate-900">
-                1. Share your Catenglish post on X / Threads &amp; paste URL
-              </p>
+              <p className="text-xs font-bold text-slate-900">{t('social.step1Label')}</p>
               <div className="inline-flex items-center gap-1.5">
                 <a
                   href={postOnXUrl}
@@ -365,7 +368,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
                   className="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Share2 className="w-3 h-3 text-emerald-300" />
-                  <span>Post on X</span>
+                  <span>{t('social.postOnX')}</span>
                 </a>
                 <a
                   href={postOnThreadsUrl}
@@ -374,7 +377,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
                   data-testid="social-post-on-threads-btn"
                   className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                 >
-                  <span>Threads</span>
+                  <span>{t('social.postOnThreads')}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
@@ -409,7 +412,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
                 className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
               <span className="text-xs font-semibold text-slate-800">
-                2. Follow {OFFICIAL_SOCIAL_HANDLE}
+                {t('social.step2Label')}
               </span>
             </label>
 
@@ -436,6 +439,8 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
             </div>
           </div>
 
+          <p className="text-[11px] font-semibold text-slate-600">{t('social.step3Label')}</p>
+
           {/* Unlock CTA */}
           <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <button
@@ -447,10 +452,15 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
               {submittingCrate ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying post...</span>
+                  <span>{t('social.claimingBtn')}</span>
                 </>
               ) : maxClaimsReached ? (
-                <span>All {SOCIAL_CRATE_MAX_CLAIMS} Social Crates Unlocked</span>
+                <span>
+                  {t('social.claimsUsed', {
+                    used: claimsCount,
+                    max: SOCIAL_CRATE_MAX_CLAIMS,
+                  })}
+                </span>
               ) : cooldownRemainingMs > 0 ? (
                 <span>
                   Next Crate in {formatCooldownDuration(cooldownRemainingMs)}
@@ -458,7 +468,7 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Unlock Mystery Crate (+{SOCIAL_CRATE_BONUS_COINS} Coins)</span>
+                  <span>{t('social.unlockBtn')}</span>
                 </>
               )}
             </button>
@@ -538,12 +548,12 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
               {copiedLink ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-300" />
-                  <span>Copied</span>
+                  <span>{t('social.copied')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Copy</span>
+                  <span>{t('social.copyInvite')}</span>
                 </>
               )}
             </button>

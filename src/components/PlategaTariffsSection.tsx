@@ -21,6 +21,7 @@ import {
   normalizePayerEmail,
   validatePlategaPurchaseRequest,
 } from '../engine/plategaEngine';
+import { useI18n } from '../context/I18nContext';
 import type { UserProgress } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import type {
@@ -44,7 +45,8 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   onOpenAccountSync,
   onOpenLegalDoc,
 }) => {
-  const showRu = Boolean(progress.showRussian);
+  const { locale, t } = useI18n();
+  const showRu = locale === 'ru' || Boolean(progress.showRussian);
   const [selectedTariffId, setSelectedTariffId] = useState<PlategaTariffId>(
     'scholar-wardrobe-pass'
   );
@@ -86,7 +88,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
     });
 
     if (!validation.ok || !validation.tariff || !validation.email) {
-      setEmailError(validation.error ?? 'Please check your tariff selection and email.');
+      setEmailError(validation.error ?? t('platega.errInvalidEmail'));
       return;
     }
 
@@ -159,29 +161,21 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         <div className="space-y-1.5 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700">
             <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Platega RUB Storefront</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-slate-500">
-              Max {PLATEGA_MAX_TRANSACTION_RUB.toLocaleString('en-US')} RUB per transaction
-            </span>
+            <span>{t('platega.badge')}</span>
             {PLATEGA_MODERATION_CODE && (
               <>
                 <span className="text-slate-300">·</span>
                 <span className="font-mono text-slate-700">
-                  Moderation code: {PLATEGA_MODERATION_CODE}
+                  {t('platega.moderationBadge', { code: PLATEGA_MODERATION_CODE })}
                 </span>
               </>
             )}
           </div>
           <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
-            {showRu
-              ? 'Тарифы гардероба Catenglish (RUB)'
-              : 'Catenglish Wardrobe Tariffs (RUB)'}
+            {t('platega.title')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            {showRu
-              ? 'Все уроки A1–C2, словарь и игровые режимы остаются бесплатными. Тарифы ниже открывают косметические монеты гардероба после запуска шлюза Platega; каждый платёж строго до 10 000 RUB.'
-              : 'All A1–C2 English lessons, flashcards, and 3D modes stay 100% free. These optional RUB coin packs unlock cosmetic 3D outfits once Platega live payments launch—strictly capped at 10,000 RUB per transaction.'}
+            {t('platega.subtitle')}
           </p>
         </div>
 
@@ -349,11 +343,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>
-                  {showRu
-                    ? 'Email для чека и заявки Platega'
-                    : 'Receipt & Platega transaction email'}
-                </span>
+                <span>{t('platega.emailLabel')}</span>
               </label>
 
               {!linkedAccount && onOpenAccountSync && (
@@ -421,15 +411,15 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{showRu ? 'Подготовка заявки...' : 'Preparing payment...'}</span>
+                <span>{t('platega.submittingBtn')}</span>
               </>
             ) : (
               <>
                 <CreditCard className="w-4 h-4" />
                 <span>
-                  {showRu
-                    ? `Оплатить ${formatRubAmount(selectedTariff.priceRub)}`
-                    : `Pay ${formatRubAmount(selectedTariff.priceRub)}`}
+                  {t('platega.payBtn', {
+                    amount: formatRubAmount(selectedTariff.priceRub),
+                  })}
                 </span>
               </>
             )}

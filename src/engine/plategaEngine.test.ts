@@ -178,9 +178,17 @@ test('server, UI components, and env config uphold Platega pre-moderation & foot
   assert.match(serverSource, /plategaRateLimiter/);
   assert.match(serverSource, /timingSafeEqual/);
 
-  // Footer persistent accessibility on mobile + desktop
-  assert.match(footerSource, /Политика конфиденциальности/);
-  assert.match(footerSource, /Пользовательское соглашение/);
+  // Footer persistent accessibility on mobile + desktop (localized with RU legal labels preserved)
+  const ruTranslationsSource = fs.readFileSync(
+    path.join(root, 'src/i18n/locales/ru.ts'),
+    'utf8'
+  );
+  assert.match(footerSource, /footer-privacy-btn/);
+  assert.match(footerSource, /t\('footer\.privacy'\)/);
+  assert.match(footerSource, /footer-terms-btn/);
+  assert.match(footerSource, /t\('footer\.terms'\)/);
+  assert.match(ruTranslationsSource, /Политика конфиденциальности/);
+  assert.match(ruTranslationsSource, /Пользовательское соглашение/);
   assert.match(footerSource, /footer-moderation-code/);
   assert.match(footerSource, /pb-20 md:pb-4/);
   assert.doesNotMatch(appSource, /<footer className="hidden md:block/);

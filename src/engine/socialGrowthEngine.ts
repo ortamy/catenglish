@@ -17,6 +17,8 @@ import type { CatOutfitId, UserProgress } from '../types/learning.ts';
 
 export const REFERRAL_NEWCOMER_COINS = 35;
 export const REFERRAL_INVITER_COINS = 75;
+export const REFERRAL_MILESTONE_INVITER_COINS = 50;
+export const REFERRAL_MILESTONE_NEWCOMER_COINS = 25;
 export const GIFT_WELCOME_COINS = 15;
 export const SOCIAL_CRATE_BONUS_COINS = 45;
 export const SOCIAL_ALREADY_OWNED_FALLBACK_COINS = 40;
@@ -106,6 +108,9 @@ export function createDefaultSocialGrowthState(seedCode?: string): SocialGrowthS
     incomingRefCode: null,
     referredByCode: null,
     referralActivatedAtIso: null,
+    referralMilestoneUnlocked: false,
+    referralMilestoneUnlockedAtIso: null,
+    referralMilestonesCompleted: 0,
     giftDropClaimed: false,
     referralCount: 0,
     referralCoinsEarned: 0,
@@ -199,6 +204,16 @@ export function sanitizeSocialGrowthState(raw: unknown, fallbackCode?: string): 
     referredByCode: normalizeReferralCode(obj.referredByCode),
     referralActivatedAtIso:
       typeof obj.referralActivatedAtIso === 'string' ? obj.referralActivatedAtIso : null,
+    referralMilestoneUnlocked: Boolean(obj.referralMilestoneUnlocked),
+    referralMilestoneUnlockedAtIso:
+      typeof obj.referralMilestoneUnlockedAtIso === 'string'
+        ? obj.referralMilestoneUnlockedAtIso
+        : null,
+    referralMilestonesCompleted:
+      typeof obj.referralMilestonesCompleted === 'number' &&
+      Number.isFinite(obj.referralMilestonesCompleted)
+        ? Math.max(0, Math.round(obj.referralMilestonesCompleted))
+        : 0,
     giftDropClaimed: Boolean(obj.giftDropClaimed),
     referralCount:
       typeof obj.referralCount === 'number' && Number.isFinite(obj.referralCount)
@@ -294,15 +309,59 @@ export function buildReferralShareUrl(origin: string, referralCode: string): str
   return `${cleanOrigin}/?ref=${encodeURIComponent(normalized)}&gift=1`;
 }
 
-export function buildPostOnXIntentUrl(referralUrl: string): string {
-  const text = `Learning English with my 3D cat companion in Catenglish! Claim your Mystery Cat Outfit gift here:`;
-  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(
+export type SocialCaptionTemplateId = 'witty-note' | 'outfit-streak' | 'daily-phrase';
+
+export interface SocialCaptionTemplate {
+  id: SocialCaptionTemplateId;
+  title: string;
+  text: string;
+}
+
+export function buildSocialCaptionTemplates(params: {
+  personaName: string;
+  level: number;
+  streakDays: number;
+  xp: number;
+  equippedCount: number;
+  shareUrl: string;
+  dailyPhrase?: string;
+}): SocialCaptionTemplate[] {
+  const cleanPhrase =
+    params.dailyPhrase?.trim() || 'Could I have an oat latte to go, please?';
+  return [
+    {
+      id: 'witty-note',
+      title: '3D Study Note',
+      text: `Practicing real English scenes in 3D with my ${params.personaName} in @Catenglish (Rank ${params.level}, ${params.xp} XP). Grab a free Mystery Cat Outfit gift here: ${params.shareUrl}`,
+    },
+    {
+      id: 'outfit-streak',
+      title: 'Outfit & Streak',
+      text: `Day ${params.streakDays} streak + ${params.equippedCount} 3D outfits equipped on my ${params.personaName} in @Catenglish! Claim your Mystery Cat Outfit drop: ${params.shareUrl}`,
+    },
+    {
+      id: 'daily-phrase',
+      title: 'English Phrase Card',
+      text: `Today’s 30s English phrase with my ${params.personaName} in @Catenglish: "${cleanPhrase}" — Try a 3D scene & claim a cat gift: ${params.shareUrl}`,
+    },
+  ];
+}
+
+export function buildPostOnXIntentUrl(referralUrl: string, customText?: string): string {
+  const defaultText = `Learning English with my 3D cat companion in Catenglish! Claim your Mystery Cat Outfit gift here:`;
+  if (customText && customText.trim()) {
+    return `https://twitter.com/intent/tweet?text=${encodeURIComponent(customText.trim())}&hashtags=Catenglish,LearnEnglish`;
+  }
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(defaultText)}&url=${encodeURIComponent(
     referralUrl
   )}&hashtags=Catenglish,LearnEnglish`;
 }
 
-export function buildPostOnThreadsIntentUrl(referralUrl: string): string {
-  const text = `Learning English with my 3D cat companion in Catenglish! Claim a Mystery Cat Outfit gift here: ${referralUrl}`;
+export function buildPostOnThreadsIntentUrl(referralUrl: string, customText?: string): string {
+  const text =
+    customText && customText.trim()
+      ? customText.trim()
+      : `Learning English with my 3D cat companion in Catenglish! Claim a Mystery Cat Outfit gift here: ${referralUrl}`;
   return `https://www.threads.net/intent/post?text=${encodeURIComponent(text)}`;
 }
 
@@ -440,14 +499,17 @@ export function applyReferralGiftDropInProgress(
       ? growth.incomingRefCode ?? normalizedRef
       : growth.incomingRefCode;
 
-  if (growth.giftDropClaimed) {
+  const existingClaimedRewards = Array.isArray(prev.claimedRewardIds) ? prev.claimedRewardIds : [];
+  if (growth.giftDropClaimed || existingClaimedRewards.includes('gift-drop-welcome')) {
     if (nextIncomingRef !== growth.incomingRefCode || !prev.socialGrowth) {
       return {
         nextProgress: {
           ...prev,
+          claimedRewardIds: Array.from(new Set([...existingClaimedRewards, 'gift-drop-welcome'])),
           socialGrowth: {
             ...growth,
             incomingRefCode: nextIncomingRef,
+            giftDropClaimed: true,
           },
         },
         dropped: null,
@@ -511,6 +573,7 @@ export function applyReferralGiftDropInProgress(
       ownedOutfitIds: Array.from(owned),
       equippedOutfitIds: nextEquipped,
       professorAccessories: nextEquipped.includes('professor-set'),
+      claimedRewardIds: Array.from(new Set([...existingClaimedRewards, 'gift-drop-welcome'])),
       socialGrowth: {
         ...growth,
         incomingRefCode: nextIncomingRef,
@@ -579,6 +642,60 @@ export function activateReferralAttributionInProgress(
       },
     },
     activated: true,
+    coinsAwarded,
+  };
+}
+
+export function hasEarnedReferralMilestoneActivity(progress: UserProgress): boolean {
+  const completedFirst60 = Boolean(
+    progress.first60sOnboarding?.completed && !progress.first60sOnboarding?.skipped
+  );
+  const completedQuickSession = (progress.quickSessionsCompleted ?? 0) > 0;
+  const completedDailyMicro = (progress.dailyMicroChallenge?.totalCompleted ?? 0) > 0;
+  const completedMiniScene = (progress.completedMiniSceneIds?.length ?? 0) > 0;
+  return (
+    completedFirst60 ||
+    completedQuickSession ||
+    completedDailyMicro ||
+    completedMiniScene
+  );
+}
+
+export function applyReferralMilestoneInProgress(
+  prev: UserProgress,
+  params: { nowIso?: string; awardNewcomerCoins?: boolean } = {}
+): {
+  nextProgress: UserProgress;
+  unlocked: boolean;
+  coinsAwarded: number;
+} {
+  const growth = sanitizeSocialGrowthState(prev.socialGrowth);
+  const claimId = 'referral-milestone-newcomer';
+  const existingClaims = Array.isArray(prev.claimedRewardIds) ? prev.claimedRewardIds : [];
+  if (
+    !growth.referredByCode ||
+    growth.referralMilestoneUnlocked ||
+    existingClaims.includes(claimId)
+  ) {
+    return { nextProgress: prev, unlocked: false, coinsAwarded: 0 };
+  }
+
+  const coinsAwarded =
+    params.awardNewcomerCoins === false ? 0 : REFERRAL_MILESTONE_NEWCOMER_COINS;
+  const nowIso = params.nowIso ?? new Date().toISOString();
+
+  return {
+    nextProgress: {
+      ...prev,
+      coins: (prev.coins ?? INITIAL_COINS) + coinsAwarded,
+      claimedRewardIds: [...existingClaims, claimId],
+      socialGrowth: {
+        ...growth,
+        referralMilestoneUnlocked: true,
+        referralMilestoneUnlockedAtIso: nowIso,
+      },
+    },
+    unlocked: true,
     coinsAwarded,
   };
 }

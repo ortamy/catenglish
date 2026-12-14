@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -26,7 +26,8 @@ import {
   checkTypedAnswer,
   shuffleDeterministically,
 } from '../engine/progressEngine';
-import { StageWordAssemblyConfig } from '../three/CatStage';
+import { HESITATION_THRESHOLD_MS } from '../engine/retentionEngine';
+import { type StageReactionType, StageWordAssemblyConfig } from '../three/CatStage';
 import {
   AgeTrack,
   ExerciseItem,
@@ -37,6 +38,7 @@ import { ExerciseWidget } from './ExerciseWidgets';
 import { InteractiveText } from './InteractiveText';
 import { OriginLoreAccordion } from './OriginLoreAccordion';
 import { PossessionRoleExplorer } from './PossessionRoleExplorer';
+import { useI18n } from '../context/I18nContext';
 
 interface LessonPlayerProps {
   lesson: Lesson;
@@ -49,10 +51,20 @@ interface LessonPlayerProps {
   onSyncStage: (state: {
     scene: SceneSpec;
     reactionNonce?: number;
-    reactionType?: 'happy' | 'oops' | 'pet';
+    reactionType?: StageReactionType;
     replayNonce?: number;
   }) => void;
   onSyncWordAssembly?: (config: StageWordAssemblyConfig | undefined) => void;
+  onEnqueueStumbleItem?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+    missed?: boolean;
+    hesitatedMs?: number;
+  }) => void;
   onSpeak: (text: string) => void;
   onComplete: (result: {
     earnedXp: number;
@@ -66,13 +78,22 @@ interface LessonPlayerProps {
 
 type LessonStage = 'explore' | 'understand' | 'choose' | 'build' | 'apply' | 'review' | 'done';
 
-const ALL_STAGE_LABELS: { id: LessonStage; short: string; title: string }[] = [
-  { id: 'explore', short: 'Explore', title: 'Explore' },
-  { id: 'understand', short: 'Rule', title: 'Rule' },
-  { id: 'choose', short: 'Choose', title: 'Choose' },
-  { id: 'build', short: 'Build', title: 'Build' },
-  { id: 'apply', short: 'Apply', title: 'Apply' },
-  { id: 'review', short: 'Review', title: 'Review Mistakes' },
+const ALL_STAGE_KEYS: {
+  id: LessonStage;
+  shortKey:
+    | 'lesson.stage.explore'
+    | 'lesson.stage.understand'
+    | 'lesson.stage.choose'
+    | 'lesson.stage.build'
+    | 'lesson.stage.apply'
+    | 'lesson.stage.review';
+}[] = [
+  { id: 'explore', shortKey: 'lesson.stage.explore' },
+  { id: 'understand', shortKey: 'lesson.stage.understand' },
+  { id: 'choose', shortKey: 'lesson.stage.choose' },
+  { id: 'build', shortKey: 'lesson.stage.build' },
+  { id: 'apply', shortKey: 'lesson.stage.apply' },
+  { id: 'review', shortKey: 'lesson.stage.review' },
 ];
 
 interface Why3DBreakdownAccordionProps {
@@ -84,6 +105,7 @@ const Why3DBreakdownAccordion: React.FC<Why3DBreakdownAccordionProps> = ({
   resetKey,
   children,
 }) => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -104,7 +126,7 @@ const Why3DBreakdownAccordion: React.FC<Why3DBreakdownAccordionProps> = ({
       >
         <span className="inline-flex items-center gap-1.5">
           <Lightbulb className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-          <span>Why? / 3D Breakdown</span>
+          <span>{t('lesson.why3dBreakdown')}</span>
         </span>
         <ChevronDown
           className={`w-4 h-4 text-slate-500 transition-transform duration-200 shrink-0 ${
@@ -131,10 +153,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   onToggleRussian,
   onSyncStage,
   onSyncWordAssembly,
+  onEnqueueStumbleItem,
   onSpeak,
   onComplete,
   onExit,
 }) => {
+  const { locale, scaffolding, t } = useI18n();
+  const showRuNotes = showRussian && !scaffolding.englishImmersionOnly;
   const [stage, setStage] = useState<LessonStage>('explore');
   const [exploreIdx, setExploreIdx] = useState(0);
   const [contrastSide, setContrastSide] = useState<'A' | 'B'>('A');
@@ -154,8 +179,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [activeContrastSide, setActiveContrastSide] = useState<'correct' | 'incorrect' | null>(null);
   const [contrastPairOpen, setContrastPairOpen] = useState(false);
   const [reactionNonce, setReactionNonce] = useState(0);
-  const [reactionType, setReactionType] = useState<'happy' | 'oops'>('happy');
+  const [reactionType, setReactionType] = useState<StageReactionType>('happy');
   const [replayNonce, setReplayNonce] = useState(0);
+  const exerciseShownAtRef = useRef<number>(Date.now());
 
   // Scoring & mistake tracking
   const [earnedXp, setEarnedXp] = useState(0);
@@ -202,7 +228,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 }}
               />
             </p>
-            {showRussian && item.ruPhysicsCue && (
+            {showRuNotes && item.ruPhysicsCue && (
               <p className="text-[11px] text-slate-500 italic mt-0.5 leading-relaxed">
                 {item.ruPhysicsCue}
               </p>
@@ -246,6 +272,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   }, [lesson.exercises, stage, missedIds]);
 
   const currentExercise = stageExercises[exerciseIdx];
+
+  useEffect(() => {
+    exerciseShownAtRef.current = Date.now();
+  }, [stage, currentExercise?.id]);
 
   const lessonSourceContext = useMemo(
     () => ({
@@ -321,7 +351,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           caption: `${lesson.title} completed!`,
         },
         reactionNonce,
-        reactionType: 'happy',
+        reactionType: 'celebrate',
         replayNonce,
       });
     }
@@ -439,7 +469,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   const finishLesson = (finalMissedIds: string[], finalResolvedIds: string[]) => {
     setStage('done');
-    setReactionType('happy');
+    setReactionType('celebrate');
     setReactionNonce((n) => n + 1);
     playCelebrateSound(soundEnabled);
 
@@ -497,6 +527,20 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     const isFirstAttempt = !attemptedExerciseIds.includes(currentExercise.id);
     if (isFirstAttempt) {
       setAttemptedExerciseIds((prev) => [...prev, currentExercise.id]);
+    }
+
+    const elapsedMs = Math.max(0, Date.now() - exerciseShownAtRef.current);
+    if ((!isCorrect || elapsedMs >= HESITATION_THRESHOLD_MS) && stage !== 'review') {
+      onEnqueueStumbleItem?.({
+        id: `${lesson.id}:${currentExercise.id}`,
+        lessonId: lesson.id,
+        exerciseId: currentExercise.id,
+        reviewTag: currentExercise.reviewTag,
+        prompt: currentExercise.prompt,
+        correctAnswer: currentExercise.correctAnswer,
+        missed: !isCorrect,
+        hesitatedMs: elapsedMs >= HESITATION_THRESHOLD_MS ? elapsedMs : undefined,
+      });
     }
 
     if (isCorrect) {
@@ -597,7 +641,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   })();
 
   const visibleStages = useMemo(() => {
-    return ALL_STAGE_LABELS.filter((item) => {
+    return ALL_STAGE_KEYS.filter((item) => {
       if (item.id === 'explore' || item.id === 'understand') return true;
       if (item.id === 'choose' || item.id === 'build' || item.id === 'apply') {
         return lesson.exercises.some((e) => e.stage === item.id);
@@ -616,7 +660,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       : Math.round(
           ((Math.max(0, activeStageIndex) + 0.5) / Math.max(1, visibleStages.length)) * 100
         );
-  const currentStageMeta = ALL_STAGE_LABELS.find((s) => s.id === stage);
+  const currentStageMeta = ALL_STAGE_KEYS.find((s) => s.id === stage);
 
   const currentExplore = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
   const currentContrast =
@@ -633,11 +677,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         <button
           type="button"
           onClick={onExit}
-          aria-label="Exit lesson back to list"
+          aria-label={t('lesson.backToLessons')}
           className="min-w-[44px] min-h-[44px] -ml-1.5 px-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back
+          {t('common.back')}
         </button>
 
         <div className="flex-1 max-w-[200px]">
@@ -653,16 +697,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <button
             type="button"
             onClick={onToggleRussian}
-            aria-pressed={showRussian}
-            title="Toggle optional Russian explanations"
+            aria-pressed={showRuNotes}
+            title={t('settings.ruHintsTitle')}
             className={`min-h-[40px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-              showRussian
+              showRuNotes
                 ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
                 : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
             }`}
           >
             <Languages className="w-3.5 h-3.5" />
-            {showRussian ? 'EN + RU' : 'EN'}
+            {showRuNotes ? 'EN + RU' : 'EN'}
           </button>
 
           <span className="text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap pl-1">
@@ -670,6 +714,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           </span>
         </div>
       </div>
+
+      {locale !== 'en' && stage !== 'done' && (
+        <p
+          data-testid="lesson-immersion-notice"
+          className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5"
+        >
+          {t('lesson.englishImmersionNotice')}
+        </p>
+      )}
 
       {/* Dynamic Stage Step Indicator */}
       <div
@@ -690,7 +743,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     : 'bg-slate-100 text-slate-400'
               }`}
             >
-              {idx + 1}. {item.short}
+              {idx + 1}. {t(item.shortKey)}
             </span>
           );
         })}
@@ -722,7 +775,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               }}
               onReplay={() => setReplayNonce((n) => n + 1)}
               onSpeak={onSpeak}
-              showRussian={showRussian}
+              showRussian={showRuNotes}
               slowMoEnabled={slowMoEnabled}
               onToggleSlowMo={onToggleSlowMo}
             />
@@ -769,7 +822,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         sourceContext={lessonSourceContext}
                       />
                     </p>
-                    {showRussian && (
+                    {showRuNotes && (
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                         {currentExplore.ruExplanation}
                       </p>
@@ -813,7 +866,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             onClick={() => resetForNextStep('understand')}
             className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
           >
-            Continue to Rule
+            {t('lesson.continueToRule')}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -826,7 +879,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         <div className="space-y-4">
           <div>
             <p className="text-xs font-semibold text-emerald-700">
-              Pattern Contrast · {track} notes
+              {t('lesson.patternContrast', { track })}
             </p>
             <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
               {lesson.understand.title}
@@ -851,7 +904,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 />
               </p>
             )}
-            {showRussian && (
+            {showRuNotes && (
               <p className="text-xs text-slate-500 leading-relaxed pt-1 border-t border-slate-200">
                 {lesson.understand.ruExplanation}
               </p>
@@ -895,7 +948,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {lesson.understand.originLore && (
                 <OriginLoreAccordion
                   lore={lesson.understand.originLore}
-                  showRussian={showRussian}
+                  showRussian={showRuNotes}
                   defaultOpen={true}
                 />
               )}
@@ -909,7 +962,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center justify-center gap-1.5"
             >
               <Volume2 className="w-4 h-4" />
-              Hear contrast example
+              {t('lesson.hearContrast')}
             </button>
 
             <button
@@ -917,7 +970,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               onClick={() => advanceToNextAvailableStage('understand')}
               className="w-full sm:w-auto min-h-[48px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
             >
-              Start Practice
+              {t('lesson.startPractice')}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -933,7 +986,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                  {currentStageMeta?.title ?? 'Practice'} · {exerciseIdx + 1} of{' '}
+                  {currentStageMeta ? t(currentStageMeta.shortKey) : t('lesson.stage.apply')} · {exerciseIdx + 1} /{' '}
                   {stageExercises.length}
                 </span>
                 {currentExercise.isTransfer && (
@@ -948,7 +1001,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   type="button"
                   data-testid="physics-hint-toggle"
                   aria-expanded={showHint}
-                  onClick={() => setShowHint((h) => !h)}
+                  onClick={() => {
+                    const nextOpen = !showHint;
+                    setShowHint(nextOpen);
+                    if (nextOpen) {
+                      setReactionType('thinking');
+                      setReactionNonce((n) => n + 1);
+                    }
+                  }}
                   className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
                     showHint
                       ? 'bg-amber-50 border-amber-300 text-amber-950'
@@ -956,7 +1016,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   }`}
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                  Physics Hint / Why?
+                  {t('lesson.physicsHintBtn')}
                 </button>
                 <button
                   type="button"
@@ -965,7 +1025,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                  Listen
+                  {t('common.listen')}
                 </button>
               </div>
             </div>
@@ -981,14 +1041,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             {showHint && (
               <div className="text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
                 <p>
-                  <span className="font-bold">Hint: </span>
+                  <span className="font-bold">{t('lesson.hintLabel')} </span>
                   <InteractiveText
                     as="span"
                     text={currentExercise.hint}
                     sourceContext={lessonSourceContext}
                   />
                 </p>
-                {showRussian && currentExercise.ruHint && (
+                {showRuNotes && currentExercise.ruHint && (
                   <p className="text-amber-800">{currentExercise.ruHint}</p>
                 )}
                 {renderPhysicsBreakdown(currentExercise, 'amber')}
@@ -998,7 +1058,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <ExerciseWidget
               exercise={currentExercise}
               feedback={feedback}
-              showRussian={showRussian}
+              showRussian={showRuNotes}
               selectedOption={selectedOption}
               onSelectOption={setSelectedOption}
               selectedTokenIndices={selectedTokenIndices}
@@ -1022,8 +1082,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold">
                     {feedback === 'correct'
-                      ? 'Correct!'
-                      : 'Not quite — check the contrast'}
+                      ? t('lesson.feedbackCorrect')
+                      : t('lesson.feedbackWrong')}
                   </p>
                   <button
                     type="button"
@@ -1031,7 +1091,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     className="text-xs font-semibold underline underline-offset-2 inline-flex items-center gap-1"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    Replay scene
+                    {t('lesson.replayScene')}
                   </button>
                 </div>
                 <p className="text-xs leading-relaxed">
@@ -1041,7 +1101,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     sourceContext={lessonSourceContext}
                   />
                 </p>
-                {showRussian && currentExercise.ruExplanation && (
+                {showRuNotes && currentExercise.ruExplanation && (
                   <p className="text-xs opacity-80 leading-relaxed">
                     {currentExercise.ruExplanation}
                   </p>
@@ -1075,9 +1135,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     >
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 min-w-0">
                         <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        <span>Real-World Contrast Pair</span>
+                        <span>{t('lesson.contrastPairTitle')}</span>
                         <span className="text-[11px] font-medium text-slate-500 hidden sm:inline">
-                          · Compare 3D scenes
+                          {t('lesson.contrastPairCompare')}
                         </span>
                       </div>
                       <ChevronDown
@@ -1111,7 +1171,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                           <p className="text-xs text-slate-700 leading-relaxed">
                             {resolvedContrast.correctSide.explanation}
                           </p>
-                          {showRussian && resolvedContrast.correctSide.ruExplanation && (
+                          {showRuNotes && resolvedContrast.correctSide.ruExplanation && (
                             <p className="text-[11px] text-slate-500 italic leading-relaxed">
                               {resolvedContrast.correctSide.ruExplanation}
                             </p>
@@ -1164,7 +1224,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                           <p className="text-xs text-slate-700 leading-relaxed">
                             {resolvedContrast.incorrectSide.explanation}
                           </p>
-                          {showRussian && resolvedContrast.incorrectSide.ruExplanation && (
+                          {showRuNotes && resolvedContrast.incorrectSide.ruExplanation && (
                             <p className="text-[11px] text-slate-500 italic leading-relaxed">
                               {resolvedContrast.incorrectSide.ruExplanation}
                             </p>
@@ -1207,7 +1267,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   onClick={handleCheckAnswer}
                   className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
                 >
-                  Check Answer
+                  {t('lesson.checkAnswer')}
                 </button>
               ) : feedback === 'wrong' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1219,14 +1279,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Try Again
+                    {t('common.tryAgain')}
                   </button>
                   <button
                     type="button"
                     onClick={handleContinueExercise}
                     className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"
                   >
-                    {stage === 'review' ? 'Keep for later' : 'Review later'}
+                    {stage === 'review' ? t('lesson.keepForLater') : t('lesson.reviewLater')}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1237,12 +1297,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
                 >
                   {exerciseIdx < stageExercises.length - 1
-                    ? 'Continue'
+                    ? t('common.continue')
                     : stage === 'apply' && missedIds.length > 0
-                      ? `Review ${missedIds.length} Mistake${missedIds.length > 1 ? 's' : ''}`
+                      ? `${t('lesson.stage.review')} (${missedIds.length})`
                       : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
-                        ? 'Finish Lesson'
-                        : 'Next Stage'}
+                        ? t('lesson.finishLesson')
+                        : t('lesson.nextStage')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -1275,7 +1335,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             onClick={onExit}
             className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
           >
-            Back to Lessons
+            {t('lesson.backToLessons')}
           </button>
         </div>
       )}

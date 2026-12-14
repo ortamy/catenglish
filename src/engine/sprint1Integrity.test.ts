@@ -243,7 +243,11 @@ test('TopNav exposes 5-tab mobile bottom nav (Home, Lessons, Deck, Progress, Gam
   assert.ok(topNavSource.includes('grid-cols-5 h-14'));
   assert.ok(topNavSource.includes("{ id: 'deck', label: 'Vocab Deck', mobileLabel: 'Deck'"));
   assert.ok(topNavSource.includes("{ id: 'progress', label: 'Progress'"));
-  assert.ok(topNavSource.includes("{ id: 'games', label: 'Games', icon: Gamepad2 }"));
+  assert.ok(
+    topNavSource.includes(
+      "{ id: 'games', label: 'Games', labelKey: 'nav.games', icon: Gamepad2 }"
+    )
+  );
 
   const dashboardSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/DashboardView.tsx'),

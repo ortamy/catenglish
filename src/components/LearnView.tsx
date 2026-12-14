@@ -13,7 +13,9 @@ import {
   RotateCcw,
   Search,
   X,
+  Zap,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { peekCurriculumBundle, peekVocabDeckCatalog } from '../data/lazyDatasets';
 import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
@@ -28,6 +30,7 @@ import {
   pickContinueLesson,
 } from '../engine/learnFilter';
 import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
+import { countDueStumbleItems } from '../engine/retentionEngine';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { getWorldBridgesForLesson, WorldBridgeTarget } from '../engine/worldBridgeEngine';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
@@ -50,6 +53,7 @@ interface LearnViewProps {
   onStartLesson: (lesson: Lesson) => void;
   onOpenDetective: () => void;
   onOpenVocabDeck: () => void;
+  onOpenQuickSession?: () => void;
   onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
 
@@ -62,8 +66,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onStartLesson,
   onOpenDetective,
   onOpenVocabDeck,
+  onOpenQuickSession,
   onOpenWorldBridge,
 }) => {
+  const { t } = useI18n();
+  const dueStumbleCount = useMemo(() => countDueStumbleItems(progress), [progress]);
   const [filter, setFilter] = useState<CatalogFilter>(requestedFilter?.filter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState<LearnCategoryFilter>('all');
   const [completionFilter, setCompletionFilter] = useState<LearnCompletionFilter>('all');
@@ -308,6 +315,22 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   {vocabStats.challengingCount > 0 ? ` · ${vocabStats.challengingCount} hard` : ''})
                 </span>
               </button>
+
+              {onOpenQuickSession && (
+                <button
+                  type="button"
+                  data-testid="learn-quick-session-btn"
+                  onClick={onOpenQuickSession}
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {dueStumbleCount > 0
+                      ? t('quickSession.ctaReviewDue', { count: dueStumbleCount })
+                      : t('quickSession.ctaStart')}
+                  </span>
+                </button>
+              )}
 
               {onOpenWorldBridge &&
                 continueWorldBridges

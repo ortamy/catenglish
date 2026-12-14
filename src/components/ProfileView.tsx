@@ -41,6 +41,7 @@ import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
 import { CefrLevel, Lesson, UserProgress } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
+import { useI18n } from '../context/I18nContext';
 import { BadgesGallery } from './BadgesGallery';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
@@ -85,6 +86,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onOpenOutfitShop,
   onCatTap,
 }) => {
+  const { t } = useI18n();
   const todayIso = getTodayIso();
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [nicknameInput, setNicknameInput] = useState(guestNickname);
@@ -156,10 +158,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* Page Header */}
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          Cat Profile &amp; Learning Analytics
+          {t('profile.title')}
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 mt-1">
-          Your 3D cat identity across Meowland &amp; Meowhub, CEFR mastery analytics, and cat badges gallery.
+          {t('profile.subtitle')}
         </p>
       </div>
 
@@ -178,19 +180,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
               <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
                 {linkedAccount
-                  ? `Cloud Synced · ${linkedAccount.email}`
-                  : 'Guest Session · Save Across Devices'}
+                  ? t('dashboard.cloudSynced', { email: linkedAccount.email })
+                  : t('profile.guestTitle')}
               </h2>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
               {linkedAccount
-                ? `Cat name: ${linkedAccount.nickname} · Last synced ${new Date(
+                ? `${linkedAccount.nickname} · ${new Date(
                     linkedAccount.lastSyncedAt
                   ).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                   })}`
-                : `${progress.xp} XP, ${coins} Coins, ${Object.keys(progress.lessonRecords).length} lessons, and ${(progress.ownedOutfitIds ?? []).length} outfits are saved on this device. Create an account or log in to sync across devices.`}
+                : t('dashboard.saveProgressDesc', {
+                    xp: progress.xp,
+                    coins,
+                  })}
             </p>
             {syncFeedback && (
               <p className="text-xs font-semibold text-emerald-800">{syncFeedback}</p>
@@ -219,7 +224,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${authSyncBusy ? 'animate-spin' : ''}`}
                     />
-                    {authSyncBusy ? 'Syncing...' : 'Sync Now'}
+                    {authSyncBusy ? t('common.syncing') : t('common.syncNow')}
                   </button>
                 )}
                 {onSignOut && (
@@ -233,7 +238,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    Log Out
+                    {t('common.logOut')}
                   </button>
                 )}
               </>
@@ -247,7 +252,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
-                    Create Account
+                    {t('common.createAccount')}
                   </button>
                   <button
                     type="button"
@@ -256,7 +261,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <LogIn className="w-3.5 h-3.5 text-emerald-600" />
-                    Log In
+                    {t('common.logIn')}
                   </button>
                 </>
               )
@@ -294,7 +299,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
-                  Outfit Shop ({equippedOutfits.length})
+                  {t('nav.outfitShop')} ({equippedOutfits.length})
                 </button>
               )}
             </div>
@@ -322,7 +327,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    Synced across worlds
+                    {t('profile.syncedAcrossWorlds')}
                   </span>
                 )}
               </div>
@@ -395,7 +400,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   data-testid="profile-save-identity-btn"
                   className="w-full sm:w-auto min-h-[44px] sm:h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Save Profile
+                  {t('profile.saveProfile')}
                 </button>
               </div>
             </form>
@@ -405,7 +410,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Total XP</span>
+                  <span>{t('profile.totalXp')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-xp"
@@ -418,7 +423,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                   <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Current Streak</span>
+                  <span>{t('profile.currentStreak')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-streak"
@@ -431,7 +436,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                   <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>Coins</span>
+                  <span>{t('profile.coins')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-coins"
@@ -444,7 +449,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                   <Award className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Badges Unlocked</span>
+                  <span>{t('profile.badgesUnlocked')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-badges"
@@ -477,7 +482,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Analytics
+          {t('profile.tab.analytics')}
         </button>
         <button
           type="button"
@@ -491,7 +496,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Mistakes{progress.reviewQueue.length > 0 ? ` (${progress.reviewQueue.length})` : ''}
+          {t('profile.tab.mistakes')}
+          {progress.reviewQueue.length > 0 ? ` (${progress.reviewQueue.length})` : ''}
         </button>
         <button
           type="button"
@@ -505,7 +511,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Badges ({progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length})
+          {t('profile.tab.badges')} ({progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length})
         </button>
       </div>
 

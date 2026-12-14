@@ -3,6 +3,7 @@ import {
   LEGAL_SUPPORT_CONFIG,
   PLATEGA_MODERATION_CODE,
 } from '../config/legalAndModerationConfig';
+import { useI18n } from '../context/I18nContext';
 import type { LegalDocTab } from '../types/platega';
 
 interface SiteFooterProps {
@@ -18,6 +19,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   onOpenTariffs,
   onOpenLanding,
 }) => {
+  const { t } = useI18n();
+
   return (
     <footer
       data-testid={variant === 'landing' ? 'landing-site-footer' : 'app-site-footer'}
@@ -27,9 +30,9 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-display font-bold text-slate-900">Catenglish</span>
+          <span className="font-display font-bold text-slate-900">{t('brand.name')}</span>
           <span className="text-slate-300">·</span>
-          <span>3D English Playground</span>
+          <span>{t('brand.tagline')}</span>
           <span className="text-slate-300">·</span>
           <a
             href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
@@ -58,7 +61,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             onClick={onOpenTariffs}
             className="min-h-[32px] font-semibold text-slate-700 hover:text-emerald-700 transition-colors"
           >
-            Tariffs (RUB)
+            {t('footer.tariffsRub')}
           </button>
           <button
             type="button"
@@ -66,7 +69,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             onClick={() => onOpenLegalDoc('privacy')}
             className="min-h-[32px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
-            Политика конфиденциальности
+            {t('footer.privacy')}
           </button>
           <button
             type="button"
@@ -74,7 +77,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             onClick={() => onOpenLegalDoc('terms')}
             className="min-h-[32px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
-            Пользовательское соглашение
+            {t('footer.terms')}
           </button>
           <button
             type="button"
@@ -82,7 +85,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             onClick={() => onOpenLegalDoc('support')}
             className="min-h-[32px] font-medium text-slate-600 hover:text-slate-900 transition-colors"
           >
-            Support
+            {t('footer.support')}
           </button>
           {onOpenLanding && (
             <button
@@ -91,7 +94,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               onClick={onOpenLanding}
               className="min-h-[32px] font-semibold text-slate-700 hover:text-emerald-700 transition-colors"
             >
-              Landing Showcase
+              {t('nav.landingFull')}
             </button>
           )}
         </div>

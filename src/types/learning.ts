@@ -1,6 +1,7 @@
 import type { CryptoItemId, CryptoLoadout } from './cryptoStore.ts';
 import type { SocialGrowthState } from './growth.ts';
 import type { GrandWorldDistrictId } from '../engine/catTownWorld.ts';
+import type { ScaffoldingMode, UiLocale } from '../i18n/types.ts';
 
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
@@ -415,6 +416,22 @@ export interface ReviewItem {
   missedAtIso: string;
   timesMissed: number;
   timesResolved: number;
+  hesitatedMs?: number;
+  easeFactor?: number;
+  intervalDays?: number;
+  nextReviewDateIso?: string;
+  lastReviewedAtIso?: string;
+  sourceKind?: 'lesson' | 'game' | 'quick-session' | 'detective';
+}
+
+export interface First60sOnboardingState {
+  completed: boolean;
+  completedAtIso: string | null;
+  calibratedLevel: 'A1' | 'B1-B2' | null;
+  rewardClaimed: boolean;
+  rewardCoinsAwarded: number;
+  selectedPromptsCount: number;
+  skipped?: boolean;
 }
 
 export interface BadgeDefinition {
@@ -653,6 +670,8 @@ export interface UserProgress {
   equippedCryptoLoadout?: CryptoLoadout;
   profileTitle?: string;
   profileBio?: string;
+  uiLocale?: UiLocale;
+  scaffoldingMode?: ScaffoldingMode;
   showRussian: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;
@@ -688,6 +707,17 @@ export interface UserProgress {
   totalCorrectAnswers: number;
   totalAnswers: number;
   socialGrowth?: SocialGrowthState;
+  first60sOnboarding?: First60sOnboardingState;
+  claimedRewardIds?: string[];
+  quickSessionsCompleted?: number;
+  lastQuickSessionDateIso?: string | null;
+  dailyMicroChallenge?: {
+    lastCompletedDateIso: string | null;
+    totalCompleted: number;
+    streakDays: number;
+    lastCorrect?: boolean;
+  };
+  completedMiniSceneIds?: string[];
 }
 
 export interface LevelInfo {

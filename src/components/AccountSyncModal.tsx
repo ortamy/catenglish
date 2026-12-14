@@ -13,6 +13,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { sanitizeNickname } from '../engine/multiplayerEngine';
 import { REFERRAL_NEWCOMER_COINS, normalizeReferralCode } from '../engine/socialGrowthEngine';
 import { UserProgress } from '../types/learning';
@@ -64,6 +65,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
   onSyncNow,
   onSignOut,
 }) => {
+  const { t } = useI18n();
   const [mode, setMode] = useState<'link' | 'login'>(initialMode);
   const [nicknameInput, setNicknameInput] = useState(nickname);
   const [email, setEmail] = useState('');
@@ -101,16 +103,16 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
   const validateCredentials = (): string | null => {
     const cleanEmail = email.trim().toLowerCase();
     if (!EMAIL_VALIDATION_REGEX.test(cleanEmail)) {
-      return 'Please enter a valid email address (for example, cat@example.com).';
+      return t('auth.errInvalidEmail');
     }
     if (passcode.trim().length < 6) {
-      return 'Password must be at least 6 characters long.';
+      return t('auth.errShortPassword');
     }
     if (passcode.length > 128) {
-      return 'Password must be 128 characters or fewer.';
+      return t('auth.errLongPassword');
     }
     if (mode === 'link' && nicknameInput.trim().length > 0 && nicknameInput.trim().length < 2) {
-      return 'Cat nickname must be at least 2 characters.';
+      return t('auth.errShortNickname');
     }
     return null;
   };
@@ -157,7 +159,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
         error?: string;
       };
       if (!res.ok || !data.account || !data.token) {
-        setError(data.error ?? 'Could not create your account right now.');
+        setError(data.error ?? t('auth.errCreateFailed'));
       } else {
         onNicknameChange?.(data.account.nickname);
         onAccountLinked(
@@ -176,7 +178,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
         setShowPassword(false);
       }
     } catch {
-      setError('Network error while creating your account.');
+      setError(t('auth.errCreateNetwork'));
     } finally {
       setBusy(false);
     }
@@ -218,7 +220,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
         error?: string;
       };
       if (!res.ok || !data.account || !data.token || !data.progress) {
-        setError(data.error ?? 'Email or password did not match.');
+        setError(data.error ?? t('auth.errLoginFailed'));
       } else {
         onAccountLoaded(data.account, data.token, data.progress);
         setStatusMsg(
@@ -230,7 +232,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
         setShowPassword(false);
       }
     } catch {
-      setError('Network error while signing in.');
+      setError(t('auth.errLoginNetwork'));
     } finally {
       setBusy(false);
     }
@@ -240,7 +242,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Account & Cloud Sync"
+      aria-label={t('auth.modalTitle')}
       data-testid="account-sync-modal"
       className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/45 p-3 sm:p-4"
       onClick={(e) => {
@@ -252,16 +254,16 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           <div>
             <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
               <Cloud className="w-5 h-5 text-emerald-600 shrink-0" />
-              Save &amp; Sync Account
+              {t('auth.modalTitle')}
             </h2>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-              Play as a guest anytime — or sign in so XP, lessons, coins, and cat outfits sync across reloads and devices.
+              {t('auth.modalDesc')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close account sync modal"
+            aria-label={t('common.close')}
             className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
@@ -272,7 +274,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
             <div className="flex items-center gap-2 text-emerald-900 font-bold text-sm">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="truncate">Signed in as {linkedAccount.email}</span>
+              <span className="truncate">{t('auth.signedInAs', { email: linkedAccount.email })}</span>
             </div>
             <p className="text-xs text-slate-700 tabular-nums">
               Cat Name: <strong>{linkedAccount.nickname}</strong> · Last synced:{' '}
@@ -328,7 +330,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                 className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isActionBusy ? 'animate-spin' : ''}`} />
-                {isActionBusy ? 'Syncing...' : 'Sync Progress Now'}
+                {isActionBusy ? t('common.syncing') : t('auth.syncNowBtn')}
               </button>
               <button
                 type="button"
@@ -341,7 +343,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                 className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Log Out
+                {t('common.logOut')}
               </button>
             </div>
           </div>
@@ -362,7 +364,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Create Account
+                {t('auth.tabCreate')}
               </button>
               <button
                 type="button"
@@ -378,7 +380,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Log In
+                {t('auth.tabLogin')}
               </button>
             </div>
 
@@ -390,11 +392,11 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-slate-800">
                   {mode === 'link'
-                    ? 'Guest Progress Ready to Migrate'
-                    : 'Current Device Progress (Smart Merge)'}
+                    ? t('auth.guestPreviewLink')
+                    : t('auth.guestPreviewLogin')}
                 </span>
                 <span className="text-[11px] font-semibold text-emerald-700">
-                  Zero data loss
+                  {t('auth.zeroDataLoss')}
                 </span>
               </div>
               <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
@@ -403,22 +405,22 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   <p className="text-xs font-bold text-slate-900">{progress.xp}</p>
                 </div>
                 <div className="rounded-lg bg-white border border-slate-200/80 py-1.5 px-1">
-                  <p className="text-[10px] text-slate-500 font-medium">Coins</p>
+                  <p className="text-[10px] text-slate-500 font-medium">{t('profile.coins')}</p>
                   <p className="text-xs font-bold text-slate-900">{guestCoinsCount}</p>
                 </div>
                 <div className="rounded-lg bg-white border border-slate-200/80 py-1.5 px-1">
-                  <p className="text-[10px] text-slate-500 font-medium">Lessons</p>
+                  <p className="text-[10px] text-slate-500 font-medium">{t('nav.lessons')}</p>
                   <p className="text-xs font-bold text-slate-900">{guestLessonsCount}</p>
                 </div>
                 <div className="rounded-lg bg-white border border-slate-200/80 py-1.5 px-1">
-                  <p className="text-[10px] text-slate-500 font-medium">Outfits</p>
+                  <p className="text-[10px] text-slate-500 font-medium">{t('nav.outfitShop')}</p>
                   <p className="text-xs font-bold text-slate-900">{guestOutfitsCount}</p>
                 </div>
               </div>
               <p className="text-[11px] text-slate-500 leading-snug">
                 {mode === 'link'
-                  ? 'Creating an account keeps all your current XP, coins, completed lessons, and outfits.'
-                  : 'Logging in merges your current guest XP, coins, lessons, and outfits with your cloud save.'}
+                  ? t('auth.guestLinkDesc')
+                  : t('auth.guestLoginDesc')}
               </p>
             </div>
 
@@ -433,7 +435,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                     htmlFor="account-nickname-input"
                     className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    Cat Nickname
+                    {t('auth.catNicknameLabel')}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -444,7 +446,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                       maxLength={20}
                       value={nicknameInput}
                       onChange={(e) => setNicknameInput(e.target.value)}
-                      placeholder="Choose your cat name"
+                      placeholder={t('auth.catNicknameLabel')}
                       autoComplete="nickname"
                       className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 text-base sm:text-sm text-slate-900 focus:outline-none focus:border-emerald-500"
                     />
@@ -457,7 +459,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   htmlFor="account-email-input"
                   className="block text-xs font-semibold text-slate-700 mb-1"
                 >
-                  Email Address
+                  {t('auth.emailLabel')}
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -483,7 +485,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                   htmlFor="account-passcode-input"
                   className="block text-xs font-semibold text-slate-700 mb-1"
                 >
-                  Password (min 6 characters)
+                  {t('auth.passwordLabel')}
                 </label>
                 <div className="relative">
                   <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -524,7 +526,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                     htmlFor="account-referral-input"
                     className="block text-xs font-semibold text-slate-700 mb-1"
                   >
-                    Friend Referral Code (Optional · +{REFERRAL_NEWCOMER_COINS} Coins)
+                    {t('auth.referralLabel', { coins: REFERRAL_NEWCOMER_COINS })}
                   </label>
                   <div className="relative">
                     <Gift className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -570,12 +572,12 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                 {mode === 'link' ? (
                   <>
                     <Cloud className="w-4 h-4 text-emerald-400" />
-                    {busy ? 'Creating Account...' : 'Create Account & Sync Progress'}
+                    {busy ? t('auth.creatingSubmit') : t('auth.createSubmit')}
                   </>
                 ) : (
                   <>
                     <LogIn className="w-4 h-4 text-emerald-400" />
-                    {busy ? 'Signing In...' : 'Log In & Merge Progress'}
+                    {busy ? t('auth.loggingInSubmit') : t('auth.loginSubmit')}
                   </>
                 )}
               </button>

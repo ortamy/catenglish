@@ -48,6 +48,7 @@ import {
   getTodayIso,
 } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
+import { countDueStumbleItems } from '../engine/retentionEngine';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import {
   CAT_PERSONA_CATALOG,
@@ -72,6 +73,7 @@ import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
 import { SocialGrowthCard } from './SocialGrowthCard';
 import { AppTab } from './TopNav';
+import { useI18n } from '../context/I18nContext';
 
 interface DashboardViewProps {
   progress: UserProgress;
@@ -87,6 +89,8 @@ interface DashboardViewProps {
   onOpenAlphabet?: () => void;
   onOpenTown?: () => void;
   onOpenOutfitShop?: () => void;
+  onOpenQuickSession?: () => void;
+  onReplayFirst60s?: () => void;
   onSetDailyGoal: (xp: number) => void;
   onConfirmOnboarding?: (track: AgeTrack, level: PreferredCefrChoice) => void;
   onReopenOnboarding?: () => void;
@@ -162,6 +166,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAlphabet,
   onOpenTown,
   onOpenOutfitShop,
+  onOpenQuickSession,
+  onReplayFirst60s,
   onSetDailyGoal,
   onConfirmOnboarding,
   onReopenOnboarding,
@@ -172,6 +178,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onApplyReferralCode,
   onOpenAccountSync,
 }) => {
+  const { t } = useI18n();
   const todayIso = getTodayIso();
   const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(progress.track);
@@ -362,6 +369,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     CAT_PERSONA_CATALOG[0];
   const activeOutfitCount = resolveEffectiveEquippedOutfits(progress).length;
   const coinBalance = progress.coins ?? 60;
+  const dueStumbleCount = useMemo(
+    () => countDueStumbleItems(progress, todayIso),
+    [progress, todayIso]
+  );
 
   return (
     <div className="space-y-5 sm:space-y-6" data-testid="dashboard-view">
@@ -372,61 +383,76 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       >
         <div>
           <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
-            <span>English Learning Overview</span>
+            <span>{t('dashboard.overviewLabel')}</span>
             <span aria-hidden="true">·</span>
-            <span>{progress.track} track</span>
+            <span>{progress.track}</span>
             {progress.preferredCefrLevel && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{progress.preferredCefrLevel} level</span>
+                <span>{progress.preferredCefrLevel}</span>
               </>
             )}
             <span aria-hidden="true">·</span>
             {linkedAccount ? (
               <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                 <Cloud className="w-3 h-3 text-emerald-600" />
-                Cloud synced · {linkedAccount.email}
+                {t('dashboard.cloudSynced', { email: linkedAccount.email })}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1">
                 <HardDrive className="w-3 h-3 text-slate-400" />
-                Saved locally
+                {t('dashboard.savedLocally')}
               </span>
             )}
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
-            Your Study Dashboard
+            {t('dashboard.title')}
           </h1>
         </div>
 
-        {progress.onboardingConfirmed && onReopenOnboarding && (
-          <button
-            type="button"
-            data-testid="dashboard-reopen-onboarding"
-            onClick={() => {
-              setOnboardingStep(1);
-              onReopenOnboarding();
-            }}
-            className="self-start sm:self-auto min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
-          >
-            Change track / level
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {onReplayFirst60s && (
+            <button
+              type="button"
+              data-testid="dashboard-replay-first60s"
+              onClick={onReplayFirst60s}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-xs font-semibold text-emerald-900 whitespace-nowrap transition-colors"
+            >
+              {t('first60s.replayTrigger')}
+            </button>
+          )}
+          {progress.onboardingConfirmed && onReopenOnboarding && (
+            <button
+              type="button"
+              data-testid="dashboard-reopen-onboarding"
+              onClick={() => {
+                setOnboardingStep(1);
+                onReopenOnboarding();
+              }}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
+            >
+              {t('dashboard.changeTrackLevel')}
+            </button>
+          )}
+        </div>
       </section>
 
       {!linkedAccount && onOpenAccountSync && (
         <section
-          aria-label="Save your progress"
+          aria-label={t('dashboard.saveProgressTitle')}
           data-testid="dashboard-auth-prompt"
           className="bg-white border border-emerald-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Save Your Progress Across Devices</span>
+              <span>{t('dashboard.saveProgressTitle')}</span>
             </p>
             <p className="text-xs text-slate-600 tabular-nums">
-              Playing as a guest ({progress.xp} XP · {coinBalance} Coins). Create a free account or log in so your streak, lessons, and outfits sync everywhere.
+              {t('dashboard.saveProgressDesc', {
+                xp: progress.xp,
+                coins: coinBalance,
+              })}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
@@ -437,7 +463,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
-              Create Account
+              {t('common.createAccount')}
             </button>
             <button
               type="button"
@@ -446,7 +472,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5 text-emerald-600" />
-              Log In
+              {t('common.logIn')}
             </button>
           </div>
         </section>
@@ -454,19 +480,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {!progress.onboardingConfirmed && onConfirmOnboarding && (
         <section
-          aria-label="Personalize your learning path"
+          aria-label={t('dashboard.setupTrackQuestion')}
           data-testid="dashboard-onboarding-card"
           className="bg-white border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-emerald-700">
-                Quick Setup · Step {onboardingStep} of 2
+                {t('dashboard.setupStep', { step: onboardingStep })}
               </p>
               <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
                 {onboardingStep === 1
-                  ? 'Who is learning English today?'
-                  : 'Pick your starting English level'}
+                  ? t('dashboard.setupTrackQuestion')
+                  : t('dashboard.setupLevelQuestion')}
               </h2>
             </div>
 
@@ -478,7 +504,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => setOnboardingStep(1)}
                   className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
                 >
-                  Back
+                  {t('common.back')}
                 </button>
               )}
               <button
@@ -492,7 +518,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 }
                 className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 whitespace-nowrap transition-colors"
               >
-                Skip for now
+                {t('dashboard.skipForNow')}
               </button>
             </div>
           </div>
@@ -559,7 +585,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onConfirmOnboarding(selectedTrack, selectedLevel)}
                   className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
-                  Apply Path
+                  {t('dashboard.applyPath')}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -618,7 +644,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => onOpenLessonsAtLevel('all')}
                 className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
-                All {TOTAL_CURRICULUM_LESSONS_COUNT} Lessons
+                {t('dashboard.allLessonsCount', { count: TOTAL_CURRICULUM_LESSONS_COUNT })}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
@@ -640,7 +666,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onOpenLessonsAtLevel('roadmap')}
               className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
             >
-              Explore {TOTAL_CURRICULUM_ROADMAP_COUNT}-topic roadmap
+              {t('dashboard.exploreRoadmap', { count: TOTAL_CURRICULUM_ROADMAP_COUNT })}
             </button>
           </div>
         </section>
@@ -688,15 +714,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-xs font-semibold text-emerald-700">
-                Daily XP Goal
+                {t('dashboard.dailyGoalTitle')}
               </p>
               <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
                 {dailyGoal.todayXp} / {dailyGoal.dailyGoalXp} XP
               </p>
               <p className="text-xs text-slate-600">
                 {dailyGoal.goalMet
-                  ? 'Daily target reached. Keep momentum!'
-                  : `${dailyGoal.remainingXp} XP left to complete today’s goal`}
+                  ? t('dashboard.dailyGoalMet')
+                  : t('dashboard.dailyGoalRemaining', { xp: dailyGoal.remainingXp })}
               </p>
             </div>
           </div>
@@ -704,7 +730,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Daily Goal Target Presets */}
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
             <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
-              Daily target
+              {t('dashboard.dailyTargetLabel')}
             </span>
             <div
               role="group"
@@ -764,7 +790,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
         >
           <span className="text-xs font-medium text-slate-500 flex items-center justify-between gap-2">
-            <span>Lessons Completed</span>
+            <span>{t('dashboard.lessonsCompleted')}</span>
             <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
           <div className="mt-2">
@@ -785,7 +811,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
         >
           <span className="text-xs font-medium text-slate-500 flex items-center justify-between gap-2">
-            <span>Streak &amp; Accuracy</span>
+            <span>{t('dashboard.streakAndAccuracy')}</span>
             <Flame className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
           <div className="mt-2">
@@ -793,7 +819,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {progress.streakDays}d · {accuracy}%
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1 tabular-nums">
-              <span>View study analytics</span>
+              <span>{t('dashboard.viewAnalytics')}</span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </p>
           </div>
@@ -806,7 +832,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
         >
           <span className="text-xs font-medium text-slate-500 flex items-center justify-between gap-2">
-            <span>Vocabulary Deck</span>
+            <span>{t('dashboard.vocabDeck')}</span>
             <Layers className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
           <div className="mt-2">
@@ -844,6 +870,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
       </div>
 
+      {/* Row 2A: Smart Stumble Deck & 2–3 Min Quick Session Launcher */}
+      {onOpenQuickSession && (
+        <section
+          data-testid="dashboard-quick-session-card"
+          aria-label={t('quickSession.title')}
+          className="rounded-2xl border border-emerald-200 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-2xs"
+        >
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                <Clock className="w-3.5 h-3.5" />
+                {t('stumble.deckTitle')}
+              </span>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                  dueStumbleCount > 0
+                    ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                }`}
+              >
+                {dueStumbleCount > 0
+                  ? t('quickSession.dueBadge', { count: dueStumbleCount })
+                  : t('quickSession.caughtUp')}
+              </span>
+            </div>
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+              {t('quickSession.title')}
+            </h2>
+            <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
+              {t('quickSession.subtitle')} {t('stumble.deckDesc')}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            data-testid="quick-session-launch-btn"
+            onClick={onOpenQuickSession}
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+          >
+            <Zap className="w-4 h-4 text-[#6ED3A7]" />
+            {dueStumbleCount > 0
+              ? t('quickSession.ctaReviewDue', { count: dueStumbleCount })
+              : t('quickSession.ctaStart')}
+          </button>
+        </section>
+      )}
+
       {/* Row 2B: Quick Launch — All 8 Interactive Modes + Puzzles & Cat Shop (1-tap access) */}
       <section
         aria-labelledby="interactive-modes-shop-heading"
@@ -856,10 +929,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               id="interactive-modes-shop-heading"
               className="font-display text-base sm:text-lg font-bold text-slate-900"
             >
-              Quick Launch · 3D Worlds &amp; Modes
+              {t('dashboard.quickLaunchTitle')}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              1-tap access to all 8 interactive modes, 3D puzzles, and your cat’s wardrobe.
+              {t('dashboard.quickLaunchDesc')}
             </p>
           </div>
         </div>

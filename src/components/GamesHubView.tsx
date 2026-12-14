@@ -8,6 +8,7 @@ import {
   getOrderedGameModes,
   getRecommendedModeIds,
 } from '../engine/gamesCatalog';
+import { useI18n } from '../context/I18nContext';
 import type { UserProgress } from '../types/learning';
 import { GameModeIcon } from './GameModeIcon';
 
@@ -22,6 +23,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
   onSelectMode,
   onOpenLanding,
 }) => {
+  const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<'all' | GameModeCategory>('all');
 
   const orderedModes = useMemo(() => getOrderedGameModes(progress), [progress]);
@@ -38,20 +40,28 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-            Games &amp; 3D Worlds
+            {t('games.title')}
           </h1>
           <p className="text-sm text-slate-600 max-w-2xl">
-            Explore every interactive world, speaking club, and 3D puzzle lab. Open any mode to view highlights and press Play.
+            {t('games.subtitle')}
           </p>
         </div>
 
         <div
           role="region"
-          aria-label="Filter game modes by category"
+          aria-label={t('games.title')}
           className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 self-start md:self-auto"
         >
           {GAME_MODE_CATEGORIES.map((cat) => {
             const active = categoryFilter === cat.id;
+            const filterLabel =
+              cat.id === 'all'
+                ? t('games.filter.all')
+                : cat.id === 'worlds'
+                  ? t('games.filter.worlds')
+                  : cat.id === 'speaking'
+                    ? t('games.filter.speaking')
+                    : t('games.filter.puzzles');
             return (
               <button
                 key={cat.id}
@@ -64,7 +74,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {cat.label}
+                {filterLabel}
               </button>
             );
           })}
@@ -111,7 +121,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                       {isBestMatch && (
                         <>
                           <span className="font-semibold text-emerald-700">
-                            Best Match
+                            {t('games.bestMatch')}
                           </span>
                           <span aria-hidden="true">·</span>
                         </>
@@ -139,7 +149,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                   onClick={() => onSelectMode(mode.id)}
                   className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
-                  <span>Open</span>
+                  <span>{t('common.open')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>
@@ -156,7 +166,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
             onClick={onOpenLanding}
             className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
-            View Landing Showcase
+            {t('nav.landingFull')}
           </button>
         </div>
       )}

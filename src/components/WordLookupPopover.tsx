@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { SpeakOptions } from '../audio/ttsVoices';
+import { useI18n } from '../context/I18nContext';
 import type { VocabCaptureSourceContext } from '../engine/vocabDeckEngine';
 import { ContextLookupResult } from '../engine/wordLookupEngine';
 import { AgeTrack, CefrLevel } from '../types/learning';
@@ -90,6 +91,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   onSpeak,
   onMeow,
 }) => {
+  const { scaffolding, t } = useI18n();
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const [justSavedToast, setJustSavedToast] = useState(false);
   const [viewport, setViewport] = useState(() => ({
@@ -219,25 +221,27 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           type="button"
           data-testid="lookup-close-btn"
           onClick={onClose}
-          aria-label="Close word lookup"
+          aria-label={t('common.close')}
           className="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Section A: Context Translation */}
+      {/* Section A: Context Sentence */}
       <div
         data-testid="lookup-context-section"
         className="mt-3 rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-1.5"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Context Translation
+            Context
           </span>
-          <span className="text-[10px] font-medium text-emerald-700">
-            {result.isSynthesizedRu ? 'Контекст' : 'Перевод предложения'}
-          </span>
+          {!scaffolding.englishImmersionOnly && (
+            <span className="text-[10px] font-medium text-emerald-700">
+              {result.isSynthesizedRu ? 'Контекст' : 'Перевод предложения'}
+            </span>
+          )}
         </div>
 
         <p className="text-xs font-semibold text-slate-900 leading-relaxed">
@@ -248,13 +252,15 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           )}
         </p>
 
-        <p className="text-xs text-slate-700 leading-relaxed pt-1 border-t border-slate-200/70">
-          {renderHighlightedSentence(
-            result.sentenceRu,
-            result.matchedRuHighlights,
-            'bg-amber-100 text-slate-950 font-semibold px-1 rounded'
-          )}
-        </p>
+        {!scaffolding.englishImmersionOnly && (
+          <p className="text-xs text-slate-700 leading-relaxed pt-1 border-t border-slate-200/70">
+            {renderHighlightedSentence(
+              result.sentenceRu,
+              result.matchedRuHighlights,
+              'bg-amber-100 text-slate-950 font-semibold px-1 rounded'
+            )}
+          </p>
+        )}
       </div>
 
       {/* Section B: Word Breakdown */}
@@ -269,14 +275,16 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           {track === 'kids' && (
             <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5 inline-flex items-center gap-1">
               <Sparkles className="w-2.5 h-2.5" />
-              Kids mode
+              {t('settings.track.kids.label')}
             </span>
           )}
         </div>
 
-        <p className="text-sm font-bold text-emerald-900">
-          {entry.ruTranslation}
-        </p>
+        {!scaffolding.englishImmersionOnly && (
+          <p className="text-sm font-bold text-emerald-900">
+            {entry.ruTranslation}
+          </p>
+        )}
 
         <p className="text-xs text-slate-700 leading-relaxed">
           {result.explanation}
@@ -333,7 +341,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
               className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               <Volume2 className="w-3.5 h-3.5" />
-              Speak
+              {t('common.speak')}
             </button>
           )}
 

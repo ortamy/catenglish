@@ -23,6 +23,11 @@ import {
   createDefaultMeowlandProgress,
   evaluateUnlockedBadges,
 } from './progressEngine.ts';
+import {
+  computeShowRussianFlag,
+  resolveScaffoldingMode,
+  resolveUiLocale,
+} from '../i18n/index.ts';
 import { sanitizeSocialGrowthState } from './socialGrowthEngine.ts';
 
 function unionStrings(a: readonly string[] | undefined, b: readonly string[] | undefined): string[] {
@@ -189,12 +194,26 @@ function mergeReviewQueue(
     if (!prev) {
       byId.set(item.id, item);
     } else {
+      const newerReview = pickLaterIso(prev.lastReviewedAtIso, item.lastReviewedAtIso) ?? undefined;
+      const preferNewer = newerReview && newerReview === item.lastReviewedAtIso;
       byId.set(item.id, {
         ...prev,
         ...item,
         timesMissed: Math.max(prev.timesMissed ?? 0, item.timesMissed ?? 0),
         timesResolved: Math.max(prev.timesResolved ?? 0, item.timesResolved ?? 0),
         missedAtIso: pickLaterIso(prev.missedAtIso, item.missedAtIso) ?? item.missedAtIso,
+        hesitatedMs:
+          Math.max(prev.hesitatedMs ?? 0, item.hesitatedMs ?? 0) || undefined,
+        easeFactor: preferNewer
+          ? item.easeFactor ?? prev.easeFactor
+          : prev.easeFactor ?? item.easeFactor,
+        intervalDays: preferNewer
+          ? item.intervalDays ?? prev.intervalDays
+          : prev.intervalDays ?? item.intervalDays,
+        nextReviewDateIso: preferNewer
+          ? item.nextReviewDateIso ?? prev.nextReviewDateIso
+          : prev.nextReviewDateIso ?? item.nextReviewDateIso,
+        lastReviewedAtIso: newerReview,
       });
     }
   }
@@ -287,6 +306,17 @@ function mergeSocialGrowth(
     referralActivatedAtIso: pickLaterIso(
       local.referralActivatedAtIso,
       cloud.referralActivatedAtIso
+    ),
+    referralMilestoneUnlocked: Boolean(
+      local.referralMilestoneUnlocked || cloud.referralMilestoneUnlocked
+    ),
+    referralMilestoneUnlockedAtIso: pickLaterIso(
+      local.referralMilestoneUnlockedAtIso,
+      cloud.referralMilestoneUnlockedAtIso
+    ),
+    referralMilestonesCompleted: Math.max(
+      local.referralMilestonesCompleted ?? 0,
+      cloud.referralMilestonesCompleted ?? 0
     ),
     giftDropClaimed: Boolean(local.giftDropClaimed || cloud.giftDropClaimed),
     referralCount: Math.max(local.referralCount, cloud.referralCount),
@@ -465,7 +495,19 @@ export function mergeUserProgress(
     equippedCryptoLoadout,
     profileTitle: cloud.profileTitle || local.profileTitle,
     profileBio: (cloud.profileBio || local.profileBio || '').trim(),
-    showRussian: local.showRussian ?? cloud.showRussian ?? false,
+    ...(() => {
+      const hasLocalLocale =
+        local.uiLocale !== undefined || local.showRussian === true;
+      const uiLocale = hasLocalLocale
+        ? resolveUiLocale(local)
+        : resolveUiLocale(cloud);
+      const scaffoldingMode =
+        local.scaffoldingMode !== undefined
+          ? resolveScaffoldingMode(local)
+          : resolveScaffoldingMode(cloud);
+      const showRussian = computeShowRussianFlag(uiLocale, scaffoldingMode);
+      return { uiLocale, scaffoldingMode, showRussian };
+    })(),
     reducedMotion: Boolean(local.reducedMotion ?? cloud.reducedMotion),
     staticSceneMode: Boolean(local.staticSceneMode ?? cloud.staticSceneMode),
     aiProviderConfig: local.aiProviderConfig ?? cloud.aiProviderConfig,
@@ -536,6 +578,66 @@ export function mergeUserProgress(
     totalCorrectAnswers,
     totalAnswers,
     socialGrowth: mergeSocialGrowth(local.socialGrowth, cloud.socialGrowth),
+    first60sOnboarding:
+      local.first60sOnboarding?.completed || cloud.first60sOnboarding?.completed
+        ? {
+            completed: true,
+            completedAtIso: pickLaterIso(
+              local.first60sOnboarding?.completedAtIso,
+              cloud.first60sOnboarding?.completedAtIso
+            ),
+            calibratedLevel:
+              local.first60sOnboarding?.calibratedLevel ??
+              cloud.first60sOnboarding?.calibratedLevel ??
+              null,
+            rewardClaimed: Boolean(
+              local.first60sOnboarding?.rewardClaimed || cloud.first60sOnboarding?.rewardClaimed
+            ),
+            rewardCoinsAwarded: Math.max(
+              local.first60sOnboarding?.rewardCoinsAwarded ?? 0,
+              cloud.first60sOnboarding?.rewardCoinsAwarded ?? 0
+            ),
+            selectedPromptsCount: Math.max(
+              local.first60sOnboarding?.selectedPromptsCount ?? 0,
+              cloud.first60sOnboarding?.selectedPromptsCount ?? 0
+            ),
+            skipped: Boolean(
+              local.first60sOnboarding?.skipped && cloud.first60sOnboarding?.skipped !== false
+            ),
+          }
+        : undefined,
+    claimedRewardIds: unionStrings(local.claimedRewardIds, cloud.claimedRewardIds),
+    completedMiniSceneIds: unionStrings(
+      local.completedMiniSceneIds,
+      cloud.completedMiniSceneIds
+    ),
+    dailyMicroChallenge:
+      local.dailyMicroChallenge || cloud.dailyMicroChallenge
+        ? {
+            lastCompletedDateIso: pickLaterIso(
+              local.dailyMicroChallenge?.lastCompletedDateIso,
+              cloud.dailyMicroChallenge?.lastCompletedDateIso
+            ),
+            totalCompleted: Math.max(
+              local.dailyMicroChallenge?.totalCompleted ?? 0,
+              cloud.dailyMicroChallenge?.totalCompleted ?? 0
+            ),
+            streakDays: Math.max(
+              local.dailyMicroChallenge?.streakDays ?? 0,
+              cloud.dailyMicroChallenge?.streakDays ?? 0
+            ),
+            lastCorrect:
+              local.dailyMicroChallenge?.lastCorrect ?? cloud.dailyMicroChallenge?.lastCorrect,
+          }
+        : undefined,
+    quickSessionsCompleted: Math.max(
+      local.quickSessionsCompleted ?? 0,
+      cloud.quickSessionsCompleted ?? 0
+    ),
+    lastQuickSessionDateIso: pickLaterIso(
+      local.lastQuickSessionDateIso,
+      cloud.lastQuickSessionDateIso
+    ),
   };
 
   const newlyUnlocked = evaluateUnlockedBadges(mergedBase);

@@ -1,0 +1,265 @@
+import type { CryptoItemId } from '../types/cryptoStore.ts';
+import type { LessonCategory, UserProgress } from '../types/learning.ts';
+import { isValidCatOutfitId } from './catOutfitShopEngine.ts';
+import { isValidCryptoItemId } from './cryptoStoreEngine.ts';
+import { SOCIAL_CRATE_MAX_CLAIMS, normalizeReferralCode, sanitizeSocialGrowthState } from './socialGrowthEngine.ts';
+
+export const FIRST_60S_CLAIM_ID = 'first-60s-welcome';
+export const GIFT_WELCOME_CLAIM_ID = 'gift-drop-welcome';
+
+export const FIRST_60S_WELCOME_REWARD_COINS = 25;
+export const FIRST_60S_WELCOME_REWARD_XP = 20;
+export const QUICK_SESSION_DAILY_COINS = 15;
+export const QUICK_SESSION_REPEAT_COINS = 5;
+export const DAILY_MICRO_DAILY_COINS = 15;
+export const DAILY_MICRO_DAILY_XP = 15;
+export const MAX_PLAUSIBLE_COIN_BALANCE = 1_000_000;
+
+export type EconomyRewardKind =
+  | 'first-60s-welcome'
+  | 'quick-session-daily'
+  | 'daily-micro-challenge'
+  | 'gift-drop-welcome';
+
+export interface EconomyRewardSpec {
+  kind: EconomyRewardKind;
+  coins: number;
+  xp: number;
+  category: LessonCategory;
+}
+
+export function resolveAuthoritativeRewardSpec(
+  kind: EconomyRewardKind,
+  claimId: string,
+  todayIso: string
+): { ok: true; spec: EconomyRewardSpec; normalizedClaimId: string } | { ok: false; error: string } {
+  const cleanId = typeof claimId === 'string' ? claimId.trim().slice(0, 64) : '';
+  if (kind === 'first-60s-welcome') {
+    if (cleanId !== FIRST_60S_CLAIM_ID) {
+      return { ok: false, error: 'Invalid claimId for First 60s reward.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: FIRST_60S_CLAIM_ID,
+      spec: {
+        kind,
+        coins: FIRST_60S_WELCOME_REWARD_COINS,
+        xp: FIRST_60S_WELCOME_REWARD_XP,
+        category: 'prepositions',
+      },
+    };
+  }
+
+  if (kind === 'quick-session-daily') {
+    const expectedId = `quick-session:${todayIso}`;
+    if (cleanId !== expectedId) {
+      return { ok: false, error: 'Quick Session daily bonus claimId mismatch.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: expectedId,
+      spec: {
+        kind,
+        coins: QUICK_SESSION_DAILY_COINS,
+        xp: 0,
+        category: 'fluency',
+      },
+    };
+  }
+
+  if (kind === 'daily-micro-challenge') {
+    const expectedId = `daily-micro:${todayIso}`;
+    if (cleanId !== expectedId) {
+      return { ok: false, error: 'Daily 30s Micro-Challenge claimId mismatch.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: expectedId,
+      spec: {
+        kind,
+        coins: DAILY_MICRO_DAILY_COINS,
+        xp: DAILY_MICRO_DAILY_XP,
+        category: 'fluency',
+      },
+    };
+  }
+
+  if (kind === 'gift-drop-welcome') {
+    if (cleanId !== GIFT_WELCOME_CLAIM_ID) {
+      return { ok: false, error: 'Invalid claimId for gift welcome drop.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: GIFT_WELCOME_CLAIM_ID,
+      spec: {
+        kind,
+        coins: 15,
+        xp: 0,
+        category: 'vocabulary',
+      },
+    };
+  }
+
+  return { ok: false, error: 'Unknown reward kind.' };
+}
+
+export function normalizeClaimedRewardIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(
+      raw
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim().slice(0, 64))
+        .filter((item) => item.length > 0)
+    )
+  ).slice(-200);
+}
+
+/**
+ * Reconciles client-submitted progress against authoritative server account state.
+ * Blocks forged permanent crypto unlocks, duplicate one-time reward claims,
+ * forged referral counters, and anomalous unearned coin spikes during /api/auth/sync.
+ */
+export function reconcileSyncedProgressWithServer(params: {
+  clientProgress: UserProgress;
+  serverProgress: UserProgress;
+  verifiedCryptoItemIds?: readonly CryptoItemId[];
+  serverReferralCode: string;
+  serverReferredByCode: string | null;
+  serverReferralCount: number;
+  serverReferralCoinsEarned: number;
+  serverReferralMilestonesCompleted?: number;
+  serverReferralMilestoneUnlocked?: boolean;
+  unseenReferralCoins: number;
+}): UserProgress {
+  const { clientProgress, serverProgress } = params;
+
+  // 1. Only retain crypto items already owned on server or verified via /api/crypto/verify-tron
+  const allowedCryptoSet = new Set<CryptoItemId>(
+    [...(serverProgress.ownedCryptoItemIds ?? []), ...(params.verifiedCryptoItemIds ?? [])].filter(
+      (id): id is CryptoItemId => isValidCryptoItemId(id)
+    )
+  );
+  const ownedCryptoItemIds = Array.from(allowedCryptoSet);
+
+  const rawLoadout = clientProgress.equippedCryptoLoadout ?? serverProgress.equippedCryptoLoadout;
+  const equippedCryptoLoadout = {
+    locationId:
+      rawLoadout?.locationId && allowedCryptoSet.has(rawLoadout.locationId)
+        ? rawLoadout.locationId
+        : null,
+    trailId:
+      rawLoadout?.trailId && allowedCryptoSet.has(rawLoadout.trailId) ? rawLoadout.trailId : null,
+    auraId:
+      rawLoadout?.auraId && allowedCryptoSet.has(rawLoadout.auraId) ? rawLoadout.auraId : null,
+    gambitFlairId:
+      rawLoadout?.gambitFlairId && allowedCryptoSet.has(rawLoadout.gambitFlairId)
+        ? rawLoadout.gambitFlairId
+        : null,
+  };
+
+  // 2. Reconcile claimedRewardIds union (never un-claim a one-time reward)
+  const serverClaims = normalizeClaimedRewardIds(serverProgress.claimedRewardIds);
+  const clientClaims = normalizeClaimedRewardIds(clientProgress.claimedRewardIds);
+  const claimedRewardIds = Array.from(new Set([...serverClaims, ...clientClaims]));
+
+  // 3. Reconcile outfits cleanly
+  const ownedOutfitIds = Array.from(
+    new Set([...(serverProgress.ownedOutfitIds ?? []), ...(clientProgress.ownedOutfitIds ?? [])])
+  ).filter((id) => isValidCatOutfitId(id));
+  const ownedOutfitSet = new Set(ownedOutfitIds);
+  const equippedOutfitIds = Array.from(new Set(clientProgress.equippedOutfitIds ?? [])).filter(
+    (id) => ownedOutfitSet.has(id)
+  );
+
+  // 4. Authoritative social growth reconciliation (server wins on referral totals & claims cap)
+  const prevGrowth = sanitizeSocialGrowthState(serverProgress.socialGrowth, params.serverReferralCode);
+  const clientGrowth = sanitizeSocialGrowthState(
+    clientProgress.socialGrowth,
+    params.serverReferralCode
+  );
+  const claimsMap = new Map(prevGrowth.socialClaims.map((c) => [c.normalizedUrl, c] as const));
+  for (const c of clientGrowth.socialClaims) {
+    if (claimsMap.size < SOCIAL_CRATE_MAX_CLAIMS || claimsMap.has(c.normalizedUrl)) {
+      claimsMap.set(c.normalizedUrl, c);
+    }
+  }
+
+  // 5. Coin tampering guard: allow spending coins freely or earning within plausible XP/activity bounds
+  const prevCoins = Math.max(0, Math.round(serverProgress.coins ?? 60));
+  const rawClientCoins = Number.isFinite(clientProgress.coins)
+    ? Math.max(0, Math.round(clientProgress.coins))
+    : prevCoins;
+  const prevXp = Math.max(0, Math.round(serverProgress.xp ?? 0));
+  const nextXp = Math.max(prevXp, Number.isFinite(clientProgress.xp) ? Math.round(clientProgress.xp) : prevXp);
+  const xpDelta = Math.max(0, nextXp - prevXp);
+  const maxPlausibleCoinGain = Math.max(300, xpDelta * 3 + 350);
+  const clampedClientCoins = Math.min(
+    MAX_PLAUSIBLE_COIN_BALANCE,
+    rawClientCoins > prevCoins ? Math.min(rawClientCoins, prevCoins + maxPlausibleCoinGain) : rawClientCoins
+  );
+  const finalCoins = Math.min(
+    MAX_PLAUSIBLE_COIN_BALANCE,
+    clampedClientCoins + Math.max(0, params.unseenReferralCoins)
+  );
+
+  const completedMiniSceneIds = Array.from(
+    new Set([...(serverProgress.completedMiniSceneIds ?? []), ...(clientProgress.completedMiniSceneIds ?? [])])
+  ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+
+  const serverMicro = serverProgress.dailyMicroChallenge;
+  const clientMicro = clientProgress.dailyMicroChallenge;
+  const dailyMicroChallenge =
+    serverMicro || clientMicro
+      ? {
+          lastCompletedDateIso:
+            [serverMicro?.lastCompletedDateIso, clientMicro?.lastCompletedDateIso]
+              .filter((d): d is string => Boolean(d))
+              .sort()
+              .pop() ?? null,
+          totalCompleted: Math.max(
+            serverMicro?.totalCompleted ?? 0,
+            clientMicro?.totalCompleted ?? 0
+          ),
+          streakDays: Math.max(serverMicro?.streakDays ?? 0, clientMicro?.streakDays ?? 0),
+          lastCorrect: clientMicro?.lastCorrect ?? serverMicro?.lastCorrect,
+        }
+      : undefined;
+
+  return {
+    ...clientProgress,
+    xp: nextXp,
+    coins: finalCoins,
+    ownedOutfitIds,
+    equippedOutfitIds,
+    ownedCryptoItemIds,
+    equippedCryptoLoadout,
+    claimedRewardIds,
+    completedMiniSceneIds,
+    dailyMicroChallenge,
+    quickSessionsCompleted: Math.max(
+      serverProgress.quickSessionsCompleted ?? 0,
+      clientProgress.quickSessionsCompleted ?? 0
+    ),
+    socialGrowth: {
+      ...clientGrowth,
+      myReferralCode: params.serverReferralCode,
+      referredByCode:
+        normalizeReferralCode(params.serverReferredByCode) ??
+        prevGrowth.referredByCode ??
+        clientGrowth.referredByCode,
+      referralCount: params.serverReferralCount,
+      referralCoinsEarned: params.serverReferralCoinsEarned,
+      referralMilestoneUnlocked: Boolean(
+        params.serverReferralMilestoneUnlocked ?? prevGrowth.referralMilestoneUnlocked
+      ),
+      referralMilestoneUnlockedAtIso:
+        prevGrowth.referralMilestoneUnlockedAtIso ?? clientGrowth.referralMilestoneUnlockedAtIso,
+      referralMilestonesCompleted: Math.max(
+        params.serverReferralMilestonesCompleted ?? 0,
+        prevGrowth.referralMilestonesCompleted ?? 0
+      ),
+      socialClaims: Array.from(claimsMap.values()).slice(-SOCIAL_CRATE_MAX_CLAIMS),
+    },
+  };
+}

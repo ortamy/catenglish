@@ -24,12 +24,13 @@ import {
 } from '../engine/catOutfitShopEngine';
 import { CRYPTO_DROP_CATALOG } from '../engine/cryptoStoreEngine';
 import { PLATEGA_TARIFFS } from '../engine/plategaEngine';
-import { CatStage } from '../three/CatStage';
+import { CatStage, type StageReactionType } from '../three/CatStage';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
 import type { CryptoItemId, CryptoLoadout, CryptoTrackingHooks } from '../types/cryptoStore';
 import { CatOutfitId, CatPersonaId, SceneSpec, UserProgress } from '../types/learning';
 import { LinkedAccountSummary } from '../types/multiplayer';
 import type { LegalDocTab } from '../types/platega';
+import { useI18n } from '../context/I18nContext';
 import { CryptoStorefrontView } from './CryptoStorefrontView';
 import { PlategaTariffsSection } from './PlategaTariffsSection';
 import { SocialGrowthCard } from './SocialGrowthCard';
@@ -143,6 +144,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   onOpenAccountSync,
   onOpenLegalDoc,
 }) => {
+  const { locale, scaffolding, t } = useI18n();
+  const useRussianDescriptions =
+    (locale === 'ru' || Boolean(progress.showRussian)) && !scaffolding.englishImmersionOnly;
   const [shopSection, setShopSection] = useState<'wardrobe' | 'rub' | 'crypto'>(
     requestedSection?.section ?? 'wardrobe'
   );
@@ -156,6 +160,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   const [previewOutfitId, setPreviewOutfitId] = useState<CatOutfitId | null>(null);
   const [previewSetId, setPreviewSetId] = useState<CatOutfitSetId | null>(null);
   const [previewReactionNonce, setPreviewReactionNonce] = useState(0);
+  const [previewReactionType, setPreviewReactionType] = useState<StageReactionType>('pet');
   const [previewReplayNonce, setPreviewReplayNonce] = useState(0);
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
 
@@ -237,6 +242,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     }
     setPreviewOutfitId(itemId);
     setCameraAngle(slot === 'back' ? 'back' : 'front');
+    setPreviewReactionType('tryon');
     setPreviewReactionNonce((n) => n + 1);
   };
 
@@ -248,6 +254,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     }
     setPreviewSetId(setId);
     setCameraAngle('front');
+    setPreviewReactionType('tryon');
     setPreviewReactionNonce((n) => n + 1);
   };
 
@@ -262,11 +269,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
             <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
-              Cat Outfit Shop &amp; Personas
+              {t('shop.title')}
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Assemble individual blazers, neckties, berets, and paw cuffs—or equip a complete curated set at 20% off.
+            {t('shop.subtitle')}
           </p>
         </div>
 
@@ -274,7 +281,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {/* Segmented Storefront Switch: Free Coin Wardrobe vs TRON Crypto Only Drops */}
           <div
             role="tablist"
-            aria-label="Storefront section"
+            aria-label={t('shop.title')}
             className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 max-w-full overflow-x-auto no-scrollbar"
           >
             <button
@@ -289,7 +296,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Coin Wardrobe ({CAT_OUTFIT_CATALOG.length})
+              {t('shop.tab.wardrobe', { count: CAT_OUTFIT_CATALOG.length })}
             </button>
             <button
               type="button"
@@ -304,7 +311,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               }`}
             >
               <CreditCard className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              RUB Tariffs ({PLATEGA_TARIFFS.length})
+              {t('shop.tab.rub', { count: PLATEGA_TARIFFS.length })}
             </button>
             <button
               type="button"
@@ -319,7 +326,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               }`}
             >
               <Wallet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              Crypto Only ({CRYPTO_DROP_CATALOG.length})
+              {t('shop.tab.crypto', { count: CRYPTO_DROP_CATALOG.length })}
             </button>
           </div>
 
@@ -328,7 +335,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             className="min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
           >
             <Coins className="w-4 h-4 text-amber-600 shrink-0" />
-            {coins} Coins
+            {t('nav.coinsCount', { coins })}
           </span>
           {onOpenAccountSync && (
             <button
@@ -342,7 +349,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               }`}
             >
               <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-              {linkedAccount ? 'Purchases Synced' : 'Save Purchases'}
+              {linkedAccount ? t('shop.purchasesSynced') : t('shop.savePurchases')}
             </button>
           )}
           {onBack && (
@@ -352,11 +359,67 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Back to Home
+              {t('common.back')}
             </button>
           )}
         </div>
       </div>
+
+      {/* Clear Free Forever Core vs. Optional Cosmetic Support Contrast */}
+      <section
+        data-testid="shop-free-vs-paid-card"
+        aria-label={t('shop.freeVsPaid.title')}
+        className="rounded-2xl border border-emerald-200/90 bg-white p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+          <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
+            {t('shop.freeVsPaid.title')}
+          </h2>
+          <p className="text-xs text-slate-600">{t('shop.freeVsPaid.subtitle')}</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              {t('shop.freeVsPaid.freeHeading')}
+            </p>
+            <ul className="space-y-1 text-xs text-slate-800">
+              <li className="flex items-start gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.free1')}</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.free2')}</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.free3')}</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              {t('shop.freeVsPaid.paidHeading')}
+            </p>
+            <ul className="space-y-1 text-xs text-slate-700">
+              <li className="flex items-start gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.paid1')}</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.paid2')}</span>
+              </li>
+              <li className="flex items-start gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>{t('shop.freeVsPaid.paid3')}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       {shopSection === 'crypto' ? (
         <CryptoStorefrontView
@@ -406,7 +469,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 equippedOutfits={displayedOutfits}
                 cameraAngle={cameraAngle}
                 reactionNonce={previewReactionNonce}
-                reactionType="pet"
+                reactionType={previewReactionType}
                 replayNonce={previewReplayNonce}
                 hideActionLabel={true}
                 isFullscreen={isPreviewFullscreen}
@@ -416,6 +479,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 staticSceneMode={progress.staticSceneMode}
                 onCatTap={() => {
                   onMeow?.();
+                  setPreviewReactionType('pet');
                   setPreviewReactionNonce((n) => n + 1);
                 }}
               />
@@ -424,9 +488,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             {(previewItem || previewSetSpec) && (
               <div className="px-3.5 py-2 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-emerald-900 truncate">
-                  Try-On Preview:{' '}
+                  {t('shop.tryOnPreview')}{' '}
                   <span className="font-bold">
-                    {previewSetSpec ? `${previewSetSpec.name} (${previewSetSpec.itemIds.length} pieces)` : previewItem?.name}
+                    {previewSetSpec ? `${previewSetSpec.name} (${previewSetSpec.itemIds.length})` : previewItem?.name}
                   </span>
                 </p>
                 <button
@@ -438,7 +502,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   }}
                   className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0"
                 >
-                  Clear
+                  {t('common.clear')}
                 </button>
               </div>
             )}
@@ -449,8 +513,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   {activePersonaName}
                 </p>
                 <p className="text-[11px] text-slate-500 tabular-nums truncate">
-                  {effectiveEquipped.length}{' '}
-                  {effectiveEquipped.length === 1 ? 'item' : 'items'} · Drag 360°
+                  {effectiveEquipped.length} · 360°
                 </p>
               </div>
 
@@ -464,7 +527,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   className="min-h-[34px] lg:min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <RotateCw className="w-3 h-3" />
-                  {cameraAngle === 'front' ? 'Back View' : 'Front View'}
+                  {cameraAngle === 'front' ? t('shop.backView') : t('shop.frontView')}
                 </button>
                 <button
                   type="button"
@@ -472,11 +535,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   onClick={() => {
                     const nextPose = previewPose === 'wave' ? 'celebrate' : 'wave';
                     setPreviewPose(nextPose);
+                    setPreviewReactionType(nextPose === 'celebrate' ? 'celebrate' : 'tryon');
+                    setPreviewReactionNonce((n) => n + 1);
                     setPreviewReplayNonce((n) => n + 1);
                   }}
                   className="min-h-[34px] lg:min-h-[36px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap"
                 >
-                  {previewPose === 'wave' ? 'Jump Pose' : 'Wave Pose'}
+                  {previewPose === 'wave' ? t('shop.jumpPose') : t('shop.wavePose')}
                 </button>
               </div>
             </div>
@@ -486,10 +551,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Teacher Mascot (Free Switch)
+                {t('shop.teacherMascot')}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                All outfits adapt cleanly to your active cat teacher across every mode.
+                {t('shop.teacherMascotDesc')}
               </p>
             </div>
 
@@ -545,12 +610,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         <p className="text-sm font-bold text-slate-900">{persona.name}</p>
                         {isSelected && (
                           <span className="text-[11px] font-bold text-emerald-700 inline-flex items-center gap-0.5 shrink-0">
-                            <Check className="w-3.5 h-3.5" /> Active
+                            <Check className="w-3.5 h-3.5" /> {t('common.active')}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-slate-600 mt-0.5 leading-snug line-clamp-2">
-                        {progress.showRussian ? persona.ruTagline : persona.tagline}
+                        {useRussianDescriptions ? persona.ruTagline : persona.tagline}
                       </p>
                     </div>
                   </button>
@@ -585,6 +650,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 const res = onClaimSocialCrateSuccess(payload);
                 if (res.claimed) {
                   onMeow?.();
+                  setPreviewReactionType('tryon');
                   setPreviewReactionNonce((n) => n + 1);
                 }
                 return res;
@@ -604,11 +670,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-emerald-600 shrink-0" />
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Curated Outfit Sets ({CAT_OUTFIT_SETS.length})
+                    {t('shop.curatedSets', { count: CAT_OUTFIT_SETS.length })}
                   </h2>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Buy a full look at 20% bundle savings (owned pieces deducted automatically), or collect piece by piece.
+                  {t('shop.curatedSetsDesc')}
                 </p>
               </div>
             </div>
@@ -662,7 +728,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             </span>
                           </div>
                           <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                            {progress.showRussian ? set.ruSubtitle : set.subtitle}
+                            {useRussianDescriptions ? set.ruSubtitle : set.subtitle}
                           </p>
 
                           {/* Clean interactive piece links (unboxed inline checklist) */}
@@ -732,7 +798,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               }`}
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              {isPreviewingSet ? 'Previewing Set' : 'Try Full Set'}
+                              {isPreviewingSet ? t('shop.previewingSet') : t('shop.tryFullSet')}
                             </button>
 
                             {onPurchaseOrToggleOutfitSet && (
@@ -747,6 +813,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                   setCameraAngle('front');
                                   if (res.purchased) {
                                     onMeow?.();
+                                    setPreviewReactionType('tryon');
                                     setPreviewReactionNonce((n) => n + 1);
                                     setFeedback({
                                       message: `Unlocked & equipped ${set.name} (${res.purchasedCount} pieces for ${res.coinsSpent} Coins)!`,
@@ -759,6 +826,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                     });
                                   } else {
                                     if (!isFullyEquipped) {
+                                      setPreviewReactionType('tryon');
                                       setPreviewReactionNonce((n) => n + 1);
                                     }
                                     setFeedback({
@@ -780,10 +848,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 }`}
                               >
                                 {isFullyEquipped
-                                  ? 'Set Equipped ✓'
+                                  ? t('shop.setEquipped')
                                   : isFullyOwned
-                                    ? 'Equip Set'
-                                    : `Buy Set (${missingBundlePrice})`}
+                                    ? t('shop.equipSet')
+                                    : t('shop.buySet', { price: missingBundlePrice })}
                               </button>
                             )}
                           </div>
@@ -801,21 +869,35 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Modular Pieces &amp; Accessories ({filteredOutfits.length})
+                  {t('shop.modularPieces', { count: filteredOutfits.length })}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Mix and match hats, ties, blazers, paw cuffs, and backpacks—Pink Teacher Cat’s ear bow stays visible.
+                  {t('shop.modularPiecesDesc')}
                 </p>
               </div>
 
               {/* Scrollable Slot Filter Tabs */}
               <div
                 role="tablist"
-                aria-label="Filter outfits by slot"
+                aria-label={t('shop.modularPieces', { count: filteredOutfits.length })}
                 className="inline-flex items-center gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 max-w-full overflow-x-auto no-scrollbar self-start md:self-auto shrink-0"
               >
                 {SLOT_FILTERS.map((f) => {
                   const active = slotFilter === f.id;
+                  const slotFilterKey =
+                    f.id === 'all'
+                      ? 'shop.filter.all'
+                      : f.id === 'head'
+                        ? 'shop.filter.head'
+                        : f.id === 'neck'
+                          ? 'shop.filter.neck'
+                          : f.id === 'top'
+                            ? 'shop.filter.top'
+                            : f.id === 'paws'
+                              ? 'shop.filter.paws'
+                              : f.id === 'back'
+                                ? 'shop.filter.back'
+                                : 'shop.filter.face';
                   return (
                     <button
                       key={f.id}
@@ -830,7 +912,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {f.label}
+                      {t(slotFilterKey)}
                     </button>
                   );
                 })}
@@ -873,7 +955,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           }`}
                         >
                           <Eye className="w-3 h-3" />
-                          {isPreviewing ? 'Previewing' : 'Try On'}
+                          {isPreviewing ? t('shop.previewing') : t('shop.tryOn')}
                         </button>
 
                         {itemThumb ? (
@@ -919,7 +1001,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           </p>
                         )}
                         <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                          {progress.showRussian ? item.ruDescription : item.description}
+                          {useRussianDescriptions ? item.ruDescription : item.description}
                         </p>
                       </div>
                     </div>
@@ -942,6 +1024,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           );
                           if (res.purchased) {
                             onMeow?.();
+                            setPreviewReactionType('tryon');
                             setPreviewReactionNonce((n) => n + 1);
                             setFeedback({
                               message: `Unlocked and equipped ${item.name}!`,
@@ -954,6 +1037,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             });
                           } else {
                             if (!isEquipped) {
+                              setPreviewReactionType('tryon');
                               setPreviewReactionNonce((n) => n + 1);
                             }
                             setFeedback({
@@ -974,7 +1058,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                         }`}
                       >
-                        {isEquipped ? 'Equipped ✓' : isOwned ? 'Equip' : `Buy (${item.price})`}
+                        {isEquipped ? t('shop.equipped') : isOwned ? t('shop.equip') : `${item.price}`}
                       </button>
                     </div>
                   </div>
