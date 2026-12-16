@@ -632,6 +632,21 @@ export type TalkFocusMode = 'friendly' | 'coach' | 'quiz';
 
 export type PreferredCefrChoice = 'A1' | 'A2' | 'B1+';
 
+export type ArchipelagoIslandId =
+  | 'lighthouse-port'
+  | 'lantern-cove'
+  | 'compass-atoll'
+  | 'mist-observatory'
+  | 'aurora-citadel';
+
+export interface ArchipelagoProgressState {
+  currentIslandId: ArchipelagoIslandId;
+  visitedIslandIds: ArchipelagoIslandId[];
+  completedChallengeIds: string[];
+  litBeaconIslandIds: ArchipelagoIslandId[];
+  totalVoyages: number;
+}
+
 export interface MeowlandProgressState {
   cityQuests: {
     visitedDistrictIds: GrandWorldDistrictId[];
@@ -647,6 +662,7 @@ export interface MeowlandProgressState {
   completedFavorHotspots: string[];
   completedVoiceChallengeIds: string[];
   completedCityQuestIds: string[];
+  archipelago?: ArchipelagoProgressState;
 }
 
 export interface UserProgress {

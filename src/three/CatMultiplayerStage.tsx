@@ -336,7 +336,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);
     const roomEnvObj = themeId
-      ? buildMeowhubBreakoutEnvironment(mats, themeId)
+      ? buildMeowhubBreakoutEnvironment(mats, themeId, maxAniso)
       : buildCatTownEnvironment(mats, locationId);
     const { mood } = roomEnvObj;
 

@@ -56,6 +56,16 @@ import {
   type InteractableCatTarget,
   type MeowlandItemId,
 } from '../engine/meowlandInventoryEngine';
+import {
+  type ArchipelagoBoatTrajectory,
+  type ArchipelagoIslandId,
+  clampToArchipelagoIslandBounds,
+  createArchipelagoBoatTrajectory,
+  evaluateBoatVoyageFrame,
+  getArchipelagoIslandPhysicsLayout,
+  getArchipelagoIslandSpec,
+  getArchipelagoIslandTerrainHeight,
+} from '../engine/meowlandArchipelagoEngine';
 import { findNearestUnfoundTrinket } from '../engine/meowlandScavengerEngine';
 import {
   MultiplayerActionState,
@@ -144,6 +154,12 @@ interface CatTownStageProps {
   onCollectTrinket?: (trinketId: string) => void;
   onInteractRequested?: (target: InteractableCatTarget | null) => void;
   onInteractTargetChange?: (target: InteractableCatTarget | null) => void;
+  activeIslandId?: ArchipelagoIslandId;
+  voyageRequest?: { fromId: ArchipelagoIslandId; toId: ArchipelagoIslandId; nonce: number } | null;
+  litBeaconIslandIds?: ArchipelagoIslandId[];
+  onVoyageComplete?: (destId: ArchipelagoIslandId) => void;
+  onArchipelagoBeaconClick?: (islandId: ArchipelagoIslandId) => void;
+  onArchipelagoFerryClick?: () => void;
   className?: string;
 }
 
@@ -166,6 +182,10 @@ const _rayNdc = new THREE.Vector2();
 const _hitPoint = new THREE.Vector3();
 const _projVec = new THREE.Vector3();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _targetSkyColor = new THREE.Color();
+const _targetFogColor = new THREE.Color();
+const _targetHemiColor = new THREE.Color();
+const _targetSunColor = new THREE.Color();
 
 function applyFriendRigPose(
   rig: CatRig,
@@ -269,6 +289,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onCollectTrinket,
   onInteractRequested,
   onInteractTargetChange,
+  activeIslandId = 'lighthouse-port',
+  voyageRequest = null,
+  litBeaconIslandIds = [],
+  onVoyageComplete,
+  onArchipelagoBeaconClick,
+  onArchipelagoFerryClick,
   className = '',
 }) => {
   const locSpec = getLocationSpec(locationId);
@@ -363,6 +389,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onInteractTargetChange,
     lastNearInteractTargetId: null as string | null,
     currentNearInteractTarget: null as InteractableCatTarget | null,
+    activeIslandId: activeIslandId as ArchipelagoIslandId,
+    litBeaconIslandIds: litBeaconIslandIds as ArchipelagoIslandId[],
+    lastVoyageNonce: 0,
+    activeVoyage: null as { trajectory: ArchipelagoBoatTrajectory; elapsedSec: number } | null,
+    onVoyageComplete,
+    onArchipelagoBeaconClick,
+    onArchipelagoFerryClick,
     syncAppearanceNow: null as (() => void) | null,
     syncRemotePlayersNow: null as (() => void) | null,
     syncMeowlandDynamicNow: null as (() => void) | null,
@@ -405,9 +438,42 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onCollectTrinket = onCollectTrinket;
     s.onInteractRequested = onInteractRequested;
     s.onInteractTargetChange = onInteractTargetChange;
+    s.litBeaconIslandIds = litBeaconIslandIds;
+    s.onVoyageComplete = onVoyageComplete;
+    s.onArchipelagoBeaconClick = onArchipelagoBeaconClick;
+    s.onArchipelagoFerryClick = onArchipelagoFerryClick;
+    if (!s.activeVoyage && activeIslandId) {
+      s.activeIslandId = activeIslandId;
+    }
+
+    if (voyageRequest && voyageRequest.nonce !== s.lastVoyageNonce) {
+      s.lastVoyageNonce = voyageRequest.nonce;
+      s.scriptedCommand = null;
+      s.voicePlan = null;
+      s.voiceRuntime = null;
+      s.voiceVerification = null;
+      s.clickTarget = null;
+      s.jumpQueued = false;
+      const trajectory = createArchipelagoBoatTrajectory(voyageRequest.fromId, voyageRequest.toId);
+      if (reducedMotion) {
+        s.activeVoyage = null;
+        s.activeIslandId = voyageRequest.toId;
+        const destSpec = getArchipelagoIslandSpec(voyageRequest.toId);
+        s.physicsBody = createCatPhysicsBody(destSpec.spawnPos);
+        s.catPos = { ...destSpec.spawnPos };
+        s.catYaw = 0;
+        s.cameraFocusTarget = { ...destSpec.spawnPos };
+        onVoyageComplete?.(voyageRequest.toId);
+      } else {
+        s.activeVoyage = { trajectory, elapsedSec: 0 };
+      }
+    }
 
     if (focusDestination && focusDestination.nonce !== s.lastFocusDestNonce) {
       s.lastFocusDestNonce = focusDestination.nonce;
+      if (locationId === 'grand-world' && !s.activeVoyage) {
+        s.activeIslandId = 'lighthouse-port';
+      }
       const baseLayout = getLocationPhysicsLayout(locationId);
       const layout =
         locationId === 'grand-world' && placedProps.length > 0
@@ -561,6 +627,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onCollectTrinket,
     onInteractRequested,
     onInteractTargetChange,
+    activeIslandId,
+    voyageRequest,
+    litBeaconIslandIds,
+    onVoyageComplete,
+    onArchipelagoBeaconClick,
+    onArchipelagoFerryClick,
   ]);
 
   useEffect(() => {
@@ -816,11 +888,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       const s = stateRef.current;
       playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
       if (locationId === 'grand-world') {
-        const placedList = s.placedProps ?? [];
-        activePhysicsLayout =
-          placedList.length > 0
-            ? mergeDynamicLayoutColliders(basePhysicsLayout, buildPlacedPropColliders(placedList))
-            : basePhysicsLayout;
+        townEnv.setLitArchipelagoBeacons(s.litBeaconIslandIds ?? []);
+        if (s.activeIslandId !== 'lighthouse-port') {
+          activePhysicsLayout = getArchipelagoIslandPhysicsLayout(s.activeIslandId);
+        } else {
+          const placedList = s.placedProps ?? [];
+          activePhysicsLayout =
+            placedList.length > 0
+              ? mergeDynamicLayoutColliders(basePhysicsLayout, buildPlacedPropColliders(placedList))
+              : basePhysicsLayout;
+        }
       }
       if (!dynamicLayer) return;
       dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, Date.now());
@@ -1150,6 +1227,27 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      if (locationId === 'grand-world' && townEnv.archipelagoFerryHitMeshes.length > 0) {
+        const ferryHits = raycaster.intersectObjects(townEnv.archipelagoFerryHitMeshes, false);
+        if (ferryHits.length > 0) {
+          stateRef.current.onArchipelagoFerryClick?.();
+          return;
+        }
+      }
+
+      if (locationId === 'grand-world' && townEnv.archipelagoBeaconHitMeshes.length > 0) {
+        const beaconHits = raycaster.intersectObjects(townEnv.archipelagoBeaconHitMeshes, false);
+        if (beaconHits.length > 0) {
+          const islandId = beaconHits[0].object.userData.archipelagoIslandId as
+            | ArchipelagoIslandId
+            | undefined;
+          if (islandId) {
+            stateRef.current.onArchipelagoBeaconClick?.(islandId);
+            return;
+          }
+        }
+      }
+
       const hsHits = raycaster.intersectObjects(townEnv.hotspotHitMeshes, false);
       if (hsHits.length > 0) {
         const hsId = hsHits[0].object.userData.hotspotId as string | undefined;
@@ -1171,6 +1269,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      if (stateRef.current.activeVoyage) return;
+
       const terrainHits =
         townEnv.terrainHitMeshes.length > 0
           ? raycaster.intersectObjects(townEnv.terrainHitMeshes, false)
@@ -1181,14 +1281,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           : raycaster.ray.intersectPlane(_groundPlane, _hitPoint) !== null;
 
       if (hasWalkHit) {
-        const terrainY =
-          locationId === 'grand-world'
+        const curIsland = stateRef.current.activeIslandId;
+        const onOffshoreIsland =
+          locationId === 'grand-world' && curIsland !== 'lighthouse-port';
+        const terrainY = onOffshoreIsland
+          ? Math.max(_hitPoint.y, getArchipelagoIslandTerrainHeight(curIsland, _hitPoint.x, _hitPoint.z))
+          : locationId === 'grand-world'
             ? Math.max(_hitPoint.y, getGrandWorldTerrainHeight(_hitPoint.x, _hitPoint.z))
             : 0;
-        const clamped = clampToLocationBounds(
-          { x: _hitPoint.x, y: terrainY, z: _hitPoint.z },
-          locationId
-        );
+        const clamped = onOffshoreIsland
+          ? clampToArchipelagoIslandBounds({ x: _hitPoint.x, y: terrainY, z: _hitPoint.z }, curIsland)
+          : clampToLocationBounds({ x: _hitPoint.x, y: terrainY, z: _hitPoint.z }, locationId);
         const resolved = resolveCatWorldCollisions(clamped, activePhysicsLayout, {
           otherCats: npcColliderPool,
         });
@@ -1572,7 +1675,46 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         hitBounds: false,
       };
 
-      if (hasManualInput) {
+      if (locationId === 'grand-world' && s.activeVoyage) {
+        s.activeVoyage.elapsedSec += rawDt;
+        const boatFrame = evaluateBoatVoyageFrame(
+          s.activeVoyage.trajectory,
+          s.activeVoyage.elapsedSec,
+          s.reducedMotion
+        );
+        townEnv.setArchipelagoFerryPose(
+          {
+            x: boatFrame.boatPos.x,
+            y: boatFrame.boatPos.y,
+            z: boatFrame.boatPos.z,
+            yaw: boatFrame.boatYaw,
+            rollRad: boatFrame.rollRad,
+            pitchRad: boatFrame.pitchRad,
+            wakeActive: boatFrame.wakeActive,
+          },
+          elapsed,
+          s.reducedMotion
+        );
+        s.catPos.x = boatFrame.catPos.x;
+        s.catPos.y = boatFrame.catPos.y;
+        s.catPos.z = boatFrame.catPos.z;
+        s.physicsBody.pos.x = boatFrame.catPos.x;
+        s.physicsBody.pos.y = boatFrame.catPos.y;
+        s.physicsBody.pos.z = boatFrame.catPos.z;
+        s.catYaw = boatFrame.catYaw;
+        isMoving = boatFrame.phase === 'boarding' || boatFrame.phase === 'arriving';
+
+        if (boatFrame.complete) {
+          const destId = s.activeVoyage.trajectory.toId;
+          s.activeVoyage = null;
+          s.activeIslandId = destId;
+          s.physicsBody = createCatPhysicsBody(boatFrame.catPos);
+          s.catPos = { ...boatFrame.catPos };
+          s.cameraFocusTarget = { ...boatFrame.catPos };
+          syncMeowlandDynamic();
+          s.onVoyageComplete?.(destId);
+        }
+      } else if (hasManualInput) {
         s.scriptedCommand = null;
         s.voicePlan = null;
         s.voiceRuntime = null;
@@ -1969,6 +2111,43 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       dynamicLayer?.update(elapsed, now, s.reducedMotion);
 
       if (locationId === 'grand-world') {
+        if (!s.activeVoyage) {
+          const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
+          const dockBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.55) * 0.045;
+          const dockRoll = s.reducedMotion ? 0 : Math.sin(elapsed * 1.2) * 0.03;
+          townEnv.setArchipelagoFerryPose(
+            {
+              x: dockSpec.boatDockPos.x,
+              y: dockSpec.boatDockPos.y + dockBob,
+              z: dockSpec.boatDockPos.z,
+              yaw: dockSpec.boatDockYaw,
+              rollRad: dockRoll,
+              pitchRad: 0,
+              wakeActive: false,
+            },
+            elapsed,
+            s.reducedMotion
+          );
+        }
+
+        const moodTargetId = s.activeVoyage
+          ? s.activeVoyage.trajectory.toId
+          : s.activeIslandId;
+        const moodSpec = getArchipelagoIslandSpec(moodTargetId);
+        const lerpAlpha = s.reducedMotion ? 1 : Math.min(1, rawDt * 2.2);
+        _targetSkyColor.setHex(moodSpec.lightingMood.skyHex);
+        _targetFogColor.setHex(moodSpec.lightingMood.fogHex);
+        _targetHemiColor.setHex(moodSpec.lightingMood.ambientHex);
+        _targetSunColor.setHex(moodSpec.lightingMood.sunHex);
+        if (threeScene.background instanceof THREE.Color) {
+          threeScene.background.lerp(_targetSkyColor, lerpAlpha);
+        }
+        if (threeScene.fog instanceof THREE.Fog) {
+          threeScene.fog.color.lerp(_targetFogColor, lerpAlpha);
+        }
+        hemiLight.color.lerp(_targetHemiColor, lerpAlpha);
+        sunLight.color.lerp(_targetSunColor, lerpAlpha);
+
         sunLight.target.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
         sunLight.position.set(
           s.catPos.x + mood.sunPosition[0],
@@ -2311,6 +2490,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     <div
       data-testid="cat-town-stage"
       data-location={locationId}
+      data-archipelago-island={activeIslandId}
       data-landmark={locationId}
       data-player-coords={`${hudCoords.x.toFixed(2)},${hudCoords.y.toFixed(2)},${hudCoords.z.toFixed(2)}`}
       data-active-hotspot={activeHotspotId ?? hudNearHotspot ?? 'none'}

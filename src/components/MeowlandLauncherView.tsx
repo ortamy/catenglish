@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
   Backpack,
-  Cat,
   CheckCircle2,
   ChevronDown,
-  Coins,
   Compass,
   MapPin,
   Play,
-  ShoppingBag,
   Star,
   Users,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
+import { GameModePortrait3D } from './GameModePortrait3D';
 import {
   ALL_TOWN_HOTSPOTS,
   countSolvedTownHotspots,
@@ -41,17 +41,17 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 const LAUNCHER_HIGHLIGHTS = [
   {
     id: 'districts',
-    title: '7 Districts & Biomes',
+    title: '7 Biomes + 4 CEFR Islands',
     description:
-      'Explore Fountain Plaza, Cat Café, Sunny Park, Harbor Market, Library, Emerald Cove sea & lighthouse, and Pine Peaks mountains.',
+      'Explore the mainland districts, then board the ferry at Lighthouse Port to sail across Lantern Cove (A1–A2), Compass Atoll (B1), Mist Observatory (B2), and Aurora Citadel (C1–C2).',
     icon: Compass,
     accent: 'bg-emerald-50 border-emerald-200 text-emerald-700',
   },
   {
     id: 'bag-quests',
-    title: 'Bag, Props & A1–C2 Quests',
+    title: 'Beacons, Quests & Sailor Gear',
     description:
-      'Collect paw tools, place blankets or signs, and solve curriculum-linked English city missions.',
+      'Solve island challenges to illuminate crystal beacons, capture stumbles into spaced repetition, and unlock Harbor Sailor outfits.',
     icon: Backpack,
     accent: 'bg-amber-50 border-amber-200 text-amber-700',
   },
@@ -67,7 +67,6 @@ const LAUNCHER_HIGHLIGHTS = [
 
 interface MeowlandLauncherViewProps {
   guestNickname?: string;
-  coins: number;
   personaLabel: string;
   equippedCount: number;
   completedIds: string[];
@@ -78,14 +77,12 @@ interface MeowlandLauncherViewProps {
   onChangeLevelFilter: (filter: TownCefrFilter) => void;
   onPlayGrandWorld: () => void;
   onEnterLocation: (locId: TownLocationId) => void;
-  onMeow: () => void;
-  onOpenOutfitShop: () => void;
   onBackToGames?: () => void;
+  reducedMotion?: boolean;
 }
 
 export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
   guestNickname,
-  coins,
   personaLabel,
   equippedCount,
   completedIds,
@@ -96,11 +93,12 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
   onChangeLevelFilter,
   onPlayGrandWorld,
   onEnterLocation,
-  onMeow,
-  onOpenOutfitShop,
   onBackToGames,
+  reducedMotion = false,
 }) => {
+  const { t } = useI18n();
   const [neighborhoodsOpen, setNeighborhoodsOpen] = useState(false);
+  const [portraitHovered, setPortraitHovered] = useState(false);
 
   const visitedCount = TOWN_LOCATIONS.filter((l) => visitedIds.includes(l.id)).length;
   const grandSolvedCount = GRAND_WORLD_SPEC.hotspots.filter((h) =>
@@ -109,75 +107,56 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
   const grandTotalCount = GRAND_WORLD_SPEC.hotspots.length;
   const grandThumb = thumbnails['grand-world'];
   const grandAllDone = grandSolvedCount === grandTotalCount && grandTotalCount > 0;
+  const worldSolvedCount = countSolvedTownHotspots(completedIds);
 
   return (
     <div className="max-w-5xl mx-auto space-y-5" data-testid="cat-town-view">
-      {/* Compact Storefront Utility Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <div className="flex flex-wrap items-center gap-3">
-          {onBackToGames && (
+      {/* App Store-Style Showcase / Launcher Card */}
+      <section
+        data-testid="town-grand-world-hero"
+        aria-label="Meowland Grand Open World"
+        onMouseEnter={() => setPortraitHovered(true)}
+        onMouseLeave={() => setPortraitHovered(false)}
+        className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12"
+      >
+        {/* Integrated Card Top Header Strip */}
+        <div className="lg:col-span-12 px-5 sm:px-7 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          {onBackToGames ? (
             <button
               type="button"
               data-testid="town-back-games-btn"
               onClick={onBackToGames}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-[38px] px-2.5 py-1.5 -ml-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <ArrowRight className="w-3.5 h-3.5 rotate-180 shrink-0" />
-              <span>All Games</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>{t('games.allGames')}</span>
             </button>
+          ) : (
+            <span aria-hidden="true" />
           )}
+
           <p className="text-xs font-medium text-slate-500 tabular-nums">
             {guestNickname ? `${guestNickname} · ` : ''}
             {personaLabel}
             {equippedCount > 0 ? ` · ${equippedCount} equipped` : ''}
             {' · '}
-            {countSolvedTownHotspots(completedIds)}/{ALL_TOWN_HOTSPOTS.length} world tasks solved
+            {t('games.worldTasksSolved', {
+              solved: worldSolvedCount,
+              total: ALL_TOWN_HOTSPOTS.length,
+            })}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            data-testid="town-coin-balance"
-            className="min-h-[38px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
-          >
-            <Coins className="w-3.5 h-3.5 text-amber-600" />
-            {coins}
-          </span>
-
-          <button
-            type="button"
-            data-testid="town-meow-btn"
-            onClick={onMeow}
-            className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Cat className="w-3.5 h-3.5 text-emerald-700" />
-            Meow
-          </button>
-
-          <button
-            type="button"
-            data-testid="town-open-shop"
-            onClick={onOpenOutfitShop}
-            className="min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-[#6ED3A7]" />
-            Outfit Shop
-          </button>
-        </div>
-      </div>
-
-      {/* App Store-Style Showcase / Launcher Card */}
-      <section
-        data-testid="town-grand-world-hero"
-        aria-label="Meowland Grand Open World"
-        className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12"
-      >
         <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex items-start gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
-                <Compass className="w-8 h-8 sm:w-10 sm:h-10" />
-              </div>
+              <GameModePortrait3D
+                modeId="town"
+                sizeClassName="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl"
+                iconClassName="w-9 h-9 sm:w-10 sm:h-10"
+                hovered={portraitHovered}
+                reducedMotion={reducedMotion}
+              />
 
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -194,17 +173,17 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
                 </div>
 
                 <p className="text-sm sm:text-base text-slate-600 leading-snug">
-                  Speak, walk, and interact across a living 3D city, sandy beach &amp; lighthouse seafront, and mountain peaks.
+                  Speak, walk, and sail from Lighthouse Port across a 3D archipelago of A1–C2 islands, sandy coves, and mountain peaks.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
-                  <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; Biomes</span>
+                  <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; 4 Islands</span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {grandSolvedCount}/{grandTotalCount} Tasks Solved
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>Voice &amp; Touch Ready</span>
+                  <span>Ferry &amp; Voice Ready</span>
                 </div>
               </div>
             </div>
@@ -231,7 +210,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
               className="w-full sm:w-auto min-h-[50px] px-8 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap"
             >
               <Play className="w-4 h-4 fill-current shrink-0" />
-              <span>PLAY</span>
+              <span>{t('games.playNow')}</span>
             </button>
 
             <button
@@ -243,7 +222,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
             >
               <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>
-                Standalone Worlds ({TOWN_LOCATIONS.length})
+                {t('games.standaloneWorldsCount', { count: TOWN_LOCATIONS.length })}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 transition-transform shrink-0 ${

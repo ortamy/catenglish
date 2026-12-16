@@ -72,3 +72,13 @@ Social interactions (`SocialInteractionEvent` triggered by clicking `[E] / Inter
   - **`null` (High-Paw Greeting)**: synchronized bilateral high-paw wave and bounce.
 
 All animations honor `reducedMotion` (returning neutral resting joints immediately with zero jitter).
+
+---
+
+## 5. Meowland Archipelago & Lighthouse Port Ferry (`src/engine/meowlandArchipelagoEngine.ts`, `src/three/catTownProps.ts`, `src/three/CatTownStage.tsx`)
+
+South of the mainland breakwater (`z = 60..104`), **Meowland** expands into 4 distinct CEFR-tiered islands reachable via the **Meowland Ferry** docked at **Lighthouse Port** (`(-19.5, 0.28, 43.8)`):
+- **`lantern-cove` (`A1–A2`)**, **`compass-atoll` (`B1`)**, **`mist-observatory` (`B2`)**, and **`aurora-citadel` (`C1–C2`)** maintain `>= 5m` open ocean separation and leave mainland `GRAND_WORLD_SPEC.bounds` (`[-56, 56] × [-48, 48]`) intact.
+- **Island Terrain & Walkable Pier Parity**: `getArchipelagoIslandTerrainHeight(islandId, x, z)` drives both radial 3D island heightfield meshes (`catTownProps.ts`) and per-island `getArchipelagoIslandPhysicsLayout(islandId)` colliders (`createAnchoredCylinderEntity` for beacon plinths, architectural columns, coastal boulders, palms, cypresses, and pines with `radius >= 0.62 * scale` + `minYPad: 0.45..0.48`, plus walkable timber landing piers `topSurfaceY: 0.28` and side rails).
+- **Ferry Trajectory & Atmosphere Blending**: `createArchipelagoBoatTrajectory()` + `evaluateBoatVoyageFrame()` smoothly interpolate boarding -> curved Bezier sailing -> disembarkation (`reducedMotion === true` snaps cleanly to destination dock), while `CatTownStage` blends pre-allocated sky, fog, ambient, and sun `THREE.Color` instances without per-frame allocations.
+

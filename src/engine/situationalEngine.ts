@@ -95,7 +95,7 @@ export const SITUATIONAL_MINI_SCENES: SituationalMiniScene[] = [
         partnerLine: 'Sure thing! Would you like that hot or iced?',
         prompt: 'Reply clearly and keep the conversation friendly:',
         scene: {
-          sceneId: 'cafe-lounge',
+          sceneId: 'cozy-lounge',
           action: 'sitOn',
           mood: 'curious',
           accessibleText: 'Cat sitting neatly at the coffee bar',
@@ -286,7 +286,7 @@ export const SITUATIONAL_MINI_SCENES: SituationalMiniScene[] = [
         partnerLine: 'From 7:00 to 10:00 AM downstairs. Here is your key card for room 304.',
         prompt: 'Confirm where the elevator is:',
         scene: {
-          sceneId: 'stairs-hall',
+          sceneId: 'stairs',
           action: 'climbUp',
           mood: 'curious',
           accessibleText: 'Cat looking toward the upper floor stairs',
@@ -368,7 +368,7 @@ export const SITUATIONAL_MINI_SCENES: SituationalMiniScene[] = [
         prompt: 'Confirm audio clearly on a call:',
         scene: {
           sceneId: 'cozy-lounge',
-          action: 'listenMusic',
+          action: 'listenTo',
           mood: 'curious',
           accessibleText: 'Cat listening carefully to a quick team call',
           caption: 'Checking call audio',
@@ -597,7 +597,7 @@ export const SITUATIONAL_MINI_SCENES: SituationalMiniScene[] = [
         prompt: 'Show friendly interest:',
         scene: {
           sceneId: 'fish-meal',
-          action: 'happySmile',
+          action: 'smileHappy',
           mood: 'happy',
           accessibleText: 'Happy cat excited about market pastries',
           caption: 'Reacting with warm interest',
@@ -842,7 +842,7 @@ export const DAILY_MICRO_CHALLENGES: DailyMicroChallengePrompt[] = [
     coachingNote: '"Loud and clear" means audio comes through cleanly.',
     scene: {
       sceneId: 'cozy-lounge',
-      action: 'listenMusic',
+      action: 'listenTo',
       mood: 'happy',
       accessibleText: 'Cat listening attentively on a call',
       caption: 'Loud and clear',

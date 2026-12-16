@@ -7,12 +7,13 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import {
   GameModeSpec,
   getGameModeProgressSummary,
 } from '../engine/gamesCatalog';
 import type { UserProgress } from '../types/learning';
-import { GameModeIcon } from './GameModeIcon';
+import { GameModePortrait3D } from './GameModePortrait3D';
 
 interface ModeDetailViewProps {
   mode: GameModeSpec;
@@ -31,6 +32,8 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
   onPlay,
   onBackToGames,
 }) => {
+  const { t } = useI18n();
+  const [portraitHovered, setPortraitHovered] = React.useState(false);
   const progressSummary = getGameModeProgressSummary(mode.id, progress);
 
   return (
@@ -38,31 +41,37 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
       data-testid={`mode-detail-view-${mode.id}`}
       className="max-w-4xl mx-auto space-y-5"
     >
-      {/* Top Storefront Breadcrumb Bar */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <button
-          type="button"
-          data-testid="mode-detail-back-games"
-          onClick={onBackToGames}
-          className="min-h-[44px] px-3 py-2 -ml-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          <span>All Games</span>
-        </button>
-
-        <span className="text-xs font-medium text-slate-500 tabular-nums truncate">
-          {mode.categoryLabel} · {mode.formatLabel}
-        </span>
-      </div>
-
       {/* App Store-Style Mode Overview Hero */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-          <div
-            className={`w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br ${mode.iconGradient} text-white flex items-center justify-center shrink-0 shadow-sm`}
+      <section
+        onMouseEnter={() => setPortraitHovered(true)}
+        onMouseLeave={() => setPortraitHovered(false)}
+        className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs space-y-6"
+      >
+        {/* Integrated Card Header Strip */}
+        <div className="pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            type="button"
+            data-testid="mode-detail-back-games"
+            onClick={onBackToGames}
+            className="min-h-[40px] sm:min-h-[38px] px-2.5 py-1.5 -ml-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
-            <GameModeIcon modeId={mode.id} className="w-10 h-10 sm:w-11 sm:h-11" />
-          </div>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>{t('games.allGames')}</span>
+          </button>
+
+          <span className="text-xs font-medium text-slate-500 tabular-nums">
+            {mode.categoryLabel} · {mode.formatLabel}
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+          <GameModePortrait3D
+            modeId={mode.id}
+            sizeClassName="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl"
+            iconClassName="w-10 h-10 sm:w-11 sm:h-11"
+            hovered={portraitHovered}
+            reducedMotion={progress.reducedMotion}
+          />
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -175,7 +184,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
         className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-2.5"
       >
         <h2 className="font-display text-sm font-bold text-slate-900">
-          Quick Tips Before You Play
+          {t('games.quickTipsHeading')}
         </h2>
         <ol className="space-y-1.5 text-xs text-slate-600">
           {mode.tips.map((tip, idx) => (

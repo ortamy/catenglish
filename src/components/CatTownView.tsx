@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Anchor,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -20,14 +21,19 @@ import {
   Mic,
   MicOff,
   Send,
-  ShoppingBag,
+  Ship,
   Sparkles,
   Square,
   Users,
   Volume2,
   X,
 } from 'lucide-react';
-import { stopSpeaking } from '../audio/soundEffects';
+import {
+  playCorrectSound,
+  playWrongSound,
+  stopSpeaking,
+} from '../audio/soundEffects';
+import { useI18n } from '../context/I18nContext';
 import type { SpeakOptions } from '../audio/ttsVoices';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
@@ -102,7 +108,14 @@ import { CatTownStage, CatTownStageSample } from '../three/CatTownStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { findDeckWordsInText } from '../engine/vocabMatcher';
-import { MeowlandProgressState, UserProgress } from '../types/learning';
+import {
+  completeIslandChallengeInProgress,
+  getArchipelagoIslandSpec,
+  recordArchipelagoVoyageInProgress,
+  type ArchipelagoIslandId,
+} from '../engine/meowlandArchipelagoEngine';
+import { CatOutfitId, MeowlandProgressState, UserProgress } from '../types/learning';
+import { ArchipelagoVoyageModal } from './ArchipelagoVoyageModal';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandLauncherView } from './MeowlandLauncherView';
 import {
@@ -155,6 +168,17 @@ interface CatTownViewProps {
   onUpdateMeowlandProgress?: (
     updater: (prev: MeowlandProgressState) => MeowlandProgressState
   ) => void;
+  onRecordArchipelagoVoyage?: (islandId: ArchipelagoIslandId) => void;
+  onSubmitArchipelagoChallenge?: (
+    challengeId: string,
+    selectedOption: string
+  ) => {
+    correct: boolean;
+    awardedXp: number;
+    awardedCoins: number;
+    beaconJustLit: boolean;
+    newlyUnlockedOutfits: CatOutfitId[];
+  };
   onAwardBonusProgress?: (xp: number, coins: number) => void;
   onSpendCoins?: (amount: number) => boolean;
   onStartLessonById?: (lessonId: string) => void;
@@ -184,12 +208,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onCompleteTownChallenge,
   onVisitLandmark,
   onUpdateMeowlandProgress,
+  onRecordArchipelagoVoyage,
+  onSubmitArchipelagoChallenge,
   onAwardBonusProgress,
   onSpendCoins,
   onStartLessonById,
   onOpenVocabDeck,
   onBackToGames,
 }) => {
+  const { t } = useI18n();
   const [selectedLocationId, setSelectedLocationId] = useState<TownLocationId | null>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -339,6 +366,18 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [friendChatInput, setFriendChatInput] = useState('');
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
   const [questToast, setQuestToast] = useState<string | null>(null);
+
+  // Archipelago Islands & Ferry State
+  const [activeIslandId, setActiveIslandId] = useState<ArchipelagoIslandId>('lighthouse-port');
+  const [voyageRequest, setVoyageRequest] = useState<{
+    fromId: ArchipelagoIslandId;
+    toId: ArchipelagoIslandId;
+    nonce: number;
+  } | null>(null);
+  const [isVoyaging, setIsVoyaging] = useState(false);
+  const [archipelagoModalOpen, setArchipelagoModalOpen] = useState(false);
+  const [archipelagoFocusIslandId, setArchipelagoFocusIslandId] =
+    useState<ArchipelagoIslandId | null>(null);
 
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const recognitionRef = useRef<TownSpeechRecognitionLike | null>(null);
@@ -632,6 +671,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setPropFeedback(null);
       setCommandRequest(null);
       setVoiceCommandRequest(null);
+      setActiveIslandId('lighthouse-port');
+      setVoyageRequest(null);
+      setIsVoyaging(false);
+      setArchipelagoModalOpen(false);
+      setArchipelagoFocusIslandId(null);
       setResetNonce((n) => n + 1);
       touchVectorRef.current = { x: 0, z: 0 };
 
@@ -678,6 +722,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     setActiveInteractCard(null);
     setActiveNpcDialogue(null);
     setPropFeedback(null);
+    setVoyageRequest(null);
+    setIsVoyaging(false);
+    setArchipelagoModalOpen(false);
     setSelectedLocationId(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [tryExitNativeFullscreen]);
@@ -1526,7 +1573,128 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     return findDeckWordsInText(questText, cards, 5).map((m) => m.card.entry.word);
   }, [progress]);
 
+  const litBeaconIslandIds = meowlandState.archipelago?.litBeaconIslandIds ?? [];
+  const activeArchipelagoSpec = useMemo(
+    () => getArchipelagoIslandSpec(activeIslandId),
+    [activeIslandId]
+  );
+
+  const handleOpenArchipelagoModal = useCallback(
+    (islandId?: ArchipelagoIslandId) => {
+      setArchipelagoFocusIslandId(islandId ?? activeIslandId);
+      setArchipelagoModalOpen(true);
+    },
+    [activeIslandId]
+  );
+
+  const handleSailToIsland = useCallback(
+    (destId: ArchipelagoIslandId) => {
+      if (destId === activeIslandId && !isVoyaging) {
+        const spec = getArchipelagoIslandSpec(destId);
+        setFocusDestination((prev) => ({
+          pos: { ...spec.spawnPos },
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        return;
+      }
+      const spec = getArchipelagoIslandSpec(destId);
+      setActiveToolSheet(null);
+      setDpadOpen(false);
+      setIsVoyaging(true);
+      setVoyageRequest((prev) => ({
+        fromId: activeIslandId,
+        toId: destId,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      const sailingMsg = t('archipelago.sailingStatus', { zone: spec.name });
+      setPhysicsNote(sailingMsg);
+      setFullscreenCoachNote(sailingMsg);
+      onMeow('curious');
+    },
+    [activeIslandId, isVoyaging, onMeow, t]
+  );
+
+  const handleVoyageComplete = useCallback(
+    (destId: ArchipelagoIslandId) => {
+      const spec = getArchipelagoIslandSpec(destId);
+      setActiveIslandId(destId);
+      setIsVoyaging(false);
+      setVoyageRequest(null);
+      setCatPos({ ...spec.spawnPos });
+      if (onRecordArchipelagoVoyage) {
+        onRecordArchipelagoVoyage(destId);
+      } else {
+        mutateMeowland((m) => recordArchipelagoVoyageInProgress({ ...progress, meowlandProgress: m }, destId).meowlandProgress ?? m);
+      }
+      onMeow('happy');
+      const arrivedMsg = t('archipelago.currentZone', { zone: spec.name });
+      setPhysicsNote(arrivedMsg);
+      setFullscreenCoachNote(arrivedMsg);
+      setQuestToast(arrivedMsg);
+      window.setTimeout(() => setQuestToast(null), 3200);
+    },
+    [mutateMeowland, onMeow, onRecordArchipelagoVoyage, progress, t]
+  );
+
+  const handleArchipelagoBeaconClick = useCallback(
+    (islandId: ArchipelagoIslandId) => {
+      onMeow('curious');
+      handleOpenArchipelagoModal(islandId);
+    },
+    [handleOpenArchipelagoModal, onMeow]
+  );
+
+  const handleArchipelagoFerryClick = useCallback(() => {
+    onMeow('curious');
+    handleOpenArchipelagoModal(activeIslandId);
+  }, [activeIslandId, handleOpenArchipelagoModal, onMeow]);
+
+  const handleArchipelagoChallengeSubmit = useCallback(
+    (challengeId: string, selectedOption: string) => {
+      const result = onSubmitArchipelagoChallenge
+        ? onSubmitArchipelagoChallenge(challengeId, selectedOption)
+        : (() => {
+            const localOutcome = completeIslandChallengeInProgress(
+              { ...progress, meowlandProgress: latestMeowlandRef.current },
+              { challengeId, selectedOption }
+            );
+            mutateMeowland(() => localOutcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+            return {
+              correct: localOutcome.correct,
+              awardedXp: localOutcome.awardedXp,
+              awardedCoins: localOutcome.awardedCoins,
+              beaconJustLit: localOutcome.beaconJustLit,
+              newlyUnlockedOutfits: localOutcome.newlyUnlockedOutfits,
+            };
+          })();
+
+      if (result.correct) {
+        playCorrectSound(progress.soundEnabled);
+        if (result.beaconJustLit) {
+          setCelebrationFxRequest((prev) => ({
+            pos: { ...catPos },
+            nonce: (prev?.nonce ?? 0) + 1,
+          }));
+          const msg = t('archipelago.beaconLitNotice', {
+            xp: result.awardedXp,
+            coins: result.awardedCoins,
+          });
+          setQuestToast(msg);
+          setFullscreenCoachNote(msg);
+          window.setTimeout(() => setQuestToast(null), 4600);
+        }
+      } else {
+        playWrongSound(progress.soundEnabled);
+      }
+      return result;
+    },
+    [catPos, mutateMeowland, onSubmitArchipelagoChallenge, progress, t]
+  );
+
   const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
+    setActiveIslandId('lighthouse-port');
+    setIsVoyaging(false);
+    setVoyageRequest(null);
     setFocusDestination((prev) => ({
       pos: { ...district.spawnPoint },
       yaw: district.spawnYaw,
@@ -1617,7 +1785,6 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       {!activeLocationSpec ? (
         <MeowlandLauncherView
           guestNickname={guestNickname}
-          coins={coins}
           personaLabel={personaLabel}
           equippedCount={equippedOutfits.length}
           completedIds={completedIds}
@@ -1628,9 +1795,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
           onChangeLevelFilter={setLevelFilter}
           onPlayGrandWorld={() => enterLocation('grand-world', { fullscreen: true })}
           onEnterLocation={(locId) => enterLocation(locId, { fullscreen: true })}
-          onMeow={() => onMeow('friendly')}
-          onOpenOutfitShop={onOpenOutfitShop}
           onBackToGames={onBackToGames}
+          reducedMotion={progress.reducedMotion}
         />
       ) : (
         <div
@@ -1676,35 +1842,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span
-                  data-testid="town-coin-balance"
-                  className="min-h-[40px] px-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 tabular-nums inline-flex items-center gap-1.5"
-                >
-                  <Coins className="w-3.5 h-3.5 text-amber-600" />
-                  {coins}
-                </span>
-
-                <button
-                  type="button"
-                  data-testid="town-meow-btn"
-                  onClick={() => onMeow('friendly')}
-                  className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Cat className="w-3.5 h-3.5 text-emerald-700" />
-                  <span className="hidden sm:inline">Meow</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="town-open-shop"
-                  onClick={onOpenOutfitShop}
-                  className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-700" />
-                  <span className="hidden sm:inline">Shop</span>
-                </button>
-              </div>
+              <span className="text-xs font-medium text-slate-500 tabular-nums shrink-0 sm:hidden">
+                {solvedInActive}/{totalInActive}
+              </span>
             </header>
           )}
 
@@ -1794,6 +1934,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onCollectTrinket={isGrandWorld ? handleCollectTrinket : undefined}
                   onInteractTargetChange={isGrandWorld ? setNearInteractTarget : undefined}
                   onInteractRequested={isGrandWorld ? handleTriggerCatInteraction : undefined}
+                  activeIslandId={isGrandWorld ? activeIslandId : 'lighthouse-port'}
+                  voyageRequest={isGrandWorld ? voyageRequest : null}
+                  litBeaconIslandIds={isGrandWorld ? litBeaconIslandIds : []}
+                  onVoyageComplete={isGrandWorld ? handleVoyageComplete : undefined}
+                  onArchipelagoBeaconClick={isGrandWorld ? handleArchipelagoBeaconClick : undefined}
+                  onArchipelagoFerryClick={isGrandWorld ? handleArchipelagoFerryClick : undefined}
                   className={isFullscreen ? 'w-full h-full' : ''}
                 />
 
@@ -1802,13 +1948,28 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 max-w-[calc(100%-205px)]">
                     <div className="pointer-events-auto rounded-xl bg-white/95 border border-slate-200 px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs min-w-0">
                       <span className="font-bold text-slate-900 truncate">
-                        {currentDistrict
-                          ? currentDistrict.shortName
-                          : activeLocationSpec.shortName}
+                        {isVoyaging && voyageRequest
+                          ? t('archipelago.sailingStatus', {
+                              zone: getArchipelagoIslandSpec(voyageRequest.toId).name,
+                            })
+                          : isGrandWorld && activeIslandId !== 'lighthouse-port'
+                            ? `${activeArchipelagoSpec.name} (${activeArchipelagoSpec.tierLabel})`
+                            : currentDistrict
+                              ? currentDistrict.shortName
+                              : activeLocationSpec.shortName}
                       </span>
                       <span className="text-emerald-700 font-bold tabular-nums shrink-0">
                         {solvedInActive}/{totalInActive}
                       </span>
+                      {isGrandWorld && (
+                        <span
+                          data-testid="town-archipelago-beacons-badge"
+                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 tabular-nums shrink-0 pl-1 border-l border-slate-200"
+                        >
+                          <Anchor className="w-3 h-3 text-sky-700" />
+                          {litBeaconIslandIds.length}/4
+                        </span>
+                      )}
                       <span
                         data-testid="town-coin-balance"
                         className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 tabular-nums shrink-0 pl-1 border-l border-slate-200"
@@ -2268,6 +2429,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onOpenOutfitShop={onOpenOutfitShop}
                       onStartLessonById={onStartLessonById}
                       onJumpToDistrict={handleJumpToDistrict}
+                      activeIslandId={activeIslandId}
+                      litBeaconIslandIds={litBeaconIslandIds}
+                      onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}
                       inventoryState={inventoryState}
                       signCustomText={signCustomText}
                       onChangeSignText={setSignCustomText}
@@ -2317,6 +2481,20 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         <div className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pb-0.5">
                           {isGrandWorld && (
                             <>
+                              <button
+                                type="button"
+                                data-testid="town-voyage-toggle"
+                                onClick={() => handleOpenArchipelagoModal(activeIslandId)}
+                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                  archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
+                                    ? 'bg-sky-700 border-sky-700 text-white'
+                                    : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                }`}
+                              >
+                                <Ship className="w-3.5 h-3.5" />
+                                <span>{t('archipelago.voyageBtn')}</span>
+                              </button>
+
                               <button
                                 type="button"
                                 data-testid="town-minimap-toggle"
@@ -2620,6 +2798,20 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         <>
                           <button
                             type="button"
+                            data-testid="town-voyage-toggle"
+                            onClick={() => handleOpenArchipelagoModal(activeIslandId)}
+                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                              archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
+                                ? 'bg-sky-700 border-sky-700 text-white'
+                                : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                            }`}
+                          >
+                            <Ship className="w-3.5 h-3.5" />
+                            <span>{t('archipelago.voyageBtn')}</span>
+                          </button>
+
+                          <button
+                            type="button"
                             data-testid="town-minimap-toggle"
                             onClick={() => toggleToolSheet('districts')}
                             aria-expanded={activeToolSheet === 'districts'}
@@ -2799,6 +2991,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onOpenOutfitShop={onOpenOutfitShop}
                   onStartLessonById={onStartLessonById}
                   onJumpToDistrict={handleJumpToDistrict}
+                  activeIslandId={activeIslandId}
+                  litBeaconIslandIds={litBeaconIslandIds}
+                  onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}
                   inventoryState={inventoryState}
                   signCustomText={signCustomText}
                   onChangeSignText={setSignCustomText}
@@ -2839,6 +3034,21 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               </div>
             )}
           </div>
+
+          {isGrandWorld && (
+            <ArchipelagoVoyageModal
+              isOpen={archipelagoModalOpen}
+              progress={{ ...progress, meowlandProgress: meowlandState }}
+              activeIslandId={activeIslandId}
+              initialFocusIslandId={archipelagoFocusIslandId}
+              isVoyaging={isVoyaging}
+              onClose={() => setArchipelagoModalOpen(false)}
+              onSailToIsland={handleSailToIsland}
+              onSubmitChallenge={handleArchipelagoChallengeSubmit}
+              onSpeak={onSpeak}
+              onMeow={onMeow}
+            />
+          )}
         </div>
       )}
     </div>

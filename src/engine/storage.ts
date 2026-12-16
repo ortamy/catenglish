@@ -8,7 +8,12 @@ import {
   sanitizeScaffoldingMode,
   sanitizeUiLocale,
 } from '../i18n/index.ts';
-import { AiProviderConfig, TalkDifficultyPreference, UserProgress } from '../types/learning';
+import type {
+  AiProviderConfig,
+  ArchipelagoIslandId,
+  TalkDifficultyPreference,
+  UserProgress,
+} from '../types/learning';
 
 const STORAGE_KEY = 'catenglish_progress_v2';
 const LEGACY_KEY = 'catenglish_progress_v1';
@@ -365,6 +370,36 @@ function sanitizeOrMigrateMeowlandProgress(
     completedCityQuestIds: Array.from(
       new Set([...sanitizeStringList(raw?.completedCityQuestIds), ...legacyQuestIds])
     ),
+    archipelago: (() => {
+      const validIslandIds = new Set<string>([
+        'lighthouse-port',
+        'lantern-cove',
+        'compass-atoll',
+        'mist-observatory',
+        'aurora-citadel',
+      ]);
+      const rawArch = raw?.archipelago;
+      const currentIslandId: ArchipelagoIslandId =
+        typeof rawArch?.currentIslandId === 'string' && validIslandIds.has(rawArch.currentIslandId)
+          ? (rawArch.currentIslandId as ArchipelagoIslandId)
+          : 'lighthouse-port';
+      const visitedIslandIds = sanitizeStringList(rawArch?.visitedIslandIds).filter(
+        (id): id is ArchipelagoIslandId => validIslandIds.has(id)
+      );
+      if (!visitedIslandIds.includes('lighthouse-port')) {
+        visitedIslandIds.unshift('lighthouse-port');
+      }
+      const litBeaconIslandIds = sanitizeStringList(rawArch?.litBeaconIslandIds).filter(
+        (id): id is ArchipelagoIslandId => validIslandIds.has(id) && id !== 'lighthouse-port'
+      );
+      return {
+        currentIslandId,
+        visitedIslandIds,
+        completedChallengeIds: sanitizeStringList(rawArch?.completedChallengeIds),
+        litBeaconIslandIds,
+        totalVoyages: Math.max(0, Math.round(rawArch?.totalVoyages ?? 0)),
+      };
+    })(),
   };
 }
 

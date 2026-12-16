@@ -1,5 +1,5 @@
 import type { CryptoItemId } from '../types/cryptoStore.ts';
-import type { LessonCategory, UserProgress } from '../types/learning.ts';
+import type { ArchipelagoIslandId, LessonCategory, UserProgress } from '../types/learning.ts';
 import { isValidCatOutfitId } from './catOutfitShopEngine.ts';
 import { isValidCryptoItemId } from './cryptoStoreEngine.ts';
 import { SOCIAL_CRATE_MAX_CLAIMS, normalizeReferralCode, sanitizeSocialGrowthState } from './socialGrowthEngine.ts';
@@ -241,6 +241,40 @@ export function reconcileSyncedProgressWithServer(params: {
       serverProgress.quickSessionsCompleted ?? 0,
       clientProgress.quickSessionsCompleted ?? 0
     ),
+    meowlandProgress: clientProgress.meowlandProgress
+      ? {
+          ...clientProgress.meowlandProgress,
+          archipelago: {
+            currentIslandId:
+              clientProgress.meowlandProgress.archipelago?.currentIslandId ??
+              serverProgress.meowlandProgress?.archipelago?.currentIslandId ??
+              'lighthouse-port',
+            visitedIslandIds: Array.from(
+              new Set([
+                'lighthouse-port',
+                ...(serverProgress.meowlandProgress?.archipelago?.visitedIslandIds ?? []),
+                ...(clientProgress.meowlandProgress.archipelago?.visitedIslandIds ?? []),
+              ])
+            ) as ArchipelagoIslandId[],
+            completedChallengeIds: Array.from(
+              new Set([
+                ...(serverProgress.meowlandProgress?.archipelago?.completedChallengeIds ?? []),
+                ...(clientProgress.meowlandProgress.archipelago?.completedChallengeIds ?? []),
+              ])
+            ),
+            litBeaconIslandIds: Array.from(
+              new Set([
+                ...(serverProgress.meowlandProgress?.archipelago?.litBeaconIslandIds ?? []),
+                ...(clientProgress.meowlandProgress.archipelago?.litBeaconIslandIds ?? []),
+              ])
+            ) as ArchipelagoIslandId[],
+            totalVoyages: Math.max(
+              serverProgress.meowlandProgress?.archipelago?.totalVoyages ?? 0,
+              clientProgress.meowlandProgress.archipelago?.totalVoyages ?? 0
+            ),
+          },
+        }
+      : serverProgress.meowlandProgress,
     socialGrowth: {
       ...clientGrowth,
       myReferralCode: params.serverReferralCode,

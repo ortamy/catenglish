@@ -9,8 +9,10 @@ import {
   Search,
   Star,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { UserProgress } from '../types/learning';
+import { GameModePortrait3D } from './GameModePortrait3D';
 
 interface SleuthpawyIntroViewProps {
   progress: UserProgress;
@@ -73,6 +75,8 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
   onOpenQuickView,
   onBackToGames,
 }) => {
+  const { t } = useI18n();
+  const [portraitHovered, setPortraitHovered] = React.useState(false);
   const solvedCount = progress.solvedDetectiveIds.length;
   const totalCount = WORD_DETECTIVE_CASES.length;
 
@@ -81,30 +85,42 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
       data-testid="sleuthpawy-intro-view"
       className="max-w-4xl mx-auto space-y-5"
     >
-      {onBackToGames && (
-        <div className="flex items-center justify-between gap-3 px-1">
-          <button
-            type="button"
-            data-testid="sleuthpawy-back-games-btn"
-            onClick={onBackToGames}
-            className="min-h-[44px] px-3 py-2 -ml-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span>All Games</span>
-          </button>
+      {/* Play-Store-style App Storefront Hero Card */}
+      <section
+        onMouseEnter={() => setPortraitHovered(true)}
+        onMouseLeave={() => setPortraitHovered(false)}
+        className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs space-y-6"
+      >
+        {/* Integrated Card Header Strip */}
+        <div className="pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          {onBackToGames ? (
+            <button
+              type="button"
+              data-testid="sleuthpawy-back-games-btn"
+              onClick={onBackToGames}
+              className="min-h-[40px] sm:min-h-[38px] px-2.5 py-1.5 -ml-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>{t('games.allGames')}</span>
+            </button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+
           <span className="text-xs font-medium text-slate-500">
             Morphology Detective · 3D Clue Rooms
           </span>
         </div>
-      )}
 
-      {/* Play-Store-style App Storefront Hero Card */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-          {/* App Emblem */}
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Search className="w-10 h-10 sm:w-11 sm:h-11" />
-          </div>
+          {/* Dynamic 3D Detective Cat Portrait */}
+          <GameModePortrait3D
+            modeId="detective"
+            sizeClassName="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl"
+            iconClassName="w-10 h-10 sm:w-11 sm:h-11"
+            hovered={portraitHovered}
+            reducedMotion={progress.reducedMotion}
+          />
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -149,7 +165,7 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
             className="w-full sm:w-auto min-h-[50px] px-8 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />
-            <span>PLAY</span>
+            <span>{t('games.playNow')}</span>
           </button>
 
           <button

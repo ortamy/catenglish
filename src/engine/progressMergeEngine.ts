@@ -2,6 +2,7 @@ import type { CryptoItemId, CryptoLoadout } from '../types/cryptoStore.ts';
 import type { MysteryDropRecord, SocialClaimRecord, SocialGrowthState } from '../types/growth.ts';
 import type {
   AgeTrack,
+  ArchipelagoIslandId,
   CatMoodDiaryEntry,
   CatOutfitId,
   DailyActivity,
@@ -268,6 +269,31 @@ function mergeMeowlandProgress(
       b.completedVoiceChallengeIds
     ),
     completedCityQuestIds: unionStrings(a.completedCityQuestIds, b.completedCityQuestIds),
+    archipelago: (() => {
+      const aArch = a.archipelago;
+      const bArch = b.archipelago;
+      const visitedIslandIds = unionStrings(
+        aArch?.visitedIslandIds,
+        bArch?.visitedIslandIds
+      ) as ArchipelagoIslandId[];
+      if (!visitedIslandIds.includes('lighthouse-port')) {
+        visitedIslandIds.unshift('lighthouse-port');
+      }
+      return {
+        currentIslandId:
+          aArch?.currentIslandId ?? bArch?.currentIslandId ?? 'lighthouse-port',
+        visitedIslandIds,
+        completedChallengeIds: unionStrings(
+          aArch?.completedChallengeIds,
+          bArch?.completedChallengeIds
+        ),
+        litBeaconIslandIds: unionStrings(
+          aArch?.litBeaconIslandIds,
+          bArch?.litBeaconIslandIds
+        ) as ArchipelagoIslandId[],
+        totalVoyages: Math.max(aArch?.totalVoyages ?? 0, bArch?.totalVoyages ?? 0),
+      };
+    })(),
   };
 }
 

@@ -35,9 +35,15 @@ export type SpeakingClubThemeId =
   | 'midnight-jazz-rooftop'
   | 'emerald-botanical-deck'
   | 'lantern-night-market'
-  | 'startup-loft';
+  | 'startup-loft'
+  | 'midnight-press-salon'
+  | 'velvet-debate-amphitheater'
+  | 'sunken-archive-vault'
+  | 'glass-boardroom-terrace'
+  | 'vintage-vinyl-booth'
+  | 'harbor-ferry-deck';
 
-export type SpeakingClubLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2';
+export type SpeakingClubLevelFilter = 'all' | 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 export interface SpeakingClubQuestion {
   id: string;

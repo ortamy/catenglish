@@ -52,6 +52,13 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
     completedFavorHotspots: [],
     completedVoiceChallengeIds: [],
     completedCityQuestIds: [],
+    archipelago: {
+      currentIslandId: 'lighthouse-port',
+      visitedIslandIds: ['lighthouse-port'],
+      completedChallengeIds: [],
+      litBeaconIslandIds: [],
+      totalVoyages: 0,
+    },
   };
 }
 
@@ -852,6 +859,15 @@ export function ensureMeowlandProgress(
     completedFavorHotspots: cur.completedFavorHotspots ?? [],
     completedVoiceChallengeIds: cur.completedVoiceChallengeIds ?? [],
     completedCityQuestIds: cur.completedCityQuestIds ?? [],
+    archipelago: {
+      currentIslandId: cur.archipelago?.currentIslandId ?? 'lighthouse-port',
+      visitedIslandIds: cur.archipelago?.visitedIslandIds?.length
+        ? cur.archipelago.visitedIslandIds
+        : ['lighthouse-port'],
+      completedChallengeIds: cur.archipelago?.completedChallengeIds ?? [],
+      litBeaconIslandIds: cur.archipelago?.litBeaconIslandIds ?? [],
+      totalVoyages: Math.max(0, Math.round(cur.archipelago?.totalVoyages ?? 0)),
+    },
   };
 }
 

@@ -10,6 +10,10 @@ import {
   MEOWLAND_WORLD_PICKUPS,
 } from '../engine/meowlandInventoryEngine';
 import { MEOWLAND_SCAVENGER_TRINKETS } from '../engine/meowlandScavengerEngine';
+import {
+  MEOWLAND_ARCHIPELAGO_ISLANDS,
+  type ArchipelagoIslandId,
+} from '../engine/meowlandArchipelagoEngine';
 import type {
   MultiplayerGatherSpot,
   MultiplayerPlayerState,
@@ -25,6 +29,9 @@ interface MeowlandMinimapProps {
   gatherSpot: MultiplayerGatherSpot | null;
   foundTrinketIds?: string[];
   highlightTrinketPos?: Vec3Town | null;
+  activeIslandId?: ArchipelagoIslandId;
+  litBeaconIslandIds?: ArchipelagoIslandId[];
+  onSelectArchipelagoIsland?: (islandId: ArchipelagoIslandId) => void;
   onJumpToDistrict: (district: GrandWorldDistrictSpec) => void;
   onClose?: () => void;
 }
@@ -32,9 +39,9 @@ interface MeowlandMinimapProps {
 const WORLD_MIN_X = -56;
 const WORLD_SPAN_X = 112;
 const WORLD_MIN_Z = -48;
-const WORLD_SPAN_Z = 96;
+const WORLD_SPAN_Z = 156;
 const SVG_W = 280;
-const SVG_H = 240;
+const SVG_H = 290;
 
 function toMapCoords(x: number, z: number): { mx: number; my: number } {
   const mx = Math.max(4, Math.min(SVG_W - 4, ((x - WORLD_MIN_X) / WORLD_SPAN_X) * SVG_W));
@@ -51,6 +58,9 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
   gatherSpot,
   foundTrinketIds = [],
   highlightTrinketPos = null,
+  activeIslandId = 'lighthouse-port',
+  litBeaconIslandIds = [],
+  onSelectArchipelagoIsland,
   onJumpToDistrict,
   onClose,
 }) => {
@@ -96,7 +106,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
               World Minimap · {district.shortName}
             </h2>
             <p className="text-[11px] text-slate-500 truncate">
-              Tap any biome or district to jump there
+              Tap any biome, district, or archipelago island
             </p>
           </div>
         </div>
@@ -241,7 +251,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
             className="pointer-events-none"
           />
 
-          {/* Ocean Pier & Lighthouse Island */}
+          {/* Ocean Pier & Lighthouse Port Hub */}
           <line
             x1={pierPt.mx}
             y1={pierPt.my}
@@ -251,19 +261,88 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
             strokeWidth="4.5"
             strokeLinecap="round"
             className="cursor-pointer"
-            onClick={() => jumpById('sunny-cove')}
+            onClick={() =>
+              onSelectArchipelagoIsland
+                ? onSelectArchipelagoIsland('lighthouse-port')
+                : jumpById('sunny-cove')
+            }
           />
           <circle
             cx={lhPt.mx}
             cy={lhPt.my}
             r="6.5"
             fill="#fef3c7"
-            stroke="#dc2626"
-            strokeWidth="1.8"
+            stroke={activeIslandId === 'lighthouse-port' ? '#059669' : '#dc2626'}
+            strokeWidth={activeIslandId === 'lighthouse-port' ? '2.4' : '1.8'}
             className="cursor-pointer"
-            onClick={() => jumpById('sunny-cove')}
+            onClick={() =>
+              onSelectArchipelagoIsland
+                ? onSelectArchipelagoIsland('lighthouse-port')
+                : jumpById('sunny-cove')
+            }
           />
           <circle cx={lhPt.mx} cy={lhPt.my} r="2.2" fill="#f59e0b" className="pointer-events-none" />
+
+          {/* Archipelago Ferry Routes & 4 CEFR Islands */}
+          {MEOWLAND_ARCHIPELAGO_ISLANDS.filter((isle) => isle.id !== 'lighthouse-port').map(
+            (isle) => {
+              const ipt = toMapCoords(isle.center.x, isle.center.z);
+              const isLit = litBeaconIslandIds.includes(isle.id);
+              const isActive = activeIslandId === isle.id;
+              return (
+                <g
+                  key={isle.id}
+                  className={onSelectArchipelagoIsland ? 'cursor-pointer' : undefined}
+                  onClick={() => onSelectArchipelagoIsland?.(isle.id)}
+                >
+                  <line
+                    x1={lhPt.mx}
+                    y1={lhPt.my}
+                    x2={ipt.mx}
+                    y2={ipt.my}
+                    stroke={isActive ? '#ffffff' : '#bae6fd'}
+                    strokeWidth={isActive ? '1.8' : '1.1'}
+                    strokeDasharray="3 3"
+                    opacity={isActive ? '0.95' : '0.75'}
+                    className="pointer-events-none"
+                  />
+                  <circle
+                    cx={ipt.mx}
+                    cy={ipt.my}
+                    r="16"
+                    fill="#fde68a"
+                    stroke={isActive ? '#0f172a' : isLit ? '#fbbf24' : '#ffffff'}
+                    strokeWidth={isActive ? '2.4' : '1.5'}
+                  />
+                  <circle
+                    cx={ipt.mx}
+                    cy={ipt.my}
+                    r="11.5"
+                    fill={isLit ? '#6ee7b7' : '#a7f3d0'}
+                  />
+                  <circle
+                    cx={ipt.mx}
+                    cy={ipt.my - 2.5}
+                    r="3.2"
+                    fill={isLit ? '#f59e0b' : '#94a3b8'}
+                    stroke="#ffffff"
+                    strokeWidth="0.9"
+                  />
+                  <text
+                    x={ipt.mx}
+                    y={ipt.my + 7.5}
+                    textAnchor="middle"
+                    fontSize="6.5"
+                    fontWeight="800"
+                    fill="#0f172a"
+                    className="pointer-events-none"
+                  >
+                    {isle.tierLabel}
+                  </text>
+                </g>
+              );
+            }
+          )}
 
           {/* Pine Peaks Landmarks (Campfire & Summit) */}
           <circle cx={campPt.mx} cy={campPt.my} r="3.2" fill="#f97316" stroke="#fff" strokeWidth="1" className="pointer-events-none" />

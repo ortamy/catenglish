@@ -10,7 +10,7 @@ import {
 } from '../engine/gamesCatalog';
 import { useI18n } from '../context/I18nContext';
 import type { UserProgress } from '../types/learning';
-import { GameModeIcon } from './GameModeIcon';
+import { GameModePortrait3D } from './GameModePortrait3D';
 
 interface GamesHubViewProps {
   progress: UserProgress;
@@ -25,6 +25,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
 }) => {
   const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<'all' | GameModeCategory>('all');
+  const [hoveredModeId, setHoveredModeId] = useState<GameModeId | null>(null);
 
   const orderedModes = useMemo(() => getOrderedGameModes(progress), [progress]);
   const recommendedIds = useMemo(() => getRecommendedModeIds(progress), [progress]);
@@ -96,15 +97,21 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
             <article
               key={mode.id}
               data-testid={`games-card-${mode.id}`}
+              onMouseEnter={() => setHoveredModeId(mode.id)}
+              onMouseLeave={() => setHoveredModeId((curr) => (curr === mode.id ? null : curr))}
+              onFocus={() => setHoveredModeId(mode.id)}
+              onBlur={() => setHoveredModeId((curr) => (curr === mode.id ? null : curr))}
               className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4 hover:border-emerald-400 transition-colors"
             >
               <div className="space-y-3">
                 <div className="flex items-start gap-3.5">
-                  <div
-                    className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${mode.iconGradient} text-white flex items-center justify-center shrink-0 shadow-xs`}
-                  >
-                    <GameModeIcon modeId={mode.id} className="w-7 h-7" />
-                  </div>
+                  <GameModePortrait3D
+                    modeId={mode.id}
+                    sizeClassName="w-16 h-16 rounded-2xl"
+                    iconClassName="w-7 h-7"
+                    hovered={hoveredModeId === mode.id}
+                    reducedMotion={progress.reducedMotion}
+                  />
 
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">

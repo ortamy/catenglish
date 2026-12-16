@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Anchor,
   Award,
   Backpack,
   BookOpen,
@@ -54,6 +55,7 @@ import {
   getScavengerTrinketById,
   type MeowlandScavengerState,
 } from '../engine/meowlandScavengerEngine';
+import type { ArchipelagoIslandId } from '../engine/meowlandArchipelagoEngine';
 import { SlowMoPlaybackRate, formatPlaybackRateLabel } from '../engine/slowMoPhysicsEngine';
 import type { VoiceChallengePrompt } from '../engine/voiceCommandParser';
 import type {
@@ -99,8 +101,11 @@ interface MeowlandWorldDrawersProps {
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onOpenOutfitShop: () => void;
   onStartLessonById?: (lessonId: string) => void;
-  // Districts & Minimap
+  // Districts & Minimap + Archipelago
   onJumpToDistrict: (district: GrandWorldDistrictSpec) => void;
+  activeIslandId?: ArchipelagoIslandId;
+  litBeaconIslandIds?: ArchipelagoIslandId[];
+  onOpenArchipelagoModal?: (islandId?: ArchipelagoIslandId) => void;
   // Bag & Props
   inventoryState: MeowlandLocalInventoryState;
   signCustomText: string;
@@ -216,6 +221,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   onOpenOutfitShop,
   onStartLessonById,
   onJumpToDistrict,
+  activeIslandId = 'lighthouse-port',
+  litBeaconIslandIds = [],
+  onOpenArchipelagoModal,
   inventoryState,
   signCustomText,
   onChangeSignText,
@@ -441,6 +449,28 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
             </section>
 
+            {onOpenArchipelagoModal && (
+              <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-sky-950 inline-flex items-center gap-1.5">
+                    <Anchor className="w-3.5 h-3.5 text-sky-700" />
+                    Archipelago &amp; Lighthouse Port
+                  </p>
+                  <p className="text-[11px] text-sky-800">
+                    {litBeaconIslandIds.length}/4 crystal beacons lit · Sail from Lighthouse Jetty
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="town-drawer-voyage-btn"
+                  onClick={() => onOpenArchipelagoModal(activeIslandId)}
+                  className="min-h-[34px] px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-bold whitespace-nowrap shrink-0"
+                >
+                  Open Chart
+                </button>
+              </div>
+            )}
+
             <MeowlandMinimap
               playerPos={catPos}
               playerYaw={playerYaw}
@@ -450,6 +480,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               gatherSpot={mp.activeGatherSpot}
               foundTrinketIds={scavengerState.foundTrinketIds}
               highlightTrinketPos={activeClueTargetPos}
+              activeIslandId={activeIslandId}
+              litBeaconIslandIds={litBeaconIslandIds}
+              onSelectArchipelagoIsland={onOpenArchipelagoModal}
               onJumpToDistrict={onJumpToDistrict}
             />
           </div>

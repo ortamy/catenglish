@@ -36,11 +36,19 @@ import {
   computeLiveTimerRemaining,
   detectGentleCoachHint,
   filterSpeakingRoomsByLevel,
+  getBreakoutPhysicsLayout,
   selectQuickJoinRoom,
+  SPEAKING_CLUB_LEVEL_FILTERS,
   SPEAKING_CLUB_ROOMS,
   SPEAKING_ROUND_QUESTION_TARGET,
   SPEAKING_TIMER_DURATION_SEC,
 } from './speakingClubCatalog';
+import {
+  getLocalizedCoHostCopy,
+  getLocalizedKeywordGloss,
+  getLocalizedLevelFilterLabel,
+  getLocalizedRoomMetadata,
+} from '../i18n/meowhubCatalogI18n.ts';
 
 test('guest nickname, ID generation, and duplicate disambiguation work cleanly', () => {
   const randomName = generateRandomGuestNickname();
@@ -458,9 +466,15 @@ test('ServerAccountStore optionally links, authenticates, and syncs guest progre
   }
 });
 
-test('Speaking Club catalog provides 8 themed rooms, valid outfits, and clickable dictionary keywords', () => {
-  assert.equal(SPEAKING_CLUB_ROOMS.length, 8);
-  assert.equal(PRESET_MULTIPLAYER_ROOMS.length, 8);
+test('Speaking Club catalog provides 14 themed rooms across A1–C2, valid outfits, clickable dictionary keywords, and EN/RU/ES metadata', () => {
+  assert.equal(SPEAKING_CLUB_ROOMS.length, 14);
+  assert.equal(PRESET_MULTIPLAYER_ROOMS.length, 14);
+
+  for (const flt of SPEAKING_CLUB_LEVEL_FILTERS) {
+    for (const loc of ['en', 'ru', 'es'] as const) {
+      assert.ok(getLocalizedLevelFilterLabel(flt.id, loc).length > 0);
+    }
+  }
 
   for (const spec of SPEAKING_CLUB_ROOMS) {
     assert.ok(spec.questions.length >= 3, `${spec.roomId} must have at least 3 questions`);
@@ -468,7 +482,19 @@ test('Speaking Club catalog provides 8 themed rooms, valid outfits, and clickabl
     assert.equal(spec.coHosts.length, 2, `${spec.roomId} must have 2 AI Co-Hosts`);
     assert.notEqual(spec.coHosts[0].id, spec.coHosts[1].id);
 
+    for (const loc of ['en', 'ru', 'es'] as const) {
+      const meta = getLocalizedRoomMetadata(spec.themeId, loc);
+      assert.ok(meta.title.length > 0, `${spec.roomId} missing ${loc} title`);
+      assert.ok(meta.topicTitle.length > 0, `${spec.roomId} missing ${loc} topicTitle`);
+      assert.ok(meta.description.length > 0, `${spec.roomId} missing ${loc} description`);
+      assert.ok(meta.envLabel.length > 0, `${spec.roomId} missing ${loc} envLabel`);
+    }
+
     for (const host of spec.coHosts) {
+      for (const loc of ['en', 'ru', 'es'] as const) {
+        const copy = getLocalizedCoHostCopy(host.id, loc);
+        assert.ok(copy && copy.roleLabel.length > 0 && copy.stanceLabel.length > 0, `Missing ${loc} copy for ${host.id}`);
+      }
       for (const outfit of host.equippedOutfits) {
         assert.equal(
           isValidCatOutfitId(outfit),
@@ -481,6 +507,8 @@ test('Speaking Club catalog provides 8 themed rooms, valid outfits, and clickabl
     for (const kw of spec.keywords) {
       const entry = lookupWord(kw);
       assert.ok(entry, `Keyword "${kw}" in ${spec.roomId} must exist in wordDictionary`);
+      assert.ok(getLocalizedKeywordGloss(kw, 'ru'), `Missing RU gloss for "${kw}"`);
+      assert.ok(getLocalizedKeywordGloss(kw, 'es'), `Missing ES gloss for "${kw}"`);
     }
   }
 
@@ -489,14 +517,20 @@ test('Speaking Club catalog provides 8 themed rooms, valid outfits, and clickabl
     playerCount: 0,
     activeMode: 'speaking-club' as const,
   }));
-  assert.equal(filterSpeakingRoomsByLevel(summaries, 'all').length, 8);
+  assert.equal(filterSpeakingRoomsByLevel(summaries, 'all').length, 14);
   assert.ok(filterSpeakingRoomsByLevel(summaries, 'A1').length >= 1);
-  assert.ok(filterSpeakingRoomsByLevel(summaries, 'A2').length >= 1);
-  assert.ok(filterSpeakingRoomsByLevel(summaries, 'B1').length >= 1);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'A2').length >= 3);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'B1').length >= 3);
   assert.ok(filterSpeakingRoomsByLevel(summaries, 'B2').length >= 1);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'C1').length >= 2);
+  assert.ok(filterSpeakingRoomsByLevel(summaries, 'C2').length >= 2);
 
   const quickB1 = selectQuickJoinRoom(summaries, 'B1', 'all');
   assert.equal(quickB1?.level, 'B1');
+  const quickC1 = selectQuickJoinRoom(summaries, 'C1', 'C1');
+  assert.equal(quickC1?.level, 'C1');
+  const quickC2 = selectQuickJoinRoom(summaries, 'C2', 'C2');
+  assert.equal(quickC2?.level, 'C2');
 });
 
 test('MultiplayerRoomManager syncs topic prompts, 3:00 timer, round rewards, and contrasting AI co-host turns', () => {
@@ -672,4 +706,35 @@ test('Grand Open World supports elevated Pine Peaks Y bounds, Clue Tag, Scavenge
     targetId
   );
   assert.ok(collected?.newlyCollected);
+});
+
+test('All 14 Speaking Club breakout rooms keep spawn points and co-host anchors collision-free', () => {
+  for (const room of SPEAKING_CLUB_ROOMS) {
+    const layout = getBreakoutPhysicsLayout(room.themeId);
+    const spawnRes = resolveCatWorldCollisions(room.spawn.position, layout);
+    assert.equal(
+      spawnRes.blockedByColliderId,
+      null,
+      `Spawn blocked in ${room.roomId} by ${spawnRes.blockedByColliderId}`
+    );
+    const spawnDist = Math.hypot(
+      spawnRes.x - room.spawn.position.x,
+      spawnRes.z - room.spawn.position.z
+    );
+    assert.ok(spawnDist < 0.01, `Spawn pushed in ${room.roomId} by ${spawnDist}`);
+
+    for (const host of room.coHosts) {
+      const hostRes = resolveCatWorldCollisions(host.anchorPos, layout);
+      assert.equal(
+        hostRes.blockedByColliderId,
+        null,
+        `Co-host ${host.name} blocked in ${room.roomId} by ${hostRes.blockedByColliderId}`
+      );
+      const hostDist = Math.hypot(
+        hostRes.x - host.anchorPos.x,
+        hostRes.z - host.anchorPos.z
+      );
+      assert.ok(hostDist < 0.01, `Co-host ${host.name} pushed in ${room.roomId} by ${hostDist}`);
+    }
+  }
 });

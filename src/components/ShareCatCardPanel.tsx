@@ -22,9 +22,14 @@ export function buildCatShareCaption(params: {
   streakDays: number;
   xp: number;
   equippedCount: number;
+  beaconsLit?: number;
   shareUrl: string;
 }): string {
-  return `Meet my ${params.personaName} in Catenglish — Level ${params.level} (${params.xp} XP, ${params.streakDays}d streak, ${params.equippedCount} 3D outfits equipped)! Grab a random 3D cat outfit gift here: ${params.shareUrl}`;
+  const voyageNote =
+    typeof params.beaconsLit === 'number' && params.beaconsLit > 0
+      ? `, ${params.beaconsLit}/4 Archipelago Beacons lit`
+      : '';
+  return `Meet my ${params.personaName} in Catenglish — Level ${params.level} (${params.xp} XP, ${params.streakDays}d streak, ${params.equippedCount} 3D outfits equipped${voyageNote})! Grab a random 3D cat outfit gift here: ${params.shareUrl}`;
 }
 
 function drawRoundedRectPath(
@@ -59,6 +64,7 @@ export function renderCatShareCardToCanvas(
     xp: number;
     streakDays: number;
     equippedNames: string[];
+    beaconsLit?: number;
     shareUrl: string;
   }
 ): void {
@@ -104,7 +110,7 @@ export function renderCatShareCardToCanvas(
   const stats = [
     { label: 'STUDY XP', value: `${params.xp} XP` },
     { label: 'STREAK', value: `${params.streakDays} DAYS` },
-    { label: '3D LOOK', value: `${params.equippedNames.length} OUTFITS` },
+    { label: 'ARCHIPELAGO', value: `${params.beaconsLit ?? 0}/4 BEACONS` },
   ];
   stats.forEach((st, idx) => {
     const bx = 88 + idx * 240;
@@ -181,6 +187,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
         .filter((name): name is string => Boolean(name)),
     [equippedIds]
   );
+  const beaconsLit = progress.meowlandProgress?.archipelago?.litBeaconIslandIds?.length ?? 0;
   const thumbnails = useMemo(() => getShopThumbnailSet(), []);
   const personaThumb = thumbnails.personas[activePersona.id];
   const learnerName = nickname?.trim() || 'Catenglish Scholar';
@@ -193,9 +200,10 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
         streakDays: progress.streakDays,
         xp: progress.xp,
         equippedCount: equippedNames.length,
+        beaconsLit,
         shareUrl,
       }),
-    [activePersona.name, equippedNames.length, levelInfo.level, progress.streakDays, progress.xp, shareUrl]
+    [activePersona.name, beaconsLit, equippedNames.length, levelInfo.level, progress.streakDays, progress.xp, shareUrl]
   );
 
   const handleDownloadPng = () => {
@@ -209,6 +217,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
       xp: progress.xp,
       streakDays: progress.streakDays,
       equippedNames,
+      beaconsLit,
       shareUrl,
     });
     try {
@@ -271,6 +280,14 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
               </span>
               <span className="text-slate-300">·</span>
               <span>{t('shareCard.outfitsLabel', { count: equippedNames.length })}</span>
+              {beaconsLit > 0 && (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-sky-800">
+                    {t('archipelago.beaconsLit', { lit: beaconsLit })}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

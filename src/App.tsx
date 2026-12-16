@@ -169,6 +169,11 @@ import {
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
 import {
+  completeIslandChallengeInProgress,
+  recordArchipelagoVoyageInProgress,
+  type ArchipelagoIslandId,
+} from './engine/meowlandArchipelagoEngine';
+import {
   completeFirst60sOnboardingInProgress,
   completeQuickSessionInProgress,
   enqueueStumbleItemInProgress,
@@ -331,7 +336,7 @@ const ActiveModeBreadcrumb: React.FC<{
           onClick={onBackToGames}
           className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors whitespace-nowrap"
         >
-          {t('nav.games')}
+          {t('games.allGames')}
         </button>
       </div>
 
@@ -1082,6 +1087,35 @@ export default function App() {
       updateProgress((prev) => updateMeowlandProgressInProgress(prev, updater));
     },
     [updateProgress]
+  );
+
+  const handleRecordArchipelagoVoyage = useCallback(
+    (islandId: ArchipelagoIslandId) => {
+      updateProgress((prev) => recordArchipelagoVoyageInProgress(prev, islandId));
+    },
+    [updateProgress]
+  );
+
+  const handleSubmitArchipelagoChallenge = useCallback(
+    (challengeId: string, selectedOption: string) => {
+      const outcome = runProgressMutation((prev) =>
+        completeIslandChallengeInProgress(prev, { challengeId, selectedOption })
+      );
+      if (outcome.correct) {
+        playCatMeow(
+          latestProgressRef.current.soundEnabled,
+          outcome.beaconJustLit ? 'happy' : 'friendly'
+        );
+      }
+      return {
+        correct: outcome.correct,
+        awardedXp: outcome.awardedXp,
+        awardedCoins: outcome.awardedCoins,
+        beaconJustLit: outcome.beaconJustLit,
+        newlyUnlockedOutfits: outcome.newlyUnlockedOutfits,
+      };
+    },
+    [runProgressMutation]
   );
 
   const handleAwardTalkBonus = useCallback(
@@ -2121,6 +2155,8 @@ export default function App() {
             onCompleteTownChallenge={handleCompleteTownChallenge}
             onVisitLandmark={handleVisitLandmark}
             onUpdateMeowlandProgress={handleUpdateMeowlandProgress}
+            onRecordArchipelagoVoyage={handleRecordArchipelagoVoyage}
+            onSubmitArchipelagoChallenge={handleSubmitArchipelagoChallenge}
             onAwardBonusProgress={handleAwardMultiplayerReward}
             onSpendCoins={(amount: number) => {
               if (amount <= 0) return true;

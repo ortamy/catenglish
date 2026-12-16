@@ -20,6 +20,7 @@ import { useI18n } from '../context/I18nContext';
 import {
   SITUATIONAL_MINI_SCENES,
   type SituationalMiniScene,
+  type SituationalTurnOption,
 } from '../engine/situationalEngine';
 import type { StageReactionType } from '../three/CatStage';
 import type { UserProgress } from '../types/learning';
@@ -104,26 +105,27 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
     }
   };
 
-  const isCorrect =
-    Boolean(currentTurn && selectedOption) &&
-    selectedOption === currentTurn.naturalResponse;
+  const naturalOpt =
+    currentTurn?.options.find((o) => o.isNatural) ?? currentTurn?.options[0] ?? null;
+  const selectedOpt =
+    currentTurn?.options.find((o) => o.id === selectedOption) ?? null;
+  const isCorrect = Boolean(selectedOpt?.isNatural);
 
-  const handleSelectOption = (option: string) => {
+  const handleSelectOption = (option: SituationalTurnOption) => {
     if (!currentTurn || selectedOption !== null) return;
-    setSelectedOption(option);
-    const matched = option === currentTurn.naturalResponse;
-    if (matched) {
+    setSelectedOption(option.id);
+    if (option.isNatural) {
       setCorrectCount((c) => c + 1);
-      setReactionType('celebrate');
+      setReactionType(option.reaction);
       setReactionNonce((n) => n + 1);
       playCorrectSound(progress.soundEnabled);
     } else {
-      setReactionType('thinking');
+      setReactionType(option.reaction);
       setReactionNonce((n) => n + 1);
       playWrongSound(progress.soundEnabled);
     }
-    if (progress.voiceEnabled) {
-      void triggerSpeak(currentTurn.naturalResponse);
+    if (progress.voiceEnabled && naturalOpt) {
+      void triggerSpeak(naturalOpt.text);
     }
   };
 
@@ -226,7 +228,7 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                    <span className="text-emerald-700">{scene.cefr}</span>
+                    <span className="text-emerald-700">{scene.level}</span>
                     {cleared && (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     )}
@@ -305,7 +307,7 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
                   }
                 >
                   <CatStage
-                    scene={activeScene.scene}
+                    scene={currentTurn.scene}
                     catPersona={progress.activeCatPersona}
                     equippedOutfits={progress.equippedOutfitIds}
                     professorAccessories={progress.professorAccessories}
@@ -327,7 +329,7 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-emerald-800 tabular-nums">
-                      {activeScene.locationLabel} ·{' '}
+                      {activeScene.settingLabel} ·{' '}
                       {t('miniScenes.turnProgress', {
                         current: turnIndex + 1,
                         total: activeScene.turns.length,
@@ -388,8 +390,8 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
                   {/* Strictly English Response Options */}
                   <div className="grid grid-cols-1 gap-2">
                     {currentTurn.options.map((opt) => {
-                      const picked = selectedOption === opt;
-                      const isNatural = opt === currentTurn.naturalResponse;
+                      const picked = selectedOption === opt.id;
+                      const isNatural = opt.isNatural;
                       let style =
                         'border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900';
                       if (selectedOption !== null) {
@@ -404,20 +406,20 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
 
                       return (
                         <button
-                          key={opt}
+                          key={opt.id}
                           type="button"
                           disabled={selectedOption !== null}
-                          data-testid={`mini-scene-option-${opt.slice(0, 18).replace(/\s+/g, '-')}`}
+                          data-testid={`mini-scene-option-${opt.id}`}
                           onClick={() => handleSelectOption(opt)}
                           className={`min-h-[44px] px-4 py-2.5 rounded-xl border text-sm font-semibold text-left transition-colors ${style}`}
                         >
-                          {opt}
+                          {opt.text}
                         </button>
                       );
                     })}
                   </div>
 
-                  {selectedOption !== null && (
+                  {selectedOption !== null && naturalOpt && (
                     <div
                       data-testid="mini-scene-feedback"
                       className={`rounded-xl border p-3 text-xs leading-relaxed ${
@@ -430,9 +432,9 @@ export const SituationalMiniSceneModal: React.FC<SituationalMiniSceneModalProps>
                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
                         {isCorrect
                           ? t('miniScenes.naturalChoice')
-                          : `${t('miniScenes.tryDifferentPhrasing')}: "${currentTurn.naturalResponse}"`}
+                          : `${t('miniScenes.tryDifferentPhrasing')}: "${naturalOpt.text}"`}
                       </p>
-                      <p>{currentTurn.coachingNote}</p>
+                      <p>{selectedOpt?.coachingNote ?? naturalOpt.coachingNote}</p>
                     </div>
                   )}
                 </div>

@@ -95,6 +95,75 @@ test('TopNav replaces More dropdown with unified Games tab across desktop and mo
   assert.ok(topNavSource.includes("event.key === 'Escape'"));
 });
 
+test('Game detail cards keep localized All Games inside the white card and avoid duplicate above-card coins/Meow/Outfit Shop bars', () => {
+  const launcherSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/MeowlandLauncherView.tsx'),
+    'utf8'
+  );
+  const modeDetailSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/ModeDetailView.tsx'),
+    'utf8'
+  );
+  const sleuthIntroSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/SleuthpawyIntroView.tsx'),
+    'utf8'
+  );
+
+  // No duplicate coin balance, Meow button, or Outfit Shop button in MeowlandLauncherView
+  assert.equal(launcherSource.includes('town-coin-balance'), false);
+  assert.equal(launcherSource.includes('town-meow-btn'), false);
+  assert.equal(launcherSource.includes('town-open-shop'), false);
+
+  // All Games back link is localized and placed inside the hero <section>
+  for (const source of [launcherSource, modeDetailSource, sleuthIntroSource]) {
+    assert.ok(source.includes("t('games.allGames')"));
+    const sectionIdx = source.indexOf('<section');
+    const backBtnIdx = Math.max(
+      source.indexOf('town-back-games-btn'),
+      source.indexOf('mode-detail-back-games'),
+      source.indexOf('sleuthpawy-back-games-btn')
+    );
+    assert.ok(sectionIdx !== -1 && backBtnIdx > sectionIdx);
+    assert.ok(source.includes('GameModePortrait3D'));
+  }
+
+  const gamesHubSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/GamesHubView.tsx'),
+    'utf8'
+  );
+  const portraitWrapperSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/GameModePortrait3D.tsx'),
+    'utf8'
+  );
+  const portraitEngineSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/three/gameModePortraitEngine.ts'),
+    'utf8'
+  );
+  assert.ok(gamesHubSource.includes('GameModePortrait3D'));
+  assert.equal(portraitWrapperSource.includes("from 'three'"), false);
+  assert.ok(portraitEngineSource.includes('webglcontextlost'));
+  assert.ok(portraitEngineSource.includes('devicePixelRatio || 1, 2'));
+
+  const multiplayerSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/MultiplayerView.tsx'),
+    'utf8'
+  );
+  const roomPreviewWrapperSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/MeowhubRoomPreview3D.tsx'),
+    'utf8'
+  );
+  const roomPreviewEngineSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/three/meowhubRoomPreviewEngine.ts'),
+    'utf8'
+  );
+  assert.ok(multiplayerSource.includes('MeowhubRoomPreview3D'));
+  assert.equal(multiplayerSource.includes('getSpeakingClubThumbnailSet'), false);
+  assert.equal(roomPreviewWrapperSource.includes("from 'three'"), false);
+  assert.ok(roomPreviewWrapperSource.includes('IntersectionObserver'));
+  assert.ok(roomPreviewEngineSource.includes('webglcontextlost'));
+  assert.ok(roomPreviewEngineSource.includes('devicePixelRatio || 1, 2'));
+});
+
 test('Games storefront catalog covers all 8 interactive modes with valid specs and progress summaries', () => {
   assert.equal(GAME_MODE_IDS.length, 8);
   assert.equal(GAME_MODES.length, 8);

@@ -16,6 +16,12 @@ import {
   TownTargetId,
   Vec3Town,
 } from '../engine/catTownWorld';
+import {
+  type ArchipelagoIslandId,
+  getArchipelagoIslandSpec,
+  getArchipelagoIslandTerrainHeight,
+  MEOWLAND_ARCHIPELAGO_ISLANDS,
+} from '../engine/meowlandArchipelagoEngine';
 import { TUNNEL_DIMENSIONS } from './catEnergyState';
 import { CatMaterialLibrary } from './catMaterials';
 
@@ -56,11 +62,27 @@ export interface CatTownEnvironment {
   hotspotVisuals: TownHotspotVisual[];
   clickablePropMeshes: THREE.Object3D[];
   hotspotHitMeshes: THREE.Object3D[];
+  archipelagoBeaconHitMeshes: THREE.Object3D[];
+  archipelagoFerryHitMeshes: THREE.Object3D[];
   trajectoryLine: THREE.Line;
   targetRing: THREE.Mesh;
   setActiveHotspot: (hotspotId: string | null) => void;
   setBallPosition: (pos: Vec3Town) => void;
   setTrajectoryPath: (points: Vec3Town[], endPos?: Vec3Town | null) => void;
+  setLitArchipelagoBeacons: (litIds: ArchipelagoIslandId[]) => void;
+  setArchipelagoFerryPose: (
+    pose: {
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      rollRad: number;
+      pitchRad: number;
+      wakeActive: boolean;
+    },
+    elapsed: number,
+    reduced: boolean
+  ) => void;
   updateIdle: (elapsed: number, reduced: boolean) => void;
   dispose: () => void;
 }
@@ -301,6 +323,25 @@ export function buildCatTownEnvironment(
   const waterfallPlumes: { mesh: THREE.Mesh; baseY: number; phase: number }[] = [];
   const cloudDriftGroups: { mesh: THREE.Mesh; baseX: number; speed: number }[] = [];
   let lighthouseBeamPivot: THREE.Group | null = null;
+
+  const archipelagoBeaconHitMeshes: THREE.Object3D[] = [];
+  const archipelagoFerryHitMeshes: THREE.Object3D[] = [];
+  const archipelagoBeaconVisuals = new Map<
+    ArchipelagoIslandId,
+    {
+      crystal: THREE.Mesh;
+      crystalMat: THREE.MeshStandardMaterial;
+      haloRing: THREE.Mesh;
+      haloMat: THREE.MeshBasicMaterial;
+      colorHex: number;
+    }
+  >();
+  let archipelagoFerryGroup: THREE.Group | null = null;
+  const archipelagoWakePool: {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phaseOffset: number;
+  }[] = [];
 
   if (locationId === 'grand-world') {
     // Sculpted 280x280 continuous heightfield terrain with per-vertex biome colors (meadow, sand cove, seabed, granite, snow)
@@ -2478,6 +2519,416 @@ export function buildCatTownEnvironment(
       cloudDriftGroups.push({ mesh: cloud, baseX: cx, speed: 0.35 + (idx % 3) * 0.12 });
       root.add(cloud);
     });
+
+    // =========================================================================
+    // MEOWLAND ARCHIPELAGO: 4 OFFSHORE CEFR ISLANDS + EMBARKATION FERRY
+    // =========================================================================
+    const hubSpec = getArchipelagoIslandSpec('lighthouse-port');
+    const ferryHitMat = trackMat(
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+    );
+
+    // Lighthouse Port Embarkation Cleat + Mooring Marker beside the Breakwater
+    const cleatPost = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 10)),
+      mats.woodDark
+    );
+    cleatPost.position.set(hubSpec.boatDockPos.x - 1.9, 0.32, hubSpec.boatDockPos.z - 0.65);
+    cleatPost.castShadow = true;
+    const cleatCross = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 0.56, 8)),
+      mats.glassesMetal
+    );
+    cleatCross.rotation.z = Math.PI / 2;
+    cleatCross.position.set(hubSpec.boatDockPos.x - 1.9, 0.56, hubSpec.boatDockPos.z - 0.65);
+    const gangplank = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.5, 0.1, 1.35)),
+      mats.woodWarm
+    );
+    gangplank.position.set(hubSpec.boatDockPos.x - 1.65, 0.24, hubSpec.boatDockPos.z - 0.45);
+    gangplank.rotation.z = -0.06;
+    gangplank.castShadow = true;
+    root.add(cleatPost, cleatCross, gangplank);
+
+    // Build Composite Ferry / Sailboat moored at Lighthouse Port
+    archipelagoFerryGroup = new THREE.Group();
+    archipelagoFerryGroup.position.set(
+      hubSpec.boatDockPos.x,
+      hubSpec.boatDockPos.y,
+      hubSpec.boatDockPos.z
+    );
+    archipelagoFerryGroup.rotation.y = hubSpec.boatDockYaw;
+
+    const ferryHullMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.52, metalness: 0.08 })
+    );
+    const ferryTrimMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 })
+    );
+    const ferrySailMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.65,
+        side: THREE.DoubleSide,
+      })
+    );
+    const ferryHull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.85, 0.52, 3.55)), ferryHullMat);
+    ferryHull.position.y = 0.2;
+    ferryHull.castShadow = true;
+    ferryHull.receiveShadow = true;
+    const ferryBow = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(0.92, 1.25, 4)),
+      ferryHullMat
+    );
+    ferryBow.rotation.x = Math.PI / 2;
+    ferryBow.rotation.y = Math.PI / 4;
+    ferryBow.scale.set(1.0, 1.0, 0.48);
+    ferryBow.position.set(0, 0.22, 2.15);
+    ferryBow.castShadow = true;
+
+    const ferryDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.62, 0.1, 3.25)), mats.woodWarm);
+    ferryDeck.position.y = 0.46;
+    ferryDeck.receiveShadow = true;
+    const ferryGunwale = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.94, 0.12, 3.62)), ferryTrimMat);
+    ferryGunwale.position.y = 0.47;
+
+    const ferryCabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.66, 1.1)), mats.creamPorcelain);
+    ferryCabin.position.set(0, 0.82, -0.78);
+    ferryCabin.castShadow = true;
+    const ferryRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.32, 0.12, 1.26)), awningCoralMat);
+    ferryRoof.position.set(0, 1.18, -0.78);
+    ferryRoof.castShadow = true;
+
+    const ferryMast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.08, 2.75, 10)), mats.woodDark);
+    ferryMast.position.set(0, 1.82, 0.45);
+    ferryMast.castShadow = true;
+    const ferrySail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.12, 1.95, 3)), ferrySailMat);
+    ferrySail.scale.set(0.06, 1.0, 0.92);
+    ferrySail.position.set(0, 2.05, 0.95);
+    ferrySail.castShadow = true;
+    const ferryPennant = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.22, 0.56)), awningCoralMat);
+    ferryPennant.position.set(0, 3.15, 0.22);
+
+    const ferryLantern = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.16, 10, 8)),
+      warmLampGlowMat
+    );
+    ferryLantern.position.set(0, 0.82, 1.75);
+    lanternGlows.push(ferryLantern);
+
+    const ferryHitMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.4, 2.6, 4.4)),
+      ferryHitMat
+    );
+    ferryHitMesh.position.set(0, 1.2, 0.2);
+    ferryHitMesh.userData.archipelagoFerry = true;
+    archipelagoFerryHitMeshes.push(ferryHitMesh);
+
+    archipelagoFerryGroup.add(
+      ferryHull,
+      ferryBow,
+      ferryGunwale,
+      ferryDeck,
+      ferryCabin,
+      ferryRoof,
+      ferryMast,
+      ferrySail,
+      ferryPennant,
+      ferryLantern,
+      ferryHitMesh
+    );
+    root.add(archipelagoFerryGroup);
+
+    // Pre-allocated Wake Ring Pool (4 reusable rings, zero per-frame allocations)
+    const wakeGeo = trackGeo(new THREE.RingGeometry(0.55, 0.86, 20));
+    wakeGeo.rotateX(-Math.PI / 2);
+    for (let w = 0; w < 4; w++) {
+      const wakeMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false,
+        })
+      );
+      const wakeMesh = new THREE.Mesh(wakeGeo, wakeMat);
+      wakeMesh.visible = false;
+      wakeMesh.position.y = GRAND_WORLD_WATER_LEVEL + 0.05;
+      root.add(wakeMesh);
+      archipelagoWakePool.push({ mesh: wakeMesh, mat: wakeMat, phaseOffset: w * 0.25 });
+    }
+
+    // Build all 4 Offshore Islands from MEOWLAND_ARCHIPELAGO_ISLANDS single-source registry
+    const beaconCrystalGeo = trackGeo(new THREE.OctahedronGeometry(0.42, 0));
+    const beaconHaloGeo = trackGeo(new THREE.RingGeometry(1.15, 1.45, 28));
+    beaconHaloGeo.rotateX(-Math.PI / 2);
+    const beaconHitGeo = trackGeo(new THREE.CylinderGeometry(1.75, 1.75, 3.6, 14));
+
+    MEOWLAND_ARCHIPELAGO_ISLANDS.forEach((island) => {
+      if (island.id === 'lighthouse-port') return;
+
+      const islandGroup = new THREE.Group();
+      const terrainFn = (x: number, z: number) =>
+        getArchipelagoIslandTerrainHeight(island.id, x, z);
+
+      // 1. Sculpted radial island heightfield disc with exact visual/physics parity
+      const radialSegments = 26;
+      const islandTerrainGeo = trackGeo(
+        new THREE.PlaneGeometry(island.radius * 2.1, island.radius * 2.1, radialSegments, radialSegments)
+      );
+      islandTerrainGeo.rotateX(-Math.PI / 2);
+      const tPos = islandTerrainGeo.attributes.position as THREE.BufferAttribute;
+      const tColors = new Float32Array(tPos.count * 3);
+      const cSand = new THREE.Color(island.sandColorHex);
+      const cTurf = new THREE.Color(island.turfColorHex);
+      const cStone = new THREE.Color(island.stoneColorHex);
+      const cMix = new THREE.Color();
+
+      for (let i = 0; i < tPos.count; i++) {
+        const lx = tPos.getX(i);
+        const lz = tPos.getZ(i);
+        const wx = island.center.x + lx;
+        const wz = island.center.z + lz;
+        const dist = Math.hypot(lx, lz);
+        const rawH = getArchipelagoIslandTerrainHeight(island.id, wx, wz);
+        // Sink outer skirt gently below ocean floor so shorelines wrap cleanly with zero holes
+        const finalY = dist >= island.radius - 0.35 ? -0.95 : rawH;
+        tPos.setY(i, finalY);
+
+        if (rawH < 0.34) {
+          cMix.copy(cSand);
+        } else if (rawH < island.peakY * 0.82) {
+          const factor = (rawH - 0.34) / Math.max(0.01, island.peakY * 0.82 - 0.34);
+          cMix.copy(cTurf).lerp(cStone, Math.min(1, factor * 0.55));
+        } else {
+          cMix.copy(cStone);
+        }
+        tColors[i * 3] = cMix.r;
+        tColors[i * 3 + 1] = cMix.g;
+        tColors[i * 3 + 2] = cMix.b;
+      }
+      islandTerrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+      islandTerrainGeo.computeVertexNormals();
+
+      const islandMesh = new THREE.Mesh(
+        islandTerrainGeo,
+        trackMat(
+          new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.88,
+            metalness: 0.02,
+          })
+        )
+      );
+      islandMesh.position.set(island.center.x, 0, island.center.z);
+      islandMesh.receiveShadow = true;
+      islandMesh.castShadow = true;
+      islandGroup.add(islandMesh);
+      terrainHitMeshes.push(islandMesh);
+
+      // 2. Walkable Timber Landing Pier & Pilings matching exact physics pier box
+      const pierLen = island.pierEndZ - island.pierStartZ;
+      const pierMidZ = (island.pierStartZ + island.pierEndZ) * 0.5;
+      const pierDeck = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.8, 0.2, pierLen)),
+        mats.woodWarm
+      );
+      pierDeck.position.set(island.center.x, 0.18, pierMidZ);
+      pierDeck.castShadow = true;
+      pierDeck.receiveShadow = true;
+      islandGroup.add(pierDeck);
+      terrainHitMeshes.push(pierDeck);
+
+      [-1.85, 1.85].forEach((rx) => {
+        const rail = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(0.14, 0.62, Math.max(0.5, pierLen - 0.35))),
+          mats.woodDark
+        );
+        rail.position.set(island.center.x + rx, 0.56, pierMidZ);
+        rail.castShadow = true;
+        islandGroup.add(rail);
+        [-1, 1].forEach((endDir) => {
+          const post = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 1.4, 8)),
+            mats.woodDark
+          );
+          post.position.set(island.center.x + rx, 0.28, pierMidZ + endDir * (pierLen * 0.42));
+          islandGroup.add(post);
+        });
+      });
+
+      // 3. Landmark Architectural Columns & Overhead Pavilion/Pergola Roof
+      const stoneArchMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: island.stoneColorHex, roughness: 0.72 })
+      );
+      const roofArchMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: island.roofColorHex, roughness: 0.65 })
+      );
+
+      let avgPillarTopY = 3.2;
+      if (island.pillars.length > 0) {
+        let sumTop = 0;
+        island.pillars.forEach((p) => {
+          const py = terrainFn(p.x, p.z) - 0.16;
+          const col = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(p.radius * 0.85, p.radius, p.height, 12)),
+            stoneArchMat
+          );
+          col.position.set(p.x, py + p.height * 0.5, p.z);
+          col.castShadow = true;
+          col.receiveShadow = true;
+          islandGroup.add(col);
+          sumTop += py + p.height;
+        });
+        avgPillarTopY = sumTop / island.pillars.length;
+      }
+
+      if (island.landmarkStyle === 'coral-pavilion') {
+        const canopy = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(4.1, 1.45, 8)), roofArchMat);
+        canopy.position.set(island.beaconPos.x, avgPillarTopY + 0.68, island.beaconPos.z);
+        canopy.castShadow = true;
+        islandGroup.add(canopy);
+      } else if (island.landmarkStyle === 'compass-terrace') {
+        const pergola = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.6, 0.26, 5.2)), mats.woodWarm);
+        pergola.position.set(island.beaconPos.x, avgPillarTopY + 0.12, island.beaconPos.z);
+        pergola.castShadow = true;
+        const finial = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.4, 1.1, 4)), roofArchMat);
+        finial.position.set(island.beaconPos.x, avgPillarTopY + 0.8, island.beaconPos.z);
+        islandGroup.add(pergola, finial);
+      } else if (island.landmarkStyle === 'cloud-observatory') {
+        const ringBeam = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.5, 3.6, 0.36, 16)), stoneArchMat);
+        ringBeam.position.set(island.beaconPos.x, avgPillarTopY + 0.16, island.beaconPos.z);
+        const cupola = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(2.8, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+          roofArchMat
+        );
+        cupola.position.set(island.beaconPos.x, avgPillarTopY + 0.28, island.beaconPos.z);
+        cupola.castShadow = true;
+        islandGroup.add(ringBeam, cupola);
+      } else {
+        const archRing = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.6, 3.8, 0.38, 18)), stoneArchMat);
+        archRing.position.set(island.beaconPos.x, avgPillarTopY + 0.18, island.beaconPos.z);
+        const spire = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.8, 2.2, 6)), roofArchMat);
+        spire.position.set(island.beaconPos.x, avgPillarTopY + 1.45, island.beaconPos.z);
+        spire.castShadow = true;
+        islandGroup.add(archRing, spire);
+      }
+
+      // 4. Anchored Trees & Coastal Boulders from single-source registry
+      island.trees.forEach((tr) => {
+        const ty = terrainFn(tr.x, tr.z) - 0.18;
+        if (tr.kind === 'palm') {
+          const trunk = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.11 * tr.scale, 0.18 * tr.scale, 2.9 * tr.scale, 8)),
+            mats.woodWarm
+          );
+          trunk.position.set(tr.x, ty + 1.45 * tr.scale, tr.z);
+          trunk.castShadow = true;
+          const crown = new THREE.Mesh(
+            trackGeo(new THREE.ConeGeometry(1.4 * tr.scale, 0.6 * tr.scale, 7)),
+            palmLeafMat
+          );
+          crown.rotation.x = Math.PI;
+          crown.position.set(tr.x, ty + 2.95 * tr.scale, tr.z);
+          crown.castShadow = true;
+          islandGroup.add(trunk, crown);
+        } else if (tr.kind === 'pine') {
+          const trunk = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.18 * tr.scale, 0.25 * tr.scale, 1.5 * tr.scale, 8)),
+            mats.woodDark
+          );
+          trunk.position.set(tr.x, ty + 0.75 * tr.scale, tr.z);
+          trunk.castShadow = true;
+          const cone1 = new THREE.Mesh(
+            trackGeo(new THREE.ConeGeometry(1.15 * tr.scale, 1.8 * tr.scale, 8)),
+            pineDarkMat
+          );
+          cone1.position.set(tr.x, ty + 1.9 * tr.scale, tr.z);
+          cone1.castShadow = true;
+          const cone2 = new THREE.Mesh(
+            trackGeo(new THREE.ConeGeometry(0.85 * tr.scale, 1.4 * tr.scale, 8)),
+            treeFoliageMat
+          );
+          cone2.position.set(tr.x, ty + 2.85 * tr.scale, tr.z);
+          islandGroup.add(trunk, cone1, cone2);
+        } else {
+          const trunk = new THREE.Mesh(
+            trackGeo(new THREE.CylinderGeometry(0.14 * tr.scale, 0.2 * tr.scale, 1.2 * tr.scale, 8)),
+            mats.woodDark
+          );
+          trunk.position.set(tr.x, ty + 0.6 * tr.scale, tr.z);
+          const foliage = new THREE.Mesh(
+            trackGeo(new THREE.ConeGeometry(0.62 * tr.scale, 3.1 * tr.scale, 9)),
+            pineDarkMat
+          );
+          foliage.position.set(tr.x, ty + 2.4 * tr.scale, tr.z);
+          foliage.castShadow = true;
+          islandGroup.add(trunk, foliage);
+        }
+      });
+
+      island.boulders.forEach((rk) => {
+        const ry = terrainFn(rk.x, rk.z) - 0.2;
+        const boulder = new THREE.Mesh(
+          trackGeo(new THREE.DodecahedronGeometry(rk.radius * 0.85, 0)),
+          boulderMat
+        );
+        boulder.scale.set(1.05, rk.height / Math.max(0.4, rk.radius * 1.4), 0.98);
+        boulder.position.set(rk.x, ry + rk.height * 0.42, rk.z);
+        boulder.castShadow = true;
+        boulder.receiveShadow = true;
+        islandGroup.add(boulder);
+      });
+
+      // 5. Island Emissive Beacon Pedestal & Crystal (lights up when cleared)
+      const by = terrainFn(island.beaconPos.x, island.beaconPos.z) - 0.18;
+      const plinth = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.82, 0.96, 1.05, 12)),
+        stoneArchMat
+      );
+      plinth.position.set(island.beaconPos.x, by + 0.52, island.beaconPos.z);
+      plinth.castShadow = true;
+
+      const crystalMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          emissive: island.beaconColorHex,
+          emissiveIntensity: 0.24,
+          roughness: 0.22,
+          metalness: 0.28,
+        })
+      );
+      const crystal = new THREE.Mesh(beaconCrystalGeo, crystalMat);
+      crystal.position.set(island.beaconPos.x, by + 1.72, island.beaconPos.z);
+      crystal.castShadow = true;
+
+      const haloMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: island.beaconColorHex,
+          transparent: true,
+          opacity: 0.25,
+          side: THREE.DoubleSide,
+        })
+      );
+      const haloRing = new THREE.Mesh(beaconHaloGeo, haloMat);
+      haloRing.position.set(island.beaconPos.x, by + 1.08, island.beaconPos.z);
+
+      const beaconHit = new THREE.Mesh(beaconHitGeo, ferryHitMat);
+      beaconHit.position.set(island.beaconPos.x, by + 1.8, island.beaconPos.z);
+      beaconHit.userData.archipelagoIslandId = island.id;
+      archipelagoBeaconHitMeshes.push(beaconHit);
+
+      archipelagoBeaconVisuals.set(island.id, {
+        crystal,
+        crystalMat,
+        haloRing,
+        haloMat,
+        colorHex: island.beaconColorHex,
+      });
+
+      islandGroup.add(plinth, crystal, haloRing, beaconHit);
+      root.add(islandGroup);
+    });
   }
 
   // =========================================================================
@@ -2591,7 +3042,68 @@ export function buildCatTownEnvironment(
     }
   };
 
+  const setLitArchipelagoBeacons = (litIds: ArchipelagoIslandId[]) => {
+    const litSet = new Set(litIds);
+    archipelagoBeaconVisuals.forEach((vis, id) => {
+      const isLit = litSet.has(id);
+      vis.crystalMat.color.setHex(isLit ? vis.colorHex : 0x94a3b8);
+      vis.crystalMat.emissive.setHex(vis.colorHex);
+      vis.crystalMat.emissiveIntensity = isLit ? 1.45 : 0.22;
+      vis.haloMat.opacity = isLit ? 0.85 : 0.22;
+      vis.haloRing.scale.setScalar(isLit ? 1.24 : 0.92);
+    });
+  };
+
+  const setArchipelagoFerryPose = (
+    pose: {
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      rollRad: number;
+      pitchRad: number;
+      wakeActive: boolean;
+    },
+    elapsedTime: number,
+    reduced: boolean
+  ) => {
+    if (!archipelagoFerryGroup) return;
+    archipelagoFerryGroup.position.set(pose.x, pose.y, pose.z);
+    archipelagoFerryGroup.rotation.set(pose.pitchRad, pose.yaw, pose.rollRad);
+
+    const sinY = Math.sin(pose.yaw);
+    const cosZ = Math.cos(pose.yaw);
+    for (let i = 0; i < archipelagoWakePool.length; i++) {
+      const wake = archipelagoWakePool[i];
+      if (!pose.wakeActive || reduced) {
+        wake.mesh.visible = false;
+        continue;
+      }
+      wake.mesh.visible = true;
+      const p = (elapsedTime * 1.15 + wake.phaseOffset) % 1;
+      const trailDist = 1.6 + p * 3.8;
+      wake.mesh.position.set(
+        pose.x - sinY * trailDist,
+        GRAND_WORLD_WATER_LEVEL + 0.045,
+        pose.z - cosZ * trailDist
+      );
+      wake.mesh.scale.setScalar(0.75 + p * 1.65);
+      wake.mat.opacity = 0.62 * (1 - p);
+    }
+  };
+
   const updateIdle = (elapsed: number, reduced: boolean) => {
+    if (!reduced) {
+      archipelagoBeaconVisuals.forEach((vis, id) => {
+        const isLit = vis.crystalMat.emissiveIntensity > 0.8;
+        vis.crystal.rotation.y = elapsed * (isLit ? 1.35 : 0.45);
+        vis.haloRing.rotation.z = elapsed * 0.4;
+        if (isLit) {
+          const pulse = 1.18 + Math.sin(elapsed * 2.6 + id.length) * 0.1;
+          vis.haloRing.scale.setScalar(pulse);
+        }
+      });
+    }
     if (reduced) return;
 
     oceanTimeUniform.value = elapsed;
@@ -2665,11 +3177,15 @@ export function buildCatTownEnvironment(
     hotspotVisuals,
     clickablePropMeshes,
     hotspotHitMeshes,
+    archipelagoBeaconHitMeshes,
+    archipelagoFerryHitMeshes,
     trajectoryLine,
     targetRing,
     setActiveHotspot,
     setBallPosition,
     setTrajectoryPath,
+    setLitArchipelagoBeacons,
+    setArchipelagoFerryPose,
     updateIdle,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
