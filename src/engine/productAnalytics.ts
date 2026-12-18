@@ -1,0 +1,97 @@
+import { getClientBuildInfo } from '../config/buildInfo.ts';
+
+export type FunnelAnalyticsEventName =
+  | 'warmup_started'
+  | 'warmup_completed'
+  | 'first_lesson_started'
+  | 'first_lesson_completed'
+  | 'signup_after_success';
+
+export interface ProductAnalyticsEvent {
+  name: FunnelAnalyticsEventName;
+  timestampIso: string;
+  version: string;
+  commit: string;
+  utmSource: string | null;
+  meta?: Record<string, string | number | boolean>;
+}
+
+const UTM_SESSION_KEY = 'catenglish_utm_source_v1';
+const MAX_ANALYTICS_EVENTS = 50;
+const recordedAnalyticsEvents: ProductAnalyticsEvent[] = [];
+
+export function resolveUtmSource(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('utm_source')?.trim();
+    if (fromUrl) {
+      const clean = fromUrl.slice(0, 64);
+      try {
+        window.sessionStorage?.setItem(UTM_SESSION_KEY, clean);
+      } catch {
+        // ignore storage failures
+      }
+      return clean;
+    }
+    const stored = window.sessionStorage?.getItem(UTM_SESSION_KEY)?.trim();
+    return stored || null;
+  } catch {
+    return null;
+  }
+}
+
+export function trackProductEvent(
+  name: FunnelAnalyticsEventName,
+  meta?: Record<string, string | number | boolean>
+): ProductAnalyticsEvent {
+  const build = getClientBuildInfo();
+  const event: ProductAnalyticsEvent = {
+    name,
+    timestampIso: new Date().toISOString(),
+    version: build.version,
+    commit: build.commit,
+    utmSource: resolveUtmSource(),
+    ...(meta && Object.keys(meta).length > 0 ? { meta } : {}),
+  };
+
+  recordedAnalyticsEvents.push(event);
+  if (recordedAnalyticsEvents.length > MAX_ANALYTICS_EVENTS) {
+    recordedAnalyticsEvents.splice(0, recordedAnalyticsEvents.length - MAX_ANALYTICS_EVENTS);
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const target = window as unknown as {
+        __CATENGLISH_ANALYTICS__?: ProductAnalyticsEvent[];
+      };
+      if (!Array.isArray(target.__CATENGLISH_ANALYTICS__)) {
+        target.__CATENGLISH_ANALYTICS__ = [];
+      }
+      target.__CATENGLISH_ANALYTICS__.push(event);
+      if (target.__CATENGLISH_ANALYTICS__.length > MAX_ANALYTICS_EVENTS) {
+        target.__CATENGLISH_ANALYTICS__.splice(
+          0,
+          target.__CATENGLISH_ANALYTICS__.length - MAX_ANALYTICS_EVENTS
+        );
+      }
+      window.dispatchEvent(
+        new CustomEvent('catenglish:analytics', {
+          detail: event,
+        })
+      );
+    } catch {
+      // Non-blocking first-party event dispatch
+    }
+  }
+
+  return event;
+}
+
+export function getRecordedProductEvents(): ProductAnalyticsEvent[] {
+  return [...recordedAnalyticsEvents];
+}
+
+export function clearRecordedProductEvents(): void {
+  recordedAnalyticsEvents.length = 0;
+}

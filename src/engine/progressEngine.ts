@@ -151,6 +151,36 @@ export function createInitialProgress(
   };
 }
 
+export function hasCompletedFirstLearningAction(
+  progress: Pick<
+    UserProgress,
+    | 'xp'
+    | 'lessonRecords'
+    | 'first60sOnboarding'
+    | 'quickSessionsCompleted'
+    | 'spatialQuizStats'
+    | 'townCompletedChallengeIds'
+    | 'talkCompletedTaskIds'
+    | 'solvedDetectiveIds'
+    | 'solvedPuzzleIds'
+    | 'completedCinemaEpisodeIds'
+    | 'gambitRunsCompleted'
+  >
+): boolean {
+  if ((progress.xp ?? 0) > 0) return true;
+  if (Object.keys(progress.lessonRecords ?? {}).length > 0) return true;
+  if (progress.first60sOnboarding?.completed && !progress.first60sOnboarding?.skipped) return true;
+  if ((progress.quickSessionsCompleted ?? 0) > 0) return true;
+  if ((progress.spatialQuizStats?.totalAnswered ?? 0) > 0) return true;
+  if ((progress.townCompletedChallengeIds ?? []).length > 0) return true;
+  if ((progress.talkCompletedTaskIds ?? []).length > 0) return true;
+  if ((progress.solvedDetectiveIds ?? []).length > 0) return true;
+  if ((progress.solvedPuzzleIds ?? []).length > 0) return true;
+  if ((progress.completedCinemaEpisodeIds ?? []).length > 0) return true;
+  if ((progress.gambitRunsCompleted ?? 0) > 0) return true;
+  return false;
+}
+
 export function isMorningLessonHour(hour: number): boolean {
   return Number.isFinite(hour) && hour >= 5 && hour < 12;
 }

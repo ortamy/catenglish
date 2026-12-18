@@ -48,6 +48,7 @@ interface WordLookupProviderProps {
     sentenceEn?: string,
     sourceContext?: VocabCaptureSourceContext
   ) => void;
+  onOpenDictionary?: (word: string) => void;
   onSpeak: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
   children: React.ReactNode;
@@ -57,6 +58,7 @@ export const WordLookupProvider: React.FC<WordLookupProviderProps> = ({
   track,
   isWordSaved,
   onToggleSaveWord,
+  onOpenDictionary,
   onSpeak,
   onMeow,
   children,
@@ -123,6 +125,7 @@ export const WordLookupProvider: React.FC<WordLookupProviderProps> = ({
         )
       }
       onClose={closeLookup}
+      onOpenDictionary={onOpenDictionary}
       onSpeak={activeLookup.onSpeak}
       onMeow={activeLookup.onMeow}
     />

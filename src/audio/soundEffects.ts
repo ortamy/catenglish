@@ -1,4 +1,8 @@
 // Procedural Web Audio API sound effects + Web Speech API English pronunciation
+import { neuralTts } from './neuralTtsService.ts';
+import type { SpeakOptions } from './ttsVoices.ts';
+
+export type { SpeakOptions };
 
 let audioCtx: AudioContext | null = null;
 
@@ -166,11 +170,6 @@ export function playCubePushSlide(enabled: boolean): void {
   playTone(392, 0.16, 'triangle', 0.07, 0.08);
 }
 
-import { neuralTts } from './neuralTtsService';
-import type { SpeakOptions } from './ttsVoices';
-
-export type { SpeakOptions };
-
 export const PHRASE_NORMAL_SPEED = 1.0;
 export const PHRASE_SLOW_SPEED = 0.78;
 
@@ -272,5 +271,62 @@ export function playGambitBust(enabled: boolean): void {
   playTone(293.66, 0.18, 'sawtooth', 0.055, 0);
   playTone(220, 0.22, 'triangle', 0.065, 0.12);
   playTone(146.83, 0.35, 'sine', 0.07, 0.24);
+}
+
+export type MorphemeClickKind = 'prefix' | 'root' | 'suffix' | 'particle';
+
+const MORPHEME_CLICK_TONES: Record<
+  MorphemeClickKind,
+  { base: number; overtone: number }
+> = {
+  prefix: { base: 587.33, overtone: 739.99 }, // D5 -> F#5
+  root: { base: 523.25, overtone: 783.99 }, // C5 -> G5
+  suffix: { base: 659.25, overtone: 987.77 }, // E5 -> B5
+  particle: { base: 698.46, overtone: 1046.5 }, // F5 -> C6
+};
+
+export function playMorphemeBlockClick(
+  enabled: boolean,
+  kind: MorphemeClickKind = 'root',
+  activating = true
+): void {
+  if (!enabled) return;
+  const tones = MORPHEME_CLICK_TONES[kind] ?? MORPHEME_CLICK_TONES.root;
+  if (activating) {
+    playTone(tones.base, 0.095, 'triangle', 0.065, 0);
+    playTone(tones.overtone, 0.13, 'sine', 0.034, 0.024);
+  } else {
+    playTone(tones.base, 0.08, 'sine', 0.045, 0);
+    playTone(tones.base * 0.85, 0.1, 'sine', 0.03, 0.024);
+  }
+}
+
+export type DictionaryFilterSoundKind = 'cefr' | 'family';
+
+export function playDictionaryFilterToggle(
+  enabled: boolean,
+  kind: DictionaryFilterSoundKind = 'cefr',
+  activating = true
+): void {
+  if (!enabled) return;
+  if (kind === 'family') {
+    if (activating) {
+      playTone(440, 0.065, 'triangle', 0.038, 0); // A4 warm root anchor
+      playTone(659.25, 0.085, 'sine', 0.026, 0.02); // E5 gentle lift
+    } else {
+      playTone(523.25, 0.06, 'sine', 0.028, 0); // C5
+      playTone(392.0, 0.075, 'sine', 0.022, 0.02); // G4 settle
+    }
+    return;
+  }
+
+  // 'cefr' filter toggle: ultra-light crystalline tap
+  if (activating) {
+    playTone(587.33, 0.06, 'sine', 0.036, 0); // D5
+    playTone(783.99, 0.07, 'sine', 0.022, 0.018); // G5
+  } else {
+    playTone(659.25, 0.055, 'sine', 0.028, 0); // E5
+    playTone(523.25, 0.065, 'sine', 0.02, 0.018); // C5 settle
+  }
 }
 

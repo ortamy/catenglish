@@ -5,8 +5,8 @@
 **Learn English inside living 3D cat worlds — through spatial exploration, real-time AI chat, physics puzzles, and playable mini-games instead of rote word lists.**
 
 [![Stack](https://img.shields.io/badge/stack-React%20%7C%20TypeScript%20%7C%20Vite%20%7C%20Three.js-111827?style=flat-square)](#tech-stack)
-[![Deploy](https://img.shields.io/badge/deploy-Vercel%20%7C%20Cloud%20Run-0ea5e9?style=flat-square)](#live-demo)
-[![Status](https://img.shields.io/badge/status-active%20development-10b981?style=flat-square)](#roadmap)
+[![Deploy](https://img.shields.io/badge/deploy-Cloud%20Run%20(main%20only)-0ea5e9?style=flat-square)](#getting-started)
+[![Status](https://img.shields.io/badge/status-active%20development-10b981?style=flat-square)](#getting-started)
 
 <p align="center">
   <img src="./preview.png" alt="Catenglish 3D scene and interface preview" width="100%" />
@@ -29,11 +29,11 @@ Most language apps trap you in static flashcards and multiple-choice repetition.
 
 ## Core Features
 
-* **3D Grammar & Spatial Scenes:** Learn prepositions, tenses, sentence structure, and word nuances inside interactive 3D dioramas with `Slow-Mo` playback, replay controls, and collision-aware movement.
-* **Talk with Cat (Cozy Lounge & Writing Practice):** Chat face-to-face with companion cats, track live thinking/typing indicators, get inline writing feedback and natural phrasing upgrades, take quick level-adapted checks, and switch between free, paid, or local AI model setups.
-* **Kids ABC & First Words:** Playful early-learning scenes, phonics/audio cues, interactive word assembly, and expressive visual gags.
-* **Physics Puzzles, Arcade Mode & Cat Town:** Hands-on spatial challenges, physics-driven interactions, 3D exploration, and minigames that reinforce meaning through action.
-* **Click-to-Lookup Popovers & Audio:** Tap words in context for definitions, translations, speech playback, meow audio, and flashcard saving.
+* **3D Grammar, Lessons & Word Anatomy (`Dictionary`):** Learn prepositions, tenses, sentence structure, and word roots inside interactive 3D dioramas with `Slow-Mo` playback, replay controls, and `i+1` word breakdown cards.
+* **Meowland & Meowhub (3D Open World & Speaking Clubs):** Explore 7 interconnected biomes + Lighthouse Port Archipelago in **Meowland**, or join co-op 3D Speaking Club rooms in **Meowhub** with live AI co-hosts.
+* **PurrChat, Tinkerdeny & Sleuthpawy:** Chat with an AI cat tutor in **PurrChat**, experiment with verbs, spatial arcade & physics puzzles in **Tinkerdeny**, and decode prefixes/roots in **Sleuthpawy**.
+* **Meowbloxy, Meowscreeny & Meowclawy:** Play A–Z 3D letter cubes in **Meowbloxy**, watch 3D mini-series with tappable subtitles in **Meowscreeny**, and challenge speed rounds in **Meowclawy**.
+* **Click-to-Lookup Popovers & Audio:** Tap words in context for definitions, translations, neural TTS playback, meow audio, and flashcard saving to your **Vocab Deck**.
 * **Outfit Shop & TRON Storefront:** Customize cats and scenes with outfits, trails, auras, and drops—including a crypto storefront flow on `TRON` (`USDT TRC-20` / `TRX`).
 
 ---

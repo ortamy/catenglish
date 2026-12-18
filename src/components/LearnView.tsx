@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
+  BookOpenText,
   CheckCircle2,
   Clapperboard,
   Clock,
@@ -53,6 +54,7 @@ interface LearnViewProps {
   onStartLesson: (lesson: Lesson) => void;
   onOpenDetective: () => void;
   onOpenVocabDeck: () => void;
+  onOpenDictionary?: (query?: string) => void;
   onOpenQuickSession?: () => void;
   onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
@@ -66,6 +68,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   onStartLesson,
   onOpenDetective,
   onOpenVocabDeck,
+  onOpenDictionary,
   onOpenQuickSession,
   onOpenWorldBridge,
 }) => {
@@ -315,6 +318,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   {vocabStats.challengingCount > 0 ? ` · ${vocabStats.challengingCount} hard` : ''})
                 </span>
               </button>
+
+              {onOpenDictionary && (
+                <button
+                  type="button"
+                  data-testid="learn-open-dictionary-btn"
+                  onClick={() => onOpenDictionary()}
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <BookOpenText className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span>{t('nav.dictionary')}</span>
+                </button>
+              )}
 
               {onOpenQuickSession && (
                 <button

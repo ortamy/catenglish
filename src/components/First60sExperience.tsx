@@ -1,10 +1,12 @@
-import React, { Suspense, lazy, useState } from 'react';
-import { ArrowRight, CheckCircle2, Coins, Sparkles, Volume2, X } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, Coins, Gauge, Sparkles, Volume2, X } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
+import { trackProductEvent } from '../engine/productAnalytics';
 import {
   type CalibrationTrackLevel,
   FIRST_60S_PROMPTS_BY_LEVEL,
 } from '../engine/retentionEngine';
+import type { SlowMoPlaybackRate, SlowMoSpeedPreset } from '../engine/slowMoPhysicsEngine';
 import {
   playCatMeow,
   playCorrectSound,
@@ -20,6 +22,11 @@ const CatStage = lazy(() =>
 
 interface First60sExperienceProps {
   progress: UserProgress;
+  variant?: 'hero' | 'card';
+  controlledLevel?: CalibrationTrackLevel;
+  onLevelChange?: (level: CalibrationTrackLevel) => void;
+  onPrimaryCtaClick?: () => void;
+  onSkipToDashboard?: () => void;
   onComplete: (payload: {
     calibratedLevel: CalibrationTrackLevel;
     selectedPromptsCount: number;
@@ -29,17 +36,35 @@ interface First60sExperienceProps {
 
 export const First60sExperience: React.FC<First60sExperienceProps> = ({
   progress,
+  variant = 'card',
+  controlledLevel,
+  onLevelChange,
+  onPrimaryCtaClick,
+  onSkipToDashboard,
   onComplete,
 }) => {
-  const { t } = useI18n();
-  const [calibratedLevel, setCalibratedLevel] = useState<CalibrationTrackLevel>(
+  const { scaffolding, t } = useI18n();
+  const [internalLevel, setInternalLevel] = useState<CalibrationTrackLevel>(
     progress.preferredCefrLevel === 'B1+' ? 'B1-B2' : 'A1'
   );
+  const calibratedLevel = controlledLevel ?? internalLevel;
   const [stepIndex, setStepIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [answeredIds, setAnsweredIds] = useState<string[]>([]);
   const [reactionNonce, setReactionNonce] = useState(0);
+  const [replayNonce, setReplayNonce] = useState(0);
   const [reactionType, setReactionType] = useState<StageReactionType>('happy');
+  const [slowMoEnabled, setSlowMoEnabled] = useState(false);
+  const [slowMoSpeed, setSlowMoSpeed] = useState<SlowMoSpeedPreset>(0.5);
+  const startedTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (startedTrackedRef.current) return;
+    startedTrackedRef.current = true;
+    trackProductEvent('warmup_started', {
+      level: calibratedLevel,
+    });
+  }, [calibratedLevel]);
 
   const prompts = FIRST_60S_PROMPTS_BY_LEVEL[calibratedLevel];
   const currentPrompt = prompts[stepIndex] ?? prompts[0];
@@ -49,13 +74,36 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
 
   const activeScene =
     (selectedOption && currentPrompt.contrastScenes[selectedOption]) || currentPrompt.scene;
+  const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
 
   const handleSwitchLevel = (nextLevel: CalibrationTrackLevel) => {
-    setCalibratedLevel(nextLevel);
+    setInternalLevel(nextLevel);
+    onLevelChange?.(nextLevel);
     setStepIndex(0);
     setSelectedOption(null);
     setReactionType('thinking');
     setReactionNonce((n) => n + 1);
+    setReplayNonce((n) => n + 1);
+  };
+
+  const handleToggleSlowMo = () => {
+    setSlowMoEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        setReplayNonce((n) => n + 1);
+      }
+      return next;
+    });
+  };
+
+  const handleChangePlaybackRate = (rate: SlowMoPlaybackRate) => {
+    if (rate === 1) {
+      setSlowMoEnabled(false);
+    } else {
+      setSlowMoEnabled(true);
+      setSlowMoSpeed(rate);
+      setReplayNonce((n) => n + 1);
+    }
   };
 
   const handlePickOption = (option: string) => {
@@ -64,6 +112,7 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
     if (!answeredIds.includes(currentPrompt.id)) {
       setAnsweredIds((prev) => [...prev, currentPrompt.id]);
     }
+    setReplayNonce((n) => n + 1);
     if (correct) {
       setReactionType('celebrate');
       setReactionNonce((n) => n + 1);
@@ -82,14 +131,22 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
       setSelectedOption(null);
       setReactionType('happy');
       setReactionNonce((n) => n + 1);
+      setReplayNonce((n) => n + 1);
       return;
     }
+    const promptsCount = Math.max(1, answeredIds.length);
+    trackProductEvent('warmup_completed', {
+      level: calibratedLevel,
+      promptsCount,
+    });
     onComplete({
       calibratedLevel,
-      selectedPromptsCount: Math.max(1, answeredIds.length),
+      selectedPromptsCount: promptsCount,
       skipped: false,
     });
   };
+
+  const isHero = variant === 'hero';
 
   return (
     <section
@@ -97,45 +154,87 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
       aria-label={t('first60s.title')}
       className="rounded-3xl border border-emerald-200 bg-white shadow-sm p-4 sm:p-6 space-y-4"
     >
-      {/* Header + Calibration Level Toggle + Skip */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{t('first60s.badge')}</span>
+      {/* Header: Hero Packaging vs Card Replay */}
+      {isHero ? (
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-100">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>No Grammar Tables · 3D Cause &amp; Effect</span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 leading-[1.1]">
+              {t('first60s.title')}
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Watch the cat move <strong>in</strong> a box or <strong>on</strong> a table in live 3D, listen to native English, and test Slow-Mo physics.
+            </p>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
-            {t('first60s.title')}
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-            {t('first60s.subtitle')}
-          </p>
+
+          <div className="flex flex-col items-stretch sm:items-start lg:items-end gap-2 shrink-0">
+            {onPrimaryCtaClick && (
+              <button
+                type="button"
+                data-testid="landing-hero-open-home"
+                onClick={onPrimaryCtaClick}
+                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm sm:text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap"
+              >
+                <span>{t('footer.ctaWarmup')}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            )}
+            {onSkipToDashboard && (
+              <button
+                type="button"
+                data-testid="landing-skip-dashboard"
+                onClick={onSkipToDashboard}
+                className="min-h-[36px] px-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors self-center lg:self-end focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
+              >
+                {t('landing.skipToDashboard')} →
+              </button>
+            )}
+          </div>
         </div>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t('first60s.badge')}</span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+              {t('first60s.title')}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+              {t('first60s.subtitle')}
+            </p>
+          </div>
 
-        <button
-          type="button"
-          data-testid="first60s-skip-btn"
-          onClick={() =>
-            onComplete({
-              calibratedLevel,
-              selectedPromptsCount: answeredIds.length,
-              skipped: true,
-            })
-          }
-          className="self-start min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5 shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-          {t('first60s.skip')}
-        </button>
-      </div>
+          <button
+            type="button"
+            data-testid="first60s-skip-btn"
+            onClick={() =>
+              onComplete({
+                calibratedLevel,
+                selectedPromptsCount: answeredIds.length,
+                skipped: true,
+              })
+            }
+            className="self-start min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5 shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+            {t('first60s.skip')}
+          </button>
+        </div>
+      )}
 
-      {/* Live A1 vs B1-B2 Level Calibration Toggle */}
+      {/* Live A1 vs B1-B2 Level Calibration Toggle + Step Counter */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
         <div className="grid grid-cols-2 gap-1.5 w-full sm:w-auto">
           <button
             type="button"
             data-testid="first60s-level-a1"
             onClick={() => handleSwitchLevel('A1')}
+            aria-pressed={calibratedLevel === 'A1'}
             className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold transition-colors ${
               calibratedLevel === 'A1'
                 ? 'bg-slate-900 text-white shadow-xs'
@@ -148,6 +247,7 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
             type="button"
             data-testid="first60s-level-b1b2"
             onClick={() => handleSwitchLevel('B1-B2')}
+            aria-pressed={calibratedLevel === 'B1-B2'}
             className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold transition-colors ${
               calibratedLevel === 'B1-B2'
                 ? 'bg-slate-900 text-white shadow-xs'
@@ -157,23 +257,26 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
             {t('first60s.levelB1B2')}
           </button>
         </div>
+
         <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 px-1">
           <span>
             {t('first60s.stepProgress', { step: stepIndex + 1, total: prompts.length })}
           </span>
-          <span className="text-amber-700 inline-flex items-center gap-1 font-bold">
-            <Coins className="w-3.5 h-3.5 text-amber-600" />
-            +25
-          </span>
+          {!isHero && (
+            <span className="text-amber-700 inline-flex items-center gap-1 font-bold">
+              <Coins className="w-3.5 h-3.5 text-amber-600" />
+              +25
+            </span>
+          )}
         </div>
       </div>
 
       {/* Split 3D Micro-Scene + Interactive Prompt */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-slate-50/40 overflow-hidden min-h-[260px] sm:min-h-[300px]">
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-slate-50/40 overflow-hidden min-h-[240px] sm:min-h-[300px]">
           <Suspense
             fallback={
-              <div className="h-[260px] sm:h-[300px] flex items-center justify-center text-xs font-semibold text-slate-500">
+              <div className="h-[240px] sm:h-[300px] flex items-center justify-center text-xs font-semibold text-slate-500">
                 {t('common.loading3d')}
               </div>
             }
@@ -187,36 +290,69 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
               staticSceneMode={progress.staticSceneMode}
               reactionNonce={reactionNonce}
               reactionType={reactionType}
+              replayNonce={replayNonce}
+              slowMoActive={slowMoEnabled}
+              playbackRate={effectivePlaybackRate}
+              onToggleSlowMo={handleToggleSlowMo}
+              onChangePlaybackRate={handleChangePlaybackRate}
+              onReplay={() => setReplayNonce((n) => n + 1)}
               onCatTap={() => {
                 setReactionType('pet');
                 setReactionNonce((n) => n + 1);
                 playCatMeow(progress.soundEnabled, 'happy');
               }}
-              className="h-[260px] sm:h-[300px]"
+              className="h-[240px] sm:h-[300px]"
             />
           </Suspense>
         </div>
 
         <div className="lg:col-span-5 flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                 {currentPrompt.title}
               </span>
-              <button
-                type="button"
-                onClick={() => speakEnglish(currentPrompt.spokenSentence, true)}
-                className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
-              >
-                <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                {t('common.listen')}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="first60s-slowmo-toggle"
+                  onClick={handleToggleSlowMo}
+                  aria-pressed={slowMoEnabled}
+                  className={`min-h-[36px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                    slowMoEnabled
+                      ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <Gauge className="w-3.5 h-3.5 shrink-0" />
+                  <span>{slowMoEnabled ? `Slow-Mo ${slowMoSpeed}x` : 'Slow-Mo'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="first60s-listen-btn"
+                  onClick={() => speakEnglish(currentPrompt.spokenSentence, true)}
+                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  {t('common.listen')}
+                </button>
+              </div>
             </div>
 
             {/* Target English study prompt always stays strictly in English */}
-            <p className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
-              {currentPrompt.prompt}
-            </p>
+            <div className="space-y-1">
+              <p className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                {currentPrompt.prompt}
+              </p>
+              {currentPrompt.ruPromptHint && !scaffolding.englishImmersionOnly && (
+                <p
+                  data-testid="first60s-ru-hint"
+                  className="text-xs font-medium text-emerald-800 leading-snug"
+                >
+                  {currentPrompt.ruPromptHint}
+                </p>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {currentPrompt.options.map((opt) => {
@@ -284,3 +420,4 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
     </section>
   );
 };
+

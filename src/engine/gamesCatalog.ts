@@ -73,7 +73,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'town',
     title: 'Meowland',
-    tagline: 'Open-world 3D city, beach, seafront & mountains.',
+    tagline: 'Move the cat with English voice or text commands.',
     overview:
       'Roam seven interconnected biomes, speak or type spatial English commands, collect paw tools, complete city quests, and explore with friends.',
     category: 'worlds',
@@ -113,7 +113,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'talk',
     title: 'PurrChat',
-    tagline: 'Live English conversation with 3D cat reactions.',
+    tagline: 'Chat tasks that turn into actions.',
     overview:
       'Practice real conversations with a responsive 3D cat tutor, switch difficulty and focus modes, earn XP for target words, and save useful phrases straight to your Vocab Deck.',
     category: 'speaking',
@@ -153,7 +153,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'multiplayer',
     title: 'Meowhub',
-    tagline: 'Shared 3D rooms, speaking clubs & co-op play.',
+    tagline: 'Speak with friends and AI cats in live 3D topic rooms.',
     overview:
       'Step into shared 3D rooms with friends or Speaking Club topics, move around together, trigger emotes, and complete collaborative English rounds.',
     category: 'speaking',
@@ -193,7 +193,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'lab',
     title: 'Tinkerdeny',
-    tagline: 'Verb Lab, Spatial Arcade & Slow-Mo Physics Puzzles.',
+    tagline: 'Test verbs, prepositions, and slow-mo jumps in 3D.',
     overview:
       'Experiment directly with English spatial logic: preview cat action vectors in Verb Lab, drag 3D props freely in Arcade Mode, or tune launch arcs in Physics Puzzles.',
     category: 'labs',
@@ -250,7 +250,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'detective',
     title: 'Sleuthpawy',
-    tagline: 'Decode prefixes, roots & clues in 3D mystery rooms.',
+    tagline: 'Decode words by roots and clues.',
     overview:
       'Assemble 3D prefix, root, and suffix blocks to crack unfamiliar words and compare brick-yard and castle clue scenes across A1–C2 cases.',
     category: 'labs',
@@ -290,7 +290,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'alphabet',
     title: 'Meowbloxy',
-    tagline: '3D letter cubes, phonics sounds & first words.',
+    tagline: 'Spell first English words with 3D letter cubes.',
     overview:
       'Tap bright 3D letter cubes, spell starter words step-by-step, and hunt letters on stage with playful phonics feedback.',
     category: 'labs',
@@ -330,7 +330,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'cinema',
     title: 'Meowscreeny',
-    tagline: '3D mini-series with tappable bilingual subtitles.',
+    tagline: 'Watch 3D mini-stories and tap any subtitle word.',
     overview:
       'Watch episodic 3D cat stories with distinct character voices, interactive tappable subtitles that save directly to your Vocab Deck, and linked grammar lessons.',
     category: 'challenges',
@@ -370,7 +370,7 @@ export const GAME_MODES: GameModeSpec[] = [
   {
     id: 'gambit',
     title: 'Meowclawy',
-    tagline: 'Timed risk/reward grammar rounds & pact relics.',
+    tagline: 'Beat timed grammar rounds and keep your streak alive.',
     overview:
       'Test your accuracy under gentle timer pressure, stack combo multipliers, choose between cashing out coins or taking high-stakes relic pacts, and climb your high score.',
     category: 'challenges',
@@ -479,23 +479,31 @@ export function getGameModeProgressSummary(
   switch (modeId) {
     case 'town': {
       const solved = countSolvedTownHotspots(progress.townCompletedChallengeIds);
-      return `${solved}/${ALL_TOWN_HOTSPOTS.length} world tasks solved`;
+      return solved > 0
+        ? `${solved}/${ALL_TOWN_HOTSPOTS.length} world tasks solved`
+        : `${GRAND_WORLD_DISTRICTS.length} districts · ${ALL_TOWN_HOTSPOTS.length} tasks`;
     }
     case 'talk': {
       const done = (progress.talkCompletedTaskIds ?? []).length;
-      return `${done}/6 voice & chat tasks`;
+      return done > 0 ? `${done}/6 voice & chat tasks` : '6 guided chat tasks';
     }
     case 'multiplayer':
       return 'Live rooms · Speaking Club';
     case 'lab': {
       const puzzlesSolved = (progress.solvedPuzzleIds ?? []).length;
-      return `${puzzlesSolved}/10 physics puzzles solved`;
+      return puzzlesSolved > 0
+        ? `${puzzlesSolved}/10 physics puzzles solved`
+        : 'Verb Lab · 10 slow-mo puzzles';
     }
-    case 'detective':
-      return `${progress.solvedDetectiveIds.length}/${WORD_DETECTIVE_CASES.length} mystery cases solved`;
+    case 'detective': {
+      const solved = progress.solvedDetectiveIds.length;
+      return solved > 0
+        ? `${solved}/${WORD_DETECTIVE_CASES.length} mystery cases solved`
+        : `${WORD_DETECTIVE_CASES.length} word mystery cases`;
+    }
     case 'alphabet': {
       const letters = (progress.kidsAlphabetLetters ?? []).length;
-      return `${letters}/26 letter cubes explored`;
+      return letters > 0 ? `${letters}/26 letter cubes explored` : '26 3D letter cubes';
     }
     case 'cinema': {
       const totalEpisodes = CAT_CINEMA_SHOWS.reduce(
@@ -503,7 +511,7 @@ export function getGameModeProgressSummary(
         0
       );
       const done = (progress.completedCinemaEpisodeIds ?? []).length;
-      return `${done}/${totalEpisodes} episodes watched`;
+      return done > 0 ? `${done}/${totalEpisodes} episodes watched` : `${totalEpisodes} 3D story episodes`;
     }
     case 'gambit': {
       const best = progress.gambitBestScore ?? 0;

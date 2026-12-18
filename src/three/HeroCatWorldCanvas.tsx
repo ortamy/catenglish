@@ -7,7 +7,7 @@ import { CatHeadAvatar } from '../components/CatHeadAvatar';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig } from './catModel';
 
-export type HeroCatCommandId = 'idle' | 'jump' | 'yarn' | 'meow';
+export type HeroCatCommandId = 'idle' | 'in' | 'on' | 'jump' | 'yarn' | 'meow';
 
 export interface HeroCatCommandState {
   id: HeroCatCommandId;
@@ -16,6 +16,7 @@ export interface HeroCatCommandState {
 
 interface HeroCatWorldCanvasProps {
   command: HeroCatCommandState;
+  prepositionMode?: 'in' | 'on';
   persona?: CatPersonaId;
   equippedOutfits?: CatOutfitId[];
   reducedMotion?: boolean;
@@ -40,6 +41,7 @@ function detectSoftwareWebGL(): boolean {
 
 export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
   command,
+  prepositionMode = 'in',
   persona = 'classic',
   equippedOutfits = [],
   reducedMotion = false,
@@ -58,6 +60,8 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     timer: 0,
     duration: 1.4,
   });
+  const prepositionRef = useRef<'in' | 'on'>(prepositionMode);
+  prepositionRef.current = prepositionMode;
   const lastNonceRef = useRef<number>(command.nonce);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
   reducedMotionRef.current = reducedMotion;
@@ -96,13 +100,15 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     if (command.nonce === lastNonceRef.current) return;
     lastNonceRef.current = command.nonce;
     const duration =
-      command.id === 'jump'
-        ? 1.25
-        : command.id === 'yarn'
-          ? 1.55
-          : command.id === 'meow'
-            ? 1.05
-            : 0;
+      command.id === 'in' || command.id === 'on'
+        ? 0.95
+        : command.id === 'jump'
+          ? 1.25
+          : command.id === 'yarn'
+            ? 1.55
+            : command.id === 'meow'
+              ? 1.05
+              : 0;
     commandRef.current = {
       id: command.id,
       timer: duration,
@@ -269,13 +275,15 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     };
     worldGroup.add(makeShrub(-1.75, -1.25, 1.05), makeShrub(1.75, -1.18, 0.92));
 
-    // Composite Mint Cardboard Box (Left-front of plaza so cat jumps cleanly over it)
+    // Composite Mint Cardboard Box (Left side — enclosed 3D container for IN)
+    const boxPosX = -0.88;
+    const boxPosZ = 0.2;
     const boxGroup = new THREE.Group();
-    boxGroup.position.set(-0.92, 0, 0.22);
-    boxGroup.rotation.y = 0.26;
-    const bw = 0.88;
-    const bh = 0.46;
-    const bd = 0.78;
+    boxGroup.position.set(boxPosX, 0, boxPosZ);
+    boxGroup.rotation.y = 0.22;
+    const bw = 0.96;
+    const bh = 0.48;
+    const bd = 0.86;
     const bt = 0.04;
     const boxMainMat = catMats.mintPrimary;
     const boxTrimMat = catMats.mintEdge;
@@ -294,22 +302,59 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     const bRight = bLeft.clone();
     bRight.position.x = bw / 2 - bt / 2;
 
-    const flapF = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bw, 0.03, 0.2)), boxMainMat);
-    flapF.position.set(0, bh + 0.02, bd / 2 + 0.06);
+    const flapF = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(bw, 0.03, 0.18)), boxMainMat);
+    flapF.position.set(0, bh + 0.02, bd / 2 + 0.05);
     flapF.rotation.x = 0.55;
     flapF.castShadow = true;
     const flapB = flapF.clone();
-    flapB.position.z = -bd / 2 - 0.06;
+    flapB.position.z = -bd / 2 - 0.05;
     flapB.rotation.x = -0.55;
 
     boxGroup.add(bFloor, bFront, bBack, bLeft, bRight, flapF, flapB);
     worldGroup.add(boxGroup);
 
-    // Composite Coral-Amber Yarn Ball (Front-right of plaza for rolling physics)
+    // Composite Solid Mint Study Table (Right side — flat 2D plane for ON)
+    const tablePosX = 0.88;
+    const tablePosZ = 0.18;
+    const tableTopY = 0.44;
+    const tableGroup = new THREE.Group();
+    tableGroup.position.set(tablePosX, 0, tablePosZ);
+    tableGroup.rotation.y = -0.18;
+    const tw = 0.96;
+    const td = 0.84;
+    const topThick = 0.06;
+    const legH = tableTopY - topThick;
+    const legMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.1 })
+    );
+    const tableTopMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(tw, topThick, td)),
+      boxTrimMat
+    );
+    tableTopMesh.position.y = tableTopY - topThick / 2;
+    tableTopMesh.castShadow = true;
+    tableTopMesh.receiveShadow = true;
+    tableGroup.add(tableTopMesh);
+
+    const legGeo = trackGeo(new THREE.CylinderGeometry(0.038, 0.032, legH, 12));
+    [
+      [-tw * 0.38, -td * 0.36],
+      [tw * 0.38, -td * 0.36],
+      [-tw * 0.38, td * 0.36],
+      [tw * 0.38, td * 0.36],
+    ].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(lx, legH / 2, lz);
+      leg.castShadow = true;
+      tableGroup.add(leg);
+    });
+    worldGroup.add(tableGroup);
+
+    // Composite Coral-Amber Yarn Ball (Front-center plaza accent)
     const yarnGroup = new THREE.Group();
-    const yarnHomeX = 1.02;
-    const yarnHomeZ = 0.55;
-    const yarnRadius = 0.24;
+    const yarnHomeX = 0.04;
+    const yarnHomeZ = 0.92;
+    const yarnRadius = 0.2;
     yarnGroup.position.set(yarnHomeX, yarnRadius, yarnHomeZ);
 
     const yarnCoralMat = trackMat(
@@ -326,7 +371,7 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
     yarnCore.receiveShadow = true;
     yarnGroup.add(yarnCore);
 
-    const bandGeo = trackGeo(new THREE.TorusGeometry(yarnRadius * 0.96, 0.036, 10, 28));
+    const bandGeo = trackGeo(new THREE.TorusGeometry(yarnRadius * 0.96, 0.032, 10, 28));
     [
       [0.45, 0.2, 0],
       [-0.6, 0.9, 0.3],
@@ -343,7 +388,7 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       new THREE.Vector3(0.42, -yarnRadius + 0.015, yarnRadius + 0.06),
     ]);
     const yarnTrail = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(yarnTrailCurve, 14, 0.022, 8, false)),
+      trackGeo(new THREE.TubeGeometry(yarnTrailCurve, 14, 0.02, 8, false)),
       yarnCoralMat
     );
     yarnGroup.add(yarnTrail);
@@ -361,10 +406,11 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       equippedOutfits,
       sceneProfessorMode: false,
     });
-    const catHomeX = 0.25;
-    const catHomeZ = 0.12;
-    rig.root.position.set(catHomeX, 0, catHomeZ);
-    rig.root.rotation.y = -0.18;
+    const inPos = { x: boxPosX, y: bt, z: boxPosZ, rotY: 0.22 };
+    const onPos = { x: tablePosX, y: tableTopY, z: tablePosZ, rotY: -0.2 };
+    const initialAnchor = prepositionRef.current === 'on' ? onPos : inPos;
+    rig.root.position.set(initialAnchor.x, initialAnchor.y, initialAnchor.z);
+    rig.root.rotation.y = initialAnchor.rotY;
     worldGroup.add(rig.root);
 
     // Meow Sound Ring Accent around head (hidden unless meowing)
@@ -463,56 +509,48 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       rig.leftEye.scale.y = eyeScaleY;
       rig.rightEye.scale.y = eyeScaleY;
 
-      // Default transforms
-      let targetCatX = catHomeX;
-      let targetCatY = 0;
-      let targetCatZ = catHomeZ;
-      let targetBodyRotY = -0.18;
+      // Default transforms anchored to current IN / ON spatial state
+      const anchor = prepositionRef.current === 'on' ? onPos : inPos;
+      let targetCatX = anchor.x;
+      let targetCatY = anchor.y;
+      let targetCatZ = anchor.z;
+      let targetBodyRotY = anchor.rotY;
       let bodyScaleY = 1;
       let armWave = 0;
       let yarnX = yarnHomeX;
       let yarnZ = yarnHomeZ;
       let yarnRollZ = 0;
 
-      if (activeId === 'jump' && !isReduced) {
-        // Parabolic jump from catHome -> over box (-0.92, 0.22) -> back smoothly
-        if (progress < 0.52) {
-          const u = progress / 0.52;
-          targetCatX = THREE.MathUtils.lerp(catHomeX, -1.52, u);
-          targetCatZ = THREE.MathUtils.lerp(catHomeZ, 0.34, u);
-          targetCatY = Math.sin(u * Math.PI) * 1.18;
-          targetBodyRotY = -Math.PI * 0.48;
-          bodyScaleY = u < 0.18 ? 0.88 : u > 0.82 ? 0.9 : 1.08;
-        } else {
-          const u = (progress - 0.52) / 0.48;
-          targetCatX = THREE.MathUtils.lerp(-1.52, catHomeX, u);
-          targetCatZ = THREE.MathUtils.lerp(0.34, catHomeZ, u);
-          targetCatY = Math.sin(u * Math.PI) * 1.12;
-          targetBodyRotY = Math.PI * 0.45;
-          bodyScaleY = u > 0.85 ? 0.92 : 1.05;
-        }
-        armWave = Math.sin(progress * Math.PI * 2) * 0.7;
+      if (activeId === 'in' && !isReduced) {
+        const arc = Math.sin(progress * Math.PI);
+        targetCatX = THREE.MathUtils.lerp(onPos.x, inPos.x, progress);
+        targetCatZ = THREE.MathUtils.lerp(onPos.z, inPos.z, progress);
+        targetCatY = THREE.MathUtils.lerp(onPos.y, inPos.y, progress) + arc * 0.85;
+        targetBodyRotY = THREE.MathUtils.lerp(onPos.rotY, inPos.rotY, progress);
+        bodyScaleY = progress < 0.15 ? 0.9 : progress > 0.85 ? 0.92 : 1.06;
+        armWave = arc * 0.65;
+      } else if (activeId === 'on' && !isReduced) {
+        const arc = Math.sin(progress * Math.PI);
+        targetCatX = THREE.MathUtils.lerp(inPos.x, onPos.x, progress);
+        targetCatZ = THREE.MathUtils.lerp(inPos.z, onPos.z, progress);
+        targetCatY = THREE.MathUtils.lerp(inPos.y, onPos.y, progress) + arc * 0.92;
+        targetBodyRotY = THREE.MathUtils.lerp(inPos.rotY, onPos.rotY, progress);
+        bodyScaleY = progress < 0.15 ? 0.9 : progress > 0.85 ? 0.92 : 1.06;
+        armWave = arc * 0.65;
+      } else if (activeId === 'jump' && !isReduced) {
+        const u = progress;
+        targetCatY = anchor.y + Math.sin(u * Math.PI) * 0.95;
+        bodyScaleY = u < 0.18 ? 0.88 : u > 0.82 ? 0.9 : 1.08;
+        armWave = Math.sin(u * Math.PI * 2) * 0.7;
       } else if (activeId === 'yarn' && !isReduced) {
-        if (progress < 0.28) {
-          const u = progress / 0.28;
-          targetCatX = THREE.MathUtils.lerp(catHomeX, 0.62, u);
-          targetCatZ = THREE.MathUtils.lerp(catHomeZ, 0.42, u);
-          targetBodyRotY = 0.68;
-          armWave = Math.sin(u * Math.PI) * 1.1;
-        } else {
-          const u = (progress - 0.28) / 0.72;
-          targetCatX = THREE.MathUtils.lerp(0.62, catHomeX, Math.min(1, u * 1.4));
-          targetCatZ = THREE.MathUtils.lerp(0.42, catHomeZ, Math.min(1, u * 1.4));
-          targetBodyRotY = THREE.MathUtils.lerp(0.68, -0.18, Math.min(1, u * 1.3));
-          // Yarn rolls right then rebounds nicely
-          const rollWave = Math.sin(u * Math.PI);
-          yarnX = yarnHomeX + rollWave * 0.88;
-          yarnZ = yarnHomeZ + Math.sin(u * Math.PI * 2) * 0.16;
-          yarnRollZ = -rollWave * 4.8;
-        }
+        const rollWave = Math.sin(progress * Math.PI);
+        yarnX = yarnHomeX + rollWave * 0.65;
+        yarnZ = yarnHomeZ + Math.sin(progress * Math.PI * 2) * 0.12;
+        yarnRollZ = -rollWave * 4.8;
+        armWave = rollWave * 0.55;
       } else if (activeId === 'meow' && !isReduced) {
         const pulse = Math.sin(progress * Math.PI);
-        targetCatY = Math.abs(Math.sin(progress * Math.PI * 2)) * 0.14;
+        targetCatY = anchor.y + Math.abs(Math.sin(progress * Math.PI * 2)) * 0.14;
         armWave = Math.sin(progress * Math.PI * 3) * 0.85;
         meowRing.visible = true;
         meowRing.scale.setScalar(0.85 + progress * 0.75);
@@ -529,8 +567,8 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       }
 
       if (isReduced) {
-        rig.root.position.set(catHomeX, 0, catHomeZ);
-        rig.root.rotation.y = -0.18;
+        rig.root.position.set(anchor.x, anchor.y, anchor.z);
+        rig.root.rotation.y = anchor.rotY;
         rig.headGroup.rotation.y = pointer.active ? pointer.x * 0.25 : 0;
         rig.headGroup.rotation.x = pointer.active ? -pointer.y * 0.12 : 0;
         yarnGroup.position.set(yarnHomeX, yarnRadius, yarnHomeZ);
@@ -650,37 +688,87 @@ export const HeroCatWorldCanvas: React.FC<HeroCatWorldCanvasProps> = ({
       } cursor-pointer select-none overflow-hidden bg-gradient-to-b from-[#eaf8f0] via-[#f2fbf6] to-[#ffffff]`}
     >
       {useStaticFallback || contextLost ? (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 gap-4">
-          <div className="relative flex items-end justify-center gap-5">
-            <div className="w-20 h-14 rounded-xl bg-[#a7f3d0] border-2 border-[#34d399] shadow-xs flex items-center justify-center text-[11px] font-bold text-emerald-950">
-              Box
+        <div className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:gap-6 items-end w-full max-w-sm">
+            {/* Left Landmark: Open 3D Mint Box (IN) */}
+            <div className="flex flex-col items-center gap-2">
+              <div className="relative h-28 w-full flex flex-col items-center justify-end">
+                {prepositionMode === 'in' && (
+                  <div className="relative z-10 -mb-5 transition-all duration-300">
+                    <CatHeadAvatar
+                      role="user"
+                      persona={persona}
+                      equippedOutfits={equippedOutfits}
+                      animateState={command.id === 'meow' ? 'speaking' : 'idle'}
+                      reducedMotion={reducedMotion}
+                      className="!w-20 !h-20"
+                    />
+                  </div>
+                )}
+                <div
+                  className={`relative z-20 w-28 h-14 rounded-b-2xl rounded-t-md border-2 shadow-xs flex items-center justify-center text-[11px] font-bold transition-colors ${
+                    prepositionMode === 'in'
+                      ? 'bg-[#a7f3d0] border-emerald-500 text-emerald-950'
+                      : 'bg-[#d1fae5] border-emerald-300 text-emerald-800/80'
+                  }`}
+                >
+                  IN · box
+                </div>
+              </div>
+              <span
+                className={`text-[11px] font-mono font-bold ${
+                  prepositionMode === 'in' ? 'text-emerald-700' : 'text-slate-400'
+                }`}
+              >
+                3D container
+              </span>
             </div>
-            <div
-              className={`transition-transform duration-300 ${
-                command.id === 'jump'
-                  ? '-translate-y-6 scale-105'
-                  : command.id === 'meow'
-                    ? '-translate-y-2 rotate-3'
-                    : ''
-              }`}
-            >
-              <CatHeadAvatar
-                role="user"
-                persona={persona}
-                equippedOutfits={equippedOutfits}
-                animateState={command.id === 'meow' ? 'speaking' : 'idle'}
-                reducedMotion={reducedMotion}
-                className="!w-28 !h-28"
-              />
+
+            {/* Right Landmark: Flat Mint Table Surface (ON) */}
+            <div className="flex flex-col items-center gap-2">
+              <div className="relative h-28 w-full flex flex-col items-center justify-end">
+                {prepositionMode === 'on' && (
+                  <div className="relative z-20 -mb-2 transition-all duration-300">
+                    <CatHeadAvatar
+                      role="user"
+                      persona={persona}
+                      equippedOutfits={equippedOutfits}
+                      animateState={command.id === 'meow' ? 'speaking' : 'idle'}
+                      reducedMotion={reducedMotion}
+                      className="!w-20 !h-20"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`w-28 h-5 rounded-lg border-2 shadow-xs flex items-center justify-center text-[10px] font-bold transition-colors ${
+                      prepositionMode === 'on'
+                        ? 'bg-[#6ee7b7] border-emerald-600 text-emerald-950'
+                        : 'bg-emerald-100 border-emerald-300 text-emerald-800/80'
+                    }`}
+                  >
+                    ON · table
+                  </div>
+                  <div className="w-20 flex justify-between px-1">
+                    <span className="w-1.5 h-8 bg-slate-600 rounded-b-sm" />
+                    <span className="w-1.5 h-8 bg-slate-600 rounded-b-sm" />
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`text-[11px] font-mono font-bold ${
+                  prepositionMode === 'on' ? 'text-emerald-700' : 'text-slate-400'
+                }`}
+              >
+                2D surface
+              </span>
             </div>
-            <div
-              className={`w-12 h-12 rounded-full bg-gradient-to-br from-rose-400 to-amber-300 border-2 border-rose-500/40 shadow-xs transition-transform duration-500 ${
-                command.id === 'yarn' ? 'translate-x-5 rotate-180' : ''
-              }`}
-            />
           </div>
-          <p className="text-xs font-semibold text-emerald-900">
-            Tap a command chip or tap the cat
+
+          <p className="text-xs font-semibold text-emerald-900 text-center">
+            {prepositionMode === 'in'
+              ? 'The cat sits IN the box (surrounded inside walls).'
+              : 'The cat sits ON the table (resting on a flat surface).'}
           </p>
         </div>
       ) : (

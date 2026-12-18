@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BookOpen,
+  BookOpenText,
   Bookmark,
   BookmarkCheck,
   CheckCircle2,
@@ -22,6 +23,7 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { loadVocabDeckCatalog, peekVocabDeckCatalog } from '../data/lazyDatasets';
 import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { checkTypedAnswer, getTodayIso } from '../engine/progressEngine';
@@ -64,6 +66,7 @@ interface VocabDeckViewProps {
   ) => { awardedXp: number; nextDueLabel: string };
   onToggleSaveCard: (cardId: string) => void;
   onSeedStarterDeck: () => void;
+  onOpenDictionary?: (query?: string) => void;
   onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
 }
 
@@ -91,8 +94,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   onRateCard,
   onToggleSaveCard,
   onSeedStarterDeck,
+  onOpenDictionary,
   onOpenWorldBridge,
 }) => {
+  const { t } = useI18n();
   const [loadedCatalog, setLoadedCatalog] = useState<VocabCardEntry[] | null>(
     () => catalog ?? peekVocabDeckCatalog()
   );
@@ -539,6 +544,19 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   </>
                 )}
               </button>
+
+              {onOpenDictionary && (
+                <button
+                  type="button"
+                  data-testid="vocab-open-dictionary-btn"
+                  onClick={() => onOpenDictionary(activeCard.entry.word)}
+                  aria-label={`${t('dictionary.quickOpenBtn')}: ${activeCard.entry.word}`}
+                  className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                >
+                  <BookOpenText className="w-3.5 h-3.5 text-emerald-700" />
+                  <span className="hidden sm:inline">{t('nav.dictionary')}</span>
+                </button>
+              )}
 
               <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden">
                 <button

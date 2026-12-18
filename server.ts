@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -47,6 +48,61 @@ const PORT = Number(process.env.PORT) || 3000;
 const isProd =
   process.env.NODE_ENV !== 'development' &&
   (process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE));
+
+function resolveServerBuildMetadata() {
+  let version = '1.0.0';
+  try {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')
+    ) as { version?: string };
+    if (pkg.version?.trim()) version = pkg.version.trim();
+  } catch {
+    version = '1.0.0';
+  }
+
+  const readGit = (cmd: string): string => {
+    try {
+      return execSync(cmd, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString('utf8')
+        .trim();
+    } catch {
+      return '';
+    }
+  };
+
+  const rawCommit =
+    process.env.APP_COMMIT_SHA ||
+    process.env.VITE_APP_COMMIT ||
+    process.env.GITHUB_SHA ||
+    process.env.COMMIT_SHA ||
+    process.env.SOURCE_VERSION ||
+    readGit('git rev-parse --short HEAD') ||
+    process.env.K_REVISION ||
+    'workspace';
+
+  const commit = /^[0-9a-f]{10,40}$/i.test(rawCommit.trim())
+    ? rawCommit.trim().slice(0, 7)
+    : rawCommit.trim();
+
+  const branch =
+    (
+      process.env.APP_BRANCH ||
+      process.env.VITE_APP_BRANCH ||
+      process.env.GITHUB_REF_NAME ||
+      readGit('git rev-parse --abbrev-ref HEAD') ||
+      (process.env.K_SERVICE ? 'ai-studio' : 'workspace')
+    ).trim();
+
+  return {
+    version,
+    commit,
+    branch,
+    revision: process.env.K_REVISION || null,
+    env: isProd ? 'production' : 'development',
+  };
+}
+
+const SERVER_BUILD_METADATA = resolveServerBuildMetadata();
 
 const VALID_VERBS = [
   'walk',
@@ -285,7 +341,13 @@ async function startServer() {
   );
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, port: PORT, authStorage: accountStore.storageDriver });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      port: PORT,
+      authStorage: accountStore.storageDriver,
+      ...SERVER_BUILD_METADATA,
+    });
   });
 
   app.get('/api/cat-town/status', (_req, res) => {
@@ -1313,10 +1375,21 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Build output not found. Run npm run build first.');

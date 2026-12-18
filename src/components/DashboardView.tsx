@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  BookOpenText,
   Box,
   Check,
+  ChevronDown,
   Clapperboard,
   Clock,
   Cloud,
@@ -41,11 +43,13 @@ import {
   getRecommendedNextAction,
 } from '../engine/dashboardEngine';
 import { ALL_TOWN_HOTSPOTS, countSolvedTownHotspots } from '../engine/catTownWorld';
+import { getGameModeSpec } from '../engine/gamesCatalog';
 import { getCategoryGroupLabel } from '../engine/learnFilter';
 import {
   computeLevelFromXp,
   computeOverallAccuracy,
   getTodayIso,
+  hasCompletedFirstLearningAction,
 } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
 import { countDueStumbleItems } from '../engine/retentionEngine';
@@ -62,11 +66,9 @@ import {
 } from '../engine/spatialQuizEngine';
 import { CatStage } from '../three/CatStage';
 import {
-  AgeTrack,
   CatOutfitId,
   CefrLevel,
   Lesson,
-  PreferredCefrChoice,
   UserProgress,
 } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
@@ -84,6 +86,7 @@ interface DashboardViewProps {
   onOpenLessonsAtLevel: (level: CefrLevel | 'all' | 'roadmap') => void;
   onSelectTab: (tab: AppTab) => void;
   onOpenVocabDeck: () => void;
+  onOpenDictionary?: (query?: string) => void;
   onOpenArcade?: () => void;
   onOpenPuzzles?: () => void;
   onOpenAlphabet?: () => void;
@@ -92,7 +95,6 @@ interface DashboardViewProps {
   onOpenQuickSession?: () => void;
   onReplayFirst60s?: () => void;
   onSetDailyGoal: (xp: number) => void;
-  onConfirmOnboarding?: (track: AgeTrack, level: PreferredCefrChoice) => void;
   onReopenOnboarding?: () => void;
   onResolveReviewItem?: (reviewId: string) => void;
   onSpeak: (text: string) => void;
@@ -120,26 +122,6 @@ interface DashboardViewProps {
 
 const DAILY_GOAL_PRESETS = [30, 60, 100];
 
-const ONBOARDING_TRACK_OPTIONS: {
-  id: AgeTrack;
-  label: string;
-  hint: string;
-}[] = [
-  { id: 'kids', label: 'Kids · 6–11', hint: 'Playful 3D cubes & gentle stories' },
-  { id: 'teens', label: 'Teens · 12–17', hint: 'Open world quests & voice chat' },
-  { id: 'adults', label: 'Adults · 18+', hint: 'Direct grammar physics & fast drills' },
-];
-
-const ONBOARDING_LEVEL_OPTIONS: {
-  id: PreferredCefrChoice;
-  label: string;
-  hint: string;
-}[] = [
-  { id: 'A1', label: 'A1 · Beginner', hint: 'Core sentences, prepositions & basics' },
-  { id: 'A2', label: 'A2 · Elementary', hint: 'Everyday stories, modals & phrasals' },
-  { id: 'B1+', label: 'B1+ · Intermediate & Up', hint: 'Fluency nuance, debates & advanced structure' },
-];
-
 const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
   'sentence-structure': 'Sentence Structure',
   'pronouns-verbs': 'Pronouns & Be Verbs',
@@ -161,6 +143,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenLessonsAtLevel,
   onSelectTab,
   onOpenVocabDeck,
+  onOpenDictionary,
   onOpenArcade,
   onOpenPuzzles,
   onOpenAlphabet,
@@ -169,7 +152,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenQuickSession,
   onReplayFirst60s,
   onSetDailyGoal,
-  onConfirmOnboarding,
   onReopenOnboarding,
   onSpeak,
   onCatTap,
@@ -180,11 +162,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const { t } = useI18n();
   const todayIso = getTodayIso();
-  const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
-  const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(progress.track);
-  const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(
-    progress.preferredCefrLevel ?? 'A1'
-  );
+  const [diaryOpenMobile, setDiaryOpenMobile] = useState(false);
+  const [rewardsOpenMobile, setRewardsOpenMobile] = useState(false);
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -203,13 +182,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     window.addEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
     return () => window.removeEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
   }, []);
-
-  useEffect(() => {
-    if (!progress.onboardingConfirmed) {
-      setSelectedTrack(progress.track);
-      setSelectedLevel(progress.preferredCefrLevel ?? 'A1');
-    }
-  }, [progress.onboardingConfirmed, progress.track, progress.preferredCefrLevel]);
 
   // Spatial Quiz Mode state (deck-cycled so every 3D scene appears before repeating)
   const [spatialQuestion, setSpatialQuestion] = useState<SpatialQuizQuestion>(() =>
@@ -369,418 +341,266 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     CAT_PERSONA_CATALOG[0];
   const activeOutfitCount = resolveEffectiveEquippedOutfits(progress).length;
   const coinBalance = progress.coins ?? 60;
-  const dueStumbleCount = useMemo(
-    () => countDueStumbleItems(progress, todayIso),
-    [progress, todayIso]
-  );
+  const hasFirstAction = hasCompletedFirstLearningAction(progress);
+  const dueStumbleCount = useMemo(() => countDueStumbleItems(progress), [progress]);
+  const solvedTownHotspots = countSolvedTownHotspots(progress.townCompletedChallengeIds);
+  const talkCompletedCount = (progress.talkCompletedTaskIds ?? []).length;
+  const solvedDetectiveCount = progress.solvedDetectiveIds.length;
+  const alphabetLettersCount = (progress.kidsAlphabetLetters ?? []).length;
+  const solvedPuzzlesCount = (progress.solvedPuzzleIds ?? []).length;
 
-  return (
-    <div className="space-y-5 sm:space-y-6" data-testid="dashboard-view">
-      {/* Study Dashboard Header Card */}
+  const authPromptSection =
+    !linkedAccount && onOpenAccountSync ? (
       <section
-        aria-label="Study dashboard header"
-        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        aria-label={t('dashboard.saveProgressTitle')}
+        data-testid="dashboard-auth-prompt"
+        className="bg-white border border-emerald-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
-        <div>
-          <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
-            <span>{t('dashboard.overviewLabel')}</span>
-            <span aria-hidden="true">·</span>
-            <span>{progress.track}</span>
-            {progress.preferredCefrLevel && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{progress.preferredCefrLevel}</span>
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            {linkedAccount ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                <Cloud className="w-3 h-3 text-emerald-600" />
-                {t('dashboard.cloudSynced', { email: linkedAccount.email })}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1">
-                <HardDrive className="w-3 h-3 text-slate-400" />
-                {t('dashboard.savedLocally')}
-              </span>
-            )}
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{t('dashboard.saveProgressTitle')}</span>
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
-            {t('dashboard.title')}
-          </h1>
+          <p className="text-xs text-slate-600 tabular-nums">
+            {progress.xp > 0
+              ? t('dashboard.saveProgressDesc', {
+                  xp: progress.xp,
+                  coins: coinBalance,
+                })
+              : t('dashboard.saveProgressDescGuestFresh', {
+                  coins: coinBalance,
+                })}
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
-          {onReplayFirst60s && (
-            <button
-              type="button"
-              data-testid="dashboard-replay-first60s"
-              onClick={onReplayFirst60s}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-xs font-semibold text-emerald-900 whitespace-nowrap transition-colors"
-            >
-              {t('first60s.replayTrigger')}
-            </button>
-          )}
-          {progress.onboardingConfirmed && onReopenOnboarding && (
-            <button
-              type="button"
-              data-testid="dashboard-reopen-onboarding"
-              onClick={() => {
-                setOnboardingStep(1);
-                onReopenOnboarding();
-              }}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
-            >
-              {t('dashboard.changeTrackLevel')}
-            </button>
-          )}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-testid="dashboard-create-account-btn"
+            onClick={() => onOpenAccountSync(undefined, 'link')}
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+            {t('common.createAccount')}
+          </button>
+          <button
+            type="button"
+            data-testid="dashboard-login-btn"
+            onClick={() => onOpenAccountSync(undefined, 'login')}
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+            {t('common.logIn')}
+          </button>
         </div>
       </section>
+    ) : null;
 
-      {!linkedAccount && onOpenAccountSync && (
-        <section
-          aria-label={t('dashboard.saveProgressTitle')}
-          data-testid="dashboard-auth-prompt"
-          className="bg-white border border-emerald-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{t('dashboard.saveProgressTitle')}</span>
-            </p>
-            <p className="text-xs text-slate-600 tabular-nums">
-              {t('dashboard.saveProgressDesc', {
-                xp: progress.xp,
-                coins: coinBalance,
-              })}
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+  const primaryLessonCard = (spanClassName: string) => (
+    <section
+      className={`${spanClassName} bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5`}
+    >
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span className="font-semibold text-emerald-700">{recommended.eyebrow}</span>
+          <span aria-hidden="true">·</span>
+          <span>{recommended.lesson.levelLabel ?? recommended.lesson.estimatedLevel}</span>
+          <span aria-hidden="true">·</span>
+          <span>{getCategoryGroupLabel(recommended.lesson.category)}</span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <Clock className="w-3 h-3" />
+            {recommended.lesson.estimatedMinutes} min
+          </span>
+        </div>
+
+        <div>
+          <h2 className="font-display text-xl sm:text-3xl font-bold text-slate-900 text-balance">
+            {String(recommended.lesson.order).padStart(2, '0')}. {recommended.lesson.title}
+          </h2>
+          <p className="text-sm text-slate-600 mt-1.5 leading-relaxed max-w-2xl">
+            {recommended.lesson.subtitle} — {recommended.reason}
+          </p>
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+          <button
+            type="button"
+            data-testid="dashboard-primary-cta"
+            onClick={() => onStartLesson(recommended.lesson)}
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            {recommended.ctaLabel}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenLessonsAtLevel('all')}
+            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          >
+            {t('dashboard.allLessonsCount', { count: TOTAL_CURRICULUM_LESSONS_COUNT })}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+
+          {progress.track === 'kids' && (
             <button
               type="button"
-              data-testid="dashboard-create-account-btn"
-              onClick={() => onOpenAccountSync(undefined, 'link')}
-              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              data-testid="dashboard-hero-alphabet"
+              onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
-              <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
-              {t('common.createAccount')}
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+              Meowbloxy Cubes
             </button>
-            <button
-              type="button"
-              data-testid="dashboard-login-btn"
-              onClick={() => onOpenAccountSync(undefined, 'login')}
-              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-            >
-              <LogIn className="w-3.5 h-3.5 text-emerald-600" />
-              {t('common.logIn')}
-            </button>
-          </div>
-        </section>
-      )}
-
-      {!progress.onboardingConfirmed && onConfirmOnboarding && (
-        <section
-          aria-label={t('dashboard.setupTrackQuestion')}
-          data-testid="dashboard-onboarding-card"
-          className="bg-white border border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-emerald-700">
-                {t('dashboard.setupStep', { step: onboardingStep })}
-              </p>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
-                {onboardingStep === 1
-                  ? t('dashboard.setupTrackQuestion')
-                  : t('dashboard.setupLevelQuestion')}
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              {onboardingStep === 2 && (
-                <button
-                  type="button"
-                  data-testid="onboarding-back-btn"
-                  onClick={() => setOnboardingStep(1)}
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
-                >
-                  {t('common.back')}
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="onboarding-dismiss-btn"
-                onClick={() =>
-                  onConfirmOnboarding(
-                    progress.track,
-                    progress.preferredCefrLevel ?? 'A1'
-                  )
-                }
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 whitespace-nowrap transition-colors"
-              >
-                {t('dashboard.skipForNow')}
-              </button>
-            </div>
-          </div>
-
-          {onboardingStep === 1 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {ONBOARDING_TRACK_OPTIONS.map((opt) => {
-                const active = selectedTrack === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`onboarding-track-${opt.id}`}
-                    onClick={() => {
-                      setSelectedTrack(opt.id);
-                      setOnboardingStep(2);
-                    }}
-                    className={`text-left rounded-xl border p-3.5 transition-colors min-h-[76px] flex flex-col justify-between ${
-                      active
-                        ? 'border-emerald-500 bg-emerald-50/70'
-                        : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-slate-900">{opt.label}</p>
-                    <p className="text-xs text-slate-600 mt-1">{opt.hint}</p>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {ONBOARDING_LEVEL_OPTIONS.map((lvl) => {
-                  const active = selectedLevel === lvl.id;
-                  return (
-                    <button
-                      key={lvl.id}
-                      type="button"
-                      data-testid={`onboarding-level-${lvl.id}`}
-                      onClick={() => setSelectedLevel(lvl.id)}
-                      aria-pressed={active}
-                      className={`text-left rounded-xl border p-3.5 transition-colors min-h-[76px] flex flex-col justify-between ${
-                        active
-                          ? 'border-emerald-500 bg-emerald-50/70'
-                          : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <p className="text-sm font-bold text-slate-900">{lvl.label}</p>
-                      <p className="text-xs text-slate-600 mt-1">{lvl.hint}</p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                <p className="text-xs text-slate-500">
-                  Tailors your Recommended Lessons and Games Hub order for{' '}
-                  <strong className="font-semibold text-slate-800">{selectedTrack}</strong>{' '}
-                  at <strong className="font-semibold text-slate-800">{selectedLevel}</strong>.
-                </p>
-                <button
-                  type="button"
-                  data-testid="onboarding-confirm-btn"
-                  onClick={() => onConfirmOnboarding(selectedTrack, selectedLevel)}
-                  className="w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  {t('dashboard.applyPath')}
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
           )}
-        </section>
-      )}
+        </div>
 
-      {/* Row 1: Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Primary Action Hero */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="font-semibold text-emerald-700">
-                {recommended.eyebrow}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {recommended.lesson.levelLabel ?? recommended.lesson.estimatedLevel}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{getCategoryGroupLabel(recommended.lesson.category)}</span>
-              <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Clock className="w-3 h-3" />
-                {recommended.lesson.estimatedMinutes} min
-              </span>
-            </div>
+        <button
+          type="button"
+          onClick={() => onOpenLessonsAtLevel('roadmap')}
+          className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
+        >
+          {t('dashboard.exploreRoadmap', { count: TOTAL_CURRICULUM_ROADMAP_COUNT })}
+        </button>
+      </div>
+    </section>
+  );
 
-            <div>
-              <h2 className="font-display text-xl sm:text-3xl font-bold text-slate-900 text-balance">
-                {String(recommended.lesson.order).padStart(2, '0')}.{' '}
-                {recommended.lesson.title}
-              </h2>
-              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed max-w-2xl">
-                {recommended.lesson.subtitle} — {recommended.reason}
-              </p>
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-              <button
-                type="button"
-                data-testid="dashboard-primary-cta"
-                onClick={() => onStartLesson(recommended.lesson)}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                {recommended.ctaLabel}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpenLessonsAtLevel('all')}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                {t('dashboard.allLessonsCount', { count: TOTAL_CURRICULUM_LESSONS_COUNT })}
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              {progress.track === 'kids' && (
-                <button
-                  type="button"
-                  data-testid="dashboard-hero-alphabet"
-                  onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-                  Meowbloxy Cubes
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenLessonsAtLevel('roadmap')}
-              className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
-            >
-              {t('dashboard.exploreRoadmap', { count: TOTAL_CURRICULUM_ROADMAP_COUNT })}
-            </button>
-          </div>
-        </section>
-
-        {/* Daily Goal Ring & Rank Card */}
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {/* Circular Progress Ring */}
-            <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
-              <svg
-                className="w-24 h-24 -rotate-90"
-                viewBox="0 0 104 104"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="52"
-                  cy="52"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="#f1f5f9"
-                  strokeWidth="9"
-                />
-                <circle
-                  cx="52"
-                  cy="52"
-                  r={ringRadius}
-                  fill="none"
-                  stroke={dailyGoal.goalMet ? '#10b981' : '#6ED3A7'}
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className={progress.reducedMotion ? '' : 'transition-all duration-300'}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+  const dailyGoalCard = (spanClassName: string) => (
+    <section
+      className={`${spanClassName} bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col justify-between gap-4`}
+    >
+      <div className="flex items-center gap-4">
+        {/* Circular Progress Ring */}
+        <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+          <svg
+            className="w-24 h-24 -rotate-90"
+            viewBox="0 0 104 104"
+            aria-hidden="true"
+          >
+            <circle
+              cx="52"
+              cy="52"
+              r={ringRadius}
+              fill="none"
+              stroke="#f1f5f9"
+              strokeWidth="9"
+            />
+            <circle
+              cx="52"
+              cy="52"
+              r={ringRadius}
+              fill="none"
+              stroke={dailyGoal.goalMet ? '#10b981' : '#6ED3A7'}
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              className={progress.reducedMotion ? '' : 'transition-all duration-300'}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            {hasFirstAction ? (
+              <>
                 <span className="font-display text-lg font-bold text-slate-900 tabular-nums leading-none">
                   {dailyGoal.percent}%
                 </span>
                 <span className="text-[11px] font-medium text-slate-500 mt-0.5">
                   today
                 </span>
-              </div>
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-semibold text-emerald-700">
-                {t('dashboard.dailyGoalTitle')}
-              </p>
-              <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-                {dailyGoal.todayXp} / {dailyGoal.dailyGoalXp} XP
-              </p>
-              <p className="text-xs text-slate-600">
-                {dailyGoal.goalMet
-                  ? t('dashboard.dailyGoalMet')
-                  : t('dashboard.dailyGoalRemaining', { xp: dailyGoal.remainingXp })}
-              </p>
-            </div>
+              </>
+            ) : (
+              <>
+                <span className="font-display text-sm font-bold text-emerald-700 leading-none">
+                  {t('nav.starterBadge')}
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 mt-0.5">
+                  {t('nav.dayOneStart')}
+                </span>
+              </>
+            )}
           </div>
+        </div>
 
-          {/* Daily Goal Target Presets */}
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
-              {t('dashboard.dailyTargetLabel')}
-            </span>
-            <div
-              role="group"
-              aria-label="Daily XP target"
-              className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
-            >
-              {DAILY_GOAL_PRESETS.map((goal) => {
-                const active = progress.dailyGoalXp === goal;
-                return (
-                  <button
-                    key={goal}
-                    type="button"
-                    onClick={() => onSetDailyGoal(goal)}
-                    aria-pressed={active}
-                    className={`min-h-[30px] px-2.5 text-xs font-semibold rounded-md tabular-nums whitespace-nowrap transition-colors ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {goal} XP
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Gamification Rank Summary (explicitly distinct from CEFR proficiency) */}
-          <div className="pt-3 border-t border-slate-100 space-y-1.5">
-            <div className="flex items-center justify-between text-xs gap-2">
-              <span className="font-semibold text-slate-900 truncate">
-                Rank {levelInfo.level} · {levelInfo.title}
-              </span>
-              <span className="text-slate-500 tabular-nums whitespace-nowrap">
-                {progress.xp} XP · {xpToNextRank} left
-              </span>
-            </div>
-            <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-slate-900 transition-all duration-300"
-                style={{ width: `${levelInfo.progressPercent}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Rank reflects study XP and consistency, separate from CEFR level.
-            </p>
-          </div>
-        </section>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-xs font-semibold text-emerald-700">
+            {t('dashboard.dailyGoalTitle')}
+          </p>
+          <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
+            {hasFirstAction
+              ? `${dailyGoal.todayXp} / ${dailyGoal.dailyGoalXp} XP`
+              : t('dashboard.readyToStart')}
+          </p>
+          <p className="text-xs text-slate-600">
+            {!hasFirstAction
+              ? t('dashboard.freshStartGoal')
+              : dailyGoal.goalMet
+                ? t('dashboard.dailyGoalMet')
+                : t('dashboard.dailyGoalRemaining', { xp: dailyGoal.remainingXp })}
+          </p>
+        </div>
       </div>
 
+      {/* Daily Goal Target Presets */}
+      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+        <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
+          {t('dashboard.dailyTargetLabel')}
+        </span>
+        <div
+          role="group"
+          aria-label="Daily XP target"
+          className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
+        >
+          {DAILY_GOAL_PRESETS.map((goal) => {
+            const active = progress.dailyGoalXp === goal;
+            return (
+              <button
+                key={goal}
+                type="button"
+                onClick={() => onSetDailyGoal(goal)}
+                aria-pressed={active}
+                className={`min-h-[30px] px-2.5 text-xs font-semibold rounded-md tabular-nums whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {goal} XP
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Gamification Rank Summary (explicitly distinct from CEFR proficiency) */}
+      <div className="pt-3 border-t border-slate-100 space-y-1.5">
+        <div className="flex items-center justify-between text-xs gap-2">
+          <span className="font-semibold text-slate-900 truncate">
+            Rank {levelInfo.level} · {levelInfo.title}
+          </span>
+          <span className="text-slate-500 tabular-nums whitespace-nowrap">
+            {progress.xp > 0
+              ? `${progress.xp} XP · ${xpToNextRank} left`
+              : t('dashboard.freshStartLabel')}
+          </span>
+        </div>
+        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-slate-900 transition-all duration-300"
+            style={{ width: `${levelInfo.progressPercent}%` }}
+          />
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Rank reflects study XP and consistency, separate from CEFR level.
+        </p>
+      </div>
+    </section>
+  );
+
+  const statsAndGoalSection = (
+    <div className="space-y-5">
       {/* Row 2: 4-Column Interactive Summary KPI Shortcuts */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         <button
@@ -795,7 +615,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <div className="mt-2">
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-              {completedLessonsCount} / {TOTAL_CURRICULUM_LESSONS_COUNT}
+              {completedLessonsCount > 0
+                ? `${completedLessonsCount} / ${TOTAL_CURRICULUM_LESSONS_COUNT}`
+                : 'Lesson 01'}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1 tabular-nums">
               <span>{TOTAL_CURRICULUM_ROADMAP_COUNT} roadmap topics</span>
@@ -816,7 +638,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <div className="mt-2">
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-              {progress.streakDays}d · {accuracy}%
+              {hasFirstAction && progress.streakDays > 0
+                ? `${progress.streakDays}d · ${accuracy}%`
+                : `${t('nav.dayOneStart')} · Ready`}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1 tabular-nums">
               <span>{t('dashboard.viewAnalytics')}</span>
@@ -837,11 +661,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <div className="mt-2">
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-              {vocabStats.dueCount} due
+              {vocabStats.dueCount > 0 ? `${vocabStats.dueCount} due` : 'Word Deck'}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1 tabular-nums">
               <span>
-                {vocabStats.unlockedCount} saved · {vocabStats.masteredCount} mastered
+                {vocabStats.unlockedCount > 0
+                  ? `${vocabStats.unlockedCount} saved · ${vocabStats.masteredCount} mastered`
+                  : 'Tap any word to save'}
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </p>
@@ -860,10 +686,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
           <div className="mt-2">
             <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
-              {progress.solvedDetectiveIds.length} / {WORD_DETECTIVE_CASES.length}
+              {solvedDetectiveCount > 0
+                ? `${solvedDetectiveCount} / ${WORD_DETECTIVE_CASES.length}`
+                : `${WORD_DETECTIVE_CASES.length} Cases`}
             </p>
             <p className="text-xs text-slate-500 mt-0.5 flex items-center justify-between gap-1">
-              <span>Prefixes, roots &amp; context</span>
+              <span>Decode words by roots</span>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
             </p>
           </div>
@@ -916,233 +744,371 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </section>
       )}
+    </div>
+  );
 
-      {/* Row 2B: Quick Launch — All 8 Interactive Modes + Puzzles & Cat Shop (1-tap access) */}
-      <section
-        aria-labelledby="interactive-modes-shop-heading"
-        data-testid="dashboard-quick-launch"
-        className="space-y-3"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h2
-              id="interactive-modes-shop-heading"
-              className="font-display text-base sm:text-lg font-bold text-slate-900"
-            >
-              {t('dashboard.quickLaunchTitle')}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t('dashboard.quickLaunchDesc')}
+  const quickLaunchSection = (
+    <section
+      aria-labelledby="interactive-modes-shop-heading"
+      data-testid="dashboard-quick-launch"
+      className="space-y-3"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2
+            id="interactive-modes-shop-heading"
+            className="font-display text-base sm:text-lg font-bold text-slate-900"
+          >
+            {t('dashboard.quickLaunchTitle')}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">{t('dashboard.quickLaunchDesc')}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        <button
+          type="button"
+          data-testid="dashboard-open-multiplayer"
+          onClick={() => onSelectTab('multiplayer')}
+          className="group text-left rounded-2xl border border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowhub</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('multiplayer').tagline}
             </p>
           </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-town"
+          onClick={() => (onOpenTown ? onOpenTown() : onSelectTab('town'))}
+          className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <Compass className="w-4 h-4" />
+            </div>
+            {solvedTownHotspots > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {solvedTownHotspots}/{ALL_TOWN_HOTSPOTS.length}
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowland</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('town').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-talk"
+          onClick={() => onSelectTab('talk')}
+          className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <MessageCircle className="w-4 h-4" />
+            </div>
+            {talkCompletedCount > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {talkCompletedCount}/6
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">PurrChat</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('talk').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-lab"
+          onClick={() => onSelectTab('lab')}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Box className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Tinkerdeny</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('lab').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-detective"
+          onClick={() => onSelectTab('detective')}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Search className="w-4 h-4" />
+            </div>
+            {solvedDetectiveCount > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {solvedDetectiveCount}/{WORD_DETECTIVE_CASES.length}
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Sleuthpawy</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('detective').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-alphabet"
+          onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            {alphabetLettersCount > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {alphabetLettersCount}/26
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowbloxy</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('alphabet').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-cinema"
+          onClick={() => onSelectTab('cinema')}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Clapperboard className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowscreeny</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('cinema').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-gambit"
+          onClick={() => onSelectTab('gambit')}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Zap className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowclawy</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('gambit').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-puzzles"
+          onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
+          className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+              <Layers className="w-4 h-4" />
+            </div>
+            {solvedPuzzlesCount > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-800 tabular-nums shrink-0">
+                {solvedPuzzlesCount}/10
+              </span>
+            ) : (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Physics Puzzles</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              Launch the cat across 10 slow-mo arc challenges
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-shop"
+          onClick={() => (onOpenOutfitShop ? onOpenOutfitShop() : onSelectTab('profile'))}
+          className="group text-left rounded-2xl border border-amber-200 bg-amber-50/50 hover:border-amber-400 hover:bg-amber-50 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4" />
+            </div>
+            <span className="text-[11px] font-bold text-amber-900 tabular-nums whitespace-nowrap">
+              {coinBalance} coins
+            </span>
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Cat Outfit Shop</p>
+            <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
+              {activeOutfitCount > 0
+                ? `${activePersonaInfo.name} · ${activeOutfitCount} equipped`
+                : `${activePersonaInfo.name} · Style your cat`}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-dictionary"
+          onClick={() => (onOpenDictionary ? onOpenDictionary() : onSelectTab('dictionary'))}
+          className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <BookOpenText className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              {t('nav.dictionary')}
+            </p>
+            <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+              {t('dictionary.quickOpenDesc')}
+            </p>
+          </div>
+        </button>
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="space-y-5 sm:space-y-6" data-testid="dashboard-view">
+      {/* Study Dashboard Header Card */}
+      <section
+        aria-label="Study dashboard header"
+        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div>
+          <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
+            <span>{t('dashboard.overviewLabel')}</span>
+            <span aria-hidden="true">·</span>
+            <span>{progress.track}</span>
+            {progress.preferredCefrLevel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{progress.preferredCefrLevel}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            {linkedAccount ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                <Cloud className="w-3 h-3 text-emerald-600" />
+                {t('dashboard.cloudSynced', { email: linkedAccount.email })}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <HardDrive className="w-3 h-3 text-slate-400" />
+                {t('dashboard.savedLocally')}
+              </span>
+            )}
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-1 text-balance">
+            {t('dashboard.title')}
+          </h1>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            data-testid="dashboard-open-multiplayer"
-            onClick={() => onSelectTab('multiplayer')}
-            className="group text-left rounded-2xl border border-emerald-300 bg-emerald-50/70 hover:border-emerald-500 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowhub</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
-                Shared 3D rooms · Co-op play
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-town"
-            onClick={() => (onOpenTown ? onOpenTown() : onSelectTab('town'))}
-            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowland</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {countSolvedTownHotspots(progress.townCompletedChallengeIds)}/{ALL_TOWN_HOTSPOTS.length} hotspots · 7 zones
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-talk"
-            onClick={() => onSelectTab('talk')}
-            className="group text-left rounded-2xl border border-emerald-200 bg-emerald-50/40 hover:border-emerald-400 hover:bg-emerald-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">PurrChat</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {(progress.talkCompletedTaskIds ?? []).length}/6 tasks · Voice &amp; chat
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-lab"
-            onClick={() => onSelectTab('lab')}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Box className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Tinkerdeny</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
-                Verb Lab, Arcade &amp; Vectors
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-detective"
-            onClick={() => onSelectTab('detective')}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Search className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Sleuthpawy</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases · Roots &amp; clues
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-alphabet"
-            onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowbloxy</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {(progress.kidsAlphabetLetters ?? []).length}/26 cubes · Phonics
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-cinema"
-            onClick={() => onSelectTab('cinema')}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Clapperboard className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowscreeny</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
-                3D mini-series &amp; subtitles
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-gambit"
-            onClick={() => onSelectTab('gambit')}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Zap className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Meowclawy</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2 leading-snug">
-                Risk/reward rounds &amp; relics
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-puzzles"
-            onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
-            className="group text-left rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
-                <Layers className="w-4 h-4" />
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Physics Puzzles</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {(progress.solvedPuzzleIds ?? []).length}/10 solved · Slow-Mo arcs
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            data-testid="dashboard-open-shop"
-            onClick={() => (onOpenOutfitShop ? onOpenOutfitShop() : onSelectTab('profile'))}
-            className="group text-left rounded-2xl border border-amber-200 bg-amber-50/50 hover:border-amber-400 hover:bg-amber-50 p-3 sm:p-3.5 min-h-[96px] flex flex-col justify-between gap-2 transition-colors"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                <ShoppingBag className="w-4 h-4" />
-              </div>
-              <span className="text-[11px] font-bold text-amber-900 tabular-nums whitespace-nowrap">
-                {coinBalance} coins
-              </span>
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">Cat Outfit Shop</p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums line-clamp-2 leading-snug">
-                {activePersonaInfo.name} · {activeOutfitCount} equipped
-              </p>
-            </div>
-          </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {onReplayFirst60s && (
+            <button
+              type="button"
+              data-testid="dashboard-replay-first60s"
+              onClick={onReplayFirst60s}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-xs font-semibold text-emerald-900 whitespace-nowrap transition-colors"
+            >
+              {t('first60s.replayTrigger')}
+            </button>
+          )}
+          {onReopenOnboarding && (
+            <button
+              type="button"
+              data-testid="dashboard-reopen-onboarding"
+              onClick={onReopenOnboarding}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
+            >
+              {t('dashboard.changeTrackLevel')}
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Recommended for You: Proficiency-Based Lesson Picks (Curated top 3, not a full dump) */}
+      {/* Section 1: Progress & Daily Focus */}
+      <section aria-labelledby="dashboard-section-progress" className="space-y-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="dashboard-section-progress"
+            className="text-xs font-bold uppercase tracking-wider text-slate-500"
+          >
+            {t('dashboard.sectionProgress')}
+          </h2>
+        </div>
+
+        {/* Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {primaryLessonCard('lg:col-span-7')}
+          {dailyGoalCard('lg:col-span-5')}
+        </div>
+
+        {statsAndGoalSection}
+      </section>
+
+      {/* Section 2: Quick Launch · 3D Worlds & Modes */}
+      {quickLaunchSection}
+
+      {/* Section 3: Recommended for You */}
       <section
         aria-labelledby="recommended-for-you-heading"
         data-testid="recommended-for-you-section"
@@ -1265,7 +1231,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                   <span className="text-[11px] font-medium text-slate-500 truncate tabular-nums">
-                    {item.axisShortLabel} radar: {item.axisScore}%
+                    {completedLessonsCount > 0
+                      ? `${item.axisShortLabel} radar: ${item.axisScore}%`
+                      : `${item.axisShortLabel} · Ready to start`}
                   </span>
                   <button
                     type="button"
@@ -1287,7 +1255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Unified Daily 2-Min Practice: 1-tap switcher across Spatial Quiz, Quick Check, and Grammar Nugget */}
+      {/* Section 4: Daily Practice & Quick Review */}
       <section
         aria-labelledby="daily-practice-heading"
         data-testid="dashboard-daily-practice"
@@ -1296,7 +1264,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <p className="text-xs font-semibold text-emerald-700">
-              Daily 2-Min Practice · 1-Tap Switcher
+              {t('dashboard.sectionPractice')} · 1-Tap Switcher
             </p>
             <h2
               id="daily-practice-heading"
@@ -1768,124 +1736,196 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </section>
 
-      {/* Row 5: Balanced 6/6 Split — Today's Routine & Mistakes/Milestones (left) + Cat Mood Diary (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-6 flex flex-col gap-5">
-          {/* Today's Study Checklist */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                Today’s Study Routine
-              </h2>
-              <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                {dailyGoal.completedChecklistCount}/{dailyGoal.checklist.length} done
-              </span>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {dailyGoal.checklist.map((item) => (
-                <div
-                  key={item.id}
-                  className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                    <div
-                      className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                        item.done
-                          ? 'bg-emerald-500 text-white'
-                          : 'border border-slate-300 text-transparent'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      <Check className="w-3 h-3" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-xs sm:text-sm font-semibold leading-snug ${
-                          item.done ? 'text-slate-500 line-through' : 'text-slate-900'
-                        }`}
-                      >
-                        {item.label}
-                      </p>
-                      <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                        {item.detail}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleChecklistAction(item.actionTarget)}
-                    className="min-h-[36px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    {item.actionLabel}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Profile Analytics & Badges Shortcut Card */}
-          <section
-            data-testid="dashboard-profile-analytics-card"
-            className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
+      {/* Section 5: Routine & Mastery Path + Cat Diary (mobile collapsible) */}
+      <section aria-labelledby="dashboard-section-routine" className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="dashboard-section-routine"
+            className="text-xs font-bold uppercase tracking-wider text-slate-500"
           >
-            <div className="space-y-1.5">
+            {t('dashboard.sectionRoutineMastery')}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-6 flex flex-col gap-5">
+            {/* Today's Study Checklist */}
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
-                  CEFR Path, Grammar Radar &amp; Badges
-                </h2>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
-                  {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length} badges
+                <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                  Today’s Study Routine
+                </h3>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                  {dailyGoal.completedChecklistCount > 0
+                    ? `${dailyGoal.completedChecklistCount}/${dailyGoal.checklist.length} done`
+                    : `${dailyGoal.checklist.length} starter steps`}
                 </span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
-                {completedLessonsCount}/{TOTAL_CURRICULUM_LESSONS_COUNT} lessons completed ·{' '}
-                {progress.reviewQueue.length} item
-                {progress.reviewQueue.length === 1 ? '' : 's'} in review queue · Level{' '}
-                {levelInfo.level} ({levelInfo.title}).
-              </p>
+
+              <div className="divide-y divide-slate-100">
+                {dailyGoal.checklist.map((item) => (
+                  <div
+                    key={item.id}
+                    className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <div
+                        className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                          item.done
+                            ? 'bg-emerald-500 text-white'
+                            : 'border border-slate-300 text-transparent'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        <Check className="w-3 h-3" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-xs sm:text-sm font-semibold leading-snug ${
+                            item.done ? 'text-slate-500 line-through' : 'text-slate-900'
+                          }`}
+                        >
+                          {item.label}
+                        </p>
+                        <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
+                          {item.detail}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleChecklistAction(item.actionTarget)}
+                      className="min-h-[36px] px-3 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {item.actionLabel}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Profile Analytics & Badges Shortcut Card */}
+            <section
+              data-testid="dashboard-profile-analytics-card"
+              className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                    CEFR Path, Grammar Radar &amp; Badges
+                  </h3>
+                  <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                    {progress.unlockedBadgeIds.length > 0
+                      ? `${progress.unlockedBadgeIds.length}/${BADGE_DEFINITIONS.length} badges`
+                      : `${BADGE_DEFINITIONS.length} badges to earn`}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
+                  {completedLessonsCount > 0
+                    ? `${completedLessonsCount}/${TOTAL_CURRICULUM_LESSONS_COUNT} lessons completed · `
+                    : `${TOTAL_CURRICULUM_LESSONS_COUNT} guided lessons ready · `}
+                  {progress.reviewQueue.length > 0
+                    ? `${progress.reviewQueue.length} item${progress.reviewQueue.length === 1 ? '' : 's'} in review queue · `
+                    : ''}
+                  Level {levelInfo.level} ({levelInfo.title}).
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  data-testid="dashboard-open-profile-analytics"
+                  onClick={() => onSelectTab('profile')}
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center transition-colors"
+                >
+                  View full CEFR path, grammar radar &amp; badges in Profile
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* Cat Mood Diary & Personality Evolution (Mobile Accordion, Always Open on md+) */}
+          <div className="lg:col-span-6 space-y-2">
+            <button
+              type="button"
+              data-testid="dashboard-accordion-diary"
+              aria-expanded={diaryOpenMobile}
+              aria-controls="dashboard-diary-panel"
+              onClick={() => setDiaryOpenMobile((v) => !v)}
+              className="md:hidden w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-900"
+            >
+              <span>Cat Mood Diary</span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 transition-transform ${
+                  diaryOpenMobile ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <div
+              id="dashboard-diary-panel"
+              className={diaryOpenMobile ? 'block' : 'hidden md:block'}
+            >
+              <CatMoodDiaryWidget
+                progress={progress}
+                lessons={DASHBOARD_LESSON_STUBS}
+                todayIso={todayIso}
+                recommendedLesson={recommended.lesson}
+                onStartLesson={onStartLesson}
+              />
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                data-testid="dashboard-open-profile-analytics"
-                onClick={() => onSelectTab('profile')}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center transition-colors"
-              >
-                View full CEFR path, grammar radar &amp; badges in Profile
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
+      {/* Section 6: Account Save & Rewards (Mobile Accordion for Share/Rewards) */}
+      <section aria-labelledby="dashboard-section-personal" className="space-y-4">
+        <h2
+          id="dashboard-section-personal"
+          className="text-xs font-bold uppercase tracking-wider text-slate-500"
+        >
+          {t('dashboard.sectionPersonal')}
+        </h2>
+
+        {authPromptSection}
+
+        {hasFirstAction && onClaimSocialCrateSuccess && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              data-testid="dashboard-accordion-rewards"
+              aria-expanded={rewardsOpenMobile}
+              aria-controls="dashboard-rewards-panel"
+              onClick={() => setRewardsOpenMobile((v) => !v)}
+              className="md:hidden w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-900"
+            >
+              <span>Share Your Cat Card &amp; Rewards</span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-500 transition-transform ${
+                  rewardsOpenMobile ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <div
+              id="dashboard-rewards-panel"
+              className={rewardsOpenMobile ? 'block' : 'hidden md:block'}
+            >
+              <SocialGrowthCard
+                compact
+                progress={progress}
+                playerId={playerId}
+                authToken={authToken}
+                linkedAccount={linkedAccount}
+                onClaimSocialCrateSuccess={onClaimSocialCrateSuccess}
+                onApplyReferralCode={onApplyReferralCode}
+                onOpenAccountSync={onOpenAccountSync}
+                onOpenOutfitShop={onOpenOutfitShop}
+              />
             </div>
-          </section>
-        </div>
-
-        {/* Cat Mood Diary & Personality Evolution */}
-        <div className="lg:col-span-6">
-          <CatMoodDiaryWidget
-            progress={progress}
-            lessons={DASHBOARD_LESSON_STUBS}
-            todayIso={todayIso}
-            recommendedLesson={recommended.lesson}
-            onStartLesson={onStartLesson}
-          />
-        </div>
-      </div>
-
-      {onClaimSocialCrateSuccess && (
-        <SocialGrowthCard
-          compact
-          progress={progress}
-          playerId={playerId}
-          authToken={authToken}
-          linkedAccount={linkedAccount}
-          onClaimSocialCrateSuccess={onClaimSocialCrateSuccess}
-          onApplyReferralCode={onApplyReferralCode}
-          onOpenAccountSync={onOpenAccountSync}
-          onOpenOutfitShop={onOpenOutfitShop}
-        />
-      )}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

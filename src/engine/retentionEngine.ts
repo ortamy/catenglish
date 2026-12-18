@@ -32,6 +32,7 @@ export interface First60sMicroPrompt {
   tag: string;
   title: string;
   prompt: string;
+  ruPromptHint?: string;
   spokenSentence: string;
   options: string[];
   correctAnswer: string;
@@ -48,6 +49,7 @@ export const FIRST_60S_PROMPTS_BY_LEVEL: Record<CalibrationTrackLevel, First60sM
       tag: 'prepositions',
       title: 'Space: IN vs. ON',
       prompt: 'The cat curls up ___ the cozy cardboard box.',
+      ruPromptHint: 'Кот сворачивается калачиком ___ уютной картонной коробке (внутри или сверху?).',
       spokenSentence: 'The cat sits inside the box.',
       options: ['in', 'on'],
       correctAnswer: 'in',
@@ -82,6 +84,7 @@ export const FIRST_60S_PROMPTS_BY_LEVEL: Record<CalibrationTrackLevel, First60sM
       tag: 'prepositions',
       title: 'Motion: OVER vs. UNDER',
       prompt: 'Watch the cat leap ___ the white garden fence!',
+      ruPromptHint: 'Смотри: кот прыгает ___ белым садовым забором (через верх или под?).',
       spokenSentence: 'The cat jumps over the fence.',
       options: ['over', 'under'],
       correctAnswer: 'over',
@@ -116,6 +119,7 @@ export const FIRST_60S_PROMPTS_BY_LEVEL: Record<CalibrationTrackLevel, First60sM
       tag: 'pronouns-verbs',
       title: 'Verb Match: HAVE vs. HAS',
       prompt: 'This little cat ___ a warm fish treat!',
+      ruPromptHint: 'У этого маленького котика ___ тёплая рыбка!',
       spokenSentence: 'This little cat has a warm fish treat.',
       options: ['has', 'have'],
       correctAnswer: 'has',

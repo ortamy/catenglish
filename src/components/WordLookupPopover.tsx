@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   BookOpen,
+  BookOpenText,
   Cat,
   Clapperboard,
   Compass,
@@ -34,6 +35,7 @@ interface WordLookupPopoverProps {
   isSaved: boolean;
   onToggleSave: () => void;
   onClose: () => void;
+  onOpenDictionary?: (word: string) => void;
   onSpeak?: (word: string, options?: SpeakOptions) => void;
   onMeow?: () => void;
 }
@@ -88,6 +90,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   isSaved,
   onToggleSave,
   onClose,
+  onOpenDictionary,
   onSpeak,
   onMeow,
 }) => {
@@ -372,6 +375,21 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
               </>
             )}
           </button>
+
+          {onOpenDictionary && (
+            <button
+              type="button"
+              data-testid="lookup-open-dictionary-btn"
+              onClick={() => {
+                onClose();
+                onOpenDictionary(entry.lemma || entry.word);
+              }}
+              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <BookOpenText className="w-3.5 h-3.5 text-emerald-700" />
+              {t('dictionary.quickOpenBtn')}
+            </button>
+          )}
 
           {onMeow && (
             <button

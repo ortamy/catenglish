@@ -20,7 +20,7 @@ import type { SpeakOptions } from './audio/ttsVoices';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CatLoadingStage } from './components/CatLoadingStage';
 import { LegalDocsModal } from './components/LegalDocsModal';
-import { SiteFooter } from './components/SiteFooter';
+import { FooterNavDestination, SiteFooter } from './components/SiteFooter';
 import type { CatalogFilter } from './components/LearnView';
 import type { LessonCompletionSummary } from './components/LessonCompleteOverlay';
 import { AppTab, TopNav } from './components/TopNav';
@@ -54,6 +54,9 @@ const CatTownView = lazy(() =>
 );
 const DashboardView = lazy(() =>
   import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const DictionaryView = lazy(() =>
+  import('./components/DictionaryView').then((m) => ({ default: m.DictionaryView }))
 );
 const First60sExperience = lazy(() =>
   import('./components/First60sExperience').then((m) => ({ default: m.First60sExperience }))
@@ -93,6 +96,9 @@ const ProgressView = lazy(() =>
 );
 const QuickSessionModal = lazy(() =>
   import('./components/QuickSessionModal').then((m) => ({ default: m.QuickSessionModal }))
+);
+const QuickSetupFlow = lazy(() =>
+  import('./components/QuickSetupFlow').then((m) => ({ default: m.QuickSetupFlow }))
 );
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
@@ -158,6 +164,7 @@ import {
   completeCinemaEpisodeInProgress,
   completeLessonInProgress,
   getTodayIso,
+  hasCompletedFirstLearningAction,
   recordCatGambitRunInProgress,
   recordKidsAlphabetProgressInProgress,
   recordSpatialQuizAnswerInProgress,
@@ -168,6 +175,8 @@ import {
   solvePhysicsPuzzleInProgress,
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
+import { trackProductEvent } from './engine/productAnalytics';
+import { hasSavedUserProfile, resolveInitialLandingState } from './engine/landingRouting';
 import {
   completeIslandChallengeInProgress,
   recordArchipelagoVoyageInProgress,
@@ -374,33 +383,23 @@ export default function App() {
 
   const [previewCryptoLoadout, setPreviewCryptoLoadout] = useState<CryptoLoadout | null>(null);
   const [showLanding, setShowLanding] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const hasDeepLink = [
-        'multiplayer',
-        'gambit',
-        'autostart',
-        'alphabet',
-        'arcade',
-        'puzzles',
-        'town',
-        'talk',
-        'cinema',
-        'home',
-        'shop',
-        'tariffs',
-      ].some((key) => params.get(key) === '1') || Boolean(params.get('room'));
-      if (hasDeepLink) return false;
-      if (params.get('landing') === '1') return true;
-    }
-    return !hasVisitedLanding();
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    return resolveInitialLandingState(search, {
+      visitedLanding: hasVisitedLanding(),
+      hasSavedProfile: hasSavedUserProfile(latestProgressRef.current),
+    });
   });
+  const [showQuickSetupSheet, setShowQuickSetupSheet] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [showVocabDeck, setShowVocabDeck] = useState(false);
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
   const [lessonSessionKey, setLessonSessionKey] = useState(0);
   const [requestedLearnFilter, setRequestedLearnFilter] = useState<{
     filter: CatalogFilter;
+    nonce: number;
+  } | null>(null);
+  const [requestedDictionaryQuery, setRequestedDictionaryQuery] = useState<{
+    query: string;
     nonce: number;
   } | null>(null);
   const [completionSummary, setCompletionSummary] =
@@ -644,6 +643,13 @@ export default function App() {
           playerId: cloudAccount.playerId,
           nickname: sanitizeNickname(cloudAccount.nickname),
         });
+        if (
+          typeof window !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('landing') !== '1'
+        ) {
+          markLandingVisited();
+          setShowLanding(false);
+        }
 
         // Push merged progress back to cloud if local device had unsynced XP/coins/lessons/outfits
         const merged = mergedOutcome.nextProgress;
@@ -964,7 +970,9 @@ export default function App() {
   }, [activeTab, activeLesson, showVocabDeck, curriculumBundle]);
 
   useEffect(() => {
-    if ((!showVocabDeck && activeTab !== 'learn') || vocabCatalog) return;
+    if ((!showVocabDeck && activeTab !== 'learn' && activeTab !== 'dictionary') || vocabCatalog) {
+      return;
+    }
     let cancelled = false;
     void loadVocabDeckCatalog().then((entries) => {
       if (!cancelled) {
@@ -1365,6 +1373,14 @@ export default function App() {
   );
 
   const launchFullLesson = useCallback((lesson: Lesson) => {
+    const isFirstLessonStart =
+      Object.keys(latestProgressRef.current.lessonRecords).length === 0;
+    if (isFirstLessonStart) {
+      trackProductEvent('first_lesson_started', {
+        lessonId: lesson.id,
+        level: lesson.estimatedLevel,
+      });
+    }
     stopSpeaking();
     setCompletionSummary(null);
     setShowVocabDeck(false);
@@ -1482,6 +1498,7 @@ export default function App() {
         result.totalCount
       );
 
+      const prevLessonCount = Object.keys(latestProgressRef.current.lessonRecords).length;
       const prevUnlocked = new Set(latestProgressRef.current.unlockedBadgeIds);
       const {
         nextProgress,
@@ -1499,6 +1516,14 @@ export default function App() {
           resolvedExerciseIds: result.resolvedExerciseIds,
         })
       );
+
+      if (prevLessonCount === 0 && Object.keys(nextProgress.lessonRecords).length > 0) {
+        trackProductEvent('first_lesson_completed', {
+          lessonId: activeLesson.id,
+          level: activeLesson.estimatedLevel,
+          accuracy,
+        });
+      }
 
       const newlyUnlockedBadges = BADGE_DEFINITIONS.filter(
         (b) => nextProgress.unlockedBadgeIds.includes(b.id) && !prevUnlocked.has(b.id)
@@ -1619,6 +1644,45 @@ export default function App() {
     [handleTabSelect]
   );
 
+  const handleOpenQuickSetupFromLanding = useCallback(() => {
+    if (!latestProgressRef.current.onboardingConfirmed) {
+      setShowQuickSetupSheet(true);
+      return;
+    }
+    handleEnterFromLanding('dashboard');
+  }, [handleEnterFromLanding]);
+
+  const handleSkipLandingToDashboard = useCallback(() => {
+    markLandingVisited();
+    setShowQuickSetupSheet(false);
+    setShowLanding(false);
+    handleTabSelect('dashboard');
+  }, [handleTabSelect]);
+
+  const handleCompleteWarmupFromLanding = useCallback(
+    (payload: {
+      calibratedLevel: CalibrationTrackLevel;
+      selectedPromptsCount: number;
+      skipped: boolean;
+    }) => {
+      handleCompleteFirst60s(payload);
+      markLandingVisited();
+      setShowQuickSetupSheet(false);
+      setShowLanding(false);
+      handleTabSelect('dashboard');
+    },
+    [handleCompleteFirst60s, handleTabSelect]
+  );
+
+  const handleStartLessonFromLanding = useCallback(
+    (lesson: Lesson) => {
+      markLandingVisited();
+      setShowLanding(false);
+      handleStartLesson(lesson);
+    },
+    [handleStartLesson]
+  );
+
   const handleOpenLanding = useCallback(() => {
     stopSpeaking();
     setShowSettingsModal(false);
@@ -1639,6 +1703,26 @@ export default function App() {
     setLessonWordAssembly(undefined);
     setActiveTab('learn');
     setShowVocabDeck(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const handleOpenDictionary = useCallback((query?: string) => {
+    stopSpeaking();
+    setCompletionSummary(null);
+    setActiveLesson(null);
+    setLessonWordAssembly(undefined);
+    setShowVocabDeck(false);
+    setEnteredModePlay(false);
+    if (query && query.trim().length > 0) {
+      const cleaned = query.trim();
+      setRequestedDictionaryQuery((prev) => ({
+        query: cleaned,
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+    }
+    setActiveTab('dictionary');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -1671,6 +1755,46 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
+
+  const handleOpenPuzzlesFromLanding = useCallback(() => {
+    markLandingVisited();
+    setShowLanding(false);
+    handleOpenPuzzles();
+  }, [handleOpenPuzzles]);
+
+  const handleFooterNavigate = useCallback(
+    (destination: FooterNavDestination) => {
+      if (destination === 'warmup' && showLanding) {
+        if (typeof window !== 'undefined') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+      markLandingVisited();
+      setShowLanding(false);
+      if (destination === 'warmup') {
+        setActiveLesson(null);
+        setShowVocabDeck(false);
+        setShowFirst60sReplay(true);
+        handleTabSelect('dashboard');
+        return;
+      }
+      if (destination === 'vocab') {
+        handleOpenVocabDeck();
+        return;
+      }
+      if (destination === 'dictionary') {
+        handleOpenDictionary();
+        return;
+      }
+      if (destination === 'puzzles') {
+        handleOpenPuzzles();
+        return;
+      }
+      handleTabSelect(destination);
+    },
+    [handleOpenDictionary, handleOpenPuzzles, handleOpenVocabDeck, handleTabSelect, showLanding]
+  );
 
   const handleOpenLessonsAtLevel = useCallback((filter: CatalogFilter) => {
     stopSpeaking();
@@ -1951,6 +2075,7 @@ export default function App() {
         track={progress.track}
         isWordSaved={isLookupWordSaved}
         onToggleSaveWord={handleToggleSaveLookupWord}
+        onOpenDictionary={handleOpenDictionary}
         onSpeak={handleSpeak}
         onMeow={() => handleMeow('curious')}
       >
@@ -1981,6 +2106,12 @@ export default function App() {
               onDismissMysteryDrop={() => setActiveMysteryDrop(null)}
               onOpenAccountSync={handleOpenAccountSyncWithCode}
               onOpenHome={handleEnterFromLanding}
+              onOpenQuickSetup={handleOpenQuickSetupFromLanding}
+              onSkipToDashboard={handleSkipLandingToDashboard}
+              onCompleteWarmup={handleCompleteWarmupFromLanding}
+              onStartLesson={handleStartLessonFromLanding}
+              onOpenPuzzles={handleOpenPuzzlesFromLanding}
+              onFooterNavigate={handleFooterNavigate}
               onOpenTariffs={handleOpenRubTariffs}
               onOpenLegalDoc={setLegalModalTab}
               onMeow={handleMeow}
@@ -1996,12 +2127,14 @@ export default function App() {
             >
       <TopNav
         activeTab={activeTab}
+        isLandingActive={showLanding}
         showVocabDeck={showVocabDeck}
         onOpenVocabDeck={handleOpenVocabDeck}
         onSelectTab={handleTabSelect}
         xp={progress.xp}
         coins={progress.coins ?? 60}
         streakDays={progress.streakDays}
+        hasFirstAction={hasCompletedFirstLearningAction(progress)}
         linkedAccount={linkedAccount}
         onOpenAccountSync={(mode) => handleOpenAccountSyncWithCode(undefined, mode ?? 'link')}
         onQuickPractice={handleQuickPractice}
@@ -2053,11 +2186,6 @@ export default function App() {
                 </button>
               </div>
             )}
-            {(!progress.first60sOnboarding?.completed || showFirst60sReplay) && (
-              <Suspense fallback={null}>
-                <First60sExperience progress={progress} onComplete={handleCompleteFirst60s} />
-              </Suspense>
-            )}
             <DashboardView
               progress={progress}
               playerId={guestProfile.playerId}
@@ -2067,6 +2195,7 @@ export default function App() {
               onOpenLessonsAtLevel={handleOpenLessonsAtLevel}
               onSelectTab={handleTabSelect}
               onOpenVocabDeck={handleOpenVocabDeck}
+              onOpenDictionary={handleOpenDictionary}
               onOpenArcade={handleOpenArcade}
               onOpenPuzzles={handleOpenPuzzles}
               onOpenAlphabet={() => handleTabSelect('alphabet')}
@@ -2077,20 +2206,7 @@ export default function App() {
               onSetDailyGoal={(dailyGoalXp) =>
                 updateProgress((p) => ({ ...p, dailyGoalXp }))
               }
-              onConfirmOnboarding={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) =>
-                updateProgress((p) => ({
-                  ...p,
-                  track,
-                  preferredCefrLevel,
-                  onboardingConfirmed: true,
-                }))
-              }
-              onReopenOnboarding={() =>
-                updateProgress((p) => ({
-                  ...p,
-                  onboardingConfirmed: false,
-                }))
-              }
+              onReopenOnboarding={() => setShowQuickSetupSheet(true)}
               onResolveReviewItem={(reviewId) =>
                 updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
               }
@@ -2334,12 +2450,22 @@ export default function App() {
               onStartLesson={handleStartLesson}
               onOpenDetective={() => handleTabSelect('detective')}
               onOpenVocabDeck={handleOpenVocabDeck}
+              onOpenDictionary={handleOpenDictionary}
               onOpenQuickSession={() => setShowQuickSession(true)}
               onOpenWorldBridge={handleOpenWorldBridge}
             />
           ) : (
             <ViewLoadingFallback labelKey="common.loading3d" />
           )
+        ) : !activeLesson && !showVocabDeck && activeTab === 'dictionary' ? (
+          <DictionaryView
+            progress={progress}
+            vocabCatalog={vocabCatalog ?? undefined}
+            initialQuery={requestedDictionaryQuery}
+            onToggleSaveWord={handleToggleSaveLookupWord}
+            onOpenVocabDeck={handleOpenVocabDeck}
+            onSelectTab={handleTabSelect}
+          />
         ) : !activeLesson && !showVocabDeck && activeTab === 'lab' ? (
           <div className="space-y-4">
             <ActiveModeBreadcrumb
@@ -2596,6 +2722,7 @@ export default function App() {
                   onRateCard={handleRateVocabCard}
                   onToggleSaveCard={handleToggleSaveVocabCard}
                   onSeedStarterDeck={handleSeedStarterDeck}
+                  onOpenDictionary={handleOpenDictionary}
                   onOpenWorldBridge={handleOpenWorldBridge}
                 />
               ) : activeTab === 'alphabet' ? (
@@ -2711,6 +2838,7 @@ export default function App() {
               latestProgressRef.current = cleared;
               setProgress(cleared);
               setPreviewCryptoLoadout(null);
+              setShowQuickSetupSheet(false);
               setStageScene(DEFAULT_HOME_SCENE);
             }}
             onOpenProfile={() => {
@@ -2748,6 +2876,13 @@ export default function App() {
             accountSyncBusy={authSyncBusy}
             onNicknameChange={handleChangeGuestNickname}
             onAccountLinked={(account, token, updatedProgress) => {
+              const targetProgress = updatedProgress ?? latestProgressRef.current;
+              if (hasCompletedFirstLearningAction(targetProgress)) {
+                trackProductEvent('signup_after_success', {
+                  xp: targetProgress.xp,
+                  lessonsCompleted: Object.keys(targetProgress.lessonRecords).length,
+                });
+              }
               setLinkedAccount(account);
               setAuthToken(token);
               if (updatedProgress) {
@@ -2776,13 +2911,77 @@ export default function App() {
       )}
       <SiteFooter
         variant="app"
+        reducedMotion={progress.reducedMotion}
+        staticSceneMode={progress.staticSceneMode}
         onOpenLegalDoc={setLegalModalTab}
         onOpenTariffs={handleOpenRubTariffs}
         onOpenLanding={handleOpenLanding}
+        onNavigate={handleFooterNavigate}
       />
             </div>
           )}
         </Suspense>
+
+        {showQuickSetupSheet && (
+          <Suspense fallback={null}>
+            <QuickSetupFlow
+              isOpen={showQuickSetupSheet}
+              initialTrack={progress.track}
+              initialLevel={progress.preferredCefrLevel ?? 'A1'}
+              onConfirm={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) => {
+                updateProgress((p) => ({
+                  ...p,
+                  track,
+                  preferredCefrLevel,
+                  onboardingConfirmed: true,
+                }));
+                markLandingVisited();
+                setShowQuickSetupSheet(false);
+                if (showLanding) {
+                  setShowLanding(false);
+                  handleTabSelect('dashboard');
+                }
+              }}
+              onSkip={() => {
+                updateProgress((p) => ({
+                  ...p,
+                  onboardingConfirmed: true,
+                }));
+                markLandingVisited();
+                setShowQuickSetupSheet(false);
+                if (showLanding) {
+                  setShowLanding(false);
+                  handleTabSelect('dashboard');
+                }
+              }}
+              onClose={() => setShowQuickSetupSheet(false)}
+            />
+          </Suspense>
+        )}
+
+        {showFirst60sReplay && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div
+              aria-hidden="true"
+              onClick={() => setShowFirst60sReplay(false)}
+              className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={translate(activeUiLocale, 'first60s.title')}
+              className="relative z-10 w-full sm:max-w-5xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl"
+            >
+              <Suspense fallback={null}>
+                <First60sExperience
+                  progress={progress}
+                  variant="card"
+                  onComplete={handleCompleteFirst60s}
+                />
+              </Suspense>
+            </div>
+          </div>
+        )}
       </ErrorBoundary>
 
       <LegalDocsModal

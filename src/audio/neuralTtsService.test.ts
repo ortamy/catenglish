@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { neuralTts } from './neuralTtsService.ts';
+import { playDictionaryFilterToggle, playMorphemeBlockClick } from './soundEffects.ts';
 import {
   buildTtsCacheKey,
   clearMemoryTtsCache,
@@ -217,4 +218,152 @@ test('neuralTts warmup watchdog terminates stalled worker and recovers to error 
     globalObj.Worker = prevWorker;
   }
 });
+
+test('playMorphemeBlockClick plays distinct Web Audio chimes for prefix, root, suffix, particle and honors enabled flag', () => {
+  const globalObj = globalThis as unknown as {
+    window?: unknown;
+  };
+  const prevWindow = globalObj.window;
+
+  const createdFrequencies: number[] = [];
+  const createdContexts: Array<{ state: 'running' | 'suspended' | 'closed' }> = [];
+  class FakeAudioContext {
+    public state: 'running' | 'suspended' | 'closed' = 'running';
+    public currentTime = 0;
+    public destination = {};
+    constructor() {
+      createdContexts.push(this);
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createOscillator() {
+      return {
+        type: 'sine',
+        frequency: {
+          setValueAtTime: (freq: number) => {
+            createdFrequencies.push(freq);
+          },
+        },
+        connect: () => {},
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+        },
+        connect: () => {},
+      };
+    }
+  }
+
+  try {
+    globalObj.window = { AudioContext: FakeAudioContext };
+
+    playMorphemeBlockClick(false, 'prefix', true);
+    assert.equal(createdFrequencies.length, 0);
+
+    for (const kind of ['prefix', 'root', 'suffix', 'particle'] as const) {
+      playMorphemeBlockClick(true, kind, true);
+    }
+    assert.equal(createdFrequencies.length, 8);
+    // Distinct base frequencies for prefix, root, suffix, particle
+    assert.equal(
+      new Set([
+        createdFrequencies[0],
+        createdFrequencies[2],
+        createdFrequencies[4],
+        createdFrequencies[6],
+      ]).size,
+      4
+    );
+
+    const beforeDeselect = createdFrequencies.length;
+    playMorphemeBlockClick(true, 'root', false);
+    assert.equal(createdFrequencies.length, beforeDeselect + 2);
+    assert.ok(
+      createdFrequencies[beforeDeselect + 1] < createdFrequencies[beforeDeselect],
+      'Deselecting settles downward politely'
+    );
+  } finally {
+    for (const ctx of createdContexts) ctx.state = 'closed';
+    globalObj.window = prevWindow;
+  }
+});
+
+test('playDictionaryFilterToggle plays subtle ascending/settling chimes for CEFR and family filters and honors enabled flag', () => {
+  const globalObj = globalThis as unknown as {
+    window?: unknown;
+  };
+  const prevWindow = globalObj.window;
+
+  const createdFrequencies: number[] = [];
+  const createdContexts: Array<{ state: 'running' | 'suspended' | 'closed' }> = [];
+  class FakeAudioContext {
+    public state: 'running' | 'suspended' | 'closed' = 'running';
+    public currentTime = 0;
+    public destination = {};
+    constructor() {
+      createdContexts.push(this);
+    }
+    resume() {
+      return Promise.resolve();
+    }
+    createOscillator() {
+      return {
+        type: 'sine',
+        frequency: {
+          setValueAtTime: (freq: number) => {
+            createdFrequencies.push(freq);
+          },
+        },
+        connect: () => {},
+        start: () => {},
+        stop: () => {},
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime: () => {},
+          exponentialRampToValueAtTime: () => {},
+        },
+        connect: () => {},
+      };
+    }
+  }
+
+  try {
+    globalObj.window = { AudioContext: FakeAudioContext };
+
+    playDictionaryFilterToggle(false, 'cefr', true);
+    playDictionaryFilterToggle(false, 'family', true);
+    assert.equal(createdFrequencies.length, 0);
+
+    playDictionaryFilterToggle(true, 'cefr', true);
+    assert.equal(createdFrequencies.length, 2);
+    assert.ok(createdFrequencies[1] > createdFrequencies[0], 'CEFR activate ascends gently');
+
+    playDictionaryFilterToggle(true, 'cefr', false);
+    assert.equal(createdFrequencies.length, 4);
+    assert.ok(createdFrequencies[3] < createdFrequencies[2], 'CEFR reset settles gently');
+
+    playDictionaryFilterToggle(true, 'family', true);
+    assert.equal(createdFrequencies.length, 6);
+    assert.ok(createdFrequencies[5] > createdFrequencies[4], 'Root family activate ascends gently');
+    assert.notEqual(createdFrequencies[4], createdFrequencies[0], 'Family chime differs from CEFR chime');
+
+    playDictionaryFilterToggle(true, 'family', false);
+    assert.equal(createdFrequencies.length, 8);
+    assert.ok(createdFrequencies[7] < createdFrequencies[6], 'Root family reset settles gently');
+  } finally {
+    for (const ctx of createdContexts) ctx.state = 'closed';
+    globalObj.window = prevWindow;
+  }
+});
+
 

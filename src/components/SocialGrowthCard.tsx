@@ -326,7 +326,9 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
           </span>
           <span className="text-slate-300">·</span>
           <span>
-            {growth.referralCount} {growth.referralCount === 1 ? 'Friend' : 'Friends'}
+            {growth.referralCount > 0
+              ? `${growth.referralCount} ${growth.referralCount === 1 ? 'Friend' : 'Friends'}`
+              : 'Invite a friend (+75)'}
           </span>
           {compact && onOpenOutfitShop && (
             <>
@@ -564,11 +566,22 @@ export const SocialGrowthCard: React.FC<SocialGrowthCardProps> = ({
               data-testid="referral-stats-summary"
               className="text-slate-600 tabular-nums"
             >
-              Invited:{' '}
-              <strong className="text-slate-900">{growth.referralCount}</strong> · Earned:{' '}
-              <strong className="text-emerald-700">
-                +{growth.referralCoinsEarned} Coins
-              </strong>
+              {growth.referralCount > 0 ? (
+                <>
+                  Invited:{' '}
+                  <strong className="text-slate-900">{growth.referralCount}</strong> · Earned:{' '}
+                  <strong className="text-emerald-700">
+                    +{growth.referralCoinsEarned} Coins
+                  </strong>
+                </>
+              ) : (
+                <>
+                  Invite friends ·{' '}
+                  <strong className="text-emerald-700">
+                    +{REFERRAL_INVITER_COINS} Coins each
+                  </strong>
+                </>
+              )}
             </span>
 
             {growth.referredByCode ? (

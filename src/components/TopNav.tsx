@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  BookOpenText,
   Cloud,
   Coins,
   Compass,
@@ -57,6 +58,7 @@ const CatProfileIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4
 export type AppTab =
   | 'dashboard'
   | 'learn'
+  | 'dictionary'
   | 'games'
   | 'alphabet'
   | 'detective'
@@ -86,22 +88,33 @@ interface TopNavProps {
   onOpenStreakDetails?: () => void;
   onOpenXpRank?: () => void;
   onOpenLanding?: () => void;
+  isLandingActive?: boolean;
   settingsOpen?: boolean;
+  hasFirstAction?: boolean;
 }
 
-const BURGER_NAV_ITEMS: {
-  id: 'dashboard' | 'learn' | 'games';
+type BurgerNavItem = {
+  id: 'landing' | 'dashboard' | 'learn' | 'dictionary' | 'games';
   label: string;
   labelKey: UiTranslationKey;
-}[] = [
-  { id: 'dashboard', label: 'Home', labelKey: 'nav.home' },
+};
+
+const BURGER_NAV_ITEMS: BurgerNavItem[] = [
+  { id: 'landing', label: 'Landing (Start)', labelKey: 'nav.landingStart' },
+  { id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard' },
   { id: 'learn', label: 'Lessons', labelKey: 'nav.lessons' },
+  { id: 'dictionary', label: 'Dictionary', labelKey: 'nav.dictionary' },
   { id: 'games', label: 'Games', labelKey: 'nav.games' },
 ];
 
-const BURGER_NAV_ICONS: Record<'dashboard' | 'learn' | 'games', React.FC<{ className?: string }>> = {
+const BURGER_NAV_ICONS: Record<
+  BurgerNavItem['id'],
+  React.FC<{ className?: string }>
+> = {
+  landing: Compass,
   dashboard: Home,
   learn: BookOpen,
+  dictionary: BookOpenText,
   games: Gamepad2,
 };
 
@@ -112,7 +125,7 @@ const MOBILE_NAV_ITEMS: {
   labelKey: UiTranslationKey;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { id: 'dashboard', label: 'Home', labelKey: 'nav.home', icon: Home },
+  { id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard', icon: Home },
   { id: 'learn', label: 'Lessons', labelKey: 'nav.lessons', icon: BookOpen },
   { id: 'deck', label: 'Vocab Deck', mobileLabel: 'Deck', labelKey: 'nav.deck', icon: Layers },
   { id: 'progress', label: 'Progress', labelKey: 'nav.progress', icon: BarChart3 },
@@ -135,14 +148,17 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenStreakDetails,
   onOpenXpRank,
   onOpenLanding,
+  isLandingActive = false,
   settingsOpen = false,
+  hasFirstAction,
 }) => {
   const { t } = useI18n();
+  const showNumericStats = hasFirstAction ?? (xp > 0 || streakDays > 0);
   const [menuOpen, setMenuOpen] = useState(false);
   const burgerBtnRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
 
-  const isGamesActive = !showVocabDeck && (activeTab === 'games' || isGameModeTab(activeTab));
+  const isGamesActive = !isLandingActive && !showVocabDeck && (activeTab === 'games' || isGameModeTab(activeTab));
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -219,7 +235,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>{streakDays}d</span>
+              <span>{showNumericStats ? `${streakDays}d` : t('nav.dayOneStart')}</span>
             </button>
 
             <button
@@ -237,10 +253,14 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>
-                {xp}
-                <span className="hidden min-[390px]:inline"> XP</span>
-              </span>
+              {showNumericStats ? (
+                <span>
+                  {xp}
+                  <span className="hidden min-[390px]:inline"> XP</span>
+                </span>
+              ) : (
+                <span>{t('nav.starterBadge')}</span>
+              )}
             </button>
 
             <button
@@ -318,20 +338,29 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
 
-            {/* Primary Navigation Links: Home, Lessons, Games + Unified Landing */}
+            {/* Primary Navigation Links: Landing (Start), Dashboard, Lessons, Dictionary, Games */}
             <nav aria-label={t('nav.navigation')} className="flex flex-col gap-1">
-              {BURGER_NAV_ITEMS.map((item) => {
+              {BURGER_NAV_ITEMS.filter((item) => item.id !== 'landing' || Boolean(onOpenLanding)).map((item) => {
                 const Icon = BURGER_NAV_ICONS[item.id];
                 const isActive =
-                  item.id === 'games'
-                    ? isGamesActive
-                    : !showVocabDeck && activeTab === item.id;
+                  item.id === 'landing'
+                    ? isLandingActive
+                    : !isLandingActive &&
+                      (item.id === 'games'
+                        ? isGamesActive
+                        : !showVocabDeck && activeTab === item.id);
                 return (
                   <button
                     key={item.id}
                     type="button"
                     data-testid={`nav-tab-${item.id}`}
-                    onClick={() => handleNavClick(item.id)}
+                    onClick={() => {
+                      if (item.id === 'landing') {
+                        closeAndRun(onOpenLanding);
+                      } else {
+                        handleNavClick(item.id);
+                      }
+                    }}
                     aria-current={isActive ? 'page' : undefined}
                     className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                       isActive
@@ -355,23 +384,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                   </button>
                 );
               })}
-
-              {onOpenLanding && (
-                <button
-                  type="button"
-                  data-testid="topnav-landing-btn"
-                  onClick={() => closeAndRun(onOpenLanding)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Compass className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span className="truncate">{t('nav.landing')}</span>
-                  </span>
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
-                    {t('nav.aboutAndTour')}
-                  </span>
-                </button>
-              )}
             </nav>
 
             {/* Quick Study & Wardrobe */}
@@ -506,10 +518,10 @@ export const TopNav: React.FC<TopNavProps> = ({
               const Icon = item.icon;
               const isActive =
                 item.id === 'deck'
-                  ? showVocabDeck
+                  ? !isLandingActive && showVocabDeck
                   : item.id === 'games'
                     ? isGamesActive
-                    : !showVocabDeck && activeTab === item.id;
+                    : !isLandingActive && !showVocabDeck && activeTab === item.id;
               return (
                 <button
                   key={item.id}

@@ -218,7 +218,23 @@ export const CatStage: React.FC<CatStageProps> = ({
   const thinkingBubbleRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [localFullscreen, setLocalFullscreen] = useState(false);
+  const [osReducedMotion, setOsReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
   const forceRenderFrameRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handleChange = (e: MediaQueryListEvent) => setOsReducedMotion(e.matches);
+    setOsReducedMotion(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const effectiveReducedMotion = Boolean(reducedMotion || osReducedMotion);
+  const effectiveStaticMode = Boolean(staticSceneMode || osReducedMotion);
 
   const isControlledFullscreen = typeof onToggleFullscreen === 'function';
   const effectiveFullscreen = isControlledFullscreen
@@ -292,7 +308,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     professorAccessories,
     catPersona,
     equippedOutfits,
-    reducedMotion,
+    reducedMotion: effectiveReducedMotion,
     playbackRate: effectiveRate,
     slowMoActive: isSlowMo,
     paused: isPaused,
@@ -306,7 +322,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     onCatTap,
     cameraResetRequested: false,
     transitionActive: true,
-    actionTimer: reducedMotion ? 99 : 0,
+    actionTimer: effectiveReducedMotion ? 99 : 0,
     jumpTimer: 0,
     oopsTimer: 0,
     gaspTimer: 0,
@@ -371,7 +387,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.professorAccessories = professorAccessories;
     stateRef.current.catPersona = catPersona;
     stateRef.current.equippedOutfits = equippedOutfits;
-    stateRef.current.reducedMotion = reducedMotion;
+    stateRef.current.reducedMotion = effectiveReducedMotion;
     stateRef.current.playbackRate = effectiveRate;
     stateRef.current.slowMoActive = isSlowMo;
     stateRef.current.paused = isPaused;
@@ -500,7 +516,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     reactionNonce,
     reactionType,
     replayNonce,
-    reducedMotion,
+    effectiveReducedMotion,
     effectiveRate,
     isSlowMo,
     isPaused,
@@ -516,7 +532,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   ]);
 
   useEffect(() => {
-    if (staticSceneMode) return;
+    if (effectiveStaticMode) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -847,11 +863,33 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     let frameId = 0;
     let disposed = false;
+    let isInViewport = true;
     let lastTime = performance.now();
     let elapsed = 0;
 
+    const viewportObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visible = entries.some((entry) => entry.isIntersecting);
+              if (visible === isInViewport) return;
+              isInViewport = visible;
+              if (!visible) {
+                cancelAnimationFrame(frameId);
+                clearTimeout(frameId);
+                frameId = 0;
+              } else if (!disposed) {
+                lastTime = performance.now();
+                tick();
+              }
+            },
+            { rootMargin: '80px' }
+          )
+        : null;
+    viewportObserver?.observe(container);
+
     function afterDraw(cb: () => void) {
-      if (disposed) return;
+      if (disposed || !isInViewport) return;
       const gl = renderer.getContext() as WebGL2RenderingContext;
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
@@ -1025,7 +1063,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     }
 
     function tick() {
-      if (disposed) return;
+      if (disposed || !isInViewport) return;
       const now = performance.now();
       const rawDt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
@@ -1812,10 +1850,12 @@ export const CatStage: React.FC<CatStageProps> = ({
         }
       }
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
+      if (!disposed && isInViewport) {
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
       }
     }
 
@@ -2051,6 +2091,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       forceRenderFrameRef.current = null;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      viewportObserver?.disconnect();
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -2079,7 +2120,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       envTex.dispose();
       renderer.dispose();
     };
-  }, [staticSceneMode]);
+  }, [effectiveStaticMode]);
 
   const handleResetView = () => {
     stateRef.current.cameraResetRequested = true;
@@ -2152,7 +2193,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       data-scene-id={sceneSpec.sceneId}
       data-action={sceneSpec.action}
       data-mood={sceneSpec.mood}
-      data-reduced-motion={reducedMotion ? 'true' : 'false'}
+      data-reduced-motion={effectiveReducedMotion ? 'true' : 'false'}
       data-slowmo-active={isSlowMo ? 'true' : 'false'}
       data-playback-rate={String(effectiveRate)}
       data-word-assembly={wordPlan ? 'active' : 'off'}
@@ -2171,14 +2212,14 @@ export const CatStage: React.FC<CatStageProps> = ({
           : sceneSpec.accessibleText}
       </span>
 
-      {!webglFallback && !staticSceneMode ? (
+      {!webglFallback && !effectiveStaticMode ? (
         <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       ) : (
         <StaticSceneFallback scene={sceneSpec} onReplay={onReplay} />
       )}
 
       {/* 3D-Projected Floating Thinking / Typing Bubble above active cat */}
-      {!webglFallback && !staticSceneMode && (
+      {!webglFallback && !effectiveStaticMode && (
         <div
           ref={thinkingBubbleRef}
           data-testid="stage-thinking-bubble"
@@ -2262,7 +2303,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               <span className="hidden sm:inline">Meow</span>
             </button>
           )}
-          {!staticSceneMode && (
+          {!effectiveStaticMode && (
             <button
               type="button"
               data-testid="stage-slowmo-toggle"
@@ -2286,7 +2327,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               </span>
             </button>
           )}
-          {onReplay && !staticSceneMode && (
+          {onReplay && !effectiveStaticMode && (
             <button
               type="button"
               onClick={onReplay}
@@ -2298,7 +2339,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               <span className="hidden sm:inline">Replay</span>
             </button>
           )}
-          {!webglFallback && !staticSceneMode && (
+          {!webglFallback && !effectiveStaticMode && (
             <button
               type="button"
               onClick={handleResetView}
@@ -2338,7 +2379,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       </div>
 
       {/* Bottom Interactive Caption, Word Assembly Bar & Unified Non-Intrusive Slow-Mo Physics Telemetry Strip */}
-      {!webglFallback && !staticSceneMode && (
+      {!webglFallback && !effectiveStaticMode && (
         <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex flex-col items-center gap-1.5">
           {!isSlowMo && wordPlan && (() => {
             const targetCount =

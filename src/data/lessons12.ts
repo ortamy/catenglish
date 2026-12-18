@@ -150,6 +150,7 @@ export const LESSONS_12: Lesson[] = [
         spokenSentence: 'The cat eats fish.',
         hint: 'Actor first, Action Vector middle, Target last.',
         ruHint: 'Сначала Актёр, в середине Вектор действия, в конце Цель.',
+        ruPromptHint: 'Выберите предложение, где кот сам выполняет действие: Кот ест рыбу.',
         physicsCue: 'Energy flows out from the hungry cat and strikes the fish in the bowl.',
         ruPhysicsCue: 'Энергия исходит от кота и направлена на рыбу в миске.',
         vectorFormula: 'Actor (The cat) → Vector (eats) → Target (fish)',
@@ -1258,6 +1259,7 @@ export const LESSONS_12: Lesson[] = [
         prompt: 'Where is the cat in this doorway scene?',
         spokenSentence: 'The cat is at the door.',
         hint: 'A doorway is a specific waiting point.',
+        ruPromptHint: 'Где находится кот в этой сцене у двери?',
         scene: {
           sceneId: 'doorway',
           action: 'waitBeside',

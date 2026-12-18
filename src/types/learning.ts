@@ -307,6 +307,7 @@ export interface ExerciseItem {
   spokenSentence: string;
   hint: string;
   ruHint?: string;
+  ruPromptHint?: string;
   physicsCue?: string;
   ruPhysicsCue?: string;
   vectorFormula?: string;

@@ -34,6 +34,8 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
   const isolatedFiles = [
     'src/App.tsx',
     'src/components/TopNav.tsx',
+    'src/components/LandingView.tsx',
+    'src/components/QuickSetupFlow.tsx',
     'src/components/GamesHubView.tsx',
     'src/components/ModeDetailView.tsx',
     'src/components/DashboardView.tsx',
@@ -46,10 +48,13 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
     'src/components/ProfileView.tsx',
     'src/components/CatLabView.tsx',
     'src/components/LearnView.tsx',
+    'src/components/DictionaryView.tsx',
     'src/engine/gamesCatalog.ts',
     'src/engine/progressEngine.ts',
     'src/engine/worldBridgeEngine.ts',
     'src/engine/wordLookupEngine.ts',
+    'src/engine/dictionaryAtlasEngine.ts',
+    'src/data/dictionaryAtlas.ts',
     'src/engine/vocabDeckEngine.ts',
     'src/engine/vocabPracticeEngine.ts',
     'src/engine/talkAiService.ts',
@@ -69,10 +74,15 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
   }
 });
 
-test('TopNav replaces More dropdown with unified Games tab across desktop and mobile and places navigation/account items inside burger menu', () => {
+test('TopNav replaces More dropdown with unified Games tab across desktop and mobile and places Landing (Start) + Dashboard navigation inside burger menu', () => {
   const topNavSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'),
     'utf8'
+  );
+  assert.ok(topNavSource.includes("{ id: 'landing', label: 'Landing (Start)', labelKey: 'nav.landingStart' }"));
+  assert.ok(topNavSource.includes("{ id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard' }"));
+  assert.ok(
+    topNavSource.includes("{ id: 'dictionary', label: 'Dictionary', labelKey: 'nav.dictionary' }")
   );
   assert.ok(topNavSource.includes("{ id: 'games', label: 'Games', labelKey: 'nav.games' }"));
   assert.ok(
@@ -85,10 +95,10 @@ test('TopNav replaces More dropdown with unified Games tab across desktop and mo
   assert.equal(topNavSource.includes('nav-more-btn'), false);
   assert.equal(topNavSource.includes('mobile-nav-tab-more'), false);
   assert.equal(topNavSource.includes('topnav-showcase-btn'), false);
+  assert.equal(topNavSource.includes('topnav-landing-btn'), false);
   assert.ok(topNavSource.includes('topnav-burger-btn'));
   assert.ok(topNavSource.includes('topnav-burger-menu'));
   assert.ok(topNavSource.includes('aria-expanded={menuOpen}'));
-  assert.ok(topNavSource.includes('topnav-landing-btn'));
   assert.ok(topNavSource.includes('topnav-settings-btn'));
   assert.ok(topNavSource.includes('topnav-profile-btn'));
   assert.ok(topNavSource.includes('topnav-auth-btn'));
@@ -267,3 +277,61 @@ test('Dashboard lesson stubs and memory anchors bridge cleanly to Meowland, Meow
   assert.equal(townTarget?.kind, 'town');
   assert.equal(townTarget?.districtId, 'sunny-cove');
 });
+
+test('All 8 interactive mode titles stay unified across catalog, DashboardView, LandingView, footer build badge, and main-only deploy config', () => {
+  const expectedTitles = [
+    'Meowhub',
+    'Meowland',
+    'PurrChat',
+    'Tinkerdeny',
+    'Sleuthpawy',
+    'Meowbloxy',
+    'Meowscreeny',
+    'Meowclawy',
+  ];
+
+  const catalogTitles = GAME_MODES.map((m) => m.title);
+  for (const expected of expectedTitles) {
+    assert.ok(catalogTitles.includes(expected), `Missing mode in GAME_MODES: ${expected}`);
+  }
+
+  const dashboardSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/DashboardView.tsx'),
+    'utf8'
+  );
+  const landingSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/LandingView.tsx'),
+    'utf8'
+  );
+  for (const expected of expectedTitles) {
+    assert.ok(dashboardSource.includes(expected), `DashboardView missing mode name: ${expected}`);
+  }
+  for (const expected of ['Meowland', 'Meowhub', 'PurrChat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy']) {
+    assert.ok(landingSource.includes(expected), `LandingView missing mode name: ${expected}`);
+  }
+
+  const footerSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/SiteFooter.tsx'),
+    'utf8'
+  );
+  assert.ok(footerSource.includes('footer-build-badge'));
+  assert.ok(footerSource.includes('formatBuildBadgeLabel'));
+  assert.ok(footerSource.includes('footer-warmup-cta'));
+  assert.ok(footerSource.includes('FooterCatPerched3D'));
+  assert.ok(footerSource.includes('Physics Puzzles'));
+  for (const expected of expectedTitles) {
+    assert.ok(footerSource.includes(expected), `SiteFooter missing mode name: ${expected}`);
+  }
+
+  const workflowSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, '.github/workflows/deploy-cloud-run.yml'),
+    'utf8'
+  );
+  assert.ok(workflowSource.includes('- main'));
+  assert.ok(workflowSource.includes("github.ref == 'refs/heads/main'"));
+
+  const serverSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'server.ts'), 'utf8');
+  assert.ok(serverSource.includes('no-store, no-cache, must-revalidate'));
+  assert.ok(serverSource.includes('SERVER_BUILD_METADATA'));
+});
+
