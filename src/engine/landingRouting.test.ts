@@ -128,7 +128,8 @@ test('LandingView and DashboardView obey two-screen separation without duplicate
   assert.ok(dashboardSource.includes("t('dashboard.title')"));
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
   assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
-  assert.ok(dashboardSource.includes('dashboard-accordion-rewards'));
+  assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
+  assert.equal(dashboardSource.includes('<SocialGrowthCard'), false);
 
   // CatStage handles prefers-reduced-motion and IntersectionObserver offscreen pausing
   assert.ok(catStageSource.includes('prefers-reduced-motion: reduce'));

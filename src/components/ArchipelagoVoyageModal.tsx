@@ -221,15 +221,15 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                 type="button"
                 data-testid="archipelago-return-port-btn"
                 disabled={isVoyaging}
+                aria-label={t('archipelago.sailBackMainland')}
                 onClick={() => {
                   onSailToIsland('lighthouse-port');
                   onClose();
                 }}
-                className="min-h-[40px] px-3 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 disabled:opacity-60 text-xs font-semibold text-sky-900 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
               >
-                <Ship className="w-3.5 h-3.5 text-sky-700" />
-                <span className="hidden sm:inline">{t('archipelago.returnToPort')}</span>
-                <span className="sm:hidden">Port</span>
+                <Ship className="w-4 h-4 shrink-0" />
+                <span>{t('archipelago.returnByBoat')}</span>
               </button>
             )}
             <button

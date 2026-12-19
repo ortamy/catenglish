@@ -238,7 +238,9 @@ test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referr
     path.join(WORKSPACE_ROOT, 'src/components/DashboardView.tsx'),
     'utf8'
   );
-  assert.ok(dashboardSrc.includes('hasFirstAction && onClaimSocialCrateSuccess'));
+  assert.ok(dashboardSrc.includes('dashboard-invite-teaser'));
+  assert.ok(!dashboardSrc.includes('<SocialGrowthCard'));
+  assert.ok(!dashboardSrc.includes('copy-referral-link-btn'));
   assert.ok(!dashboardSrc.includes('dashboard-onboarding-card'));
   assert.ok(dashboardSrc.includes('!hasFirstAction'));
 

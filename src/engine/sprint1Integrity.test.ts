@@ -257,7 +257,8 @@ test('TopNav exposes 5-tab mobile bottom nav (Dashboard, Lessons, Deck, Progress
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
   assert.ok(dashboardSource.includes('dashboard-reopen-onboarding'));
   assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
-  assert.ok(dashboardSource.includes('dashboard-accordion-rewards'));
+  assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
+  assert.equal(dashboardSource.includes('dashboard-accordion-rewards'), false);
 
   const quickSetupSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/QuickSetupFlow.tsx'),

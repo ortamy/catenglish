@@ -323,8 +323,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     reducedMotion,
     playbackRate,
     activeHotspotId,
-    physicsBody: createCatPhysicsBody(locSpec.spawn.position) as CatPhysicsBody,
-    catPos: { ...locSpec.spawn.position } as Vec3Town,
+    physicsBody: createCatPhysicsBody(
+      locationId === 'grand-world' && activeIslandId !== 'lighthouse-port'
+        ? getArchipelagoIslandSpec(activeIslandId).spawnPos
+        : locSpec.spawn.position
+    ) as CatPhysicsBody,
+    catPos: {
+      ...(locationId === 'grand-world' && activeIslandId !== 'lighthouse-port'
+        ? getArchipelagoIslandSpec(activeIslandId).spawnPos
+        : locSpec.spawn.position),
+    } as Vec3Town,
     catYaw: locSpec.spawn.yaw,
     jumpQueued: false,
     walkCycle: 0,
@@ -472,7 +480,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     if (focusDestination && focusDestination.nonce !== s.lastFocusDestNonce) {
       s.lastFocusDestNonce = focusDestination.nonce;
       if (locationId === 'grand-world' && !s.activeVoyage) {
-        s.activeIslandId = 'lighthouse-port';
+        const islandSpec =
+          s.activeIslandId !== 'lighthouse-port'
+            ? getArchipelagoIslandSpec(s.activeIslandId)
+            : null;
+        const targetingCurrentIsland =
+          islandSpec &&
+          Math.hypot(
+            focusDestination.pos.x - islandSpec.spawnPos.x,
+            focusDestination.pos.z - islandSpec.spawnPos.z
+          ) < 3;
+        if (!targetingCurrentIsland) {
+          s.activeIslandId = 'lighthouse-port';
+        }
       }
       const baseLayout = getLocationPhysicsLayout(locationId);
       const layout =
@@ -574,12 +594,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       s.voiceVerification = null;
       s.clickTarget = null;
       s.jumpQueued = false;
-      s.physicsBody = createCatPhysicsBody(spec.spawn.position);
-      s.catPos = { ...spec.spawn.position };
+      const spawnPos =
+        locationId === 'grand-world' && s.activeIslandId !== 'lighthouse-port'
+          ? getArchipelagoIslandSpec(s.activeIslandId).spawnPos
+          : spec.spawn.position;
+      s.physicsBody = createCatPhysicsBody(spawnPos);
+      s.catPos = { ...spawnPos };
       s.catYaw = spec.spawn.yaw;
       s.ballInBox = false;
       s.lastPassedPortalId = null;
-      s.cameraFocusTarget = { ...spec.spawn.position };
+      s.cameraFocusTarget = { ...spawnPos };
     }
 
     s.syncAppearanceNow?.();
@@ -648,8 +672,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             buildPlacedPropColliders(stateRef.current.placedProps)
           )
         : basePhysicsLayout;
-    stateRef.current.physicsBody = createCatPhysicsBody(spec.spawn.position);
-    stateRef.current.catPos = { ...spec.spawn.position };
+    const initialSpawn =
+      locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
+        ? getArchipelagoIslandSpec(stateRef.current.activeIslandId).spawnPos
+        : spec.spawn.position;
+    stateRef.current.physicsBody = createCatPhysicsBody(initialSpawn);
+    stateRef.current.catPos = { ...initialSpawn };
     stateRef.current.catYaw = spec.spawn.yaw;
     stateRef.current.jumpQueued = false;
     stateRef.current.scriptedCommand = null;
@@ -2598,12 +2626,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             stateRef.current.voiceVerification = null;
             stateRef.current.clickTarget = null;
             stateRef.current.jumpQueued = false;
-            stateRef.current.physicsBody = createCatPhysicsBody(locSpec.spawn.position);
-            stateRef.current.catPos = { ...locSpec.spawn.position };
+            const resetSpawn =
+              locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
+                ? getArchipelagoIslandSpec(stateRef.current.activeIslandId).spawnPos
+                : locSpec.spawn.position;
+            stateRef.current.physicsBody = createCatPhysicsBody(resetSpawn);
+            stateRef.current.catPos = { ...resetSpawn };
             stateRef.current.catYaw = locSpec.spawn.yaw;
             stateRef.current.ballInBox = false;
             stateRef.current.lastPassedPortalId = null;
-            stateRef.current.cameraFocusTarget = { ...locSpec.spawn.position };
+            stateRef.current.cameraFocusTarget = { ...resetSpawn };
           }}
           title="Reset cat & view"
           aria-label="Reset cat and view"

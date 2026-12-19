@@ -11,6 +11,7 @@ import {
   Cloud,
   Compass,
   Flame,
+  Gift,
   HardDrive,
   Layers,
   LogIn,
@@ -24,8 +25,14 @@ import {
   UserPlus,
   Users,
   Volume2,
+  Flower2,
+  Leaf,
+  Snowflake,
+  Sun,
+  X,
   Zap,
 } from 'lucide-react';
+import { SEASON_SPECS, type SeasonId } from '../engine/seasonalThemeEngine';
 import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   DASHBOARD_LESSON_STUBS,
@@ -73,12 +80,12 @@ import {
 } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
-import { SocialGrowthCard } from './SocialGrowthCard';
 import { AppTab } from './TopNav';
 import { useI18n } from '../context/I18nContext';
 
 interface DashboardViewProps {
   progress: UserProgress;
+  activeSeason?: SeasonId | null;
   playerId?: string;
   authToken?: string | null;
   linkedAccount?: LinkedAccountSummary | null;
@@ -136,6 +143,7 @@ const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
+  activeSeason = null,
   playerId = 'guest',
   authToken,
   linkedAccount,
@@ -163,7 +171,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { t } = useI18n();
   const todayIso = getTodayIso();
   const [diaryOpenMobile, setDiaryOpenMobile] = useState(false);
-  const [rewardsOpenMobile, setRewardsOpenMobile] = useState(false);
+  const [earnCardDismissed, setEarnCardDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('catenglish_earn_card_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleDismissEarnCard = () => {
+    setEarnCardDismissed(true);
+    try {
+      window.localStorage.setItem('catenglish_earn_card_dismissed_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -1043,6 +1066,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>{progress.preferredCefrLevel}</span>
               </>
             )}
+            {activeSeason && (() => {
+              const spec = SEASON_SPECS[activeSeason];
+              const SeasonIcon =
+                activeSeason === 'winter'
+                  ? Snowflake
+                  : activeSeason === 'spring'
+                    ? Flower2
+                    : activeSeason === 'summer'
+                      ? Sun
+                      : Leaf;
+              return (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    data-testid="dashboard-season-badge"
+                    className={`inline-flex items-center gap-1 font-medium ${spec.accentTextClass}`}
+                  >
+                    <SeasonIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>{t(spec.greetingKey)}</span>
+                  </span>
+                </>
+              );
+            })()}
             <span aria-hidden="true">·</span>
             {linkedAccount ? (
               <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
@@ -1084,6 +1130,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       </section>
+
+      {/* Dismissible Refer & Earn card (Bolt-style promo; closing never hides header pill or menu tab) */}
+      {!earnCardDismissed && (
+        <section
+          data-testid="dashboard-invite-teaser"
+          aria-label={t('dashboard.referEarnCardTitle')}
+          className="relative w-full rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50 via-white to-emerald-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+        >
+          <div className="flex items-start sm:items-center gap-3.5 pr-9 sm:pr-0 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-200 to-emerald-200 border border-amber-300/70 flex items-center justify-center shrink-0">
+              <svg
+                viewBox="0 0 40 40"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                className="w-8 h-8"
+              >
+                <rect x="6" y="17" width="28" height="17" rx="3" fill="#FDE68A" stroke="#B45309" strokeWidth="2" />
+                <rect x="4" y="12" width="32" height="6" rx="2" fill="#6ED3A7" stroke="#047857" strokeWidth="2" />
+                <rect x="18" y="12" width="4" height="22" fill="#F59E0B" />
+                <path d="M20 12C16 12 12 9 14 6C16 4 20 8 20 12Z" fill="#34D399" stroke="#047857" strokeWidth="1.8" strokeLinejoin="round" />
+                <path d="M20 12C24 12 28 9 26 6C24 4 20 8 20 12Z" fill="#34D399" stroke="#047857" strokeWidth="1.8" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <h2 className="font-display text-base font-bold text-slate-900">
+                {t('dashboard.referEarnCardTitle')}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-snug">
+                {t('dashboard.referEarnCardBody')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              data-testid="dashboard-open-invite-btn"
+              onClick={() => onSelectTab('invite')}
+              className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <Gift className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{t('dashboard.referEarnCardCta')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="dashboard-dismiss-earn-card-btn"
+              onClick={handleDismissEarnCard}
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              className="absolute top-2.5 right-2.5 sm:static min-h-[44px] min-w-[44px] rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100/90 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Section 1: Progress & Daily Focus */}
       <section aria-labelledby="dashboard-section-progress" className="space-y-5">
@@ -1889,42 +1992,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </h2>
 
         {authPromptSection}
-
-        {hasFirstAction && onClaimSocialCrateSuccess && (
-          <div className="space-y-2">
-            <button
-              type="button"
-              data-testid="dashboard-accordion-rewards"
-              aria-expanded={rewardsOpenMobile}
-              aria-controls="dashboard-rewards-panel"
-              onClick={() => setRewardsOpenMobile((v) => !v)}
-              className="md:hidden w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-900"
-            >
-              <span>Share Your Cat Card &amp; Rewards</span>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-500 transition-transform ${
-                  rewardsOpenMobile ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-            <div
-              id="dashboard-rewards-panel"
-              className={rewardsOpenMobile ? 'block' : 'hidden md:block'}
-            >
-              <SocialGrowthCard
-                compact
-                progress={progress}
-                playerId={playerId}
-                authToken={authToken}
-                linkedAccount={linkedAccount}
-                onClaimSocialCrateSuccess={onClaimSocialCrateSuccess}
-                onApplyReferralCode={onApplyReferralCode}
-                onOpenAccountSync={onOpenAccountSync}
-                onOpenOutfitShop={onOpenOutfitShop}
-              />
-            </div>
-          </div>
-        )}
       </section>
     </div>
   );

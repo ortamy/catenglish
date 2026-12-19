@@ -11,6 +11,12 @@ import {
   TownTargetId,
   Vec3Town,
 } from './catTownWorld';
+import {
+  ArchipelagoIslandId,
+  createArchipelagoBoatTrajectory,
+  getArchipelagoIslandSpec,
+  resolveBoatDestinationFromText,
+} from './meowlandArchipelagoEngine';
 
 export type TownVerb =
   | 'walk'
@@ -24,7 +30,8 @@ export type TownVerb =
   | 'slide'
   | 'climb'
   | 'wave'
-  | 'sleep';
+  | 'sleep'
+  | 'sail';
 
 export type TownPreposition =
   | 'to'
@@ -62,7 +69,9 @@ export type TownMotionKind =
   | 'climbUp'
   | 'pickAndPlaceBall'
   | 'waveMeow'
-  | 'sleepNap';
+  | 'sleepNap'
+  | 'boatSail'
+  | 'boatReturn';
 
 export interface TownTrajectoryPoint {
   x: number;
@@ -92,6 +101,8 @@ export interface ParsedCatTownCommand {
   suggestedChips: string[];
   matchedHotspotId?: string;
   completedChallengeId?: string;
+  boatDestinationId?: ArchipelagoIslandId;
+  boatReturnToHarbor?: boolean;
 }
 
 const TARGET_SYNONYMS: {
@@ -173,6 +184,7 @@ function detectVerb(text: string): { verb: TownVerb | null } {
   if (/\b(wait|halt)\b/.test(text)) return { verb: 'wait' };
   if (/\b(wave|greet|hello|hi|meow|purr)\b/.test(text)) return { verb: 'wave' };
   if (/\b(sleep|nap|snooze|calm)\b/.test(text)) return { verb: 'sleep' };
+  if (/\b(sail|embark|ferry|voyage|row|paddle)\b/.test(text)) return { verb: 'sail' };
   if (/\b(walk|go|move|head|stroll|explore|visit|come|cross)\b/.test(text)) return { verb: 'walk' };
   return { verb: null };
 }
@@ -891,6 +903,7 @@ export function parseCatTownCommand(
     catPos: Vec3Town;
     locationId?: TownLocationId;
     activeChallengeHotspotId?: string | null;
+    activeIslandId?: ArchipelagoIslandId;
   }
 ): ParsedCatTownCommand {
   const cleaned = cleanInputText(rawInput);
@@ -918,6 +931,58 @@ export function parseCatTownCommand(
       coachMessage: `Try telling your cat what to do here! For example: "${locSpec.suggestedCommands[0]}".`,
       coachCorrection: 'Include an action verb and a nearby object.',
       suggestedChips: locSpec.suggestedCommands,
+    };
+  }
+
+  // Two-way boat travel commands between Lighthouse Port (mainland) and archipelago islands
+  const currentIslandId: ArchipelagoIslandId = context.activeIslandId ?? 'lighthouse-port';
+  const boatIntent = resolveBoatDestinationFromText(cleaned, currentIslandId);
+  if (boatIntent) {
+    const destId = boatIntent.destinationId;
+    const isReturn = boatIntent.action === 'return' || destId === 'lighthouse-port';
+    const fromSpec = getArchipelagoIslandSpec(currentIslandId);
+    const toSpec = getArchipelagoIslandSpec(destId);
+    const trajectory = createArchipelagoBoatTrajectory(currentIslandId, destId);
+    const boatWaypoints: TownTrajectoryPoint[] = [
+      { ...trajectory.startPos },
+      { ...trajectory.controlPos },
+      { ...trajectory.endPos },
+      { ...trajectory.toSpawnPos },
+    ];
+    const endYaw = Math.atan2(
+      trajectory.toSpawnPos.x - trajectory.endPos.x,
+      trajectory.toSpawnPos.z - trajectory.endPos.z
+    );
+    const motionKind: TownMotionKind = isReturn ? 'boatReturn' : 'boatSail';
+    const labelVerb = isReturn ? 'BOAT RETURN' : 'BOAT SAIL';
+    return {
+      recognized: true,
+      source: 'local',
+      rawInput,
+      normalizedSentence: isReturn
+        ? `Sail back to ${toSpec.name}`
+        : `Sail to ${toSpec.name}`,
+      verb: 'sail',
+      preposition: 'to',
+      targetId: isReturn ? 'harbor-dock' : 'lighthouse',
+      landmarkId: activeLoc,
+      motionKind,
+      waypoints: boatWaypoints,
+      endYaw,
+      arcHeight: 0,
+      durationSec: trajectory.totalSec,
+      vectorFormula: `[${fromSpec.name}] ══(${labelVerb})══▶ [${toSpec.name}]`,
+      physicsExplanation: isReturn
+        ? `Follows a collision-free water curve back to the ${toSpec.name} mainland dock (y >= 0.04m).`
+        : `Follows a collision-free water curve across open sea to ${toSpec.name} (y >= 0.04m).`,
+      coachMessage: isReturn
+        ? `All aboard! Sailing back to ${toSpec.name} on the mainland.`
+        : `All aboard! Sailing across the sea to ${toSpec.name} (${toSpec.tierLabel}).`,
+      suggestedChips: isReturn
+        ? ['Sail to Lantern Cove', 'Walk to the lighthouse']
+        : ['Return by boat', 'Sail back to mainland'],
+      boatDestinationId: destId,
+      boatReturnToHarbor: isReturn,
     };
   }
 

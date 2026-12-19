@@ -193,6 +193,21 @@ export function loadProgress(): UserProgress {
         parsed.preferredCefrLevel === 'B1+'
           ? parsed.preferredCefrLevel
           : undefined,
+      learnerFor:
+        parsed.learnerFor === 'self' ||
+        parsed.learnerFor === 'child' ||
+        parsed.learnerFor === 'students' ||
+        parsed.learnerFor === 'skipped'
+          ? parsed.learnerFor
+          : undefined,
+      mainLearningGoal:
+        parsed.mainLearningGoal === 'speak' ||
+        parsed.mainLearningGoal === 'school' ||
+        parsed.mainLearningGoal === 'travel' ||
+        parsed.mainLearningGoal === 'work-or-study' ||
+        parsed.mainLearningGoal === 'skipped'
+          ? parsed.mainLearningGoal
+          : undefined,
       meowlandProgress: sanitizeOrMigrateMeowlandProgress(
         parsed.meowlandProgress,
         parsed.townCompletedChallengeIds
@@ -392,12 +407,28 @@ function sanitizeOrMigrateMeowlandProgress(
       const litBeaconIslandIds = sanitizeStringList(rawArch?.litBeaconIslandIds).filter(
         (id): id is ArchipelagoIslandId => validIslandIds.has(id) && id !== 'lighthouse-port'
       );
+      const isOnIsland = currentIslandId !== 'lighthouse-port';
+      const currentHarborId =
+        typeof rawArch?.currentHarborId === 'string' && rawArch.currentHarborId.trim().length > 0
+          ? rawArch.currentHarborId.trim()
+          : 'grand-world';
+      const voyageStatus: 'boarded' | 'returned' | 'skipped' =
+        rawArch?.voyageStatus === 'boarded' ||
+        rawArch?.voyageStatus === 'returned' ||
+        rawArch?.voyageStatus === 'skipped'
+          ? rawArch.voyageStatus
+          : isOnIsland
+            ? 'boarded'
+            : 'skipped';
       return {
         currentIslandId,
         visitedIslandIds,
         completedChallengeIds: sanitizeStringList(rawArch?.completedChallengeIds),
         litBeaconIslandIds,
         totalVoyages: Math.max(0, Math.round(rawArch?.totalVoyages ?? 0)),
+        isOnIsland,
+        currentHarborId,
+        voyageStatus,
       };
     })(),
   };

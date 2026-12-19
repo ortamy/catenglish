@@ -7,6 +7,7 @@ import {
   Coins,
   Compass,
   Gamepad2,
+  Gift,
   Home,
   Layers,
   Menu,
@@ -69,6 +70,7 @@ export type AppTab =
   | 'gambit'
   | 'multiplayer'
   | 'shop'
+  | 'invite'
   | 'progress'
   | 'profile';
 
@@ -269,9 +271,27 @@ export const TopNav: React.FC<TopNavProps> = ({
               onClick={() => closeAndRun(onOpenOutfitShop)}
               aria-label={t('nav.coinsTooltip')}
               title={t('nav.coinsTooltip')}
-              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="hidden sm:inline-flex h-11 px-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>{coins}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="topnav-earn-coins-btn"
+              onClick={() => handleNavClick('invite')}
+              aria-current={activeTab === 'invite' ? 'page' : undefined}
+              aria-label={`${t('nav.earnCoinsTooltip')} (${coins})`}
+              title={t('nav.earnCoinsTooltip')}
+              className={`min-h-[44px] px-2.5 sm:px-3.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                activeTab === 'invite'
+                  ? 'border-amber-400 bg-gradient-to-r from-amber-200 to-emerald-200 text-slate-950'
+                  : 'border-amber-300 bg-gradient-to-r from-amber-50 to-emerald-50 hover:from-amber-100 hover:to-emerald-100 text-slate-900'
+              }`}
+            >
+              <Gift className="w-4 h-4 text-amber-700 shrink-0" />
+              <span className="hidden sm:inline">{t('nav.earnCoinsShort')}</span>
               <span>{coins}</span>
             </button>
 
@@ -285,7 +305,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               aria-haspopup="dialog"
               aria-label={menuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
               title={t('nav.menu')}
-              className={`min-h-[40px] min-w-[40px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`min-h-[44px] min-w-[44px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 menuOpen
                   ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                   : 'border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50'
@@ -384,6 +404,25 @@ export const TopNav: React.FC<TopNavProps> = ({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                data-testid="nav-tab-invite"
+                onClick={() => handleNavClick('invite')}
+                aria-current={activeTab === 'invite' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-bold flex items-center justify-between gap-3 text-left border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                  activeTab === 'invite'
+                    ? 'border-amber-400 bg-gradient-to-r from-amber-100 to-emerald-100 text-slate-950'
+                    : 'border-amber-300/80 bg-gradient-to-r from-amber-50 via-amber-50/70 to-emerald-50 hover:from-amber-100 hover:to-emerald-100 text-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Gift className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span className="truncate">{t('nav.earnGifts')}</span>
+                </span>
+                <span className="text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
+                  {showNumericStats ? t('nav.coinsCount', { coins }) : t('nav.inviteEarnSub')}
+                </span>
+              </button>
             </nav>
 
             {/* Quick Study & Wardrobe */}
@@ -426,6 +465,9 @@ export const TopNav: React.FC<TopNavProps> = ({
                   {t('nav.coinsCount', { coins })}
                 </span>
               </button>
+              {showNumericStats && (
+                <span className="sr-only">{t('nav.inviteEarn')}</span>
+              )}
             </div>
 
             {/* Profile, Settings & Auth (Save / Sign In) */}

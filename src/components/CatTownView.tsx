@@ -111,9 +111,11 @@ import { findDeckWordsInText } from '../engine/vocabMatcher';
 import {
   completeIslandChallengeInProgress,
   getArchipelagoIslandSpec,
+  getRecommendedIslandForProgress,
   recordArchipelagoVoyageInProgress,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
+import { trackProductEvent } from '../engine/productAnalytics';
 import { CatOutfitId, MeowlandProgressState, UserProgress } from '../types/learning';
 import { ArchipelagoVoyageModal } from './ArchipelagoVoyageModal';
 import { InteractiveText } from './InteractiveText';
@@ -367,8 +369,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
   const [questToast, setQuestToast] = useState<string | null>(null);
 
-  // Archipelago Islands & Ferry State
-  const [activeIslandId, setActiveIslandId] = useState<ArchipelagoIslandId>('lighthouse-port');
+  // Archipelago Islands & Ferry State (restored from persisted meowlandProgress.archipelago)
+  const [activeIslandId, setActiveIslandId] = useState<ArchipelagoIslandId>(
+    () => persistedMeowland.archipelago?.currentIslandId ?? 'lighthouse-port'
+  );
   const [voyageRequest, setVoyageRequest] = useState<{
     fromId: ArchipelagoIslandId;
     toId: ArchipelagoIslandId;
@@ -657,7 +661,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       if (launchFullscreen) {
         tryRequestNativeFullscreen(worldContainerRef.current);
       }
-      setCatPos({ ...spec.spawn.position });
+      const savedIslandId: ArchipelagoIslandId =
+        locId === 'grand-world'
+          ? (latestMeowlandRef.current.archipelago?.currentIslandId ?? 'lighthouse-port')
+          : 'lighthouse-port';
+      const entrySpawn =
+        locId === 'grand-world' && savedIslandId !== 'lighthouse-port'
+          ? getArchipelagoIslandSpec(savedIslandId).spawnPos
+          : spec.spawn.position;
+      setCatPos({ ...entrySpawn });
       setCompanionPositions(spec.hotspots.map((hs) => hs.npcPos));
       setLastExecutedCommand(null);
       setLastVoicePlan(null);
@@ -671,7 +683,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setPropFeedback(null);
       setCommandRequest(null);
       setVoiceCommandRequest(null);
-      setActiveIslandId('lighthouse-port');
+      setActiveIslandId(savedIslandId);
       setVoyageRequest(null);
       setIsVoyaging(false);
       setArchipelagoModalOpen(false);
@@ -709,6 +721,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [tryExitNativeFullscreen, tryRequestNativeFullscreen]);
 
   const exitToHub = useCallback(() => {
+    if (selectedLocationId === 'grand-world' && activeIslandId !== 'lighthouse-port') {
+      const notice = t('archipelago.onIslandNotice');
+      setPhysicsNote(notice);
+      setFullscreenCoachNote(notice);
+      setQuestToast(notice);
+      window.setTimeout(() => setQuestToast(null), 2800);
+      return;
+    }
     recognitionRef.current?.abort();
     setIsListeningMic(false);
     setInterimTranscript('');
@@ -727,7 +747,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     setArchipelagoModalOpen(false);
     setSelectedLocationId(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [tryExitNativeFullscreen]);
+  }, [activeIslandId, selectedLocationId, t, tryExitNativeFullscreen]);
 
   const coachPromptState = useMemo(
     () =>
@@ -1278,6 +1298,41 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       { id: nextMsgId(), role: 'user', text: trimmed },
     ]);
 
+    // Intercept two-way boat travel commands locally for instant water crossings
+    if (activeLocationSpec.id === 'grand-world') {
+      const localBoatCmd = parseCatTownCommand(trimmed, {
+        catPos,
+        locationId: activeLocationSpec.id,
+        activeChallengeHotspotId: activeHotspot?.id ?? null,
+        activeIslandId,
+      });
+      if (
+        (localBoatCmd.motionKind === 'boatSail' || localBoatCmd.motionKind === 'boatReturn') &&
+        localBoatCmd.boatDestinationId
+      ) {
+        setLastExecutedCommand(localBoatCmd);
+        setFullscreenCoachNote(localBoatCmd.coachMessage);
+        setMessages((prev) => [
+          ...prev.slice(-10),
+          {
+            id: nextMsgId(),
+            role: 'coach',
+            text: localBoatCmd.coachMessage,
+            formula: localBoatCmd.vectorFormula,
+          },
+        ]);
+        onSpeak(localBoatCmd.normalizedSentence);
+        if (localBoatCmd.motionKind === 'boatReturn') {
+          trackProductEvent('boat_return_clicked', {
+            source: 'command',
+            fromIslandId: activeIslandId,
+          });
+        }
+        handleSailToIsland(localBoatCmd.boatDestinationId);
+        return;
+      }
+    }
+
     setIsInterpreting(true);
     try {
       const plan = await interpretVoiceCommandWithAi({
@@ -1574,6 +1629,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [progress]);
 
   const litBeaconIslandIds = meowlandState.archipelago?.litBeaconIslandIds ?? [];
+  const isOnIsland = isGrandWorld && activeIslandId !== 'lighthouse-port';
+  const currentHarborId = meowlandState.archipelago?.currentHarborId ?? 'grand-world';
+  const recommendedIslandId = useMemo(
+    () => getRecommendedIslandForProgress({ ...progress, meowlandProgress: meowlandState }),
+    [meowlandState, progress]
+  );
+  const recommendedIslandSpec = useMemo(
+    () => getArchipelagoIslandSpec(recommendedIslandId),
+    [recommendedIslandId]
+  );
   const activeArchipelagoSpec = useMemo(
     () => getArchipelagoIslandSpec(activeIslandId),
     [activeIslandId]
@@ -1601,6 +1666,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setActiveToolSheet(null);
       setDpadOpen(false);
       setIsVoyaging(true);
+      trackProductEvent('boat_voyage_started', {
+        fromId: activeIslandId,
+        toId: destId,
+        isReturn: destId === 'lighthouse-port',
+        harborId: currentHarborId,
+      });
       setVoyageRequest((prev) => ({
         fromId: activeIslandId,
         toId: destId,
@@ -1611,8 +1682,17 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setFullscreenCoachNote(sailingMsg);
       onMeow('curious');
     },
-    [activeIslandId, isVoyaging, onMeow, t]
+    [activeIslandId, currentHarborId, isVoyaging, onMeow, t]
   );
+
+  const handleReturnByBoat = useCallback(() => {
+    trackProductEvent('boat_return_clicked', {
+      source: 'button',
+      fromIslandId: activeIslandId,
+      harborId: currentHarborId,
+    });
+    handleSailToIsland('lighthouse-port');
+  }, [activeIslandId, currentHarborId, handleSailToIsland]);
 
   const handleVoyageComplete = useCallback(
     (destId: ArchipelagoIslandId) => {
@@ -1621,10 +1701,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setIsVoyaging(false);
       setVoyageRequest(null);
       setCatPos({ ...spec.spawnPos });
+      trackProductEvent('boat_voyage_completed', {
+        toId: destId,
+        isReturn: destId === 'lighthouse-port',
+        harborId: currentHarborId,
+      });
       if (onRecordArchipelagoVoyage) {
         onRecordArchipelagoVoyage(destId);
       } else {
-        mutateMeowland((m) => recordArchipelagoVoyageInProgress({ ...progress, meowlandProgress: m }, destId).meowlandProgress ?? m);
+        mutateMeowland((m) => recordArchipelagoVoyageInProgress({ ...progress, meowlandProgress: m }, destId, currentHarborId).meowlandProgress ?? m);
       }
       onMeow('happy');
       const arrivedMsg = t('archipelago.currentZone', { zone: spec.name });
@@ -1633,7 +1718,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setQuestToast(arrivedMsg);
       window.setTimeout(() => setQuestToast(null), 3200);
     },
-    [mutateMeowland, onMeow, onRecordArchipelagoVoyage, progress, t]
+    [currentHarborId, mutateMeowland, onMeow, onRecordArchipelagoVoyage, progress, t]
   );
 
   const handleArchipelagoBeaconClick = useCallback(
@@ -1809,40 +1894,56 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         >
           {/* Slim Windowed Header Bar (only shown when user exits fullscreen into windowed view) */}
           {!isFullscreen && (
-            <header className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <button
-                  type="button"
-                  data-testid="town-back-to-locations"
-                  onClick={exitToHub}
-                  className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Launcher</span>
-                </button>
+            <header className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+                {isOnIsland ? (
+                  <button
+                    type="button"
+                    data-testid="town-return-by-boat-btn"
+                    disabled={isVoyaging}
+                    onClick={handleReturnByBoat}
+                    aria-label={t('archipelago.sailBackMainland')}
+                    className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                  >
+                    <Ship className="w-4 h-4 shrink-0" />
+                    <span>{t('archipelago.returnByBoat')}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="town-back-to-locations"
+                    onClick={exitToHub}
+                    className="min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Launcher</span>
+                  </button>
+                )}
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
-                      {activeLocationSpec.title}
+                      {isOnIsland ? activeArchipelagoSpec.name : activeLocationSpec.title}
                     </h1>
                     <span
                       className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${
-                        LEVEL_BADGE_STYLES[activeLocationSpec.level] ??
-                        'bg-slate-100 text-slate-800 border-slate-200'
+                        LEVEL_BADGE_STYLES[
+                          isOnIsland ? activeArchipelagoSpec.tierLabel : activeLocationSpec.level
+                        ] ?? 'bg-slate-100 text-slate-800 border-slate-200'
                       }`}
                     >
-                      {activeLocationSpec.level}
+                      {isOnIsland ? activeArchipelagoSpec.tierLabel : activeLocationSpec.level}
                     </span>
                   </div>
-                  <p className="hidden sm:block text-xs text-slate-500 tabular-nums truncate">
-                    {currentDistrict ? currentDistrict.title : activeLocationSpec.focusLabel} ·{' '}
-                    {solvedInActive}/{totalInActive} tasks solved
+                  <p className="text-xs text-slate-500 tabular-nums truncate">
+                    {isOnIsland
+                      ? t('archipelago.onIslandNotice')
+                      : `${currentDistrict ? currentDistrict.title : activeLocationSpec.focusLabel} · ${solvedInActive}/${totalInActive} tasks solved`}
                   </p>
                 </div>
               </div>
 
-              <span className="text-xs font-medium text-slate-500 tabular-nums shrink-0 sm:hidden">
+              <span className="hidden sm:inline text-xs font-medium text-slate-500 tabular-nums shrink-0">
                 {solvedInActive}/{totalInActive}
               </span>
             </header>
@@ -1889,7 +1990,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   touchVectorRef={touchVectorRef}
                   isFullscreen={isFullscreen}
                   onToggleFullscreen={handleToggleFullscreen}
-                  onExitWorld={exitToHub}
+                  onExitWorld={isOnIsland ? undefined : exitToHub}
                   focusDestination={focusDestination}
                   remotePlayers={isGrandWorld ? mp.remotePlayers : []}
                   chatBubblesByPlayer={isGrandWorld ? mp.chatBubblesByPlayer : {}}
@@ -2481,6 +2582,32 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         <div className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pb-0.5">
                           {isGrandWorld && (
                             <>
+                              {isOnIsland ? (
+                                <button
+                                  type="button"
+                                  data-testid="town-return-by-boat-btn-fs"
+                                  disabled={isVoyaging}
+                                  onClick={handleReturnByBoat}
+                                  aria-label={t('archipelago.sailBackMainland')}
+                                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                                >
+                                  <Ship className="w-3.5 h-3.5" />
+                                  <span>{t('archipelago.returnByBoat')}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  data-testid="town-sail-to-island-btn-fs"
+                                  disabled={isVoyaging}
+                                  onClick={() => handleSailToIsland(recommendedIslandId)}
+                                  aria-label={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
+                                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                                >
+                                  <Ship className="w-3.5 h-3.5" />
+                                  <span>{t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}</span>
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 data-testid="town-voyage-toggle"
@@ -2793,14 +2920,40 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     </form>
 
                     {/* Progressive Disclosure Drawer Pills (1 open at a time) */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:overflow-x-auto pb-0.5">
                       {isGrandWorld && (
                         <>
+                          {isOnIsland ? (
+                            <button
+                              type="button"
+                              data-testid="town-return-by-boat-dock-btn"
+                              disabled={isVoyaging}
+                              onClick={handleReturnByBoat}
+                              aria-label={t('archipelago.sailBackMainland')}
+                              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                            >
+                              <Ship className="w-4 h-4 shrink-0" />
+                              <span>{t('archipelago.returnByBoat')}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid="town-sail-to-island-btn"
+                              disabled={isVoyaging}
+                              onClick={() => handleSailToIsland(recommendedIslandId)}
+                              aria-label={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
+                              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                            >
+                              <Ship className="w-4 h-4 shrink-0" />
+                              <span>{t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}</span>
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             data-testid="town-voyage-toggle"
                             onClick={() => handleOpenArchipelagoModal(activeIslandId)}
-                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                            className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                               archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
                                 ? 'bg-sky-700 border-sky-700 text-white'
                                 : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'

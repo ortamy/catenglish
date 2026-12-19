@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Cloud,
   Coins,
   CreditCard,
   Eye,
+  Gift,
   Layers,
   RotateCw,
   Sparkles,
@@ -33,7 +35,6 @@ import type { LegalDocTab } from '../types/platega';
 import { useI18n } from '../context/I18nContext';
 import { CryptoStorefrontView } from './CryptoStorefrontView';
 import { PlategaTariffsSection } from './PlategaTariffsSection';
-import { SocialGrowthCard } from './SocialGrowthCard';
 
 type ShopSlotFilter = 'all' | CatOutfitSlot;
 type ShopPreviewPose = 'wave' | 'celebrate';
@@ -121,6 +122,7 @@ interface CatOutfitShopViewProps {
   onBack?: () => void;
   onOpenAccountSync?: (prefillReferralCode?: string) => void;
   onOpenLegalDoc?: (tab: LegalDocTab) => void;
+  onOpenInviteEarn?: () => void;
 }
 
 export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
@@ -143,6 +145,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   onBack,
   onOpenAccountSync,
   onOpenLegalDoc,
+  onOpenInviteEarn,
 }) => {
   const { locale, scaffolding, t } = useI18n();
   const useRussianDescriptions =
@@ -640,24 +643,32 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             </div>
           )}
 
-          {onClaimSocialCrateSuccess && (
-            <SocialGrowthCard
-              progress={progress}
-              playerId={playerId}
-              authToken={authToken}
-              linkedAccount={linkedAccount}
-              onClaimSocialCrateSuccess={(payload) => {
-                const res = onClaimSocialCrateSuccess(payload);
-                if (res.claimed) {
-                  onMeow?.();
-                  setPreviewReactionType('tryon');
-                  setPreviewReactionNonce((n) => n + 1);
-                }
-                return res;
-              }}
-              onApplyReferralCode={onApplyReferralCode}
-              onOpenAccountSync={onOpenAccountSync}
-            />
+          {onOpenInviteEarn && (
+            <div
+              data-testid="shop-invite-link-plaque"
+              className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Gift className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-slate-900">
+                    {t('shop.inviteLinkTitle')}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {t('shop.inviteLinkDesc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="shop-open-invite-btn"
+                onClick={onOpenInviteEarn}
+                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              >
+                <span>{t('shop.inviteLinkCta')}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
+              </button>
+            </div>
           )}
 
           {/* Curated Outfit Sets / Bundles */}

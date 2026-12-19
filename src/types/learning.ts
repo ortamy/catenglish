@@ -646,6 +646,9 @@ export interface ArchipelagoProgressState {
   completedChallengeIds: string[];
   litBeaconIslandIds: ArchipelagoIslandId[];
   totalVoyages: number;
+  isOnIsland?: boolean;
+  currentHarborId?: string | null;
+  voyageStatus?: 'boarded' | 'returned' | 'skipped';
 }
 
 export interface MeowlandProgressState {
@@ -725,6 +728,8 @@ export interface UserProgress {
   totalAnswers: number;
   socialGrowth?: SocialGrowthState;
   first60sOnboarding?: First60sOnboardingState;
+  learnerFor?: 'self' | 'child' | 'students' | 'skipped';
+  mainLearningGoal?: 'speak' | 'school' | 'travel' | 'work-or-study' | 'skipped';
   claimedRewardIds?: string[];
   quickSessionsCompleted?: number;
   lastQuickSessionDateIso?: string | null;

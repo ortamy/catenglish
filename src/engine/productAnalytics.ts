@@ -5,7 +5,22 @@ export type FunnelAnalyticsEventName =
   | 'warmup_completed'
   | 'first_lesson_started'
   | 'first_lesson_completed'
-  | 'signup_after_success';
+  | 'signup_after_success'
+  | 'invite_tab_viewed'
+  | 'invite_link_copied'
+  | 'invite_code_entered'
+  | 'cat_card_copied'
+  | 'cat_card_downloaded'
+  | 'crate_unlock_attempted'
+  | 'partner_cta_clicked'
+  | 'goal_question_viewed'
+  | 'goal_question_answered'
+  | 'goal_question_skipped'
+  | 'quicksetup_completed'
+  | 'quicksetup_skipped'
+  | 'boat_voyage_started'
+  | 'boat_voyage_completed'
+  | 'boat_return_clicked';
 
 export interface ProductAnalyticsEvent {
   name: FunnelAnalyticsEventName;

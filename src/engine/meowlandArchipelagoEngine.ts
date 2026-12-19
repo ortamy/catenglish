@@ -553,6 +553,9 @@ export function createDefaultArchipelagoProgress(): ArchipelagoProgressState {
     completedChallengeIds: [],
     litBeaconIslandIds: [],
     totalVoyages: 0,
+    isOnIsland: false,
+    currentHarborId: 'grand-world',
+    voyageStatus: 'skipped',
   };
 }
 
@@ -988,13 +991,84 @@ export function getRecommendedIslandForProgress(
   return nextUnlit ?? baseline;
 }
 
+export function resolveBoatDestinationFromText(
+  rawText: string,
+  currentIslandId: ArchipelagoIslandId = 'lighthouse-port',
+  recommendedIslandId: Exclude<ArchipelagoIslandId, 'lighthouse-port'> = 'lantern-cove'
+): { action: 'sail' | 'return'; destinationId: ArchipelagoIslandId } | null {
+  const cleaned = rawText
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+  if (!cleaned) return null;
+
+  const hasBoatOrSailIntent =
+    /\b(sail|sailing|boat|ferry|voyage|ship|row|paddle|embark|board)\b/.test(cleaned);
+  const hasReturnIntent =
+    /\b(return|go back|head back|come back|sail back|back)\b/.test(cleaned);
+  const mentionsMainland =
+    /\b(mainland|lighthouse(?:\s*port)?|harbor|harbour|port|dock|quay|jetty|home)\b/.test(
+      cleaned
+    );
+
+  // Explicit named offshore islands
+  const islandPatterns: Array<{
+    id: Exclude<ArchipelagoIslandId, 'lighthouse-port'>;
+    re: RegExp;
+  }> = [
+    { id: 'lantern-cove', re: /\blantern(?:\s*cove)?\b/ },
+    { id: 'compass-atoll', re: /\bcompass(?:\s*atoll)?\b/ },
+    { id: 'mist-observatory', re: /\bmist(?:\s*observatory)?\b/ },
+    { id: 'aurora-citadel', re: /\baurora(?:\s*citadel)?\b/ },
+  ];
+
+  // Return to mainland / dock commands (priority when mentioning mainland or sailing back from an island)
+  if (
+    (hasReturnIntent && (mentionsMainland || hasBoatOrSailIntent || currentIslandId !== 'lighthouse-port')) ||
+    (hasBoatOrSailIntent && mentionsMainland && !/\bisland\b/.test(cleaned))
+  ) {
+    if (
+      mentionsMainland ||
+      hasBoatOrSailIntent ||
+      /\b(go back|return|sail back|head back)\b/.test(cleaned)
+    ) {
+      return { action: 'return', destinationId: 'lighthouse-port' };
+    }
+  }
+
+  for (const entry of islandPatterns) {
+    if (entry.re.test(cleaned) && (hasBoatOrSailIntent || /\b(go|head|walk|visit|travel|cross)\b/.test(cleaned) || cleaned === entry.id)) {
+      return { action: 'sail', destinationId: entry.id };
+    }
+  }
+
+  // Generic "sail to island" / "take the boat"
+  if (hasBoatOrSailIntent && /\b(island|islands|archipelago|across|out)\b/.test(cleaned)) {
+    return { action: 'sail', destinationId: recommendedIslandId };
+  }
+
+  if (hasBoatOrSailIntent && /\b(to)\b/.test(cleaned) && currentIslandId === 'lighthouse-port') {
+    return { action: 'sail', destinationId: recommendedIslandId };
+  }
+
+  if (hasBoatOrSailIntent && currentIslandId !== 'lighthouse-port' && !islandPatterns.some((e) => e.re.test(cleaned))) {
+    return { action: 'return', destinationId: 'lighthouse-port' };
+  }
+
+  return null;
+}
+
 export function recordArchipelagoVoyageInProgress(
   prev: UserProgress,
-  destIslandId: ArchipelagoIslandId
+  destIslandId: ArchipelagoIslandId,
+  harborId = 'grand-world'
 ): UserProgress {
   return updateMeowlandProgressInProgress(prev, (cur) => {
     const base = cur.archipelago ?? createDefaultArchipelagoProgress();
     const visited = Array.from(new Set([...base.visitedIslandIds, destIslandId]));
+    const isOnIsland = destIslandId !== 'lighthouse-port';
     return {
       ...cur,
       archipelago: {
@@ -1002,6 +1076,9 @@ export function recordArchipelagoVoyageInProgress(
         currentIslandId: destIslandId,
         visitedIslandIds: visited,
         totalVoyages: base.totalVoyages + (base.currentIslandId === destIslandId ? 0 : 1),
+        isOnIsland,
+        currentHarborId: harborId,
+        voyageStatus: isOnIsland ? 'boarded' : 'returned',
       },
     };
   });

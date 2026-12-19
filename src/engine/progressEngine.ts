@@ -58,6 +58,9 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
       completedChallengeIds: [],
       litBeaconIslandIds: [],
       totalVoyages: 0,
+      isOnIsland: false,
+      currentHarborId: 'grand-world',
+      voyageStatus: 'skipped',
     },
   };
 }
@@ -897,6 +900,16 @@ export function ensureMeowlandProgress(
       completedChallengeIds: cur.archipelago?.completedChallengeIds ?? [],
       litBeaconIslandIds: cur.archipelago?.litBeaconIslandIds ?? [],
       totalVoyages: Math.max(0, Math.round(cur.archipelago?.totalVoyages ?? 0)),
+      isOnIsland:
+        typeof cur.archipelago?.isOnIsland === 'boolean'
+          ? cur.archipelago.isOnIsland
+          : (cur.archipelago?.currentIslandId ?? 'lighthouse-port') !== 'lighthouse-port',
+      currentHarborId: cur.archipelago?.currentHarborId ?? 'grand-world',
+      voyageStatus:
+        cur.archipelago?.voyageStatus ??
+        ((cur.archipelago?.currentIslandId ?? 'lighthouse-port') !== 'lighthouse-port'
+          ? 'boarded'
+          : 'skipped'),
     },
   };
 }

@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
+import { trackProductEvent } from '../engine/productAnalytics';
 import type { AgeTrack, PreferredCefrChoice } from '../types/learning';
+
+export type LearnerForChoice = 'self' | 'child' | 'students' | 'skipped';
+export type MainLearningGoalChoice =
+  | 'speak'
+  | 'school'
+  | 'travel'
+  | 'work-or-study'
+  | 'skipped';
 
 export const ONBOARDING_TRACK_OPTIONS: {
   id: AgeTrack;
@@ -19,7 +28,7 @@ export const ONBOARDING_TRACK_OPTIONS: {
     id: 'teens',
     label: 'Teens · 12–17',
     hint: 'Open world quests & voice chat',
-    outcome: 'Unlocks town quests, everyday slang & fast 3D voice tasks.',
+    outcome: 'Unlocks Meowland quests, everyday slang & fast 3D voice tasks.',
   },
   {
     id: 'adults',
@@ -43,12 +52,84 @@ export const ONBOARDING_LEVEL_OPTIONS: {
   },
 ];
 
+export const ONBOARDING_WHO_OPTIONS: {
+  id: Exclude<LearnerForChoice, 'skipped'>;
+  labelKey: 'quickSetup.who.self' | 'quickSetup.who.child' | 'quickSetup.who.students';
+  hintKey:
+    | 'quickSetup.who.selfHint'
+    | 'quickSetup.who.childHint'
+    | 'quickSetup.who.studentsHint';
+}[] = [
+  {
+    id: 'self',
+    labelKey: 'quickSetup.who.self',
+    hintKey: 'quickSetup.who.selfHint',
+  },
+  {
+    id: 'child',
+    labelKey: 'quickSetup.who.child',
+    hintKey: 'quickSetup.who.childHint',
+  },
+  {
+    id: 'students',
+    labelKey: 'quickSetup.who.students',
+    hintKey: 'quickSetup.who.studentsHint',
+  },
+];
+
+export const ONBOARDING_GOAL_OPTIONS: {
+  id: Exclude<MainLearningGoalChoice, 'skipped'>;
+  labelKey:
+    | 'quickSetup.goal.speak'
+    | 'quickSetup.goal.school'
+    | 'quickSetup.goal.travel'
+    | 'quickSetup.goal.workOrStudy';
+  hintKey:
+    | 'quickSetup.goal.speakHint'
+    | 'quickSetup.goal.schoolHint'
+    | 'quickSetup.goal.travelHint'
+    | 'quickSetup.goal.workOrStudyHint';
+}[] = [
+  {
+    id: 'speak',
+    labelKey: 'quickSetup.goal.speak',
+    hintKey: 'quickSetup.goal.speakHint',
+  },
+  {
+    id: 'school',
+    labelKey: 'quickSetup.goal.school',
+    hintKey: 'quickSetup.goal.schoolHint',
+  },
+  {
+    id: 'travel',
+    labelKey: 'quickSetup.goal.travel',
+    hintKey: 'quickSetup.goal.travelHint',
+  },
+  {
+    id: 'work-or-study',
+    labelKey: 'quickSetup.goal.workOrStudy',
+    hintKey: 'quickSetup.goal.workOrStudyHint',
+  },
+];
+
+type SetupStep = 1 | 2 | 3 | 4;
+
 interface QuickSetupFlowProps {
   isOpen: boolean;
   initialTrack: AgeTrack;
   initialLevel?: PreferredCefrChoice;
-  onConfirm: (track: AgeTrack, level: PreferredCefrChoice) => void;
-  onSkip: () => void;
+  initialLearnerFor?: LearnerForChoice;
+  initialMainLearningGoal?: MainLearningGoalChoice;
+  onConfirm: (
+    track: AgeTrack,
+    level: PreferredCefrChoice,
+    learnerFor: LearnerForChoice,
+    mainLearningGoal: MainLearningGoalChoice
+  ) => void;
+  onSkip: (
+    learnerFor: LearnerForChoice,
+    mainLearningGoal: MainLearningGoalChoice
+  ) => void;
   onClose?: () => void;
 }
 
@@ -56,70 +137,125 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
   isOpen,
   initialTrack,
   initialLevel = 'A1',
+  initialLearnerFor,
+  initialMainLearningGoal,
   onConfirm,
   onSkip,
   onClose,
 }) => {
   const { t } = useI18n();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<SetupStep>(1);
   const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(initialTrack);
   const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(initialLevel);
+  const [selectedLearnerFor, setSelectedLearnerFor] = useState<LearnerForChoice>(
+    initialLearnerFor ?? 'skipped'
+  );
+  const [selectedGoal, setSelectedGoal] = useState<MainLearningGoalChoice>(
+    initialMainLearningGoal ?? 'skipped'
+  );
 
   useEffect(() => {
     if (!isOpen) return;
     setStep(1);
     setSelectedTrack(initialTrack);
     setSelectedLevel(initialLevel);
-  }, [isOpen, initialTrack, initialLevel]);
+    setSelectedLearnerFor(initialLearnerFor ?? 'skipped');
+    setSelectedGoal(initialMainLearningGoal ?? 'skipped');
+  }, [isOpen, initialTrack, initialLevel, initialLearnerFor, initialMainLearningGoal]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (step === 2) {
+      trackProductEvent('goal_question_viewed', { questionId: 'learner_for' });
+    } else if (step === 3) {
+      trackProductEvent('goal_question_viewed', { questionId: 'main_goal' });
+    }
+  }, [isOpen, step]);
+
+  const handleSkipCurrent = () => {
+    if (step === 2) {
+      trackProductEvent('goal_question_skipped', { questionId: 'learner_for' });
+    } else if (step === 3) {
+      trackProductEvent('goal_question_skipped', { questionId: 'main_goal' });
+    }
+    const finalWho: LearnerForChoice =
+      selectedLearnerFor && selectedLearnerFor !== 'skipped'
+        ? selectedLearnerFor
+        : 'skipped';
+    const finalGoal: MainLearningGoalChoice =
+      selectedGoal && selectedGoal !== 'skipped' ? selectedGoal : 'skipped';
+    onSkip(finalWho, finalGoal);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        (onClose ?? onSkip)();
+        if (onClose) {
+          onClose();
+        } else {
+          handleSkipCurrent();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose, onSkip]);
+  });
 
   if (!isOpen) return null;
+
+  const headingText =
+    step === 1
+      ? t('dashboard.setupTrackQuestion')
+      : step === 2
+        ? t('quickSetup.whoQuestion')
+        : step === 3
+          ? t('quickSetup.goalQuestion')
+          : t('dashboard.setupLevelQuestion');
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         aria-hidden="true"
         data-testid="quick-setup-backdrop"
-        onClick={onClose ?? onSkip}
+        onClick={onClose ?? handleSkipCurrent}
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
       />
 
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={t('dashboard.setupTrackQuestion')}
+        aria-label={headingText}
         data-testid="dashboard-onboarding-card"
         className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-emerald-700">
-              {t('dashboard.setupStep', { step })}
+            <p className="text-xs font-semibold text-emerald-700 tabular-nums">
+              {t('dashboard.setupStep', { step, total: 4 })}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-              {step === 1
-                ? t('dashboard.setupTrackQuestion')
-                : t('dashboard.setupLevelQuestion')}
+              {headingText}
             </h2>
+            {step === 2 && (
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {t('quickSetup.whoSubtitle')}
+              </p>
+            )}
+            {step === 3 && (
+              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                {t('quickSetup.goalSubtitle')}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {step === 2 && (
+            {step > 1 && (
               <button
                 type="button"
                 data-testid="onboarding-back-btn"
-                onClick={() => setStep(1)}
+                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as SetupStep) : 1))}
                 className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 {t('common.back')}
@@ -128,7 +264,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
             <button
               type="button"
               data-testid="onboarding-dismiss-btn"
-              onClick={onSkip}
+              onClick={handleSkipCurrent}
               className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               {t('dashboard.skipForNow')}
@@ -147,7 +283,8 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
           </div>
         </div>
 
-        {step === 1 ? (
+        {/* Step 1: Age Group */}
+        {step === 1 && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {ONBOARDING_TRACK_OPTIONS.map((opt) => {
               const active = selectedTrack === opt.id;
@@ -156,11 +293,12 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   key={opt.id}
                   type="button"
                   data-testid={`onboarding-track-${opt.id}`}
+                  aria-pressed={active}
                   onClick={() => {
                     setSelectedTrack(opt.id);
                     setStep(2);
                   }}
-                  className={`text-left rounded-2xl border p-4 transition-colors min-h-[108px] flex flex-col justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[108px] flex flex-col justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     active
                       ? 'border-emerald-500 bg-emerald-50/70'
                       : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
@@ -168,14 +306,85 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                 >
                   <div>
                     <p className="text-sm font-bold text-slate-900">{opt.label}</p>
-                    <p className="text-xs font-semibold text-emerald-800 mt-0.5">{opt.hint}</p>
+                    <p className="text-xs font-semibold text-emerald-800 mt-0.5">
+                      {opt.hint}
+                    </p>
                   </div>
                   <p className="text-xs text-slate-600 leading-snug">{opt.outcome}</p>
                 </button>
               );
             })}
           </div>
-        ) : (
+        )}
+
+        {/* Step 2: Q1 — Who is learning? */}
+        {step === 2 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {ONBOARDING_WHO_OPTIONS.map((opt) => {
+              const active = selectedLearnerFor === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`onboarding-who-${opt.id}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedLearnerFor(opt.id);
+                    trackProductEvent('goal_question_answered', {
+                      questionId: 'learner_for',
+                      value: opt.id,
+                    });
+                    setStep(3);
+                  }}
+                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    active
+                      ? 'border-emerald-500 bg-emerald-50/70'
+                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-slate-900">{t(opt.labelKey)}</p>
+                  <p className="text-xs text-slate-600">{t(opt.hintKey)}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Step 3: Q2 — What's the main goal? */}
+        {step === 3 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {ONBOARDING_GOAL_OPTIONS.map((opt) => {
+              const active = selectedGoal === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`onboarding-goal-${opt.id}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedGoal(opt.id);
+                    trackProductEvent('goal_question_answered', {
+                      questionId: 'main_goal',
+                      value: opt.id,
+                    });
+                    setStep(4);
+                  }}
+                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[76px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    active
+                      ? 'border-emerald-500 bg-emerald-50/70'
+                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="text-sm font-bold text-slate-900">{t(opt.labelKey)}</p>
+                  <p className="text-xs text-slate-600">{t(opt.hintKey)}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Step 4: Starting Level */}
+        {step === 4 && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {ONBOARDING_LEVEL_OPTIONS.map((lvl) => {
@@ -187,7 +396,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                     data-testid={`onboarding-level-${lvl.id}`}
                     onClick={() => setSelectedLevel(lvl.id)}
                     aria-pressed={active}
-                    className={`text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                       active
                         ? 'border-emerald-500 bg-emerald-50/70'
                         : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
@@ -209,7 +418,14 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
               <button
                 type="button"
                 data-testid="onboarding-confirm-btn"
-                onClick={() => onConfirm(selectedTrack, selectedLevel)}
+                onClick={() =>
+                  onConfirm(
+                    selectedTrack,
+                    selectedLevel,
+                    selectedLearnerFor,
+                    selectedGoal
+                  )
+                }
                 className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 {t('dashboard.applyPath')}

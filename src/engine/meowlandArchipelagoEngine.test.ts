@@ -20,7 +20,9 @@ import {
   getRecommendedIslandForProgress,
   MEOWLAND_ARCHIPELAGO_ISLANDS,
   recordArchipelagoVoyageInProgress,
+  resolveBoatDestinationFromText,
 } from './meowlandArchipelagoEngine.ts';
+import { parseCatTownCommand } from './catTownParser.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
 
@@ -230,4 +232,89 @@ test('Completing island challenges awards XP/coins, queues misses, lights beacon
     unseenReferralCoins: 0,
   });
   assert.equal(reconciled.meowlandProgress?.archipelago?.litBeaconIslandIds.length, 4);
+});
+
+test('Two-way boat commands parse sail and return crossings over open water', () => {
+  const dockSpec = getArchipelagoIslandSpec('lighthouse-port');
+  const coveSpec = getArchipelagoIslandSpec('lantern-cove');
+
+  const sailCmd = parseCatTownCommand('sail to lantern cove', {
+    catPos: dockSpec.spawnPos,
+    locationId: 'grand-world',
+    activeIslandId: 'lighthouse-port',
+  });
+  assert.equal(sailCmd.recognized, true);
+  assert.equal(sailCmd.verb, 'sail');
+  assert.equal(sailCmd.motionKind, 'boatSail');
+  assert.equal(sailCmd.boatDestinationId, 'lantern-cove');
+  assert.equal(sailCmd.boatReturnToHarbor, false);
+  assert.ok(sailCmd.durationSec > 1.5);
+  assert.ok(sailCmd.waypoints.length >= 3);
+  assert.ok(sailCmd.waypoints.every((pt) => pt.y >= 0.04), 'Water waypoints must stay above water surface');
+  assert.ok(sailCmd.vectorFormula.includes('BOAT SAIL'));
+
+  const boatToAtoll = parseCatTownCommand('take the boat to compass atoll', {
+    catPos: dockSpec.spawnPos,
+    locationId: 'grand-world',
+    activeIslandId: 'lighthouse-port',
+  });
+  assert.equal(boatToAtoll.motionKind, 'boatSail');
+  assert.equal(boatToAtoll.boatDestinationId, 'compass-atoll');
+
+  const returnPhrases = [
+    'return to mainland',
+    'sail back',
+    'go back to the dock',
+    'sail to lighthouse port',
+    'return by boat',
+  ];
+  for (const phrase of returnPhrases) {
+    const intent = resolveBoatDestinationFromText(phrase, 'lantern-cove');
+    assert.deepEqual(intent, { action: 'return', destinationId: 'lighthouse-port' }, `Failed for: ${phrase}`);
+
+    const cmd = parseCatTownCommand(phrase, {
+      catPos: coveSpec.spawnPos,
+      locationId: 'grand-world',
+      activeIslandId: 'lantern-cove',
+    });
+    assert.equal(cmd.recognized, true, `Not recognized: ${phrase}`);
+    assert.equal(cmd.verb, 'sail', `Expected sail verb for: ${phrase}`);
+    assert.equal(cmd.motionKind, 'boatReturn', `Expected boatReturn for: ${phrase}`);
+    assert.equal(cmd.boatDestinationId, 'lighthouse-port');
+    assert.equal(cmd.boatReturnToHarbor, true);
+    assert.ok(cmd.vectorFormula.includes('BOAT RETURN'));
+    const lastWp = cmd.waypoints[cmd.waypoints.length - 1];
+    assert.deepEqual(lastWp, dockSpec.spawnPos, 'Return command must land at Lighthouse Port dock spawn');
+  }
+});
+
+test('Boat voyage state persists isOnIsland, currentHarborId, voyageStatus, and merges cleanly', () => {
+  const initial = createInitialProgress();
+  assert.equal(initial.meowlandProgress?.archipelago?.isOnIsland, false);
+  assert.equal(initial.meowlandProgress?.archipelago?.currentHarborId, 'grand-world');
+  assert.equal(initial.meowlandProgress?.archipelago?.voyageStatus, 'skipped');
+
+  const boarded = recordArchipelagoVoyageInProgress(initial, 'compass-atoll', 'grand-world');
+  assert.equal(boarded.meowlandProgress?.archipelago?.currentIslandId, 'compass-atoll');
+  assert.equal(boarded.meowlandProgress?.archipelago?.isOnIsland, true);
+  assert.equal(boarded.meowlandProgress?.archipelago?.currentHarborId, 'grand-world');
+  assert.equal(boarded.meowlandProgress?.archipelago?.voyageStatus, 'boarded');
+  assert.ok(boarded.meowlandProgress?.archipelago?.visitedIslandIds.includes('compass-atoll'));
+
+  const returned = recordArchipelagoVoyageInProgress(boarded, 'lighthouse-port', 'grand-world');
+  assert.equal(returned.meowlandProgress?.archipelago?.currentIslandId, 'lighthouse-port');
+  assert.equal(returned.meowlandProgress?.archipelago?.isOnIsland, false);
+  assert.equal(returned.meowlandProgress?.archipelago?.currentHarborId, 'grand-world');
+  assert.equal(returned.meowlandProgress?.archipelago?.voyageStatus, 'returned');
+  assert.equal(returned.meowlandProgress?.archipelago?.totalVoyages, 2);
+
+  // Merge preserves visited islands and returned status
+  const merged = mergeUserProgress(returned, initial);
+  assert.equal(merged.meowlandProgress?.archipelago?.isOnIsland, false);
+  assert.equal(merged.meowlandProgress?.archipelago?.voyageStatus, 'returned');
+  assert.ok(merged.meowlandProgress?.archipelago?.visitedIslandIds.includes('compass-atoll'));
+  assert.deepEqual(
+    getArchipelagoIslandSpec('lighthouse-port').spawnPos,
+    { x: -17.2, y: 0.28, z: 44.2 }
+  );
 });

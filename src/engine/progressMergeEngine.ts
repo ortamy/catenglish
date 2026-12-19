@@ -279,9 +279,11 @@ function mergeMeowlandProgress(
       if (!visitedIslandIds.includes('lighthouse-port')) {
         visitedIslandIds.unshift('lighthouse-port');
       }
+      const mergedCurrentIslandId =
+        aArch?.currentIslandId ?? bArch?.currentIslandId ?? 'lighthouse-port';
+      const mergedIsOnIsland = mergedCurrentIslandId !== 'lighthouse-port';
       return {
-        currentIslandId:
-          aArch?.currentIslandId ?? bArch?.currentIslandId ?? 'lighthouse-port',
+        currentIslandId: mergedCurrentIslandId,
         visitedIslandIds,
         completedChallengeIds: unionStrings(
           aArch?.completedChallengeIds,
@@ -292,6 +294,14 @@ function mergeMeowlandProgress(
           bArch?.litBeaconIslandIds
         ) as ArchipelagoIslandId[],
         totalVoyages: Math.max(aArch?.totalVoyages ?? 0, bArch?.totalVoyages ?? 0),
+        isOnIsland: mergedIsOnIsland,
+        currentHarborId: aArch?.currentHarborId ?? bArch?.currentHarborId ?? 'grand-world',
+        voyageStatus:
+          mergedIsOnIsland
+            ? 'boarded'
+            : aArch?.voyageStatus === 'returned' || bArch?.voyageStatus === 'returned'
+              ? 'returned'
+              : 'skipped',
       };
     })(),
   };
@@ -497,6 +507,18 @@ export function mergeUserProgress(
     onboardingConfirmed: Boolean(local.onboardingConfirmed || cloud.onboardingConfirmed),
     preferredCefrLevel:
       local.preferredCefrLevel ?? cloud.preferredCefrLevel ?? secondary.preferredCefrLevel,
+    learnerFor:
+      local.learnerFor && local.learnerFor !== 'skipped'
+        ? local.learnerFor
+        : cloud.learnerFor && cloud.learnerFor !== 'skipped'
+          ? cloud.learnerFor
+          : local.learnerFor ?? cloud.learnerFor,
+    mainLearningGoal:
+      local.mainLearningGoal && local.mainLearningGoal !== 'skipped'
+        ? local.mainLearningGoal
+        : cloud.mainLearningGoal && cloud.mainLearningGoal !== 'skipped'
+          ? cloud.mainLearningGoal
+          : local.mainLearningGoal ?? cloud.mainLearningGoal,
     xp: Math.max(local.xp ?? 0, cloud.xp ?? 0),
     coins: Math.max(local.coins ?? 0, cloud.coins ?? 0),
     streakDays: Math.max(local.streakDays ?? 0, cloud.streakDays ?? 0),

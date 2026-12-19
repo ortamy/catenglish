@@ -17,12 +17,17 @@ import {
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
+  Snowflake,
   Sparkles,
   Volume2,
   VolumeX,
   Wifi,
   X,
 } from 'lucide-react';
+import {
+  detectSeasonFromDate,
+  type SeasonalPreference,
+} from '../engine/seasonalThemeEngine';
 import { neuralTts } from '../audio/neuralTtsService';
 import { VOICE_PRESET_LIST } from '../audio/ttsVoices';
 import {
@@ -66,6 +71,8 @@ interface SettingsModalProps {
   onToggleVoice: () => void;
   onToggleReducedMotion: () => void;
   onToggleStaticSceneMode: () => void;
+  seasonalPreference?: SeasonalPreference;
+  onSelectSeasonalPreference?: (pref: SeasonalPreference) => void;
   onToggleProfessor: () => void;
   onSelectPersona?: (persona: CatPersonaId) => void;
   onOpenOutfitShop?: () => void;
@@ -113,6 +120,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleVoice,
   onToggleReducedMotion,
   onToggleStaticSceneMode,
+  seasonalPreference = 'auto',
+  onSelectSeasonalPreference,
   onToggleProfessor,
   onSelectPersona,
   onOpenOutfitShop,
@@ -636,6 +645,58 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {progress.staticSceneMode ? t('common.on') : t('common.off')}
                   </span>
                 </button>
+
+                {onSelectSeasonalPreference && (
+                  <div
+                    data-testid="settings-season-selector"
+                    className="w-full px-4 py-3 space-y-2.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Snowflake className="w-4 h-4 text-sky-600 shrink-0" />
+                      <div>
+                        <span className="text-xs font-semibold text-slate-800 block">
+                          {t('season.title')}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {t('season.desc')}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      {(
+                        [
+                          {
+                            id: 'auto',
+                            label: `${t('season.auto')} (${t(`season.${detectSeasonFromDate()}`)})`,
+                          },
+                          { id: 'winter', label: t('season.winter') },
+                          { id: 'spring', label: t('season.spring') },
+                          { id: 'summer', label: t('season.summer') },
+                          { id: 'autumn', label: t('season.autumn') },
+                          { id: 'off', label: t('season.off') },
+                        ] as const
+                      ).map((opt) => {
+                        const active = seasonalPreference === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`settings-season-${opt.id}`}
+                            aria-pressed={active}
+                            onClick={() => onSelectSeasonalPreference(opt.id)}
+                            className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-xl border text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                              active
+                                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <button
                   type="button"

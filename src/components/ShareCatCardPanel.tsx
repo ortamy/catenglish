@@ -14,6 +14,8 @@ interface ShareCatCardPanelProps {
   progress: UserProgress;
   shareUrl: string;
   nickname?: string;
+  onCaptionCopied?: () => void;
+  onPngDownloaded?: () => void;
 }
 
 export function buildCatShareCaption(params: {
@@ -170,6 +172,8 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
   progress,
   shareUrl,
   nickname,
+  onCaptionCopied,
+  onPngDownloaded,
 }) => {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -231,17 +235,22 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
     } catch {
       // Canvas export blocked in headless environment
     }
+    onPngDownloaded?.();
   };
 
   const handleCopyCaption = () => {
+    const finish = () => {
+      setCopiedCaption(true);
+      onCaptionCopied?.();
+      window.setTimeout(() => setCopiedCaption(false), 2000);
+    };
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       navigator.clipboard
         .writeText(shareCaption)
-        .then(() => {
-          setCopiedCaption(true);
-          window.setTimeout(() => setCopiedCaption(false), 2000);
-        })
-        .catch(() => {});
+        .then(finish)
+        .catch(finish);
+    } else {
+      finish();
     }
   };
 
@@ -292,12 +301,12 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             data-testid="share-card-copy-caption-btn"
             onClick={handleCopyCaption}
-            className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             {copiedCaption ? (
               <>
@@ -316,7 +325,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
             type="button"
             data-testid="share-card-download-btn"
             onClick={handleDownloadPng}
-            className="min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <Download className="w-3.5 h-3.5 text-emerald-300" />
             <span>{t('shareCard.downloadPng')}</span>

@@ -64,6 +64,9 @@ const First60sExperience = lazy(() =>
 const GamesHubView = lazy(() =>
   import('./components/GamesHubView').then((m) => ({ default: m.GamesHubView }))
 );
+const InviteEarnView = lazy(() =>
+  import('./components/InviteEarnView').then((m) => ({ default: m.InviteEarnView }))
+);
 const KidsAlphabetView = lazy(() =>
   import('./components/KidsAlphabetView').then((m) => ({ default: m.KidsAlphabetView }))
 );
@@ -217,6 +220,14 @@ import {
   markLandingVisited,
   saveProgress,
 } from './engine/storage';
+import {
+  loadSeasonalPreference,
+  resolveActiveSeason,
+  saveSeasonalPreference,
+  SEASON_SPECS,
+  type SeasonalPreference,
+} from './engine/seasonalThemeEngine';
+import { SeasonalOverlay } from './components/SeasonalOverlay';
 import {
   SlowMoPhysicsTelemetry,
   SlowMoPlaybackRate,
@@ -448,6 +459,14 @@ export default function App() {
   const [accountSyncPrefillRefCode, setAccountSyncPrefillRefCode] = useState<string | null>(null);
   const [activeMysteryDrop, setActiveMysteryDrop] = useState<MysteryDropRecord | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [seasonalPreference, setSeasonalPreference] = useState<SeasonalPreference>(() =>
+    loadSeasonalPreference()
+  );
+  const activeSeason = resolveActiveSeason(seasonalPreference);
+  const handleSelectSeasonalPreference = useCallback((pref: SeasonalPreference) => {
+    setSeasonalPreference(pref);
+    saveSeasonalPreference(pref);
+  }, []);
   const [showQuickSession, setShowQuickSession] = useState(false);
   const [showFirst60sReplay, setShowFirst60sReplay] = useState(false);
   const [first60sBannerMsg, setFirst60sBannerMsg] = useState<string | null>(null);
@@ -824,6 +843,8 @@ export default function App() {
       }));
     } else if (params.get('shop') === '1') {
       setActiveTab('shop');
+    } else if (params.get('invite') === '1' || params.get('tab') === 'invite') {
+      setActiveTab('invite');
     }
 
     const refParam = params.get('ref');
@@ -2100,31 +2121,42 @@ export default function App() {
       >
         <Suspense fallback={<ViewLoadingFallback />}>
           {showLanding ? (
-            <LandingView
-              progress={progress}
-              activeMysteryDrop={activeMysteryDrop}
-              onDismissMysteryDrop={() => setActiveMysteryDrop(null)}
-              onOpenAccountSync={handleOpenAccountSyncWithCode}
-              onOpenHome={handleEnterFromLanding}
-              onOpenQuickSetup={handleOpenQuickSetupFromLanding}
-              onSkipToDashboard={handleSkipLandingToDashboard}
-              onCompleteWarmup={handleCompleteWarmupFromLanding}
-              onStartLesson={handleStartLessonFromLanding}
-              onOpenPuzzles={handleOpenPuzzlesFromLanding}
-              onFooterNavigate={handleFooterNavigate}
-              onOpenTariffs={handleOpenRubTariffs}
-              onOpenLegalDoc={setLegalModalTab}
-              onMeow={handleMeow}
-              onSpeak={handleSpeak}
-            />
+            <>
+              <SeasonalOverlay
+                season={activeSeason}
+                reducedMotion={progress.reducedMotion}
+              />
+              <LandingView
+                progress={progress}
+                activeMysteryDrop={activeMysteryDrop}
+                onDismissMysteryDrop={() => setActiveMysteryDrop(null)}
+                onOpenAccountSync={handleOpenAccountSyncWithCode}
+                onOpenHome={handleEnterFromLanding}
+                onOpenQuickSetup={handleOpenQuickSetupFromLanding}
+                onSkipToDashboard={handleSkipLandingToDashboard}
+                onCompleteWarmup={handleCompleteWarmupFromLanding}
+                onStartLesson={handleStartLessonFromLanding}
+                onOpenPuzzles={handleOpenPuzzlesFromLanding}
+                onFooterNavigate={handleFooterNavigate}
+                onOpenTariffs={handleOpenRubTariffs}
+                onOpenLegalDoc={setLegalModalTab}
+                onMeow={handleMeow}
+                onSpeak={handleSpeak}
+              />
+            </>
           ) : (
             <div
-              className="min-h-screen bg-[#f8faf9] text-slate-900 flex flex-col"
+              className={`min-h-screen ${activeSeason ? SEASON_SPECS[activeSeason].pageBgClass : 'bg-[#f8faf9]'} text-slate-900 flex flex-col transition-colors duration-300`}
               data-active-tab={showVocabDeck ? 'vocab' : activeTab}
               data-track={progress.track}
               data-locale={activeUiLocale}
               data-scaffolding={activeScaffoldingMode}
+              data-season={activeSeason ?? 'off'}
             >
+              <SeasonalOverlay
+                season={activeSeason}
+                reducedMotion={progress.reducedMotion}
+              />
       <TopNav
         activeTab={activeTab}
         isLandingActive={showLanding}
@@ -2188,6 +2220,7 @@ export default function App() {
             )}
             <DashboardView
               progress={progress}
+              activeSeason={activeSeason}
               playerId={guestProfile.playerId}
               authToken={authToken}
               linkedAccount={linkedAccount}
@@ -2309,6 +2342,18 @@ export default function App() {
             onBack={() => handleTabSelect('dashboard')}
             onOpenAccountSync={handleOpenAccountSyncWithCode}
             onOpenLegalDoc={setLegalModalTab}
+            onOpenInviteEarn={() => handleTabSelect('invite')}
+          />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'invite' ? (
+          <InviteEarnView
+            progress={progress}
+            playerId={guestProfile.playerId}
+            authToken={authToken}
+            linkedAccount={linkedAccount}
+            onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
+            onApplyReferralCode={handleApplyReferralCode}
+            onOpenAccountSync={handleOpenAccountSyncWithCode}
+            onBack={() => handleTabSelect('dashboard')}
           />
         ) : !activeLesson &&
           !showVocabDeck &&
@@ -2794,6 +2839,12 @@ export default function App() {
           }}
           onOpenVocabDeck={handleOpenVocabDeck}
           onOpenWorldBridge={handleOpenWorldBridge}
+          onOpenInviteEarn={() => {
+            setCompletionSummary(null);
+            setActiveLesson(null);
+            setLessonWordAssembly(undefined);
+            handleTabSelect('invite');
+          }}
         />
       )}
 
@@ -2823,6 +2874,8 @@ export default function App() {
             onToggleStaticSceneMode={() =>
               updateProgress((p) => ({ ...p, staticSceneMode: !p.staticSceneMode }))
             }
+            seasonalPreference={seasonalPreference}
+            onSelectSeasonalPreference={handleSelectSeasonalPreference}
             onToggleProfessor={handleToggleProfessorSync}
             onSelectPersona={handleSelectPersona}
             onOpenOutfitShop={handleOpenOutfitShop}
@@ -2928,13 +2981,28 @@ export default function App() {
               isOpen={showQuickSetupSheet}
               initialTrack={progress.track}
               initialLevel={progress.preferredCefrLevel ?? 'A1'}
-              onConfirm={(track: AgeTrack, preferredCefrLevel: PreferredCefrChoice) => {
+              initialLearnerFor={progress.learnerFor}
+              initialMainLearningGoal={progress.mainLearningGoal}
+              onConfirm={(
+                track: AgeTrack,
+                preferredCefrLevel: PreferredCefrChoice,
+                learnerFor,
+                mainLearningGoal
+              ) => {
                 updateProgress((p) => ({
                   ...p,
                   track,
                   preferredCefrLevel,
+                  learnerFor,
+                  mainLearningGoal,
                   onboardingConfirmed: true,
                 }));
+                trackProductEvent('quicksetup_completed', {
+                  track,
+                  level: preferredCefrLevel,
+                  learnerFor,
+                  mainLearningGoal,
+                });
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
                 if (showLanding) {
@@ -2942,11 +3010,17 @@ export default function App() {
                   handleTabSelect('dashboard');
                 }
               }}
-              onSkip={() => {
+              onSkip={(learnerFor, mainLearningGoal) => {
                 updateProgress((p) => ({
                   ...p,
+                  learnerFor,
+                  mainLearningGoal,
                   onboardingConfirmed: true,
                 }));
+                trackProductEvent('quicksetup_skipped', {
+                  learnerFor,
+                  mainLearningGoal,
+                });
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
                 if (showLanding) {

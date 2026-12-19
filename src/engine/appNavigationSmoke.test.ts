@@ -37,6 +37,7 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
     'src/components/LandingView.tsx',
     'src/components/QuickSetupFlow.tsx',
     'src/components/GamesHubView.tsx',
+    'src/components/InviteEarnView.tsx',
     'src/components/ModeDetailView.tsx',
     'src/components/DashboardView.tsx',
     'src/components/CatTownView.tsx',
