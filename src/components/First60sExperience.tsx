@@ -171,23 +171,12 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
           </div>
 
           <div className="flex flex-col items-stretch sm:items-start lg:items-end gap-2 shrink-0">
-            {onPrimaryCtaClick && (
-              <button
-                type="button"
-                data-testid="landing-hero-open-home"
-                onClick={onPrimaryCtaClick}
-                className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm sm:text-base font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap"
-              >
-                <span>{t('footer.ctaWarmup')}</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </button>
-            )}
             {onSkipToDashboard && (
               <button
                 type="button"
                 data-testid="landing-skip-dashboard"
                 onClick={onSkipToDashboard}
-                className="min-h-[36px] px-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors self-center lg:self-end focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
+                className="min-h-[36px] px-2 text-xs font-semibold text-slate-500 hover:text-emerald-700 transition-colors self-center lg:self-end focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg whitespace-nowrap"
               >
                 {t('landing.skipToDashboard')} →
               </button>

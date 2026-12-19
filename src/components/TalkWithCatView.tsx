@@ -681,8 +681,9 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                               <span className="text-xs font-bold text-slate-900">
                                 {qc.prompt}
                               </span>
-                              <span className="text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
-                                +{qc.xpReward} XP · +{qc.coinReward} Coins
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 tabular-nums whitespace-nowrap shrink-0">
+                                <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                +{qc.xpReward} XP · +{qc.coinReward}
                               </span>
                             </div>
 
@@ -848,7 +849,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                                 scene: currentScene,
                               })
                             }
-                            className={`min-h-[28px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                            className={`min-h-[28px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               isPhraseSaved
                                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                                 : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-800'
@@ -856,13 +857,13 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                           >
                             {isPhraseSaved ? (
                               <>
-                                <BookmarkCheck className="w-3 h-3 text-emerald-600" />
+                                <BookmarkCheck className="w-3 h-3 text-emerald-600 shrink-0" />
                                 Saved
                               </>
                             ) : (
                               <>
-                                <Bookmark className="w-3 h-3 text-emerald-700" />
-                                + Save Phrase
+                                <Bookmark className="w-3 h-3 text-emerald-700 shrink-0" />
+                                Save
                               </>
                             )}
                           </button>
@@ -1065,9 +1066,9 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             type="submit"
             data-testid="talk-send-btn"
             disabled={!chatInput.trim() || isReplying}
-            className="min-h-[44px] px-3.5 sm:px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+            className="min-h-[44px] px-3.5 sm:px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-3.5 h-3.5 shrink-0" />
             <span>{isReplying ? '...' : 'Send'}</span>
           </button>
         </form>

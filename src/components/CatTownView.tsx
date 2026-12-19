@@ -71,6 +71,7 @@ import {
   GRAND_WORLD_QUESTS,
   type CityQuestEvalInput,
 } from '../engine/grandWorldQuests';
+import { syncShopInventoryToMeowlandState } from '../engine/catCareAndCatalogEngine';
 import {
   collectWorldPickup,
   getPlaceableSpec,
@@ -183,6 +184,10 @@ interface CatTownViewProps {
   };
   onAwardBonusProgress?: (xp: number, coins: number) => void;
   onSpendCoins?: (amount: number) => boolean;
+  onSyncMeowlandUnlockToShop?: (unlocked: {
+    itemId?: MeowlandItemId;
+    placeableId?: MeowlandPlaceableId;
+  }) => void;
   onStartLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
   onBackToGames?: () => void;
@@ -214,6 +219,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onSubmitArchipelagoChallenge,
   onAwardBonusProgress,
   onSpendCoins,
+  onSyncMeowlandUnlockToShop,
   onStartLessonById,
   onOpenVocabDeck,
   onBackToGames,
@@ -319,9 +325,21 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const worldContainerRef = useRef<HTMLDivElement | null>(null);
   const nativeFullscreenActiveRef = useRef(false);
   const [playerYaw, setPlayerYaw] = useState(0);
-  const [inventoryState, setInventoryState] = useState<MeowlandLocalInventoryState>(() =>
-    loadInventoryState()
-  );
+  const [inventoryState, setInventoryState] = useState<MeowlandLocalInventoryState>(() => {
+    const synced = syncShopInventoryToMeowlandState(loadInventoryState(), progress);
+    saveInventoryState(synced);
+    return synced;
+  });
+  const latestInventoryRef = useRef<MeowlandLocalInventoryState>(inventoryState);
+  latestInventoryRef.current = inventoryState;
+  useEffect(() => {
+    setInventoryState((prev) => {
+      const next = syncShopInventoryToMeowlandState(prev, progress);
+      if (next === prev) return prev;
+      saveInventoryState(next);
+      return next;
+    });
+  }, [progress.ownedToyIds, progress.ownedDecorIds]);
   const persistedMeowland = useMemo(() => ensureMeowlandProgress(progress), [progress]);
   const [fallbackMeowland, setFallbackMeowland] = useState<MeowlandProgressState>(
     () => persistedMeowland
@@ -806,6 +824,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     (updater: (prev: MeowlandLocalInventoryState) => MeowlandLocalInventoryState) => {
       setInventoryState((prev) => {
         const next = updater(prev);
+        latestInventoryRef.current = next;
         saveInventoryState(next);
         return next;
       });
@@ -815,23 +834,20 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleCollectPickup = useCallback(
     (pickupId: string) => {
-      let collectedName = '';
-      updateInventory((prev) => {
-        const res = collectWorldPickup(prev, pickupId, Date.now());
-        if (res.item) {
-          collectedName = `${res.item.icon} ${res.item.name}`;
-        }
-        return res.state;
-      });
-      if (collectedName) {
+      const res = collectWorldPickup(latestInventoryRef.current, pickupId, Date.now());
+      if (res.item) {
+        latestInventoryRef.current = res.state;
+        saveInventoryState(res.state);
+        setInventoryState(res.state);
+        onSyncMeowlandUnlockToShop?.({ itemId: res.item.id });
         onMeow('happy');
         onAwardBonusProgress?.(8, 3);
-        const msg = `Picked up ${collectedName}! (+3 Coins)`;
+        const msg = `Picked up ${res.item.icon} ${res.item.name}! (+3 Coins)`;
         setPhysicsNote(msg);
         setFullscreenCoachNote(msg);
       }
     },
-    [onAwardBonusProgress, onMeow, updateInventory]
+    [onAwardBonusProgress, onMeow, onSyncMeowlandUnlockToShop]
   );
 
   const handleCollectTrinket = useCallback(
@@ -910,10 +926,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         },
         equippedItemId: itemId,
       }));
+      onSyncMeowlandUnlockToShop?.({ itemId });
       onMeow('happy');
       setPropFeedback(`Bought & equipped ${spec.icon} ${spec.name}!`);
     },
-    [onMeow, onSpendCoins, updateInventory]
+    [onMeow, onSpendCoins, onSyncMeowlandUnlockToShop, updateInventory]
   );
 
   const handleBuyPlaceable = useCallback(
@@ -921,6 +938,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       const spec = getPlaceableSpec(propId);
       if (inventoryState.ownedPlaceables.includes(propId)) {
         updateInventory((prev) => ({ ...prev, selectedPlaceableId: propId }));
+        onSyncMeowlandUnlockToShop?.({ placeableId: propId });
         return;
       }
       if (onSpendCoins && !onSpendCoins(spec.price)) {
@@ -932,10 +950,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         ownedPlaceables: [...prev.ownedPlaceables, propId],
         selectedPlaceableId: propId,
       }));
+      onSyncMeowlandUnlockToShop?.({ placeableId: propId });
       onMeow('happy');
       setPropFeedback(`Unlocked ${spec.icon} ${spec.name}! Tap "Place Prop" to set it in the city.`);
     },
-    [inventoryState.ownedPlaceables, onMeow, onSpendCoins, updateInventory]
+    [inventoryState.ownedPlaceables, onMeow, onSpendCoins, onSyncMeowlandUnlockToShop, updateInventory]
   );
 
   const handlePlaceSelectedProp = useCallback(() => {

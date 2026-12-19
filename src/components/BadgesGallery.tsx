@@ -55,8 +55,8 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
       className="space-y-4 pt-2 scroll-mt-20"
     >
       {/* Header + Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0">
           <h2
             id="badges-gallery-heading"
             className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900"
@@ -91,7 +91,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
         <div
           role="group"
           aria-label="Filter badges"
-          className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 self-start lg:self-auto"
+          className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 self-start max-w-full"
         >
           {FILTER_TABS.map((tab) => {
             const active = filter === tab.id;
@@ -215,9 +215,9 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
             >
-              Show all {gallery.totalBadges} badges
+              Show All
             </button>
           </div>
         </div>

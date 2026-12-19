@@ -65,6 +65,70 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
   };
 }
 
+export function solveSleuthpawyPracticeRoomInProgress(
+  prev: UserProgress,
+  practiceRoomId: string,
+  xpReward = 10,
+  todayIso = getTodayIso()
+): {
+  nextProgress: UserProgress;
+  awardedXp: number;
+  alreadySolved: boolean;
+  awardedCoins: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const existing = prev.sleuthpawyPracticeSolvedIds ?? [];
+  const alreadySolved = existing.includes(practiceRoomId);
+  const awardedXp = alreadySolved ? 0 : xpReward;
+  const nextPractice = alreadySolved ? existing : [...existing, practiceRoomId];
+
+  const nextStreak = awardedXp > 0
+    ? updateStreakForDate(prev.streakDays, prev.lastActiveDateIso, todayIso)
+    : prev.streakDays;
+  const isSameDay = prev.lastActiveDateIso === todayIso;
+  const nextTodayXp = (isSameDay || !prev.lastActiveDateIso ? prev.todayXp : 0) + awardedXp;
+
+  const nextHistory = mergeActivityHistory(prev.activityHistory, todayIso, {
+    xp: awardedXp,
+    lessonsCompleted: 0,
+  });
+
+  const coinBonus = awardedXp > 0 ? 5 : 0;
+  const { dailyGoalCoinsAwarded, nextLastDailyGoalCoinDateIso } = resolveDailyGoalCoinBonus(
+    prev,
+    nextTodayXp,
+    todayIso
+  );
+  const awardedCoins = coinBonus + dailyGoalCoinsAwarded;
+
+  const draft: UserProgress = {
+    ...prev,
+    xp: prev.xp + awardedXp,
+    coins: (prev.coins ?? 60) + awardedCoins,
+    streakDays: nextStreak,
+    lastActiveDateIso: awardedXp > 0 ? todayIso : prev.lastActiveDateIso,
+    lastDailyGoalCoinDateIso: nextLastDailyGoalCoinDateIso,
+    todayXp: nextTodayXp,
+    sleuthpawyPracticeSolvedIds: nextPractice,
+    categoryXp: {
+      ...prev.categoryXp,
+      vocabulary: (prev.categoryXp.vocabulary ?? 0) + awardedXp,
+    },
+    activityHistory: nextHistory,
+  };
+
+  return {
+    nextProgress: {
+      ...draft,
+      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+    },
+    awardedXp,
+    alreadySolved,
+    awardedCoins,
+    dailyGoalCoinsAwarded,
+  };
+}
+
 export function createInitialProgress(
   track: AgeTrack = 'teens',
   todayIso = getTodayIso()
@@ -87,12 +151,32 @@ export function createInitialProgress(
     showRussian: false,
     reducedMotion: false,
     staticSceneMode: false,
+    sleuthpawyTouchJoystick: false,
     aiProviderConfig: { ...DEFAULT_AI_PROVIDER_CONFIG },
     talkDifficultyPreference: 'auto',
     coins: 60,
     activeCatPersona: 'classic',
     ownedOutfitIds: [],
     equippedOutfitIds: [],
+    ownedToyIds: [],
+    activeToyId: null,
+    ownedEmoteIds: ['purr-happy'],
+    ownedDecorIds: [],
+    equippedDecorIds: [],
+    ownedWishIds: [],
+    activeWishId: null,
+    ownedStateIds: ['state-warm-welcome'],
+    activeStateId: 'state-warm-welcome',
+    catCare: {
+      lastFedAtMs: null,
+      lastWateredAtMs: null,
+      lastSleptAtMs: null,
+      storyDateIso: null,
+      storiesSolvedToday: 0,
+      solvedStoryIds: [],
+      activeStoryId: 'story-yarn-cushion',
+      totalCareActions: 0,
+    },
     ownedCryptoItemIds: [],
     equippedCryptoLoadout: {
       locationId: null,
@@ -113,6 +197,7 @@ export function createInitialProgress(
     gambitRunsWon: 0,
     lessonRecords: {},
     solvedDetectiveIds: [],
+    sleuthpawyPracticeSolvedIds: [],
     solvedPuzzleIds: [],
     kidsAlphabetLetters: [],
     kidsAlphabetWords: [],

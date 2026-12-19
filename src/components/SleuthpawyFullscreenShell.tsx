@@ -1,36 +1,75 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2,
-  ChevronDown,
+  ArrowRight,
   ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  GripHorizontal,
-  Lightbulb,
+  Film,
   ListChecks,
-  LocateFixed,
+  Magnet,
   RotateCcw,
-  Sparkles,
+  Timer,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { playCorrectSound, playWrongSound } from '../audio/soundEffects';
-import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
-import { useClampedCardDrag } from '../hooks/useClampedCardDrag';
-import { shuffleDeterministically } from '../engine/progressEngine';
-import { getLessonBridgeMetaForDetectiveCase } from '../engine/worldBridgeEngine';
-import { StageWordAssemblyConfig } from '../three/CatStage';
+import {
+  playCelebrateSound,
+  playCorrectSound,
+  playCubeTapPop,
+  playMorphemeBlockClick,
+  playWrongSound,
+} from '../audio/soundEffects';
 import type { SpeakOptions } from '../audio/ttsVoices';
-import { SceneSpec, UserProgress, WordDetectiveCase } from '../types/learning';
+import {
+  CINEMA_POV_BEATS,
+  SLEUTHPAWY_CANONICAL_CASE_COUNT,
+  SLEUTHPAWY_HUB_WINGS,
+  SLEUTHPAWY_PHASE1_ROOMS,
+  TARGET_PERIODIC_SHUFFLE_SEC,
+  type SleuthpawyPhysicalTargetSpec,
+  type SleuthpawyRoomBlockSpec,
+  type SleuthpawyRoomId,
+  type SleuthpawyWingId,
+  applyFlowMiss,
+  applyFlowSolve,
+  computeDimmedTargetIds,
+  computeShuffledTargetOrder,
+  computeWingLanternProgress,
+  createInitialFlowState,
+  evaluateSleuthpawyBlockPick,
+  getSleuthpawyRoomSpec,
+  resetFlowIdle,
+  rotateTargetOrder,
+  stepSoftFlow,
+} from '../engine/sleuthpawyRoomsEngine';
+import { SLEUTHPAWY_PRACTICE_LIST, SLEUTHPAWY_PRACTICE_ROOMS } from '../engine/sleuthpawyPracticeRooms';
+import { SleuthpawyRoomStage } from '../three/SleuthpawyRoomStage';
+import type { StageWordAssemblyConfig } from '../three/CatStage';
+import {
+  CatOutfitId,
+  CatPersonaId,
+  SceneSpec,
+  UserProgress,
+} from '../types/learning';
 
 interface SleuthpawyFullscreenShellProps {
   progress: UserProgress;
   initialCaseId?: { caseId: string; nonce: number } | null;
-  stageNode: React.ReactNode;
-  onSyncScene: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
-  onSyncWordAssembly: (config: StageWordAssemblyConfig | undefined) => void;
+  stageNode?: React.ReactNode;
+  catPersona?: CatPersonaId;
+  equippedOutfits?: CatOutfitId[];
+  slowMoActive?: boolean;
+  onToggleSlowMo?: () => void;
+  onToggleSound?: () => void;
+  onSyncScene?: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
+  onSyncWordAssembly?: (config: StageWordAssemblyConfig | undefined) => void;
   onSpeak: (text: string, options?: SpeakOptions) => void;
   onSolveCase: (caseId: string, xpReward?: number) => {
+    awardedXp: number;
+    alreadySolved: boolean;
+    awardedCoins?: number;
+    dailyGoalCoinsAwarded?: number;
+  };
+  onSolvePracticeRoom?: (roomId: string, xpReward?: number) => {
     awardedXp: number;
     alreadySolved: boolean;
     awardedCoins?: number;
@@ -41,529 +80,905 @@ interface SleuthpawyFullscreenShellProps {
   onPracticeLesson?: (lessonId: string) => void;
 }
 
+function resolveInitialRoomId(caseId?: string): SleuthpawyRoomId {
+  if (caseId && (caseId in SLEUTHPAWY_PHASE1_ROOMS || caseId in SLEUTHPAWY_PRACTICE_ROOMS)) {
+    return caseId as SleuthpawyRoomId;
+  }
+  return 'hub';
+}
+
 export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps> = ({
   progress,
   initialCaseId,
-  stageNode,
-  onSyncScene,
+  catPersona = 'classic',
+  equippedOutfits = [],
+  slowMoActive = false,
+  onToggleSlowMo,
+  onToggleSound,
   onSyncWordAssembly,
   onSpeak,
   onSolveCase,
+  onSolvePracticeRoom,
   onSwitchToQuickView,
   onExit,
-  onPracticeLesson,
 }) => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [hintOpen, setHintOpen] = useState(true);
-  const [clueCollapsed, setClueCollapsed] = useState(false);
+  const [roomId, setRoomId] = useState<SleuthpawyRoomId>(() =>
+    resolveInitialRoomId(initialCaseId?.caseId)
+  );
+  const [hubDrawerMode, setHubDrawerMode] = useState<'core' | 'practice'>('core');
+  const [attemptNonce, setAttemptNonce] = useState(0);
+  const [targetSlotOrder, setTargetSlotOrder] = useState<string[]>([]);
+  const [shuffleTelegraphActive, setShuffleTelegraphActive] = useState(false);
   const [collectedBlockIds, setCollectedBlockIds] = useState<string[]>([]);
-  const [fullSequenceNonce, setFullSequenceNonce] = useState(0);
-  const [selectedContrast, setSelectedContrast] = useState<'A' | 'B'>('A');
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ correct: boolean; message: string } | null>(null);
-  const clueCardRef = useRef<HTMLDivElement | null>(null);
-
-  const activeCase: WordDetectiveCase =
-    WORD_DETECTIVE_CASES[activeIndex] ?? WORD_DETECTIVE_CASES[0];
-  const isSolved = progress.solvedDetectiveIds.includes(activeCase.id);
-  const lessonBridge = useMemo(
-    () => getLessonBridgeMetaForDetectiveCase(activeCase),
-    [activeCase]
-  );
-
-  useEffect(() => {
-    if (!initialCaseId) return;
-    const idx = WORD_DETECTIVE_CASES.findIndex((c) => c.id === initialCaseId.caseId);
-    if (idx >= 0) {
-      setActiveIndex(idx);
-    }
-  }, [initialCaseId]);
-
-  const shuffledOptions = useMemo(
-    () => shuffleDeterministically(activeCase.options, activeCase.id),
-    [activeCase.id, activeCase.options]
-  );
-
-  const blocks = useMemo(
-    () =>
-      activeCase.wordBlocks.map((b, idx) => ({
-        id: `fs-${activeCase.id}-${idx}`,
-        text: b.text,
-        kind: b.kind,
-        meaning: b.meaning,
-      })),
-    [activeCase.id, activeCase.wordBlocks]
-  );
-
-  const roomLabel = useMemo(() => {
-    if (activeCase.scene.sceneId === 'word-blocks') {
-      return 'Brick Word-Block Room';
-    }
-    return `Mystery Room · ${activeCase.clueStrategyLabel}`;
-  }, [activeCase.clueStrategyLabel, activeCase.scene.sceneId]);
-
-  const {
-    offset,
-    isDragging,
-    hasMoved,
-    resetPosition,
-    dragHandleProps,
-  } = useClampedCardDrag(clueCardRef, {
-    margin: 8,
-    reclampKey: `${activeCase.id}-${clueCollapsed}-${hintOpen}`,
+  const [wrongTargetIds, setWrongTargetIds] = useState<string[]>([]);
+  const [contrastVariant, setContrastVariant] = useState<'A' | 'B'>('A');
+  const [cinemaBeat, setCinemaBeat] = useState<'see' | 'look' | 'watch'>('see');
+  const [cinemaVisitedBeats, setCinemaVisitedBeats] = useState<string[]>(['see']);
+  const [cinemaBonusWatched, setCinemaBonusWatched] = useState(false);
+  const [roomSolved, setRoomSolved] = useState(false);
+  const [lastSolvedReward, setLastSolvedReward] = useState<{
+    awardedXp: number;
+    alreadySolved: boolean;
+  } | null>(null);
+  const [spillNonce, setSpillNonce] = useState(0);
+  const [bouncedBlockNonce, setBouncedBlockNonce] = useState<{
+    blockId: string;
+    nonce: number;
+  } | null>(null);
+  const [shakeTargetNonce, setShakeTargetNonce] = useState<{
+    targetId: string;
+    nonce: number;
+  } | null>(null);
+  const [flow, setFlow] = useState(() => createInitialFlowState());
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const telegraphTimerRef = useRef<number | null>(null);
+  const missShuffleTimerRef = useRef<number | null>(null);
+  const pointerDownActiveRef = useRef(false);
+  const lastTapMsRef = useRef(0);
+  const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const joystickCenterRef = useRef<{ x: number; y: number } | null>(null);
+  const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
   });
 
-  // Escape exits fullscreen and body scrolling is locked while active
+  const activeRoom = roomId === 'hub' ? null : getSleuthpawyRoomSpec(roomId);
+
+  const showToast = useCallback((msg: string, durationMs = 2400) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (telegraphTimerRef.current !== null) {
+        window.clearTimeout(telegraphTimerRef.current);
+      }
+      if (missShuffleTimerRef.current !== null) {
+        window.clearTimeout(missShuffleTimerRef.current);
+      }
+      onSyncWordAssembly?.(undefined);
+    };
+  }, [onSyncWordAssembly]);
+
+  // Honor explicit initialCaseId jumps when entering from Quick View or case card
+  useEffect(() => {
+    if (!initialCaseId) return;
+    setRoomId(resolveInitialRoomId(initialCaseId.caseId));
+  }, [initialCaseId]);
+
+  // Escape exits fullscreen & body scroll lock
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onExit();
       }
     };
     window.addEventListener('keydown', onKeyDown);
-
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [onExit]);
 
-  // Sync 3D stage scene whenever active mystery case changes
+  // Reset per-room state & deterministically shuffle target door order whenever roomId changes
   useEffect(() => {
-    setCollectedBlockIds([]);
-    setSelectedContrast('A');
-    setSelectedOption(null);
-    setFeedback(null);
-
-    if (activeCase.contrast) {
-      onSyncScene(activeCase.contrast.sceneA);
-    } else {
-      onSyncScene(activeCase.scene);
+    if (telegraphTimerRef.current !== null) {
+      window.clearTimeout(telegraphTimerRef.current);
+      telegraphTimerRef.current = null;
     }
-  }, [activeCase, onSyncScene]);
+    if (missShuffleTimerRef.current !== null) {
+      window.clearTimeout(missShuffleTimerRef.current);
+      missShuffleTimerRef.current = null;
+    }
+    setShuffleTelegraphActive(false);
+    touchVectorRef.current.x = 0;
+    touchVectorRef.current.z = 0;
+    setJoystickKnob({ x: 0, y: 0 });
+    setCollectedBlockIds([]);
+    setWrongTargetIds([]);
+    setContrastVariant('A');
+    setCinemaBeat('see');
+    setCinemaVisitedBeats(['see']);
+    setRoomSolved(false);
+    setLastSolvedReward(null);
+    setBouncedBlockNonce(null);
+    setShakeTargetNonce(null);
+    setToast(null);
+    setAttemptNonce((n) => {
+      const nextNonce = n + 1;
+      if (roomId !== 'hub') {
+        const spec = getSleuthpawyRoomSpec(roomId);
+        setTargetSlotOrder(
+          spec.mechanic === 'cinema-pov'
+            ? spec.targets.map((t) => t.id)
+            : computeShuffledTargetOrder(spec.targets, `${spec.id}-${nextNonce}`)
+        );
+      } else {
+        setTargetSlotOrder([]);
+      }
+      return nextNonce;
+    });
+    setFlow((prev) => ({
+      ...createInitialFlowState(),
+      combo: prev.combo,
+      maxComboReached: prev.maxComboReached,
+    }));
+    onSyncWordAssembly?.(undefined);
+  }, [roomId, onSyncWordAssembly]);
 
-  // Sync interactive 3D word blocks when the active case uses word blocks
+  // Bug 3 Fix: Periodic target slot rotation with 0.8s telegraph (never mid-tap)
   useEffect(() => {
-    const usesBlocks =
-      !activeCase.contrast &&
-      (activeCase.scene.sceneId === 'word-blocks' || collectedBlockIds.length > 0);
-    if (!usesBlocks || blocks.length === 0) {
-      onSyncWordAssembly(undefined);
+    if (roomId === 'hub' || roomSolved || !activeRoom || activeRoom.mechanic === 'cinema-pov') {
       return;
     }
-
-    onSyncWordAssembly({
-      seed: `sleuthpawy-fs-${activeCase.id}`,
-      mode: 'morpheme',
-      blocks,
-      collectedIds: collectedBlockIds,
-      deliveryStyle: 'carry',
-      fullSequenceNonce,
-      onSelectBlock: (blockId) => {
-        setCollectedBlockIds((prev) =>
-          prev.includes(blockId) ? prev.filter((id) => id !== blockId) : [...prev, blockId]
-        );
-      },
-      onAssembleAll: () => {
-        setCollectedBlockIds(blocks.map((b) => b.id));
-        setFullSequenceNonce((n) => n + 1);
-      },
-      onReset: () => {
-        setCollectedBlockIds([]);
-      },
-    });
-  }, [activeCase.contrast, activeCase.id, activeCase.scene.sceneId, blocks, collectedBlockIds, fullSequenceNonce, onSyncWordAssembly]);
-
-  useEffect(() => {
-    return () => {
-      onSyncWordAssembly(undefined);
-    };
-  }, [onSyncWordAssembly]);
-
-  const handleStepCase = (delta: number) => {
-    const len = WORD_DETECTIVE_CASES.length;
-    setActiveIndex((prev) => (prev + delta + len) % len);
-  };
-
-  const handleCheckGuess = () => {
-    if (!selectedOption) return;
-    const correct = selectedOption === activeCase.correctMeaning;
-    if (correct) {
-      playCorrectSound(progress.soundEnabled);
-      const res = onSolveCase(activeCase.id, 15);
-      setFeedback({
-        correct: true,
-        message: res.alreadySolved
-          ? `Solved! ${activeCase.explanation}`
-          : `Case cracked (+${res.awardedXp} XP)! ${activeCase.explanation}`,
-      });
-      if (activeCase.scene.sceneId === 'word-blocks' && !activeCase.contrast) {
-        setCollectedBlockIds(blocks.map((b) => b.id));
-        setFullSequenceNonce((n) => n + 1);
+    const intervalMs = Math.round(
+      TARGET_PERIODIC_SHUFFLE_SEC * 1000 * (slowMoActive ? 1.6 : 1)
+    );
+    const id = window.setInterval(() => {
+      if (pointerDownActiveRef.current || Date.now() - lastTapMsRef.current < 1200) {
+        return;
       }
-      onSyncScene({ ...activeCase.scene, action: 'discover', mood: 'happy' }, 'happy');
-    } else {
-      playWrongSound(progress.soundEnabled);
-      setFeedback({
-        correct: false,
-        message: 'Not quite — check the word blocks or contrast scene and try again.',
+      setShuffleTelegraphActive(true);
+      if (telegraphTimerRef.current !== null) {
+        window.clearTimeout(telegraphTimerRef.current);
+      }
+      telegraphTimerRef.current = window.setTimeout(() => {
+        telegraphTimerRef.current = null;
+        setShuffleTelegraphActive(false);
+        if (pointerDownActiveRef.current || Date.now() - lastTapMsRef.current < 800) {
+          return;
+        }
+        setTargetSlotOrder((prev) => rotateTargetOrder(prev, 1));
+      }, 800);
+    }, intervalMs);
+
+    return () => {
+      window.clearInterval(id);
+      if (telegraphTimerRef.current !== null) {
+        window.clearTimeout(telegraphTimerRef.current);
+        telegraphTimerRef.current = null;
+      }
+    };
+  }, [roomId, roomSolved, activeRoom, slowMoActive]);
+
+  // Soft flow timer (never fails at 0; pauses in Hub, solved state, or Cinema bonus)
+  useEffect(() => {
+    if (roomId === 'hub' || roomSolved || activeRoom?.isBonusRoom) return;
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(0.25, (now - last) / 1000);
+      last = now;
+      setFlow((prev) =>
+        stepSoftFlow(prev, dt, {
+          paused: false,
+          slowMo: slowMoActive,
+          reducedMotion: progress.reducedMotion,
+        })
+      );
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [roomId, roomSolved, activeRoom?.isBonusRoom, slowMoActive, progress.reducedMotion]);
+
+  const wingProgressList = useMemo(
+    () =>
+      SLEUTHPAWY_HUB_WINGS.map((wing) =>
+        computeWingLanternProgress(wing, progress.solvedDetectiveIds, cinemaBonusWatched)
+      ),
+    [progress.solvedDetectiveIds, cinemaBonusWatched]
+  );
+
+  const solvedCanonicalCount = useMemo(
+    () =>
+      Math.min(
+        SLEUTHPAWY_CANONICAL_CASE_COUNT,
+        progress.solvedDetectiveIds.filter((id) => id.startsWith('wd-')).length
+      ),
+    [progress.solvedDetectiveIds]
+  );
+
+  const solvedPracticeIds = progress.sleuthpawyPracticeSolvedIds ?? [];
+  const solvedPracticeSet = useMemo(() => new Set(solvedPracticeIds), [solvedPracticeIds]);
+  const solvedPracticeCount = useMemo(
+    () => SLEUTHPAWY_PRACTICE_LIST.filter((r) => solvedPracticeSet.has(r.id)).length,
+    [solvedPracticeSet]
+  );
+
+  const dimmedTargetIds = useMemo(
+    () => (activeRoom ? computeDimmedTargetIds(activeRoom, wrongTargetIds) : []),
+    [activeRoom, wrongTargetIds]
+  );
+
+  const enterRoom = useCallback((nextId: SleuthpawyRoomId) => {
+    setRoomId(nextId);
+  }, []);
+
+  const handleSelectHubWing = useCallback(
+    (wingId: SleuthpawyWingId, openCinema?: boolean) => {
+      playCubeTapPop(progress.soundEnabled, wingId === 'forge' ? 1 : wingId === 'contrast' ? 2 : 3);
+      if (openCinema) {
+        enterRoom('cinema-pov');
+        return;
+      }
+      const wing = SLEUTHPAWY_HUB_WINGS.find((w) => w.id === wingId);
+      if (!wing || !wing.entryRoomId) return;
+      enterRoom(wing.entryRoomId);
+    },
+    [enterRoom, progress.soundEnabled]
+  );
+
+  const handlePickBlock = useCallback(
+    (block: SleuthpawyRoomBlockSpec) => {
+      if (!activeRoom || roomSolved) return;
+      setFlow((prev) => resetFlowIdle(prev));
+      const outcome = evaluateSleuthpawyBlockPick(activeRoom, collectedBlockIds, block.id);
+      if (outcome.isDecoy) {
+        playWrongSound(progress.soundEnabled);
+        setBouncedBlockNonce((prev) => ({
+          blockId: block.id,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        showToast(outcome.feedbackText, 2200);
+        return;
+      }
+      if (!outcome.accepted) return;
+      playMorphemeBlockClick(progress.soundEnabled, block.kind, true);
+      if (!collectedBlockIds.includes(block.id)) {
+        setCollectedBlockIds((prev) => [...prev, block.id]);
+      }
+      if (outcome.completedWord) {
+        onSpeak(activeRoom.assembledWord, { role: 'detective' });
+        showToast(`“${activeRoom.assembledWord}” ready — pick a door!`, 2400);
+      } else {
+        onSpeak(block.text.replace(/-/g, ''), { role: 'detective' });
+        showToast(outcome.feedbackText, 1800);
+      }
+    },
+    [activeRoom, collectedBlockIds, onSpeak, progress.soundEnabled, roomSolved, showToast]
+  );
+
+  const handleInspectClueProp = useCallback(() => {
+    if (!activeRoom) return;
+    setFlow((prev) => resetFlowIdle(prev));
+    playCubeTapPop(progress.soundEnabled, 4);
+    onSpeak(activeRoom.clueSpokenText, { role: 'detective' });
+    showToast(activeRoom.clueSentence, 2600);
+  }, [activeRoom, onSpeak, progress.soundEnabled, showToast]);
+
+  const handleToggleContrastVariant = useCallback(() => {
+    if (!activeRoom || activeRoom.mechanic !== 'contrast-ab' || !activeRoom.contrastLabels) return;
+    const cfg = activeRoom.contrastLabels;
+    setFlow((prev) => resetFlowIdle(prev));
+    setContrastVariant((prev) => {
+      const next = prev === 'A' ? 'B' : 'A';
+      playCubeTapPop(progress.soundEnabled, next === 'A' ? 2 : 5);
+      onSpeak(next === 'A' ? cfg.aSpeak : cfg.bSpeak, { role: 'detective' });
+      showToast(next === 'A' ? cfg.aToast : cfg.bToast, 2000);
+      return next;
+    });
+  }, [activeRoom, onSpeak, progress.soundEnabled, showToast]);
+
+  const handleSelectCinemaBeat = useCallback(
+    (beat: 'see' | 'look' | 'watch') => {
+      setCinemaBeat(beat);
+      playCubeTapPop(progress.soundEnabled, beat === 'see' ? 1 : beat === 'look' ? 3 : 5);
+      const spec = CINEMA_POV_BEATS.find((b) => b.id === beat);
+      if (spec) {
+        onSpeak(spec.spokenCue, { role: 'detective' });
+        showToast(spec.captionShort, 2600);
+      }
+      setCinemaVisitedBeats((prev) => {
+        const next = prev.includes(beat) ? prev : [...prev, beat];
+        if (next.length >= 3 && !cinemaBonusWatched) {
+          setCinemaBonusWatched(true);
+          playCelebrateSound(progress.soundEnabled);
+        }
+        return next;
       });
-      onSyncScene(activeCase.scene, 'oops');
+    },
+    [cinemaBonusWatched, onSpeak, progress.soundEnabled, showToast]
+  );
+
+  const handleCommitTarget = useCallback(
+    (target: SleuthpawyPhysicalTargetSpec) => {
+      if (!activeRoom) return;
+      if (activeRoom.mechanic === 'cinema-pov') {
+        const beatId = target.id.replace('cinema-', '') as 'see' | 'look' | 'watch';
+        if (beatId === 'see' || beatId === 'look' || beatId === 'watch') {
+          handleSelectCinemaBeat(beatId);
+        }
+        return;
+      }
+
+      if (roomSolved) return;
+
+      if (target.isCorrect) {
+        playCorrectSound(progress.soundEnabled);
+        setCollectedBlockIds((prev) => {
+          const merged = new Set(prev);
+          activeRoom.requiredBlockIds.forEach((id) => merged.add(id));
+          return Array.from(merged);
+        });
+        setFlow((prev) => applyFlowSolve(prev));
+        setRoomSolved(true);
+        if (activeRoom.isPracticeRoom) {
+          if (onSolvePracticeRoom) {
+            const res = onSolvePracticeRoom(activeRoom.id, activeRoom.xpReward);
+            setLastSolvedReward({
+              awardedXp: res.awardedXp,
+              alreadySolved: res.alreadySolved,
+            });
+          }
+        } else if (activeRoom.caseId) {
+          const res = onSolveCase(activeRoom.caseId, activeRoom.xpReward);
+          setLastSolvedReward({
+            awardedXp: res.awardedXp,
+            alreadySolved: res.alreadySolved,
+          });
+        }
+        onSpeak(activeRoom.assembledWord, { role: 'detective' });
+        showToast(`Door open · “${activeRoom.assembledWord}”`, 2600);
+      } else {
+        playWrongSound(progress.soundEnabled);
+        setFlow((prev) => applyFlowMiss(prev));
+        setWrongTargetIds((prev) => (prev.includes(target.id) ? prev : [...prev, target.id]));
+        setShakeTargetNonce((prev) => ({
+          targetId: target.id,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        onSpeak(target.spokenLabel, { role: 'detective' });
+        showToast(`Not “${target.label}” — doors shuffled!`, 2200);
+        // Re-shuffle slots shortly after miss so player can't brute-force slot positions
+        if (missShuffleTimerRef.current !== null) {
+          window.clearTimeout(missShuffleTimerRef.current);
+        }
+        missShuffleTimerRef.current = window.setTimeout(() => {
+          missShuffleTimerRef.current = null;
+          setTargetSlotOrder((prev) => rotateTargetOrder(prev, 1));
+        }, 420);
+      }
+    },
+    [
+      activeRoom,
+      handleSelectCinemaBeat,
+      onSolveCase,
+      onSolvePracticeRoom,
+      onSpeak,
+      progress.soundEnabled,
+      roomSolved,
+      showToast,
+    ]
+  );
+
+  const handleMagnetHint = useCallback(() => {
+    if (!activeRoom) {
+      showToast('Walk or tap an archway to enter a wing.', 2200);
+      return;
     }
+    if (activeRoom.mechanic === 'cinema-pov') {
+      const nextBeat =
+        CINEMA_POV_BEATS.find((b) => !cinemaVisitedBeats.includes(b.id))?.id ?? 'watch';
+      handleSelectCinemaBeat(nextBeat);
+      return;
+    }
+    setFlow((prev) => resetFlowIdle(prev));
+    const missingRequired = activeRoom.requiredBlockIds.find(
+      (id) => !collectedBlockIds.includes(id)
+    );
+    if (missingRequired) {
+      const block = activeRoom.blocks.find((b) => b.id === missingRequired);
+      if (block) {
+        handlePickBlock(block);
+        return;
+      }
+    }
+    handleInspectClueProp();
+  }, [
+    activeRoom,
+    cinemaVisitedBeats,
+    collectedBlockIds,
+    handleInspectClueProp,
+    handlePickBlock,
+    handleSelectCinemaBeat,
+    showToast,
+  ]);
+
+  const handleRescatter = useCallback(() => {
+    if (!activeRoom || activeRoom.isBonusRoom) return;
+    setCollectedBlockIds([]);
+    setSpillNonce((n) => n + 1);
+    if (activeRoom.mechanic !== 'cinema-pov') {
+      const nextNonce = attemptNonce + 1;
+      setAttemptNonce(nextNonce);
+      setTargetSlotOrder(computeShuffledTargetOrder(activeRoom.targets, `${activeRoom.id}-${nextNonce}`));
+    }
+    playCubeTapPop(progress.soundEnabled, 0);
+  }, [activeRoom, attemptNonce, progress.soundEnabled]);
+
+  const flowProgressRatio = Math.max(0, Math.min(1, flow.remainingSec / flow.maxSec));
+  const ringCircumference = 2 * Math.PI * 10;
+  const ringDashOffset = ringCircumference * (1 - flowProgressRatio);
+
+  // Mobile optional touch joystick pointer handlers
+  const handleJoystickPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    joystickCenterRef.current = {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    };
   };
+
+  const handleJoystickPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!joystickCenterRef.current) return;
+    const maxR = 30;
+    const dx = e.clientX - joystickCenterRef.current.x;
+    const dy = e.clientY - joystickCenterRef.current.y;
+    const dist = Math.hypot(dx, dy);
+    const clampScale = dist > maxR ? maxR / dist : 1;
+    const cx = dx * clampScale;
+    const cy = dy * clampScale;
+    setJoystickKnob({ x: cx, y: cy });
+    touchVectorRef.current.x = cx / maxR;
+    touchVectorRef.current.z = cy / maxR;
+  };
+
+  const handleJoystickPointerUp = () => {
+    joystickCenterRef.current = null;
+    setJoystickKnob({ x: 0, y: 0 });
+    touchVectorRef.current.x = 0;
+    touchVectorRef.current.z = 0;
+  };
+
+  const hudTitle = activeRoom
+    ? `${activeRoom.roomLabel} · ${activeRoom.wordTitle}`
+    : `Sleuthpawy Hub · ${solvedCanonicalCount}/${SLEUTHPAWY_CANONICAL_CASE_COUNT}`;
 
   return (
     <div
       data-testid="sleuthpawy-fullscreen-shell"
-      className="fixed inset-0 z-50 bg-slate-950 flex flex-col"
+      className="fixed inset-0 z-50 bg-slate-950 flex flex-col overflow-hidden"
     >
-      {/* Minimal Top HUD */}
+      {/* Minimal translucent-free solid Top HUD Bar (48–52px, zero backdrop-filter over WebGL) */}
       <header
         data-testid="sleuthpawy-fullscreen-hud"
-        className="h-14 shrink-0 bg-slate-950 border-b border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 text-white"
+        className="h-12 sm:h-[52px] shrink-0 bg-slate-950/95 border-b border-slate-800 px-2 sm:px-4 flex items-center justify-between gap-2 text-white z-20"
       >
-        {/* Left: Room / Case Label + Quick Case Stepper */}
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1 shrink-0">
+        {/* Left: Hub return + room badge */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {roomId !== 'hub' && (
             <button
               type="button"
-              onClick={() => handleStepCase(-1)}
-              aria-label="Previous mystery case"
-              className="min-w-[36px] min-h-[36px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
+              data-testid="sleuthpawy-hub-btn"
+              onClick={() => enterRoom('hub')}
+              aria-label="Back to Sleuthpawy Hub"
+              className="min-w-[36px] min-h-[36px] px-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">Hub</span>
             </button>
-            <button
-              type="button"
-              onClick={() => handleStepCase(1)}
-              aria-label="Next mystery case"
-              className="min-w-[36px] min-h-[36px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
+          )}
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-white truncate">
-              Case {activeIndex + 1}/{WORD_DETECTIVE_CASES.length} · “{activeCase.word}”{' '}
-              <span className="font-mono text-emerald-400">{activeCase.level}</span>
+            <p className="text-xs sm:text-[13px] font-bold text-white truncate">
+              {hudTitle}{' '}
+              {activeRoom && (
+                <span className="font-mono text-emerald-400">{activeRoom.levelBadge}</span>
+              )}
             </p>
-            <p className="text-[11px] text-slate-400 truncate">{roomLabel}</p>
           </div>
         </div>
 
-        {/* Right: Hint Toggle, Quick View & Exit */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Center: Compact Soft Flow Ring & Static Combo Badge */}
+        {activeRoom && !activeRoom.isBonusRoom && (
+          <div className="flex items-center gap-1.5 shrink-0" aria-label="Flow timer and combo">
+            <svg width="26" height="26" viewBox="0 0 26 26" className="-rotate-90">
+              <circle
+                cx="13"
+                cy="13"
+                r="10"
+                fill="none"
+                stroke="#1E293B"
+                strokeWidth="3"
+              />
+              <circle
+                cx="13"
+                cy="13"
+                r="10"
+                fill="none"
+                stroke={flow.remainingSec > 0 ? '#10B981' : '#64748B'}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+              />
+            </svg>
+            <span className="text-[11px] font-bold font-mono text-emerald-300 tabular-nums">
+              ×{flow.combo}
+            </span>
+          </div>
+        )}
+
+        {/* Right: Slow-Mo, Sound, Magnet Hint, Re-scatter, Exit */}
+        <div className="flex items-center gap-1 shrink-0">
+          {onToggleSlowMo && (
+            <button
+              type="button"
+              onClick={onToggleSlowMo}
+              aria-pressed={slowMoActive}
+              aria-label="Toggle slow motion"
+              title="Slow-Mo"
+              className={`min-w-[34px] min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${
+                slowMoActive
+                  ? 'border-sky-400 bg-sky-500 text-slate-950'
+                  : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label={progress.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+              title={progress.soundEnabled ? 'Sound on' : 'Sound muted'}
+              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
+            >
+              {progress.soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             data-testid="sleuthpawy-fullscreen-hint-btn"
-            onClick={() => setHintOpen((v) => !v)}
-            aria-pressed={hintOpen}
-            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-              hintOpen
-                ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-white'
+            onClick={handleMagnetHint}
+            aria-label="Magnet hint"
+            title="Magnet Hint"
+            className={`min-w-[34px] min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+              flow.hintGlowActive && activeRoom && !roomSolved
+                ? 'border-amber-400 bg-amber-500 text-slate-950'
+                : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-emerald-300'
             }`}
           >
-            <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-            <span>{hintOpen ? 'Hide Hint' : 'Hint'}</span>
+            <Magnet className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Hint</span>
           </button>
+
+          {activeRoom && !activeRoom.isBonusRoom && (
+            <button
+              type="button"
+              onClick={handleRescatter}
+              aria-label="Re-scatter blocks"
+              title="Re-scatter blocks"
+              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onSwitchToQuickView}
-            aria-label="Open Quick Word and Case View"
-            title="Quick Word & Case View"
-            className="hidden sm:inline-flex min-h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold items-center gap-1.5 transition-colors"
+            aria-label="Quick Word and Case View"
+            title="Quick View"
+            className="hidden sm:inline-flex min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-emerald-400 items-center justify-center"
           >
-            <ListChecks className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>Cases</span>
+            <ListChecks className="w-3.5 h-3.5" />
           </button>
 
           <button
             type="button"
             data-testid="sleuthpawy-fullscreen-exit-btn"
             onClick={onExit}
-            className="min-h-[38px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            aria-label="Exit Sleuthpawy"
+            className="min-w-[34px] min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1"
           >
-            <X className="w-3.5 h-3.5 shrink-0" />
-            <span>Exit</span>
+            <X className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Exit</span>
           </button>
         </div>
       </header>
 
-      {/* Main Full-Screen 3D Stage */}
-      <div className="relative flex-1 min-h-0">
-        {stageNode}
+      {/* Fullscreen 3D World Canvas */}
+      <div
+        className="relative flex-1 min-h-0"
+        onPointerDownCapture={() => {
+          pointerDownActiveRef.current = true;
+          lastTapMsRef.current = Date.now();
+        }}
+        onPointerUpCapture={() => {
+          pointerDownActiveRef.current = false;
+          lastTapMsRef.current = Date.now();
+        }}
+        onPointerCancelCapture={() => {
+          pointerDownActiveRef.current = false;
+        }}
+      >
+        <SleuthpawyRoomStage
+          roomId={roomId}
+          catPersona={catPersona}
+          equippedOutfits={equippedOutfits}
+          professorAccessories={progress.professorAccessories}
+          solvedDetectiveIds={progress.solvedDetectiveIds}
+          cinemaBonusWatched={cinemaBonusWatched}
+          collectedBlockIds={collectedBlockIds}
+          wrongTargetIds={wrongTargetIds}
+          dimmedTargetIds={dimmedTargetIds}
+          roomSolved={roomSolved}
+          contrastVariant={contrastVariant}
+          cinemaBeat={cinemaBeat}
+          spillNonce={spillNonce}
+          bouncedBlockNonce={bouncedBlockNonce}
+          shakeTargetNonce={shakeTargetNonce}
+          targetSlotOrder={targetSlotOrder}
+          shuffleTelegraphActive={shuffleTelegraphActive}
+          slowMoActive={slowMoActive}
+          reducedMotion={progress.reducedMotion}
+          touchVectorRef={touchVectorRef}
+          onSelectHubWing={handleSelectHubWing}
+          onPickBlock={handlePickBlock}
+          onInspectClueProp={handleInspectClueProp}
+          onToggleContrastVariant={handleToggleContrastVariant}
+          onCommitTarget={handleCommitTarget}
+          onSelectCinemaBeat={handleSelectCinemaBeat}
+          onCatTap={() => onSpeak(activeRoom?.wordTitle ?? 'Meow detective ready', { role: 'detective' })}
+        />
 
-        {/* Floating Quick Prompt Strip when Hint Drawer is collapsed */}
-        {!hintOpen && (
-          <div className="pointer-events-none absolute bottom-4 left-3 right-3 flex justify-center">
+        {/* Ultra-thin ephemeral diegetic cue toast */}
+        {toast && (
+          <div
+            role="status"
+            className="pointer-events-none fixed sm:absolute top-12 sm:top-2 left-1/2 -translate-x-1/2 max-w-[92vw] rounded-full border border-slate-700 bg-slate-950/95 px-3 py-1 text-[11px] font-semibold text-white shadow-lg z-30 whitespace-nowrap truncate"
+          >
+            {toast}
+          </div>
+        )}
+
+        {/* Hub Minimal Quick-Jump Strip with Lantern Dots + Core/Practice Toggle */}
+        {roomId === 'hub' && (
+          <div
+            data-testid="sleuthpawy-hub-wing-strip"
+            className="absolute bottom-3 left-3 right-3 flex flex-col items-center gap-1.5 z-20"
+          >
+            {hubDrawerMode === 'practice' ? (
+              <div
+                data-testid="sleuthpawy-practice-strip"
+                className="max-w-3xl w-full flex flex-wrap justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/95 p-2"
+              >
+                {SLEUTHPAWY_PRACTICE_LIST.map((pr) => {
+                  const solved = solvedPracticeSet.has(pr.id);
+                  return (
+                    <button
+                      key={pr.id}
+                      type="button"
+                      data-testid={`sleuthpawy-practice-btn-${pr.id}`}
+                      onClick={() => enterRoom(pr.id)}
+                      className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 ${
+                        solved
+                          ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
+                          : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          solved ? 'bg-amber-400' : 'bg-slate-600'
+                        }`}
+                      />
+                      <span>{pr.wordTitle}</span>
+                      <span className="font-mono text-[10px] text-emerald-400">{pr.levelBadge}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setHubDrawerMode('core')}
+                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-[11px] font-semibold"
+                >
+                  Core (10)
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                {SLEUTHPAWY_HUB_WINGS.map((wing) => {
+                  const prog = wingProgressList.find((p) => p.wingId === wing.id);
+                  return (
+                    <button
+                      key={wing.id}
+                      type="button"
+                      data-testid={`sleuthpawy-wing-btn-${wing.id}`}
+                      onClick={() => handleSelectHubWing(wing.id)}
+                      className="min-h-[40px] px-3 rounded-xl border border-slate-700 bg-slate-950/92 hover:bg-slate-900 text-white text-xs font-semibold inline-flex items-center gap-2"
+                    >
+                      <span className="truncate">{wing.title}</span>
+                      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                        {(prog?.lanternStates ?? []).map((lit, idx) => (
+                          <span
+                            key={idx}
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              lit ? 'bg-amber-400' : 'bg-slate-600'
+                            }`}
+                          />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  data-testid="sleuthpawy-wing-btn-cinema"
+                  onClick={() => enterRoom('cinema-pov')}
+                  className="min-h-[40px] px-3 rounded-xl border border-sky-700/80 bg-slate-950/92 hover:bg-slate-900 text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Film className="w-3.5 h-3.5" />
+                  <span>Cinema</span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      cinemaBonusWatched ? 'bg-amber-400' : 'bg-slate-600'
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  data-testid="sleuthpawy-practice-toggle-btn"
+                  onClick={() => setHubDrawerMode('practice')}
+                  className="min-h-[40px] px-3 rounded-xl border border-emerald-700/80 bg-slate-950/92 hover:bg-slate-900 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <span>Practice</span>
+                  <span className="font-mono text-[11px] text-emerald-400">
+                    {solvedPracticeCount}/{SLEUTHPAWY_PRACTICE_LIST.length}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Contrast Room Lever Toggle Pill (synced to 3D lever) */}
+        {activeRoom?.mechanic === 'contrast-ab' && activeRoom.contrastLabels && !roomSolved && (
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20">
             <button
               type="button"
-              onClick={() => setHintOpen(true)}
-              className="pointer-events-auto max-w-xl rounded-2xl bg-white/95 border border-slate-200 px-4 py-2.5 shadow-lg text-left flex items-center justify-between gap-3 hover:border-emerald-400 transition-colors"
+              data-testid="sleuthpawy-contrast-toggle"
+              onClick={handleToggleContrastVariant}
+              className="min-h-[40px] px-4 rounded-xl border border-amber-500/70 bg-slate-950/95 text-white text-xs font-bold inline-flex items-center gap-2"
             >
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-700">
-                  Target: {activeCase.word} {isSolved ? '· Solved' : ''}
-                </p>
-                <p className="text-xs text-slate-800 truncate">{activeCase.sentence}</p>
-              </div>
-              <span className="shrink-0 text-xs font-bold text-emerald-700">
-                Inspect Clue →
+              <span className={contrastVariant === 'A' ? 'text-amber-300' : 'text-slate-500'}>
+                {activeRoom.contrastLabels.aShort}
+              </span>
+              <span className="text-slate-500">↔</span>
+              <span className={contrastVariant === 'B' ? 'text-sky-300' : 'text-slate-500'}>
+                {activeRoom.contrastLabels.bShort}
               </span>
             </button>
           </div>
         )}
 
-        {/* Interactive Clue & Mystery Case Overlay (Draggable & Collapsible) */}
-        {hintOpen && (
-          <div
-            ref={clueCardRef}
-            data-testid="sleuthpawy-fullscreen-hint-panel"
-            style={
-              hasMoved
-                ? { transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }
-                : undefined
-            }
-            className={`absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 ${
-              clueCollapsed ? 'sm:w-[340px]' : 'sm:w-[430px]'
-            } max-h-[68vh] overflow-y-auto rounded-2xl border bg-white shadow-2xl z-30 ${
-              isDragging
-                ? 'border-emerald-400 ring-2 ring-emerald-200'
-                : 'border-slate-200'
-            } ${clueCollapsed ? 'p-2.5 sm:p-3' : 'p-3.5 sm:p-4 space-y-3'}`}
-          >
-            {/* Draggable Header Bar */}
-            <div
-              data-testid="sleuthpawy-fullscreen-clue-drag-handle"
-              {...dragHandleProps}
-              title="Drag to move clue card (double-click to reset)"
-              className={`touch-none select-none cursor-grab active:cursor-grabbing flex items-start justify-between gap-2 ${
-                clueCollapsed ? '' : 'pb-2 border-b border-slate-100'
-              }`}
+        {/* Cinema Bonus Room Compact Beat Selector */}
+        {activeRoom?.mechanic === 'cinema-pov' && (
+          <div className="absolute bottom-3 left-3 right-3 flex flex-wrap justify-center gap-1.5 z-20">
+            {CINEMA_POV_BEATS.map((b) => {
+              const active = cinemaBeat === b.id;
+              const visited = cinemaVisitedBeats.includes(b.id);
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => handleSelectCinemaBeat(b.id)}
+                  className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold transition-colors ${
+                    active
+                      ? 'border-sky-400 bg-sky-500 text-slate-950'
+                      : visited
+                      ? 'border-emerald-700 bg-slate-950/95 text-emerald-300'
+                      : 'border-slate-700 bg-slate-950/95 text-slate-200'
+                  }`}
+                >
+                  {b.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => enterRoom('hub')}
+              className="min-h-[40px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1"
             >
-              <div className="flex items-start gap-2 min-w-0">
-                <GripHorizontal
-                  aria-hidden="true"
-                  className="w-4 h-4 text-slate-400 shrink-0 mt-0.5"
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-emerald-700 truncate">
-                    {activeCase.clueStrategyLabel} · {activeCase.level}
-                  </p>
-                  {clueCollapsed ? (
-                    <p className="text-xs font-bold text-slate-900 truncate">
-                      Target: {activeCase.word}
-                      <span className="font-normal text-slate-500">
-                        {isSolved ? ' · Solved' : ` · ${blocks.length} blocks`}
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="text-sm font-bold text-slate-900 mt-0.5">
-                      “{activeCase.sentence}”
-                    </p>
-                  )}
-                </div>
-              </div>
+              <span>Done</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
-              <div className="flex items-center gap-1 shrink-0">
-                {hasMoved && (
+        {/* Minimal Post-Solve Ribbon */}
+        {activeRoom && roomSolved && (
+          <div
+            data-testid="sleuthpawy-room-solved-ribbon"
+            className="absolute bottom-3 left-3 right-3 flex justify-center z-20"
+          >
+            <div className="max-w-md w-full rounded-xl border border-emerald-500/70 bg-slate-950/95 px-3.5 py-2.5 text-white flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-emerald-300 truncate">
+                  “{activeRoom.assembledWord}” solved
+                  {lastSolvedReward && !lastSolvedReward.alreadySolved
+                    ? ` · +${lastSolvedReward.awardedXp} XP`
+                    : ''}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => enterRoom('hub')}
+                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 text-xs font-semibold"
+                >
+                  Hub
+                </button>
+                {activeRoom.nextRoomId && (
                   <button
                     type="button"
-                    data-testid="sleuthpawy-fullscreen-clue-reset-pos"
-                    onClick={resetPosition}
-                    aria-label="Reset clue card position"
-                    title="Reset position"
-                    className="min-w-[32px] min-h-[32px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 inline-flex items-center justify-center"
+                    data-testid="sleuthpawy-next-room-btn"
+                    onClick={() => enterRoom(activeRoom.nextRoomId!)}
+                    className="min-h-[34px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1"
                   >
-                    <LocateFixed className="w-3.5 h-3.5" />
+                    <span>Next</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onSpeak(activeCase.sentence, { role: 'detective' })}
-                  aria-label="Hear sentence"
-                  title="Hear sentence"
-                  className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center shrink-0"
-                >
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                </button>
-                <button
-                  type="button"
-                  data-testid="sleuthpawy-fullscreen-clue-collapse-btn"
-                  onClick={() => setClueCollapsed((v) => !v)}
-                  aria-expanded={!clueCollapsed}
-                  aria-label={clueCollapsed ? 'Expand clue card' : 'Collapse clue card'}
-                  title={clueCollapsed ? 'Expand clue' : 'Collapse clue'}
-                  className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center shrink-0"
-                >
-                  {clueCollapsed ? (
-                    <ChevronUp className="w-4 h-4" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" />
-                  )}
-                </button>
               </div>
             </div>
+          </div>
+        )}
 
-            {!clueCollapsed && (
-              <>
-                {/* Word-Block Clues */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-slate-600">Word-Block Clues</span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCollectedBlockIds(blocks.map((b) => b.id));
-                          setFullSequenceNonce((n) => n + 1);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1"
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        Assemble
-                      </button>
-                      {collectedBlockIds.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setCollectedBlockIds([])}
-                          className="px-2 py-1 rounded-lg border border-slate-200 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Scatter
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {blocks.map((block) => {
-                      const collected = collectedBlockIds.includes(block.id);
-                      return (
-                        <button
-                          key={block.id}
-                          type="button"
-                          onClick={() =>
-                            setCollectedBlockIds((prev) =>
-                              prev.includes(block.id)
-                                ? prev.filter((id) => id !== block.id)
-                                : [...prev, block.id]
-                            )
-                          }
-                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 transition-colors ${
-                            collected
-                              ? 'bg-emerald-600 border-emerald-700 text-white'
-                              : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
-                          }`}
-                        >
-                          <span>{block.text}</span>
-                          <span
-                            className={`text-[10px] font-normal ${
-                              collected ? 'text-emerald-100' : 'text-slate-500'
-                            }`}
-                          >
-                            ({block.meaning})
-                          </span>
-                          {collected && <CheckCircle2 className="w-3 h-3 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Contrast toggle when case has contrast */}
-                {activeCase.contrast && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedContrast('A');
-                        onSyncScene(activeCase.contrast!.sceneA);
-                      }}
-                      className={`flex-1 py-1.5 px-2.5 rounded-lg border text-xs font-semibold ${
-                        selectedContrast === 'A'
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {activeCase.contrast.labelA}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedContrast('B');
-                        onSyncScene(activeCase.contrast!.sceneB);
-                      }}
-                      className={`flex-1 py-1.5 px-2.5 rounded-lg border text-xs font-semibold ${
-                        selectedContrast === 'B'
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {activeCase.contrast.labelB}
-                    </button>
-                  </div>
-                )}
-
-                {/* Guess Options */}
-                <div className="space-y-1.5">
-                  {shuffledOptions.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => {
-                        setSelectedOption(opt);
-                        setFeedback(null);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl border text-xs font-medium transition-colors ${
-                        selectedOption === opt
-                          ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
-                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCheckGuess}
-                  disabled={!selectedOption}
-                  className="w-full min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition-colors"
-                >
-                  {isSolved ? 'Check Guess' : 'Check Guess (+15 XP)'}
-                </button>
-
-                {feedback && (
-                  <div
-                    role="status"
-                    className={`rounded-xl border p-2.5 text-xs font-medium space-y-1.5 ${
-                      feedback.correct
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                        : 'bg-amber-50 border-amber-200 text-amber-950'
-                    }`}
-                  >
-                    <p>{feedback.message}</p>
-                    {feedback.correct && lessonBridge && onPracticeLesson && (
-                      <button
-                        type="button"
-                        onClick={() => onPracticeLesson(lessonBridge.id)}
-                        className="text-[11px] font-bold text-emerald-800 underline"
-                      >
-                        Practice in Lesson: {lessonBridge.title} →
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
+        {/* Optional Mobile Touch Joystick (off by default — enabled in Settings) */}
+        {progress.sleuthpawyTouchJoystick && (
+          <div
+            data-testid="sleuthpawy-touch-joystick"
+            onPointerDown={handleJoystickPointerDown}
+            onPointerMove={handleJoystickPointerMove}
+            onPointerUp={handleJoystickPointerUp}
+            onPointerCancel={handleJoystickPointerUp}
+            className="sm:hidden absolute bottom-16 left-4 w-20 h-20 rounded-full border border-slate-600/80 bg-slate-950/60 touch-none flex items-center justify-center z-20"
+            aria-label="Movement joystick"
+          >
+            <div
+              style={{ transform: `translate3d(${joystickKnob.x}px, ${joystickKnob.y}px, 0)` }}
+              className="w-8 h-8 rounded-full bg-emerald-400/90 border border-white/60 pointer-events-none"
+            />
           </div>
         )}
       </div>

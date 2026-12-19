@@ -3,8 +3,13 @@ import type { MysteryDropRecord, SocialClaimRecord, SocialGrowthState } from '..
 import type {
   AgeTrack,
   ArchipelagoIslandId,
+  CatDecorId,
+  CatEmoteId,
   CatMoodDiaryEntry,
   CatOutfitId,
+  CatStateId,
+  CatToyId,
+  CatWishId,
   DailyActivity,
   LessonCategory,
   LessonRecord,
@@ -16,6 +21,16 @@ import type {
   VocabMemoryAnchor,
 } from '../types/learning.ts';
 import type { GrandWorldDistrictId } from './catTownWorld.ts';
+import {
+  isValidCatDecorId,
+  isValidCatEmoteId,
+  isValidCatStateId,
+  isValidCatToyId,
+  isValidCatWishId,
+  mergeCatCareStates,
+  STARTER_EMOTE_ID,
+  STARTER_STATE_ID,
+} from './catCareAndCatalogEngine.ts';
 import { isValidCatOutfitId } from './catOutfitShopEngine.ts';
 import { mergeMoodDiaryEntries } from './catMoodDiaryEngine.ts';
 import { isValidCryptoItemId } from './cryptoStoreEngine.ts';
@@ -393,14 +408,64 @@ export function mergeUserProgress(
     ])
   ).filter((id) => isValidCatOutfitId(id));
 
-  const ownedSet = new Set<CatOutfitId>(ownedOutfitIds);
+  const ownedOutfitSet = new Set<CatOutfitId>(ownedOutfitIds);
   const preferredEquipped =
     (local.equippedOutfitIds?.length ?? 0) > 0
       ? local.equippedOutfitIds
       : cloud.equippedOutfitIds ?? [];
   const equippedOutfitIds = Array.from(new Set(preferredEquipped)).filter((id) =>
-    ownedSet.has(id)
+    ownedOutfitSet.has(id)
   );
+
+  const ownedToyIds = Array.from(
+    new Set<CatToyId>([...(cloud.ownedToyIds ?? []), ...(local.ownedToyIds ?? [])])
+  ).filter((id) => isValidCatToyId(id));
+  const ownedToySet = new Set<CatToyId>(ownedToyIds);
+  const candidateActiveToy = local.activeToyId ?? cloud.activeToyId ?? null;
+  const activeToyId =
+    candidateActiveToy && ownedToySet.has(candidateActiveToy) ? candidateActiveToy : null;
+
+  const ownedEmoteIds = Array.from(
+    new Set<CatEmoteId>([
+      STARTER_EMOTE_ID,
+      ...(cloud.ownedEmoteIds ?? []),
+      ...(local.ownedEmoteIds ?? []),
+    ])
+  ).filter((id) => isValidCatEmoteId(id));
+
+  const ownedDecorIds = Array.from(
+    new Set<CatDecorId>([...(cloud.ownedDecorIds ?? []), ...(local.ownedDecorIds ?? [])])
+  ).filter((id) => isValidCatDecorId(id));
+  const ownedDecorSet = new Set<CatDecorId>(ownedDecorIds);
+  const preferredEquippedDecor =
+    (local.equippedDecorIds?.length ?? 0) > 0
+      ? local.equippedDecorIds
+      : cloud.equippedDecorIds ?? [];
+  const equippedDecorIds = Array.from(new Set(preferredEquippedDecor)).filter((id) =>
+    ownedDecorSet.has(id)
+  );
+
+  const ownedWishIds = Array.from(
+    new Set<CatWishId>([...(cloud.ownedWishIds ?? []), ...(local.ownedWishIds ?? [])])
+  ).filter((id) => isValidCatWishId(id));
+  const ownedWishSet = new Set<CatWishId>(ownedWishIds);
+  const candidateActiveWish = local.activeWishId ?? cloud.activeWishId ?? null;
+  const activeWishId =
+    candidateActiveWish && ownedWishSet.has(candidateActiveWish) ? candidateActiveWish : null;
+
+  const ownedStateIds = Array.from(
+    new Set<CatStateId>([
+      STARTER_STATE_ID,
+      ...(cloud.ownedStateIds ?? []),
+      ...(local.ownedStateIds ?? []),
+    ])
+  ).filter((id) => isValidCatStateId(id));
+  const ownedStateSet = new Set<CatStateId>(ownedStateIds);
+  const candidateActiveState = local.activeStateId ?? cloud.activeStateId ?? STARTER_STATE_ID;
+  const activeStateId =
+    candidateActiveState && ownedStateSet.has(candidateActiveState)
+      ? candidateActiveState
+      : STARTER_STATE_ID;
 
   const ownedCryptoItemIds = Array.from(
     new Set<CryptoItemId>([
@@ -539,6 +604,16 @@ export function mergeUserProgress(
     activeCatPersona: primary.activeCatPersona ?? 'classic',
     ownedOutfitIds,
     equippedOutfitIds,
+    ownedToyIds,
+    activeToyId,
+    ownedEmoteIds,
+    ownedDecorIds,
+    equippedDecorIds,
+    ownedWishIds,
+    activeWishId,
+    ownedStateIds,
+    activeStateId,
+    catCare: mergeCatCareStates(local.catCare, cloud.catCare),
     ownedCryptoItemIds,
     equippedCryptoLoadout,
     profileTitle: cloud.profileTitle || local.profileTitle,
@@ -558,11 +633,18 @@ export function mergeUserProgress(
     })(),
     reducedMotion: Boolean(local.reducedMotion ?? cloud.reducedMotion),
     staticSceneMode: Boolean(local.staticSceneMode ?? cloud.staticSceneMode),
+    sleuthpawyTouchJoystick: Boolean(
+      local.sleuthpawyTouchJoystick ?? cloud.sleuthpawyTouchJoystick
+    ),
     aiProviderConfig: local.aiProviderConfig ?? cloud.aiProviderConfig,
     talkDifficultyPreference:
       local.talkDifficultyPreference ?? cloud.talkDifficultyPreference ?? 'auto',
     lessonRecords: mergeLessonRecords(local.lessonRecords, cloud.lessonRecords),
     solvedDetectiveIds: unionStrings(local.solvedDetectiveIds, cloud.solvedDetectiveIds),
+    sleuthpawyPracticeSolvedIds: unionStrings(
+      local.sleuthpawyPracticeSolvedIds,
+      cloud.sleuthpawyPracticeSolvedIds
+    ),
     solvedPuzzleIds: unionStrings(local.solvedPuzzleIds, cloud.solvedPuzzleIds),
     kidsAlphabetLetters: unionStrings(local.kidsAlphabetLetters, cloud.kidsAlphabetLetters),
     kidsAlphabetWords: unionStrings(local.kidsAlphabetWords, cloud.kidsAlphabetWords),

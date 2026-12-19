@@ -224,9 +224,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </span>
           </button>
 
-          <span className="font-mono text-[11px] sm:text-xs font-semibold text-emerald-700 whitespace-nowrap">
-            3D English · A1–C2
-          </span>
+          <button
+            type="button"
+            data-testid="landing-header-warmup-btn"
+            onClick={handlePrimaryWarmupCta}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('footer.ctaWarmup')}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </button>
         </div>
       </header>
 
@@ -245,7 +252,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
           />
         )}
 
-        {/* 1. Hero: Interactive 3D Warm-Up Scene ONLY + Single Primary CTA */}
+        {/* 1. Hero: Interactive 3D Warm-Up Scene ONLY (Single header CTA replaces hero duplication) */}
         <First60sExperience
           progress={progress}
           variant="hero"

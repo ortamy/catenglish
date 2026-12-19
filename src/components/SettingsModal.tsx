@@ -8,6 +8,7 @@ import {
   Cpu,
   Eye,
   EyeOff,
+  Gamepad2,
   Glasses,
   HardDrive,
   KeyRound,
@@ -74,6 +75,7 @@ interface SettingsModalProps {
   seasonalPreference?: SeasonalPreference;
   onSelectSeasonalPreference?: (pref: SeasonalPreference) => void;
   onToggleProfessor: () => void;
+  onToggleSleuthpawyJoystick?: () => void;
   onSelectPersona?: (persona: CatPersonaId) => void;
   onOpenOutfitShop?: () => void;
   onUpdateAiConfig?: (config: AiProviderConfig) => void;
@@ -123,6 +125,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   seasonalPreference = 'auto',
   onSelectSeasonalPreference,
   onToggleProfessor,
+  onToggleSleuthpawyJoystick,
   onSelectPersona,
   onOpenOutfitShop,
   onUpdateAiConfig,
@@ -726,6 +729,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {progress.professorAccessories ? t('common.on') : t('common.off')}
                   </span>
                 </button>
+
+                {onToggleSleuthpawyJoystick && (
+                  <button
+                    type="button"
+                    data-testid="settings-sleuthpawy-joystick-toggle"
+                    onClick={onToggleSleuthpawyJoystick}
+                    aria-pressed={Boolean(progress.sleuthpawyTouchJoystick)}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Gamepad2 className="w-4 h-4 text-slate-600 shrink-0" />
+                      <div>
+                        <span className="text-xs font-semibold text-slate-800 block">
+                          {t('settings.sleuthpawyJoystickTitle')}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {t('settings.sleuthpawyJoystickDesc')}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                        progress.sleuthpawyTouchJoystick
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {progress.sleuthpawyTouchJoystick ? t('common.on') : t('common.off')}
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Neural Voice & Accent (Kokoro) */}

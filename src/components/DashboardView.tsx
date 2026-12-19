@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Clock,
   Cloud,
+  Coins,
   Compass,
   Flame,
   Gift,
@@ -1009,8 +1010,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
               <ShoppingBag className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-bold text-amber-900 tabular-nums whitespace-nowrap">
-              {coinBalance} coins
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 tabular-nums whitespace-nowrap shrink-0">
+              <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              {coinBalance}
             </span>
           </div>
           <div className="min-w-0">
@@ -1053,9 +1055,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Study Dashboard Header Card */}
       <section
         aria-label="Study dashboard header"
-        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
       >
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-slate-500 flex flex-wrap items-center gap-1.5">
             <span>{t('dashboard.overviewLabel')}</span>
             <span aria-hidden="true">·</span>
@@ -1107,7 +1109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
           {onReplayFirst60s && (
             <button
               type="button"
@@ -1556,9 +1558,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowSpatialHint((prev) => !prev)}
-                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
+                        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap shrink-0"
                       >
-                        {showSpatialHint ? 'Hide 3D Physics Hint' : 'Need a 3D Physics Hint?'}
+                        {showSpatialHint ? 'Hide Hint' : 'Hint'}
                       </button>
                       {showSpatialHint && (
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1">

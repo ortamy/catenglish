@@ -617,9 +617,14 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 shrink-0 tabular-nums">
-                <span>+{REFERRAL_INVITER_COINS} Coins</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                  <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  +{REFERRAL_INVITER_COINS}
+                </span>
                 <span className="text-slate-300">·</span>
-                <span className="text-amber-800">+{REFERRAL_NEWCOMER_COINS} friend</span>
+                <span className="text-amber-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                  +{REFERRAL_NEWCOMER_COINS}
+                </span>
               </div>
             </section>
           )}
@@ -664,16 +669,16 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                   type="button"
                   data-testid="copy-referral-link-btn"
                   onClick={handleCopyInviteLink}
-                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-200 to-emerald-300 hover:from-amber-400 hover:to-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-200 to-emerald-300 hover:from-amber-400 hover:to-emerald-400 text-slate-950 text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   {copiedLink ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-900" />
+                      <Check className="w-4 h-4 text-emerald-900 shrink-0" />
                       <span>{t('invite.copiedToast')}</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4" />
+                      <Copy className="w-4 h-4 shrink-0" />
                       <span>{t('invite.copyLinkBtn')}</span>
                     </>
                   )}
@@ -682,16 +687,16 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                   type="button"
                   data-testid="copy-referral-code-btn"
                   onClick={handleCopyReferralCode}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   {copiedCode ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-700" />
+                      <Check className="w-4 h-4 text-emerald-700 shrink-0" />
                       <span>{t('invite.copiedToast')}</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4 text-slate-600" />
+                      <Copy className="w-4 h-4 text-slate-600 shrink-0" />
                       <span>{t('earn.copyCodeBtn')}</span>
                     </>
                   )}
@@ -753,7 +758,8 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                 </li>
                 <li className="py-2.5 flex items-center justify-between gap-3">
                   <span className="text-slate-700 font-medium">{t('earn.statusCoinsEarned')}</span>
-                  <span className="font-bold text-amber-800 tabular-nums">
+                  <span className="inline-flex items-center gap-1 font-bold text-amber-800 tabular-nums whitespace-nowrap shrink-0">
+                    <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     +{growth.referralCoinsEarned}
                   </span>
                 </li>

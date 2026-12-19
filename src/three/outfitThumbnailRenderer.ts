@@ -83,7 +83,7 @@ export interface ShopThumbnailSet {
 
 let cachedThumbnails: ShopThumbnailSet | null = null;
 
-function buildIsolatedOutfitObject(
+export function buildIsolatedOutfitObject(
   id: CatOutfitId,
   mats: ReturnType<typeof createCatMaterialLibrary>
 ): { object: THREE.Object3D; dispose: () => void } {

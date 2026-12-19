@@ -162,8 +162,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
     <div className="space-y-6" data-testid="progress-view">
       {/* Top Overview Card: Rank, Streak, 1st-Try Accuracy, Lessons & Vocab Deck CTA */}
       <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-emerald-700">
               Gamification Rank {levelInfo.level} · {progress.track} audience track
             </p>
@@ -175,8 +175,8 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="text-left sm:text-right">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="text-left lg:text-right">
               <p className="text-xs font-medium text-slate-500">Total earned</p>
               <p className="font-display text-2xl font-bold text-slate-900 tabular-nums">
                 {progress.xp} XP
@@ -185,10 +185,10 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
             <button
               type="button"
               onClick={onOpenVocabDeck}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
             >
-              <Layers className="w-4 h-4 text-[#6ED3A7]" />
-              <span>Vocab Deck ({vocabStats.dueCount} due)</span>
+              <Layers className="w-4 h-4 text-[#6ED3A7] shrink-0" />
+              <span>Deck ({vocabStats.dueCount})</span>
             </button>
           </div>
         </div>
@@ -500,7 +500,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onPracticeLesson(targetLesson)}
-                            className="min-h-[34px] px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+                            className="min-h-[34px] px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                           >
                             Practice
                           </button>
@@ -508,7 +508,7 @@ export const ProgressView: React.FC<ProgressViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onResolveReviewItem(item.id)}
-                          className="min-h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold"
+                          className="min-h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold whitespace-nowrap shrink-0"
                         >
                           Clear
                         </button>

@@ -171,7 +171,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
             type="button"
             data-testid="games-open-landing"
             onClick={onOpenLanding}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 transition-colors"
           >
             {t('nav.landingFull')}
           </button>

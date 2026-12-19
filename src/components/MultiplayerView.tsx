@@ -798,8 +798,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     return (
       <div className="space-y-6" data-testid="multiplayer-lobby">
         {/* Clean Full-Width Hero Header */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-start justify-between gap-4 sm:gap-8">
-          <div className="flex-1 max-w-3xl space-y-2">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-4 lg:gap-8">
+          <div className="flex-1 min-w-0 max-w-3xl space-y-2">
             <p className="text-xs font-semibold text-emerald-700">
               {t('meowhub.heroEyebrow')}
             </p>
@@ -814,7 +814,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
             <button
               type="button"
               data-testid="meowhub-quick-join-btn"
@@ -1235,7 +1235,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   roomTitle: `${spec.title} (${cleanCode})`,
                 });
               }}
-              className="sm:col-span-3 min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+              className="sm:col-span-3 min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               {t('meowhub.launchRoom')}
             </button>
@@ -1327,9 +1327,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="leave-room-btn"
               onClick={handleLeaveRoom}
-              className="min-h-[40px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 inline-flex items-center gap-1.5"
+              className="min-h-[40px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               {t('meowhub.leave')}
             </button>
           </div>
@@ -1344,7 +1344,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <button
               type="button"
               onClick={() => setEditingNicknameInRoom(true)}
-              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0"
             >
               {t('meowhub.changeName')}
             </button>
@@ -1368,7 +1368,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               />
               <button
                 type="submit"
-                className="min-h-[38px] lg:min-h-[34px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                className="min-h-[38px] lg:min-h-[34px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold whitespace-nowrap shrink-0"
               >
                 {t('common.save')}
               </button>
@@ -1378,9 +1378,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={onOpenOutfitShop}
-            className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+            className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
+            <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             {t('meowhub.outfits')}
           </button>
 
@@ -1389,9 +1389,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="room-save-account-btn"
               onClick={onOpenAccountSync}
-              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <Cloud className="w-3.5 h-3.5" />
+              <Cloud className="w-3.5 h-3.5 shrink-0" />
               {t('meowhub.saveAccount')}
             </button>
           )}
@@ -1399,9 +1399,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 items-center gap-1.5"
+            className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
             {t('meowhub.leave')}
           </button>
         </div>
@@ -1483,16 +1483,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         action: resolvedTopic.timerRunning ? 'pause' : 'start',
                       })
                     }
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
                     {resolvedTopic.timerRunning ? (
                       <>
-                        <Pause className="w-3 h-3" />
+                        <Pause className="w-3 h-3 shrink-0" />
                         {t('meowhub.pause')}
                       </>
                     ) : (
                       <>
-                        <Play className="w-3 h-3 text-emerald-600" />
+                        <Play className="w-3 h-3 text-emerald-600 shrink-0" />
                         {t('meowhub.timer3m')}
                       </>
                     )}
@@ -1617,16 +1617,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       type="button"
                       data-testid="meowhub-topic-shuffle-btn"
                       onClick={() => sendWs({ type: 'topic:shuffle' })}
-                      className="min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
+                      className="min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
-                      <Shuffle className="w-3.5 h-3.5" />
+                      <Shuffle className="w-3.5 h-3.5 shrink-0" />
                       {t('meowhub.shuffle')}
                     </button>
                     <button
                       type="button"
                       data-testid="meowhub-topic-next-btn"
                       onClick={() => sendWs({ type: 'topic:next' })}
-                      className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1"
+                      className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
                       {t('meowhub.nextPrompt')}
                     </button>
@@ -1664,9 +1664,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     type="button"
                     data-testid="meowhub-ask-cohost-btn"
                     onClick={() => sendWs({ type: 'topic:nudge_ai' })}
-                    className="min-h-[38px] lg:min-h-[30px] px-3 lg:px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                    className="min-h-[38px] lg:min-h-[30px] px-3 lg:px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     {t('meowhub.askCoHost')}
                   </button>
                 </div>
@@ -1675,14 +1675,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   data-testid="meowhub-vocab-toggle-btn"
                   onClick={() => setShowVocabHints((v) => !v)}
-                  className="min-h-[38px] lg:min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
+                  className="min-h-[38px] lg:min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                   {t('meowhub.vocabHints')}
                   {showVocabHints ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0" />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                   )}
                 </button>
               </div>
@@ -1914,25 +1914,25 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('sit')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap shrink-0"
                 >
                   {t('meowhub.emoteSit')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('dance')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <Music className="w-3.5 h-3.5 text-emerald-600" />
+                  <Music className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   {t('meowhub.emoteDance')}
                 </button>
                 <button
                   type="button"
                   data-testid="multiplayer-meow-btn"
                   onClick={() => handleTriggerEmote('meow')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-900 inline-flex items-center gap-1.5"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-900 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   {t('meowhub.emoteMeow')}
                 </button>
               </div>
@@ -1942,13 +1942,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   data-testid="meowhub-mobile-games-toggle"
                   onClick={() => setMobileCoopOpen((v) => !v)}
-                  className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                  className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     mobileCoopOpen || quiz || gather
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                       : 'border-slate-200 text-slate-700'
                   }`}
                 >
-                  <Gamepad2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <Gamepad2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   {t('meowhub.games')}
                 </button>
                 <button
@@ -2379,9 +2379,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     type="submit"
                     data-testid="multiplayer-chat-send-btn"
                     aria-label={t('meowhub.send')}
-                    className="min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                    className="min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('meowhub.send')}</span>
                   </button>
                 </form>

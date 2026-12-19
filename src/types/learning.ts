@@ -669,6 +669,54 @@ export interface MeowlandProgressState {
   archipelago?: ArchipelagoProgressState;
 }
 
+export type CatToyId =
+  | 'soft-brush'
+  | 'fish-treat'
+  | 'yarn-ball'
+  | 'snapshot-camera'
+  | 'ribbon-gift'
+  | 'feather-wand';
+
+export type CatEmoteId =
+  | 'purr-happy'
+  | 'celebrate-spin'
+  | 'curious-tilt'
+  | 'pounce-play'
+  | 'zen-stretch'
+  | 'starry-dance';
+
+export type CatDecorId =
+  | 'picnic-blanket'
+  | 'cozy-cushion'
+  | 'paper-lantern'
+  | 'mini-boombox'
+  | 'message-sign'
+  | 'warm-cat-tree';
+
+export type CatWishId =
+  | 'cozy-feast-wish'
+  | 'crystal-spring-wish'
+  | 'moonlit-nap-wish'
+  | 'lost-toy-detective-wish';
+
+export type CatStateId =
+  | 'state-warm-welcome'
+  | 'state-scholarly-focus'
+  | 'state-sunny-stretch'
+  | 'state-confetti-joy'
+  | 'state-purring-serenity';
+
+export interface CatCareState {
+  lastFedAtMs: number | null;
+  lastWateredAtMs: number | null;
+  lastSleptAtMs: number | null;
+  storyDateIso: string | null;
+  storiesSolvedToday: number;
+  solvedStoryIds: string[];
+  activeStoryId: string | null;
+  totalCareActions: number;
+}
+
 export interface UserProgress {
   track: AgeTrack;
   onboardingConfirmed?: boolean;
@@ -686,6 +734,16 @@ export interface UserProgress {
   activeCatPersona: CatPersonaId;
   ownedOutfitIds: CatOutfitId[];
   equippedOutfitIds: CatOutfitId[];
+  ownedToyIds?: CatToyId[];
+  activeToyId?: CatToyId | null;
+  ownedEmoteIds?: CatEmoteId[];
+  ownedDecorIds?: CatDecorId[];
+  equippedDecorIds?: CatDecorId[];
+  ownedWishIds?: CatWishId[];
+  activeWishId?: CatWishId | null;
+  ownedStateIds?: CatStateId[];
+  activeStateId?: CatStateId | null;
+  catCare?: CatCareState;
   ownedCryptoItemIds?: CryptoItemId[];
   equippedCryptoLoadout?: CryptoLoadout;
   profileTitle?: string;
@@ -695,10 +753,12 @@ export interface UserProgress {
   showRussian: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;
+  sleuthpawyTouchJoystick?: boolean;
   aiProviderConfig?: AiProviderConfig;
   talkDifficultyPreference?: TalkDifficultyPreference;
   lessonRecords: Record<string, LessonRecord>;
   solvedDetectiveIds: string[];
+  sleuthpawyPracticeSolvedIds?: string[];
   solvedPuzzleIds: string[];
   kidsAlphabetLetters?: string[];
   kidsAlphabetWords?: string[];

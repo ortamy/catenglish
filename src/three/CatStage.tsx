@@ -19,7 +19,7 @@ import {
   WordAssemblyMode,
   WordAssemblyPlan,
 } from '../engine/wordAssemblyEngine';
-import { CatOutfitId, CatPersonaId, SceneSpec } from '../types/learning';
+import { CatDecorId, CatOutfitId, CatPersonaId, CatToyId, SceneSpec } from '../types/learning';
 import { computeTiredPosture, shouldShowLowBatteryIndicator } from './catEnergyState';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
@@ -32,6 +32,7 @@ import {
   StagePhysicsOverride,
 } from './sceneMotion';
 import { StaticSceneFallback } from './StaticSceneFallback';
+import { buildShopPropsStage } from './shopPropsStage';
 import { createWordAssemblyStage } from './wordAssemblyStage';
 
 export type { StagePhysicsOverride };
@@ -64,13 +65,18 @@ export type StageReactionType =
   | 'investigate'
   | 'celebrate'
   | 'thinking'
-  | 'tryon';
+  | 'tryon'
+  | 'stretch'
+  | 'sleepy'
+  | 'dance';
 
 interface CatStageProps {
   scene: SceneSpec;
   professorAccessories?: boolean;
   catPersona?: CatPersonaId;
   equippedOutfits?: CatOutfitId[];
+  activeToyId?: CatToyId | null;
+  equippedDecorIds?: CatDecorId[];
   reactionNonce?: number;
   reactionType?: StageReactionType;
   replayNonce?: number;
@@ -188,6 +194,8 @@ export const CatStage: React.FC<CatStageProps> = ({
   professorAccessories = false,
   catPersona = 'classic',
   equippedOutfits = [],
+  activeToyId = null,
+  equippedDecorIds = [],
   reactionNonce = 0,
   reactionType = 'happy',
   replayNonce = 0,
@@ -308,6 +316,8 @@ export const CatStage: React.FC<CatStageProps> = ({
     professorAccessories,
     catPersona,
     equippedOutfits,
+    activeToyId,
+    equippedDecorIds,
     reducedMotion: effectiveReducedMotion,
     playbackRate: effectiveRate,
     slowMoActive: isSlowMo,
@@ -330,6 +340,9 @@ export const CatStage: React.FC<CatStageProps> = ({
     celebrateTimer: 0,
     thinkingTimer: 0,
     tryonTimer: 0,
+    stretchTimer: 0,
+    sleepyTimer: 0,
+    danceTimer: 0,
     lastReactionNonce: reactionNonce,
     lastReplayNonce: replayNonce,
     lastFullSeqNonce: fullSeqNonce,
@@ -339,6 +352,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     lastSceneKey: '',
     lastOverrideKey: '',
     lastAppearanceKey: '',
+    lastShopPropsKey: '',
     cameraAngle,
     lastCameraAngle: cameraAngle,
     lastHudPushMs: 0,
@@ -387,6 +401,8 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.professorAccessories = professorAccessories;
     stateRef.current.catPersona = catPersona;
     stateRef.current.equippedOutfits = equippedOutfits;
+    stateRef.current.activeToyId = activeToyId;
+    stateRef.current.equippedDecorIds = equippedDecorIds;
     stateRef.current.reducedMotion = effectiveReducedMotion;
     stateRef.current.playbackRate = effectiveRate;
     stateRef.current.slowMoActive = isSlowMo;
@@ -403,6 +419,12 @@ export const CatStage: React.FC<CatStageProps> = ({
     const nextAppearanceKey = `${catPersona}|${Boolean(professorAccessories)}|${equippedOutfits.join(',')}`;
     if (stateRef.current.lastAppearanceKey !== nextAppearanceKey) {
       stateRef.current.lastAppearanceKey = nextAppearanceKey;
+      forceRenderFrameRef.current?.();
+    }
+
+    const nextShopPropsKey = `${activeToyId ?? ''}|${equippedDecorIds.join(',')}`;
+    if (stateRef.current.lastShopPropsKey !== nextShopPropsKey) {
+      stateRef.current.lastShopPropsKey = nextShopPropsKey;
       forceRenderFrameRef.current?.();
     }
 
@@ -503,6 +525,12 @@ export const CatStage: React.FC<CatStageProps> = ({
           stateRef.current.thinkingTimer = 1.1;
         } else if (reactionType === 'tryon') {
           stateRef.current.tryonTimer = 1.05;
+        } else if (reactionType === 'stretch') {
+          stateRef.current.stretchTimer = 1.25;
+        } else if (reactionType === 'sleepy') {
+          stateRef.current.sleepyTimer = 1.45;
+        } else if (reactionType === 'dance') {
+          stateRef.current.danceTimer = 1.5;
         } else {
           stateRef.current.jumpTimer = 0.72;
         }
@@ -513,6 +541,8 @@ export const CatStage: React.FC<CatStageProps> = ({
     professorAccessories,
     catPersona,
     equippedOutfits,
+    activeToyId,
+    equippedDecorIds,
     reactionNonce,
     reactionType,
     replayNonce,
@@ -718,12 +748,14 @@ export const CatStage: React.FC<CatStageProps> = ({
       mats.contactShadowMat,
       isSoftwareGl
     );
+    const shopPropsStage = buildShopPropsStage(mats);
 
     companionA.root.visible = false;
     companionB.root.visible = false;
 
     threeScene.add(
       diorama.root,
+      shopPropsStage.root,
       wordAssemblyStage.root,
       primaryCat.root,
       companionA.root,
@@ -735,6 +767,7 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     if (stateRef.current.wordPlan) {
       diorama.root.visible = false;
+      shopPropsStage.applyState(null, undefined, false);
       wordAssemblyStage.root.visible = true;
       wordAssemblyStage.rebuild(stateRef.current.wordPlan);
     } else {
@@ -742,6 +775,11 @@ export const CatStage: React.FC<CatStageProps> = ({
       wordAssemblyStage.root.visible = false;
       diorama.applySceneSpec(stateRef.current.sceneSpec);
       diorama.setSlowMoInspection(stateRef.current.slowMoActive, stateRef.current.sceneSpec);
+      shopPropsStage.applyState(
+        stateRef.current.activeToyId,
+        stateRef.current.equippedDecorIds,
+        stateRef.current.sceneSpec.sceneId === 'studio-neutral'
+      );
     }
 
     if (!isSoftwareGl) {
@@ -1397,6 +1435,14 @@ export const CatStage: React.FC<CatStageProps> = ({
         diorama.birdHead.rotation.y = Math.sin(elapsed * 2.2) * 0.18;
       }
 
+      // Studio decor & active toy props (shown in neutral studio mode)
+      shopPropsStage.applyState(
+        s.activeToyId,
+        s.equippedDecorIds,
+        !activeWordPlan && spec.sceneId === 'studio-neutral'
+      );
+      shopPropsStage.tick(elapsed, reduced);
+
       // Camera transition
       if (s.cameraResetRequested || s.transitionActive) {
         computeDesiredCamPos(motion, s.cameraAngle, _desiredCamPos);
@@ -1503,8 +1549,31 @@ export const CatStage: React.FC<CatStageProps> = ({
         tryonSpinY = smoothTp * Math.PI * 2;
         tryonActive = true;
       }
+      let stretchFactor = 0;
+      if (!reduced && s.stretchTimer > 0) {
+        s.stretchTimer = Math.max(0, s.stretchTimer - dt);
+        const sp = 1 - s.stretchTimer / 1.25;
+        stretchFactor = Math.sin(sp * Math.PI);
+      }
+      let sleepyFactor = 0;
+      if (!reduced && s.sleepyTimer > 0) {
+        s.sleepyTimer = Math.max(0, s.sleepyTimer - dt);
+        const slp = 1 - s.sleepyTimer / 1.45;
+        sleepyFactor = Math.sin(slp * Math.PI);
+      }
+      let danceSway = 0;
+      let danceBounce = 0;
+      let danceActive = false;
+      if (!reduced && s.danceTimer > 0) {
+        s.danceTimer = Math.max(0, s.danceTimer - dt);
+        const dp = 1 - s.danceTimer / 1.5;
+        const env = Math.sin(dp * Math.PI);
+        danceSway = Math.sin(dp * Math.PI * 4) * 0.24 * env;
+        danceBounce = Math.abs(Math.sin(dp * Math.PI * 4)) * 0.12 * env;
+        danceActive = true;
+      }
 
-      const isStretch = spec.action === 'stretchBow';
+      const isStretch = spec.action === 'stretchBow' || stretchFactor > 0.05;
       const isCrouched = spec.action === 'pounceSpring' && p < 0.36;
       const isSqueezeImpact = spec.action === 'squeezeFail' && p > 0.18 && p < 0.72;
       const squeezeAmt = isSqueezeImpact ? Math.sin(((p - 0.18) / 0.54) * Math.PI) : 0;
@@ -1512,26 +1581,28 @@ export const CatStage: React.FC<CatStageProps> = ({
       const showLowBattery = !activeWordPlan && shouldShowLowBatteryIndicator(spec);
 
       const targetBodyPitch = isStretch
-        ? 0.34 * Math.sin(Math.min(1, p * 1.15) * Math.PI)
+        ? 0.34 * Math.max(stretchFactor, Math.sin(Math.min(1, p * 1.15) * Math.PI))
         : isCrouched
           ? 0.24
-          : tiredPose.bodyPitchX + gaspPitch + investigateLean - thinkingFactor * 0.08;
+          : tiredPose.bodyPitchX + gaspPitch + investigateLean - thinkingFactor * 0.08 + sleepyFactor * 0.12;
       primaryCat.bodyPivot.position.y =
-        hopY + gaspHop + celebrateHop + tryonHop + (isCrouched ? -0.07 : tiredPose.bodyDropY);
+        hopY + gaspHop + celebrateHop + tryonHop + danceBounce + (isCrouched ? -0.07 : tiredPose.bodyDropY) - sleepyFactor * 0.05;
       primaryCat.bodyPivot.rotation.y = reduced
         ? 0
         : celebrateActive
           ? celebrateSpinY
           : tryonActive
             ? tryonSpinY
-            : 0;
+            : danceActive
+              ? danceSway
+              : 0;
       primaryCat.bodyPivot.rotation.x = reduced
         ? targetBodyPitch
         : THREE.MathUtils.damp(primaryCat.bodyPivot.rotation.x, targetBodyPitch, 9, dt);
       primaryCat.bodyPivot.scale.set(
         1 + breath * 0.4 + squeezeAmt * 0.12 + tiredPose.factor * 0.05,
-        1 + breath - (isCrouched ? 0.11 : 0) - squeezeAmt * 0.09 - tiredPose.bodySquashY,
-        1 + breath * 0.4 + (isStretch ? 0.12 : 0) + tiredPose.factor * 0.04
+        1 + breath - (isCrouched ? 0.11 : 0) - squeezeAmt * 0.09 - tiredPose.bodySquashY - sleepyFactor * 0.05,
+        1 + breath * 0.4 + (isStretch ? 0.14 : 0) + tiredPose.factor * 0.04
       );
 
       // Overhead anime low-battery indicator positioned cleanly above ears, hats, and tall costumes
@@ -1637,44 +1708,52 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       let targetRightArmZ = celebrateActive
         ? 1.02 + (reduced ? 0 : Math.sin(elapsed * 8.4) * 0.16)
-        : tryonActive
-          ? 0.48
-          : thinkingFactor > 0.05
-            ? 0.24
-            : isTeaching
-              ? (isPinkTeacher ? 0.78 + (reduced ? 0 : Math.sin(elapsed * 3.1) * 0.14) : 0.65 + (reduced ? 0 : Math.sin(elapsed * 2.6) * 0.08))
-              : isTeacherCelebrating
-                ? 0.95 + (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
-                : tiredPose.armRelaxZ;
+        : danceActive
+          ? 0.85 + Math.sin(elapsed * 11) * 0.35
+          : tryonActive
+            ? 0.48
+            : thinkingFactor > 0.05
+              ? 0.24
+              : isTeaching
+                ? (isPinkTeacher ? 0.78 + (reduced ? 0 : Math.sin(elapsed * 3.1) * 0.14) : 0.65 + (reduced ? 0 : Math.sin(elapsed * 2.6) * 0.08))
+                : isTeacherCelebrating
+                  ? 0.95 + (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
+                  : tiredPose.armRelaxZ;
       let targetRightArmX = celebrateActive
         ? -0.92
-        : tryonActive
-          ? -0.35
-          : thinkingFactor > 0.05
-            ? -1.04 * thinkingFactor
-            : isTeaching
-              ? (isPinkTeacher ? -0.68 : -0.55)
-              : isTeacherCelebrating
-                ? -0.82
-                : tiredPose.armRelaxX;
+        : danceActive
+          ? -0.75 + Math.cos(elapsed * 11) * 0.28
+          : tryonActive
+            ? -0.35
+            : thinkingFactor > 0.05
+              ? -1.04 * thinkingFactor
+              : isTeaching
+                ? (isPinkTeacher ? -0.68 : -0.55)
+                : isTeacherCelebrating
+                  ? -0.82
+                  : tiredPose.armRelaxX;
       let targetLeftArmZ = celebrateActive
         ? -1.02 - (reduced ? 0 : Math.sin(elapsed * 8.4) * 0.16)
-        : tryonActive
-          ? -0.48
-          : s.jumpTimer > 0
-            ? -0.85
-            : isTeacherCelebrating
-              ? -0.95 - (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
-              : isPinkTeacher && isTeaching && !reduced
-                ? -0.22 - Math.sin(elapsed * 2.4) * 0.06
-                : -tiredPose.armRelaxZ;
+        : danceActive
+          ? -0.85 + Math.sin(elapsed * 11) * 0.35
+          : tryonActive
+            ? -0.48
+            : s.jumpTimer > 0
+              ? -0.85
+              : isTeacherCelebrating
+                ? -0.95 - (reduced ? 0 : Math.sin(elapsed * 7.2) * 0.16)
+                : isPinkTeacher && isTeaching && !reduced
+                  ? -0.22 - Math.sin(elapsed * 2.4) * 0.06
+                  : -tiredPose.armRelaxZ;
       let targetLeftArmX = celebrateActive
         ? -0.92
-        : tryonActive
-          ? -0.35
-          : isTeacherCelebrating
-            ? -0.82
-            : tiredPose.armRelaxX;
+        : danceActive
+          ? -0.75 - Math.cos(elapsed * 11) * 0.28
+          : tryonActive
+            ? -0.35
+            : isTeacherCelebrating
+              ? -0.82
+              : tiredPose.armRelaxX;
 
       if (assemblyPose && assemblyPose.catArmReach > 0.02) {
         targetLeftArmX = -1.05 * assemblyPose.catArmReach;
@@ -1695,10 +1774,10 @@ export const CatStage: React.FC<CatStageProps> = ({
         const lift = THREE.MathUtils.smoothstep(p, 0, 1);
         targetRightArmZ = 0.85 * lift;
         targetRightArmX = -1.25 * lift;
-      } else if (spec.action === 'waveHello') {
+      } else if (spec.action === 'waveHello' && !danceActive && !isStretch && !tryonActive && !celebrateActive) {
         targetRightArmZ = 1.05 + (reduced ? 0 : Math.sin(elapsed * 6.5) * 0.24);
         targetRightArmX = -0.55;
-      } else if (spec.action === 'stretchBow') {
+      } else if (isStretch) {
         targetRightArmX = -1.08;
         targetLeftArmX = -1.08;
       } else if (spec.action === 'pounceSpring' && p >= 0.36) {
@@ -1780,8 +1859,10 @@ export const CatStage: React.FC<CatStageProps> = ({
       const eyeScaleY =
         s.gaspTimer > 0 && !reduced
           ? 1.38
-          : tiredPose.factor > 0.05
-            ? tiredPose.eyeScaleY
+          : sleepyFactor > 0.18
+            ? Math.max(0.24, 1 - sleepyFactor * 0.72)
+            : tiredPose.factor > 0.05
+              ? tiredPose.eyeScaleY
             : spec.mood === 'bored'
               ? 0.3
               : spec.action === 'eatFish'
@@ -1882,6 +1963,7 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       if (activeWordPlan) {
         diorama.root.visible = false;
+        shopPropsStage.applyState(null, undefined, false);
         wordAssemblyStage.root.visible = true;
         wordAssemblyStage.rebuild(activeWordPlan);
       } else {
@@ -1889,6 +1971,12 @@ export const CatStage: React.FC<CatStageProps> = ({
         diorama.root.visible = true;
         diorama.applySceneSpec(spec);
         diorama.tickAnimation(elapsed, s.reducedMotion, spec);
+        shopPropsStage.applyState(
+          s.activeToyId,
+          s.equippedDecorIds,
+          spec.sceneId === 'studio-neutral'
+        );
+        shopPropsStage.tick(elapsed, s.reducedMotion);
       }
       const p = s.reducedMotion
         ? 1
@@ -2104,6 +2192,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       companionA.dispose();
       companionB.dispose();
       diorama.dispose();
+      shopPropsStage.dispose();
       wordAssemblyStage.dispose();
       velShaftGeo.dispose();
       velConeGeo.dispose();

@@ -5,6 +5,11 @@ import {
   WordAssemblyFramePose,
   WordAssemblyPlan,
 } from '../engine/wordAssemblyEngine';
+import {
+  type BlockStickerId,
+  resolveBlockSticker,
+} from '../engine/sleuthpawyRoomsEngine';
+import { drawBlockStickerIcon } from './sleuthpawyStickers';
 
 interface CubePalette {
   bodyHex: number;
@@ -155,18 +160,53 @@ function createCubeFaceTexture(
       ctx.fill();
     }
 
+    // Optional interlocking silhouette notch on left/right border for morphemes
+    if (block.rimTab === 'prefix-right') {
+      ctx.fillStyle = palette.badgeBorder;
+      ctx.beginPath();
+      ctx.arc(w - pad, h * 0.56, 20, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.fill();
+    } else if (block.rimTab === 'suffix-left') {
+      ctx.fillStyle = palette.badgeBorder;
+      ctx.beginPath();
+      ctx.arc(pad, h * 0.56, 20, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.fill();
+    }
+
+    // Optional vector sticker badge in top-right corner (<= 22% area, zero text overlap)
+    const stickerId: BlockStickerId =
+      block.sticker !== undefined
+        ? (block.sticker as BlockStickerId)
+        : block.kind === 'prefix' || block.kind === 'root' || block.kind === 'suffix'
+          ? resolveBlockSticker(block.text, block.kind)
+          : 'none';
+    if (stickerId !== 'none') {
+      const badgeSize = face === 'front' ? 62 : 76;
+      const bx = w - pad - badgeSize * 0.72;
+      const by = pad + (face === 'front' ? 76 : 62);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = palette.badgeBorder;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(bx, by, badgeSize * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawBlockStickerIcon(ctx, stickerId, bx, by, badgeSize * 0.9, palette.badgeBorder);
+    }
+
     const display = block.text.trim();
+    const maxTextW = stickerId !== 'none' ? w - 150 : w - 96;
     let fontSize = isTopOrSquare ? 108 : 104;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     while (fontSize > 36) {
       ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
-      if (ctx.measureText(display).width <= w - 96) break;
+      if (ctx.measureText(display).width <= maxTextW) break;
       fontSize -= 6;
     }
 
     ctx.fillStyle = '#0F172A';
-    ctx.fillText(display, w / 2, isTopOrSquare ? h / 2 : h / 2 + 12);
+    ctx.fillText(display, stickerId !== 'none' ? w / 2 - 18 : w / 2, isTopOrSquare ? h / 2 + 12 : h / 2 + 18);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -315,6 +355,8 @@ export function createWordAssemblyStage(
         b.text,
         b.subText,
         b.kind,
+        b.sticker,
+        b.rimTab,
         b.colorIndex,
         b.scatterPos,
         b.cubeSize.w,

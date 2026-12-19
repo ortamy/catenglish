@@ -183,31 +183,43 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               </button>
             </div>
 
-            {/* Existing social channels defined in socialGrowthEngine.ts */}
-            <nav aria-label={t('footer.navAriaSocial')} className="flex items-center gap-3 pt-1">
-              <a
-                href={OFFICIAL_X_PROFILE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="footer-social-x"
-                className={`min-h-[44px] md:min-h-[36px] px-2.5 -ml-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors ${focusRingClass}`}
-              >
-                <XIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('footer.social.x')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
-              </a>
-              <a
-                href={OFFICIAL_THREADS_PROFILE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="footer-social-threads"
-                className={`min-h-[44px] md:min-h-[36px] px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors ${focusRingClass}`}
-              >
-                <ThreadsIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('footer.social.threads')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
-              </a>
-            </nav>
+            {/* Existing social channels defined in socialGrowthEngine.ts + Support Email */}
+            <div className="space-y-2 pt-1">
+              <nav aria-label={t('footer.navAriaSocial')} className="flex flex-wrap items-center gap-3">
+                <a
+                  href={OFFICIAL_X_PROFILE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-social-x"
+                  className={`min-h-[44px] md:min-h-[36px] px-2.5 -ml-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors ${focusRingClass}`}
+                >
+                  <XIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('footer.social.x')}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
+                </a>
+                <a
+                  href={OFFICIAL_THREADS_PROFILE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-social-threads"
+                  className={`min-h-[44px] md:min-h-[36px] px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors ${focusRingClass}`}
+                >
+                  <ThreadsIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('footer.social.threads')}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-60 shrink-0" aria-hidden="true" />
+                </a>
+              </nav>
+              <div>
+                <a
+                  href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
+                  data-testid="footer-support-email"
+                  className={`min-h-[44px] md:min-h-[36px] px-2.5 -ml-2.5 text-sm font-medium text-[#6ED3A7] hover:text-emerald-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${focusRingClass}`}
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{LEGAL_SUPPORT_CONFIG.supportEmail}</span>
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* Column 2: Learn */}
@@ -391,16 +403,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                     />
                   </button>
                 </li>
-                <li>
-                  <a
-                    href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
-                    data-testid="footer-support-email"
-                    className={`group w-full md:w-auto min-h-[44px] md:min-h-[28px] py-1.5 md:py-0.5 text-[15px] leading-snug font-medium text-[#6ED3A7] hover:text-emerald-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${focusRingClass}`}
-                  >
-                    <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{LEGAL_SUPPORT_CONFIG.supportEmail}</span>
-                  </a>
-                </li>
+
                 {onOpenLanding && (
                   <li>
                     <button

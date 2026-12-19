@@ -139,12 +139,30 @@ import { BadgeActionTarget } from './engine/badgesEngine';
 import { GrandWorldDistrictId } from './engine/catTownWorld';
 import { GameModeId, getGameModeSpec } from './engine/gamesCatalog';
 import {
+  type CatNeedKind,
+  grantMeowlandUnlockInProgress,
+  performCatCareNeedInProgress,
+  purchaseEmoteInProgress,
+  purchaseOrToggleDecorInProgress,
+  purchaseOrToggleStateInProgress,
+  purchaseOrToggleToyInProgress,
+  purchaseOrToggleWishInProgress,
+  resolveLostToyMicroStoryInProgress,
+  syncShopInventoryToMeowlandState,
+} from './engine/catCareAndCatalogEngine';
+import {
   CatOutfitSetId,
   purchaseOutfitInProgress,
   purchaseOutfitSetInProgress,
   resolveEffectiveEquippedOutfits,
   selectCatPersonaInProgress,
 } from './engine/catOutfitShopEngine';
+import {
+  loadInventoryState as loadMeowlandInventoryState,
+  saveInventoryState as saveMeowlandInventoryState,
+  type MeowlandItemId,
+  type MeowlandPlaceableId,
+} from './engine/meowlandInventoryEngine';
 import {
   toggleEquipCryptoItemInProgress,
   unlockCryptoItemInProgress,
@@ -176,6 +194,7 @@ import {
   resolveReviewItemInProgress,
   solveDetectiveCaseInProgress,
   solvePhysicsPuzzleInProgress,
+  solveSleuthpawyPracticeRoomInProgress,
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
 import { trackProductEvent } from './engine/productAnalytics';
@@ -242,8 +261,13 @@ import type {
 import {
   AgeTrack,
   AiProviderConfig,
+  CatDecorId,
+  CatEmoteId,
   CatOutfitId,
   CatPersonaId,
+  CatStateId,
+  CatToyId,
+  CatWishId,
   CefrLevel,
   CurriculumTopicMeta,
   ExerciseItem,
@@ -545,17 +569,17 @@ export default function App() {
             onClick={() =>
               setMobileStageMode((prev) => (prev === 'expanded' ? 'compact' : 'expanded'))
             }
-            className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             {mobileStageMode === 'expanded' ? (
               <>
-                <Minimize2 className="w-3.5 h-3.5" />
+                <Minimize2 className="w-3.5 h-3.5 shrink-0" />
                 Compact
               </>
             ) : (
               <>
-                <Maximize2 className="w-3.5 h-3.5" />
-                Larger 3D
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                Expand
               </>
             )}
           </button>
@@ -566,17 +590,17 @@ export default function App() {
           onClick={() =>
             setMobileStageMode((prev) => (prev === 'collapsed' ? 'compact' : 'collapsed'))
           }
-          className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+          className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
           {mobileStageMode === 'collapsed' ? (
             <>
-              <ChevronDown className="w-3.5 h-3.5" />
-              Show 3D Stage
+              <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              Show
             </>
           ) : (
             <>
-              <ChevronUp className="w-3.5 h-3.5" />
-              Hide 3D
+              <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+              Hide
             </>
           )}
         </button>
@@ -1064,6 +1088,145 @@ export default function App() {
       };
     },
     [runProgressMutation]
+  );
+
+  const handlePurchaseOrToggleToy = useCallback(
+    (toyId: CatToyId) => {
+      const outcome = runProgressMutation((prev) =>
+        purchaseOrToggleToyInProgress(prev, toyId)
+      );
+      if (outcome.purchased || outcome.equipped) {
+        const synced = syncShopInventoryToMeowlandState(
+          loadMeowlandInventoryState(),
+          outcome.nextProgress
+        );
+        saveMeowlandInventoryState(synced);
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        purchased: outcome.purchased,
+        equipped: outcome.equipped,
+        reason: outcome.reason,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handlePurchaseEmote = useCallback(
+    (emoteId: CatEmoteId) => {
+      const outcome = runProgressMutation((prev) =>
+        purchaseEmoteInProgress(prev, emoteId)
+      );
+      if (outcome.purchased) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return { purchased: outcome.purchased, reason: outcome.reason };
+    },
+    [runProgressMutation]
+  );
+
+  const handlePurchaseOrToggleDecor = useCallback(
+    (decorId: CatDecorId) => {
+      const outcome = runProgressMutation((prev) =>
+        purchaseOrToggleDecorInProgress(prev, decorId)
+      );
+      if (outcome.purchased || outcome.equipped) {
+        const synced = syncShopInventoryToMeowlandState(
+          loadMeowlandInventoryState(),
+          outcome.nextProgress
+        );
+        saveMeowlandInventoryState(synced);
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        purchased: outcome.purchased,
+        equipped: outcome.equipped,
+        reason: outcome.reason,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handlePurchaseOrToggleWish = useCallback(
+    (wishId: CatWishId) => {
+      const outcome = runProgressMutation((prev) =>
+        purchaseOrToggleWishInProgress(prev, wishId)
+      );
+      if (outcome.purchased || outcome.activated) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        purchased: outcome.purchased,
+        activated: outcome.activated,
+        reason: outcome.reason,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handlePurchaseOrToggleState = useCallback(
+    (stateId: CatStateId) => {
+      const outcome = runProgressMutation((prev) =>
+        purchaseOrToggleStateInProgress(prev, stateId)
+      );
+      if (outcome.purchased || outcome.activated) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        purchased: outcome.purchased,
+        activated: outcome.activated,
+        reason: outcome.reason,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handlePerformCatCareNeed = useCallback(
+    (needKind: CatNeedKind) => {
+      const outcome = runProgressMutation((prev) =>
+        performCatCareNeedInProgress(prev, needKind)
+      );
+      if (outcome.performed) {
+        playCatMeow(
+          latestProgressRef.current.soundEnabled,
+          needKind === 'sleep' ? 'sleepy' : 'happy'
+        );
+      }
+      return {
+        performed: outcome.performed,
+        cooldownRemainingMs: outcome.cooldownRemainingMs,
+        awardedXp: outcome.awardedXp,
+        comfortScore: outcome.comfortScore,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handleSolveLostToyStory = useCallback(
+    (storyId: string, selectedOptionIndex: number) => {
+      const outcome = runProgressMutation((prev) =>
+        resolveLostToyMicroStoryInProgress(prev, storyId, selectedOptionIndex)
+      );
+      if (outcome.correct) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        correct: outcome.correct,
+        rewardClaimed: outcome.rewardClaimed,
+        dailyCapReached: outcome.dailyCapReached,
+        awardedXp: outcome.awardedXp,
+        awardedCoins: outcome.awardedCoins,
+        nextStory: outcome.nextStory,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handleSyncMeowlandUnlockToShop = useCallback(
+    (unlocked: { itemId?: MeowlandItemId; placeableId?: MeowlandPlaceableId }) => {
+      updateProgress((prev) => grantMeowlandUnlockInProgress(prev, unlocked));
+    },
+    [updateProgress]
   );
 
   const handleToggleProfessorSync = useCallback(() => {
@@ -1880,6 +2043,21 @@ export default function App() {
     [runProgressMutation]
   );
 
+  const handleSolveSleuthpawyPracticeRoom = useCallback(
+    (roomId: string, xpReward = 10) => {
+      const result = runProgressMutation((prev) =>
+        solveSleuthpawyPracticeRoomInProgress(prev, roomId, xpReward)
+      );
+      return {
+        awardedXp: result.awardedXp,
+        alreadySolved: result.alreadySolved,
+        awardedCoins: result.awardedCoins,
+        dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
+      };
+    },
+    [runProgressMutation]
+  );
+
   const handleRecordKidsAlphabet = useCallback(
     (payload: { letter?: string; wordId?: string; xpReward?: number }) => {
       const result = runProgressMutation((prev) =>
@@ -2319,6 +2497,7 @@ export default function App() {
               });
               return spent;
             }}
+            onSyncMeowlandUnlockToShop={handleSyncMeowlandUnlockToShop}
             onStartLessonById={handleOpenLessonById}
             onOpenVocabDeck={handleOpenVocabDeck}
           />
@@ -2334,11 +2513,19 @@ export default function App() {
             onSelectPersona={handleSelectPersona}
             onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
             onPurchaseOrToggleOutfitSet={handlePurchaseOrToggleOutfitSet}
+            onPurchaseOrToggleToy={handlePurchaseOrToggleToy}
+            onPurchaseEmote={handlePurchaseEmote}
+            onPurchaseOrToggleDecor={handlePurchaseOrToggleDecor}
+            onPurchaseOrToggleWish={handlePurchaseOrToggleWish}
+            onPurchaseOrToggleState={handlePurchaseOrToggleState}
+            onPerformCatCareNeed={handlePerformCatCareNeed}
+            onSolveLostToyStory={handleSolveLostToyStory}
             onUnlockCryptoItem={handleUnlockCryptoItem}
             onToggleEquipCryptoItem={handleToggleEquipCryptoItem}
             onClaimSocialCrateSuccess={handleClaimSocialCrateSuccess}
             onApplyReferralCode={handleApplyReferralCode}
             onMeow={() => handleMeow('happy')}
+            onSpeak={handleSpeak}
             onBack={() => handleTabSelect('dashboard')}
             onOpenAccountSync={handleOpenAccountSyncWithCode}
             onOpenLegalDoc={setLegalModalTab}
@@ -2432,37 +2619,21 @@ export default function App() {
           <SleuthpawyFullscreenShell
             progress={progress}
             initialCaseId={detectiveTarget}
+            catPersona={activeCatPersona}
+            equippedOutfits={equippedOutfits}
+            slowMoActive={slowMoEnabled}
+            onToggleSlowMo={handleToggleSlowMo}
+            onToggleSound={() =>
+              updateProgress((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+            }
             onSyncScene={handleSyncDetectiveScene}
             onSyncWordAssembly={setDetectiveWordAssembly}
             onSpeak={handleSpeak}
             onSolveCase={handleSolveDetectiveCase}
+            onSolvePracticeRoom={handleSolveSleuthpawyPracticeRoom}
             onSwitchToQuickView={() => setDetectiveViewMode('quick')}
             onExit={() => setDetectiveViewMode('intro')}
             onPracticeLesson={handleOpenLessonById}
-            stageNode={
-              <CatStage
-                scene={stageScene}
-                professorAccessories={progress.professorAccessories}
-                catPersona={activeCatPersona}
-                equippedOutfits={equippedOutfits}
-                reactionNonce={reactionNonce}
-                reactionType={reactionType}
-                replayNonce={replayNonce}
-                slowMoActive={slowMoEnabled}
-                playbackRate={effectivePlaybackRate}
-                wordAssembly={activeWordAssembly}
-                onToggleSlowMo={handleToggleSlowMo}
-                onChangePlaybackRate={handleChangePlaybackRate}
-                reducedMotion={progress.reducedMotion}
-                staticSceneMode={progress.staticSceneMode}
-                isFullscreen={true}
-                onToggleFullscreen={() => setDetectiveViewMode('quick')}
-                fullscreenTestId="detective-fullscreen-btn"
-                onReplay={handleReplayScene}
-                onCatTap={handleCatTap}
-                className="h-full rounded-none border-0"
-              />
-            }
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'multiplayer' ? (
           <div className="space-y-4">
@@ -2518,8 +2689,8 @@ export default function App() {
               onBackToOverview={() => setEnteredModePlay(false)}
               onBackToGames={() => handleTabSelect('games')}
             />
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3">
-              <div>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3">
+              <div className="min-w-0 flex-1">
                 <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900">
                   {labSubMode === 'arcade'
                     ? 'Tinkerdeny · 3D Spatial Arcade Mode'
@@ -2539,7 +2710,7 @@ export default function App() {
               <div
                 role="tablist"
                 aria-label="Tinkerdeny workspace mode"
-                className="flex items-center gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto shrink-0"
+                className="flex items-center gap-0.5 p-1 bg-slate-100 rounded-xl border border-slate-200 w-full lg:w-auto shrink-0"
               >
                 <button
                   type="button"
@@ -2877,6 +3048,12 @@ export default function App() {
             seasonalPreference={seasonalPreference}
             onSelectSeasonalPreference={handleSelectSeasonalPreference}
             onToggleProfessor={handleToggleProfessorSync}
+            onToggleSleuthpawyJoystick={() =>
+              updateProgress((p) => ({
+                ...p,
+                sleuthpawyTouchJoystick: !p.sleuthpawyTouchJoystick,
+              }))
+            }
             onSelectPersona={handleSelectPersona}
             onOpenOutfitShop={handleOpenOutfitShop}
             onUpdateAiConfig={(aiProviderConfig: AiProviderConfig) =>

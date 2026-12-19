@@ -11,6 +11,8 @@ export interface WordAssemblyBlockInput {
   meaning?: string;
   subText?: string;
   colorIndex?: number;
+  sticker?: string;
+  rimTab?: 'prefix-right' | 'suffix-left' | 'root-flat';
 }
 
 export interface WordAssemblyBlockLayout {
@@ -20,6 +22,8 @@ export interface WordAssemblyBlockLayout {
   meaning?: string;
   subText?: string;
   colorIndex?: number;
+  sticker?: string;
+  rimTab?: 'prefix-right' | 'suffix-left' | 'root-flat';
   scatterPos: Vec3Tuple;
   pedestalHeight: number;
   cubeSize: { w: number; h: number; d: number };
@@ -199,6 +203,8 @@ export function buildWordAssemblyPlan(
       meaning: item.meaning,
       subText: item.subText,
       colorIndex: item.colorIndex,
+      sticker: item.sticker,
+      rimTab: item.rimTab,
       scatterPos: { x, y: centerY, z },
       pedestalHeight,
       cubeSize: { w, h: blockH, d: blockD },

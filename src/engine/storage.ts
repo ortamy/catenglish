@@ -1,7 +1,17 @@
+import {
+  isValidCatDecorId,
+  isValidCatEmoteId,
+  isValidCatStateId,
+  isValidCatToyId,
+  isValidCatWishId,
+  resolveOwnedEmoteIds,
+  resolveOwnedStateIds,
+  sanitizeCatCareState,
+} from './catCareAndCatalogEngine';
 import { isValidCatOutfitId } from './catOutfitShopEngine';
 import type { GrandWorldDistrictId } from './catTownWorld';
 import { isValidCryptoItemId } from './cryptoStoreEngine';
-import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG } from './progressEngine';
+import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG, getTodayIso } from './progressEngine';
 import { sanitizeSocialGrowthState } from './socialGrowthEngine';
 import {
   computeShowRussianFlag,
@@ -11,6 +21,11 @@ import {
 import type {
   AiProviderConfig,
   ArchipelagoIslandId,
+  CatDecorId,
+  CatEmoteId,
+  CatStateId,
+  CatToyId,
+  CatWishId,
   TalkDifficultyPreference,
   UserProgress,
 } from '../types/learning';
@@ -56,6 +71,9 @@ export function loadProgress(): UserProgress {
       lessonRecords: migratedRecords,
       solvedDetectiveIds: Array.isArray(parsed.solvedDetectiveIds)
         ? parsed.solvedDetectiveIds
+        : [],
+      sleuthpawyPracticeSolvedIds: Array.isArray(parsed.sleuthpawyPracticeSolvedIds)
+        ? parsed.sleuthpawyPracticeSolvedIds
         : [],
       solvedPuzzleIds: Array.isArray(parsed.solvedPuzzleIds)
         ? parsed.solvedPuzzleIds
@@ -131,13 +149,57 @@ export function loadProgress(): UserProgress {
         : parsed.professorAccessories
           ? ['professor-set']
           : [],
-      equippedOutfitIds: Array.isArray(parsed.equippedOutfitIds)
-        ? parsed.equippedOutfitIds.filter((id): id is UserProgress['equippedOutfitIds'][number] =>
-            typeof id === 'string' && isValidCatOutfitId(id)
-          )
+      equippedOutfitIds: (Array.isArray(parsed.equippedOutfitIds)
+        ? parsed.equippedOutfitIds
         : parsed.professorAccessories
           ? ['professor-set']
+          : []
+      ).filter(
+        (id): id is UserProgress['equippedOutfitIds'][number] =>
+          typeof id === 'string' && isValidCatOutfitId(id)
+      ),
+      ownedToyIds: Array.isArray(parsed.ownedToyIds)
+        ? Array.from(new Set(parsed.ownedToyIds.filter((id): id is CatToyId => isValidCatToyId(id))))
+        : [],
+      activeToyId: isValidCatToyId(parsed.activeToyId) ? parsed.activeToyId : null,
+      ownedEmoteIds: resolveOwnedEmoteIds({
+        ownedEmoteIds: Array.isArray(parsed.ownedEmoteIds)
+          ? parsed.ownedEmoteIds.filter((id): id is CatEmoteId => isValidCatEmoteId(id))
           : [],
+      }),
+      ownedDecorIds: Array.isArray(parsed.ownedDecorIds)
+        ? Array.from(new Set(parsed.ownedDecorIds.filter((id): id is CatDecorId => isValidCatDecorId(id))))
+        : [],
+      equippedDecorIds: Array.isArray(parsed.equippedDecorIds)
+        ? Array.from(
+            new Set(
+              parsed.equippedDecorIds.filter(
+                (id): id is CatDecorId =>
+                  isValidCatDecorId(id) &&
+                  Array.isArray(parsed.ownedDecorIds) &&
+                  parsed.ownedDecorIds.includes(id)
+              )
+            )
+          )
+        : [],
+      ownedWishIds: Array.isArray(parsed.ownedWishIds)
+        ? Array.from(new Set(parsed.ownedWishIds.filter((id): id is CatWishId => isValidCatWishId(id))))
+        : [],
+      activeWishId:
+        isValidCatWishId(parsed.activeWishId) &&
+        Array.isArray(parsed.ownedWishIds) &&
+        parsed.ownedWishIds.includes(parsed.activeWishId)
+          ? parsed.activeWishId
+          : null,
+      ownedStateIds: resolveOwnedStateIds({
+        ownedStateIds: Array.isArray(parsed.ownedStateIds)
+          ? parsed.ownedStateIds.filter((id): id is CatStateId => isValidCatStateId(id))
+          : [],
+      }),
+      activeStateId: isValidCatStateId(parsed.activeStateId)
+        ? parsed.activeStateId
+        : base.activeStateId,
+      catCare: sanitizeCatCareState(parsed.catCare, getTodayIso()),
       ownedCryptoItemIds: Array.isArray(parsed.ownedCryptoItemIds)
         ? parsed.ownedCryptoItemIds.filter(
             (id): id is NonNullable<UserProgress['ownedCryptoItemIds']>[number] =>

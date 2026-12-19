@@ -321,8 +321,9 @@ test('Upgrades 4 & 5: 3D reactions, Shop clarity, Platega localization, ShareCar
   assert.ok(catStageSrc.includes("'tryon'"));
 
   const shopSrc = readWorkspaceFile('src/components/CatOutfitShopView.tsx');
+  const tryOnModalSrc = readWorkspaceFile('src/components/ShopTryOnModal.tsx');
   assert.ok(shopSrc.includes('shop-free-vs-paid-card'));
-  assert.ok(shopSrc.includes("'tryon'"));
+  assert.ok(tryOnModalSrc.includes("'tryon'"));
 
   const plategaSrc = readWorkspaceFile('src/components/PlategaTariffsSection.tsx');
   assert.ok(plategaSrc.includes('useI18n'));

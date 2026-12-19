@@ -1,5 +1,24 @@
 import type { CryptoItemId } from '../types/cryptoStore.ts';
-import type { ArchipelagoIslandId, LessonCategory, UserProgress } from '../types/learning.ts';
+import type {
+  ArchipelagoIslandId,
+  CatDecorId,
+  CatEmoteId,
+  CatStateId,
+  CatToyId,
+  CatWishId,
+  LessonCategory,
+  UserProgress,
+} from '../types/learning.ts';
+import {
+  isValidCatDecorId,
+  isValidCatEmoteId,
+  isValidCatStateId,
+  isValidCatToyId,
+  isValidCatWishId,
+  mergeCatCareStates,
+  STARTER_EMOTE_ID,
+  STARTER_STATE_ID,
+} from './catCareAndCatalogEngine.ts';
 import { isValidCatOutfitId } from './catOutfitShopEngine.ts';
 import { isValidCryptoItemId } from './cryptoStoreEngine.ts';
 import { SOCIAL_CRATE_MAX_CLAIMS, normalizeReferralCode, sanitizeSocialGrowthState } from './socialGrowthEngine.ts';
@@ -163,7 +182,7 @@ export function reconcileSyncedProgressWithServer(params: {
   const clientClaims = normalizeClaimedRewardIds(clientProgress.claimedRewardIds);
   const claimedRewardIds = Array.from(new Set([...serverClaims, ...clientClaims]));
 
-  // 3. Reconcile outfits cleanly
+  // 3. Reconcile outfits, toys, emotes, and home decor cleanly
   const ownedOutfitIds = Array.from(
     new Set([...(serverProgress.ownedOutfitIds ?? []), ...(clientProgress.ownedOutfitIds ?? [])])
   ).filter((id) => isValidCatOutfitId(id));
@@ -171,6 +190,61 @@ export function reconcileSyncedProgressWithServer(params: {
   const equippedOutfitIds = Array.from(new Set(clientProgress.equippedOutfitIds ?? [])).filter(
     (id) => ownedOutfitSet.has(id)
   );
+
+  const ownedToyIds = Array.from(
+    new Set<CatToyId>([...(serverProgress.ownedToyIds ?? []), ...(clientProgress.ownedToyIds ?? [])])
+  ).filter((id) => isValidCatToyId(id));
+  const ownedToySet = new Set(ownedToyIds);
+  const activeToyId =
+    clientProgress.activeToyId && ownedToySet.has(clientProgress.activeToyId)
+      ? clientProgress.activeToyId
+      : null;
+
+  const ownedEmoteIds = Array.from(
+    new Set<CatEmoteId>([
+      STARTER_EMOTE_ID,
+      ...(serverProgress.ownedEmoteIds ?? []),
+      ...(clientProgress.ownedEmoteIds ?? []),
+    ])
+  ).filter((id) => isValidCatEmoteId(id));
+
+  const ownedDecorIds = Array.from(
+    new Set<CatDecorId>([
+      ...(serverProgress.ownedDecorIds ?? []),
+      ...(clientProgress.ownedDecorIds ?? []),
+    ])
+  ).filter((id) => isValidCatDecorId(id));
+  const ownedDecorSet = new Set(ownedDecorIds);
+  const equippedDecorIds = Array.from(new Set(clientProgress.equippedDecorIds ?? [])).filter((id) =>
+    ownedDecorSet.has(id)
+  );
+
+  const ownedWishIds = Array.from(
+    new Set<CatWishId>([
+      ...(serverProgress.ownedWishIds ?? []),
+      ...(clientProgress.ownedWishIds ?? []),
+    ])
+  ).filter((id) => isValidCatWishId(id));
+  const ownedWishSet = new Set(ownedWishIds);
+  const activeWishId =
+    clientProgress.activeWishId && ownedWishSet.has(clientProgress.activeWishId)
+      ? clientProgress.activeWishId
+      : null;
+
+  const ownedStateIds = Array.from(
+    new Set<CatStateId>([
+      STARTER_STATE_ID,
+      ...(serverProgress.ownedStateIds ?? []),
+      ...(clientProgress.ownedStateIds ?? []),
+    ])
+  ).filter((id) => isValidCatStateId(id));
+  const ownedStateSet = new Set(ownedStateIds);
+  const activeStateId =
+    clientProgress.activeStateId && ownedStateSet.has(clientProgress.activeStateId)
+      ? clientProgress.activeStateId
+      : STARTER_STATE_ID;
+
+  const catCare = mergeCatCareStates(serverProgress.catCare, clientProgress.catCare);
 
   // 4. Authoritative social growth reconciliation (server wins on referral totals & claims cap)
   const prevGrowth = sanitizeSocialGrowthState(serverProgress.socialGrowth, params.serverReferralCode);
@@ -232,6 +306,16 @@ export function reconcileSyncedProgressWithServer(params: {
     coins: finalCoins,
     ownedOutfitIds,
     equippedOutfitIds,
+    ownedToyIds,
+    activeToyId,
+    ownedEmoteIds,
+    ownedDecorIds,
+    equippedDecorIds,
+    ownedWishIds,
+    activeWishId,
+    ownedStateIds,
+    activeStateId,
+    catCare,
     ownedCryptoItemIds,
     equippedCryptoLoadout,
     claimedRewardIds,

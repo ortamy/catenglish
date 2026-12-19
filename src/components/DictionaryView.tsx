@@ -330,8 +330,8 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     <div data-testid="dictionary-atlas-view" className="space-y-4 sm:space-y-5">
       {/* Header & Smart Filter Studio */}
       <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-          <div className="space-y-1 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div className="space-y-1 min-w-0 flex-1">
             <p className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 shrink-0" />
               <span>{t('dictionary.eyebrow')}</span>
@@ -475,7 +475,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               data-testid="dictionary-cefr-all"
               aria-pressed={filters.cefr === 'all'}
               onClick={() => handleSelectCefrFilter('all')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 filters.cefr === 'all'
                   ? 'bg-slate-900 text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
@@ -492,7 +492,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   data-testid={`dictionary-cefr-${lvl}`}
                   aria-pressed={active}
                   onClick={() => handleSelectCefrFilter(lvl)}
-                  className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
+                  className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-emerald-700 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
@@ -545,7 +545,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 data-testid={`dictionary-morph-chip-${item.morphKey}`}
                 aria-pressed={active}
                 onClick={() => handleClickMorphemeBlock(item.morphKey)}
-                className={`min-h-[30px] px-2.5 rounded-lg border font-mono text-[11px] font-semibold transition-colors tabular-nums ${
+                className={`min-h-[30px] px-2.5 rounded-lg border font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
                   active
                     ? 'bg-emerald-700 border-emerald-700 text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-white'
@@ -580,7 +580,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             type="button"
             data-testid="dictionary-empty-reset-btn"
             onClick={resetAllFilters}
-            className="min-h-[42px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+            className="min-h-[42px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
           >
             {t('dictionary.clearFilters')}
           </button>
@@ -1205,7 +1205,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         type="button"
                         data-testid={`dictionary-family-jump-${sib.id}`}
                         onClick={() => handleJumpToEntry(sib)}
-                        className="min-h-[34px] px-3 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 transition-colors"
+                        className="min-h-[34px] px-3 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <span>{sib.word}</span>
                         <span className="text-[11px] text-slate-500 tabular-nums">
