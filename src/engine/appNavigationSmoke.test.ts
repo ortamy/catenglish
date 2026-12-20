@@ -336,3 +336,29 @@ test('All 8 interactive mode titles stay unified across catalog, DashboardView, 
   assert.ok(serverSource.includes('SERVER_BUILD_METADATA'));
 });
 
+test('LearnView renders a slim Continue Learning strip without secondary mode/shortcut chips while keeping search, filters, and resume CTA', () => {
+  const learnSource = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/LearnView.tsx'),
+    'utf8'
+  );
+  assert.ok(learnSource.includes('data-testid="lessons-continue-banner"'));
+  assert.ok(learnSource.includes('data-testid="lessons-continue-cta"'));
+  assert.ok(learnSource.includes('data-testid="curriculum-search-input"'));
+  assert.ok(learnSource.includes('data-testid="lessons-filter-toggle-btn"'));
+  assert.ok(learnSource.includes('data-testid="lessons-card-grid"'));
+
+  for (const removedShortcutId of [
+    'lessons-quick-detective-btn',
+    'open-vocab-deck-btn',
+    'learn-open-dictionary-btn',
+    'learn-quick-session-btn',
+    'lessons-bridge-',
+  ]) {
+    assert.equal(
+      learnSource.includes(removedShortcutId),
+      false,
+      `LearnView should not render secondary shortcut chip: ${removedShortcutId}`
+    );
+  }
+});
+

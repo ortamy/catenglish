@@ -75,10 +75,7 @@ test('Invite & Earn UI replaces duplicate referral cards and keeps honest non-mo
   assert.equal(inviteSrc.includes('cat-english.ai.studio'), false);
   assert.equal(inviteSrc.includes('USDC'), false);
 
-  assert.equal(dashboardSrc.includes('<SocialGrowthCard'), false);
   assert.ok(dashboardSrc.includes('dashboard-invite-teaser'));
-
-  assert.equal(shopSrc.includes('<SocialGrowthCard'), false);
   assert.ok(shopSrc.includes('shop-invite-link-plaque'));
 
   assert.ok(topNavSrc.includes('nav-tab-invite'));

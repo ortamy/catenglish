@@ -320,19 +320,19 @@ test('Upgrades 4 & 5: 3D reactions, Shop clarity, Platega localization, ShareCar
   assert.ok(catStageSrc.includes("'thinking'"));
   assert.ok(catStageSrc.includes("'tryon'"));
 
+  const appSrc = readWorkspaceFile('src/App.tsx');
   const shopSrc = readWorkspaceFile('src/components/CatOutfitShopView.tsx');
-  const tryOnModalSrc = readWorkspaceFile('src/components/ShopTryOnModal.tsx');
   assert.ok(shopSrc.includes('shop-free-vs-paid-card'));
-  assert.ok(tryOnModalSrc.includes("'tryon'"));
+  assert.ok(appSrc.includes("'tryon'"));
 
   const plategaSrc = readWorkspaceFile('src/components/PlategaTariffsSection.tsx');
   assert.ok(plategaSrc.includes('useI18n'));
   assert.ok(plategaSrc.includes('platega-email-input'));
   assert.ok(plategaSrc.includes('platega-pay-btn'));
 
-  const socialSrc = readWorkspaceFile('src/components/SocialGrowthCard.tsx');
-  assert.ok(socialSrc.includes('useI18n'));
-  assert.ok(socialSrc.includes('ShareCatCardPanel'));
+  const inviteSrc = readWorkspaceFile('src/components/InviteEarnView.tsx');
+  assert.ok(inviteSrc.includes('useI18n'));
+  assert.ok(inviteSrc.includes('ShareCatCardPanel'));
 
   const shareCardSrc = readWorkspaceFile('src/components/ShareCatCardPanel.tsx');
   assert.ok(shareCardSrc.includes('renderCatShareCardToCanvas'));

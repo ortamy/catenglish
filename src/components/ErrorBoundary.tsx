@@ -104,6 +104,15 @@ export class ErrorBoundary extends React.Component<
   }
 
   private handleRetry = (): void => {
+    if (
+      this.state.errorMessage.includes('dynamically imported module') ||
+      this.state.errorMessage.includes('Failed to fetch')
+    ) {
+      if (typeof window !== 'undefined') {
+        window.location.reload();
+        return;
+      }
+    }
     this.setState({ hasError: false, errorMessage: '' });
   };
 

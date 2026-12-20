@@ -745,6 +745,7 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'footer.link.landing': 'Inicio y tour 3D',
   'footer.link.puzzles': 'Acertijos de física',
   'footer.copyright': '© {year} Catenglish',
+  'footer.mascotAria': 'Jugar con el gato y el ratón de temporada',
   'footer.social.x': 'X',
   'footer.social.threads': 'Threads',
   'footer.sub.multiplayer': 'Clubes de conversación 3D con amigos e IA',

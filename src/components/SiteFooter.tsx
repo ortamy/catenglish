@@ -128,17 +128,18 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   return (
     <footer
       data-testid={variant === 'landing' ? 'landing-site-footer' : 'app-site-footer'}
-      className={`relative mt-16 sm:mt-24 border-t-2 border-[#6ED3A7] bg-[#0B1117] text-slate-300 ${
+      className={`relative overflow-x-clip mt-16 sm:mt-24 border-t-2 border-[#6ED3A7] bg-[#0B1117] text-slate-300 ${
         variant === 'app' ? 'pb-20 md:pb-4' : 'pb-6 md:pb-4'
       }`}
     >
       {/* Signature 3D cat sitting on the footer top mint border with a paw draped over & tiny mouse nearby */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative pointer-events-none">
         <div className="pointer-events-none absolute -top-[68px] sm:-top-[110px] left-3 sm:left-6 z-20">
           <FooterCatPerched3D
             brandActive={brandActive}
             reducedMotion={reducedMotion}
             staticSceneMode={staticSceneMode}
+            buttonAriaLabel={t('footer.mascotAria')}
           />
         </div>
       </div>

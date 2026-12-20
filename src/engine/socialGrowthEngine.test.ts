@@ -340,8 +340,8 @@ test('server routes, App wiring, and UI components uphold Social Growth & Myster
   const root = process.cwd();
   const serverSource = fs.readFileSync(path.join(root, 'server.ts'), 'utf8');
   const appSource = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
-  const growthCardSource = fs.readFileSync(
-    path.join(root, 'src/components/SocialGrowthCard.tsx'),
+  const inviteViewSource = fs.readFileSync(
+    path.join(root, 'src/components/InviteEarnView.tsx'),
     'utf8'
   );
   const bannerSource = fs.readFileSync(
@@ -363,12 +363,12 @@ test('server routes, App wiring, and UI components uphold Social Growth & Myster
   assert.match(appSource, /handleClaimSocialCrateSuccess/);
   assert.match(appSource, /handleApplyReferralCode/);
 
-  assert.match(growthCardSource, /social-growth-card/);
-  assert.match(growthCardSource, /social-post-url-input/);
-  assert.match(growthCardSource, /social-follow-checkbox/);
-  assert.match(growthCardSource, /social-claim-crate-btn/);
-  assert.match(growthCardSource, /copy-referral-link-btn/);
-  assert.match(growthCardSource, /\/api\/growth\/claim-social-crate/);
+  assert.match(inviteViewSource, /invite-earn-view/);
+  assert.match(inviteViewSource, /invite-post-url-input/);
+  assert.match(inviteViewSource, /invite-follow-checkbox/);
+  assert.match(inviteViewSource, /invite-unlock-crate-btn/);
+  assert.match(inviteViewSource, /copy-referral-link-btn/);
+  assert.match(inviteViewSource, /\/api\/growth\/claim-social-crate/);
 
   assert.match(bannerSource, /mystery-drop-banner/);
   assert.match(syncModalSource, /account-referral-input/);

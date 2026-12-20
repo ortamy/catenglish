@@ -743,6 +743,7 @@ export const EN_TRANSLATIONS = {
   'footer.link.landing': 'Landing / About & Tour',
   'footer.link.puzzles': 'Physics Puzzles',
   'footer.copyright': '© {year} Catenglish',
+  'footer.mascotAria': 'Play with the seasonal cat and mouse',
   'footer.social.x': 'X',
   'footer.social.threads': 'Threads',
   'footer.sub.multiplayer': 'Live 3D speaking clubs with friends & AI',

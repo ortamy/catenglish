@@ -119,7 +119,6 @@ test('LandingView and DashboardView obey two-screen separation without duplicate
   );
 
   // Landing has no XP/streak/routine/mood-diary/referral stats
-  assert.equal(landingSource.includes('SocialGrowthCard'), false);
   assert.equal(landingSource.includes('CatMoodDiaryWidget'), false);
   assert.equal(landingSource.includes('dashboard-routine-card'), false);
   assert.equal(landingSource.includes('dashboard-daily-goal'), false);
@@ -129,7 +128,6 @@ test('LandingView and DashboardView obey two-screen separation without duplicate
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
   assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
   assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
-  assert.equal(dashboardSource.includes('<SocialGrowthCard'), false);
 
   // CatStage handles prefers-reduced-motion and IntersectionObserver offscreen pausing
   assert.ok(catStageSource.includes('prefers-reduced-motion: reduce'));

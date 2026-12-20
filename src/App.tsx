@@ -26,106 +26,95 @@ import type { LessonCompletionSummary } from './components/LessonCompleteOverlay
 import { AppTab, TopNav } from './components/TopNav';
 import { I18nProvider, useI18n } from './context/I18nContext';
 import { WordLookupProvider } from './context/WordLookupContext';
+import { CatTownView } from './components/CatTownView';
+import { DashboardView } from './components/DashboardView';
+import { LandingView } from './components/LandingView';
+import { GamesHubView } from './components/GamesHubView';
+import { MysteryDropBanner } from './components/MysteryDropBanner';
+import { First60sExperience } from './components/First60sExperience';
+import { CatStage } from './three/CatStage';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const MysteryDropBanner = lazy(() =>
-  import('./components/MysteryDropBanner').then((m) => ({ default: m.MysteryDropBanner }))
-);
-
-const AccountSyncModal = lazy(() =>
+const AccountSyncModal = lazyWithRetry(() =>
   import('./components/AccountSyncModal').then((m) => ({ default: m.AccountSyncModal }))
 );
-const ArcadeView = lazy(() =>
+const ArcadeView = lazyWithRetry(() =>
   import('./components/ArcadeView').then((m) => ({ default: m.ArcadeView }))
 );
-const CatCinemaView = lazy(() =>
+const CatCinemaView = lazyWithRetry(() =>
   import('./components/CatCinemaView').then((m) => ({ default: m.CatCinemaView }))
 );
-const CatGambitView = lazy(() =>
+const CatGambitView = lazyWithRetry(() =>
   import('./components/CatGambitView').then((m) => ({ default: m.CatGambitView }))
 );
-const CatLabView = lazy(() =>
+const CatLabView = lazyWithRetry(() =>
   import('./components/CatLabView').then((m) => ({ default: m.CatLabView }))
 );
-const CatOutfitShopView = lazy(() =>
+const CatOutfitShopView = lazyWithRetry(() =>
   import('./components/CatOutfitShopView').then((m) => ({ default: m.CatOutfitShopView }))
 );
-const CatTownView = lazy(() =>
-  import('./components/CatTownView').then((m) => ({ default: m.CatTownView }))
-);
-const DashboardView = lazy(() =>
-  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
-);
-const DictionaryView = lazy(() =>
+
+const DictionaryView = lazyWithRetry(() =>
   import('./components/DictionaryView').then((m) => ({ default: m.DictionaryView }))
 );
-const First60sExperience = lazy(() =>
-  import('./components/First60sExperience').then((m) => ({ default: m.First60sExperience }))
-);
-const GamesHubView = lazy(() =>
-  import('./components/GamesHubView').then((m) => ({ default: m.GamesHubView }))
-);
-const InviteEarnView = lazy(() =>
+
+const InviteEarnView = lazyWithRetry(() =>
   import('./components/InviteEarnView').then((m) => ({ default: m.InviteEarnView }))
 );
-const KidsAlphabetView = lazy(() =>
+const KidsAlphabetView = lazyWithRetry(() =>
   import('./components/KidsAlphabetView').then((m) => ({ default: m.KidsAlphabetView }))
 );
-const LandingView = lazy(() =>
-  import('./components/LandingView').then((m) => ({ default: m.LandingView }))
-);
-const LearnView = lazy(() =>
+const LearnView = lazyWithRetry(() =>
   import('./components/LearnView').then((m) => ({ default: m.LearnView }))
 );
-const LessonCompleteOverlay = lazy(() =>
+const LessonCompleteOverlay = lazyWithRetry(() =>
   import('./components/LessonCompleteOverlay').then((m) => ({ default: m.LessonCompleteOverlay }))
 );
-const LessonPlayer = lazy(() =>
+const LessonPlayer = lazyWithRetry(() =>
   import('./components/LessonPlayer').then((m) => ({ default: m.LessonPlayer }))
 );
-const ModeDetailView = lazy(() =>
+const ModeDetailView = lazyWithRetry(() =>
   import('./components/ModeDetailView').then((m) => ({ default: m.ModeDetailView }))
 );
-const MultiplayerView = lazy(() =>
+const MultiplayerView = lazyWithRetry(() =>
   import('./components/MultiplayerView').then((m) => ({ default: m.MultiplayerView }))
 );
-const PhysicsPuzzlesView = lazy(() =>
+const PhysicsPuzzlesView = lazyWithRetry(() =>
   import('./components/PhysicsPuzzlesView').then((m) => ({ default: m.PhysicsPuzzlesView }))
 );
-const ProfileView = lazy(() =>
+const ProfileView = lazyWithRetry(() =>
   import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
-const ProgressView = lazy(() =>
+const ProgressView = lazyWithRetry(() =>
   import('./components/ProgressView').then((m) => ({ default: m.ProgressView }))
 );
-const QuickSessionModal = lazy(() =>
+const QuickSessionModal = lazyWithRetry(() =>
   import('./components/QuickSessionModal').then((m) => ({ default: m.QuickSessionModal }))
 );
-const QuickSetupFlow = lazy(() =>
+const QuickSetupFlow = lazyWithRetry(() =>
   import('./components/QuickSetupFlow').then((m) => ({ default: m.QuickSetupFlow }))
 );
-const SettingsModal = lazy(() =>
+const SettingsModal = lazyWithRetry(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
 );
-const SleuthpawyFullscreenShell = lazy(() =>
+const SleuthpawyFullscreenShell = lazyWithRetry(() =>
   import('./components/SleuthpawyFullscreenShell').then((m) => ({
     default: m.SleuthpawyFullscreenShell,
   }))
 );
-const SleuthpawyIntroView = lazy(() =>
+const SleuthpawyIntroView = lazyWithRetry(() =>
   import('./components/SleuthpawyIntroView').then((m) => ({ default: m.SleuthpawyIntroView }))
 );
-const TalkWithCatView = lazy(() =>
+const TalkWithCatView = lazyWithRetry(() =>
   import('./components/TalkWithCatView').then((m) => ({ default: m.TalkWithCatView }))
 );
-const VocabDeckView = lazy(() =>
+const VocabDeckView = lazyWithRetry(() =>
   import('./components/VocabDeckView').then((m) => ({ default: m.VocabDeckView }))
 );
-const WordDetectiveView = lazy(() =>
+const WordDetectiveView = lazyWithRetry(() =>
   import('./components/WordDetectiveView').then((m) => ({ default: m.WordDetectiveView }))
 );
-const CatStage = lazy(() =>
-  import('./three/CatStage').then((m) => ({ default: m.CatStage }))
-);
+
 import { BADGE_DEFINITIONS } from './data/badges';
 import {
   loadCurriculumBundle,

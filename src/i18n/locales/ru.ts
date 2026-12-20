@@ -745,6 +745,7 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'footer.link.landing': 'Обзор и 3D-тур',
   'footer.link.puzzles': 'Физические головоломки',
   'footer.copyright': '© {year} Catenglish',
+  'footer.mascotAria': 'Поиграть с сезонным котом и мышкой',
   'footer.social.x': 'X',
   'footer.social.threads': 'Threads',
   'footer.sub.multiplayer': '3D-разговорные клубы с друзьями и ИИ',

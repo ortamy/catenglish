@@ -110,7 +110,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
   const worldSolvedCount = countSolvedTownHotspots(completedIds);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5" data-testid="cat-town-view">
+    <div className="max-w-5xl mx-auto space-y-3 sm:space-y-5" data-testid="cat-town-view">
       {/* App Store-Style Showcase / Launcher Card */}
       <section
         data-testid="town-grand-world-hero"
@@ -120,13 +120,13 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
         className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12"
       >
         {/* Integrated Card Top Header Strip */}
-        <div className="lg:col-span-12 px-5 sm:px-7 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="lg:col-span-12 px-4 sm:px-6 lg:px-7 py-2.5 sm:py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
           {onBackToGames ? (
             <button
               type="button"
               data-testid="town-back-games-btn"
               onClick={onBackToGames}
-              className="min-h-[40px] sm:min-h-[38px] px-2.5 py-1.5 -ml-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="min-h-[38px] px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span>{t('games.allGames')}</span>
@@ -147,53 +147,66 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
           </p>
         </div>
 
-        <div className="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
-          <div className="space-y-4">
-            <div className="flex items-start gap-4">
-              <GameModePortrait3D
-                modeId="town"
-                sizeClassName="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl"
-                iconClassName="w-9 h-9 sm:w-10 sm:h-10"
-                hovered={portraitHovered}
-                reducedMotion={reducedMotion}
-              />
+        <div className="lg:col-span-7 p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-4 sm:gap-5">
+          <div className="space-y-3 sm:space-y-4">
+            <div className="flex items-start gap-3 sm:gap-4">
+              {/* Left Column: 3D Portrait + Short Mode Caption below it */}
+              <div className="flex flex-col items-center shrink-0 w-16 sm:w-20 lg:w-24 gap-1 text-center">
+                <GameModePortrait3D
+                  modeId="town"
+                  sizeClassName="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl"
+                  iconClassName="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10"
+                  hovered={portraitHovered}
+                  reducedMotion={reducedMotion}
+                />
+                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  3D Open World
+                </span>
+              </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-                    {GRAND_WORLD_SPEC.title}
+              {/* Right Column: Title Row, Clamped Description, and Tight Metadata Chip Row */}
+              <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="font-display text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                    Meowland
                   </h1>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-900 tabular-nums">
+                  <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-900 tabular-nums whitespace-nowrap shrink-0">
                     <span>4.9</span>
                     <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
                   </span>
-                  <span className="inline-flex items-center rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                  <span className="inline-flex items-center rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0">
                     {GRAND_WORLD_SPEC.level}
                   </span>
                 </div>
 
-                <p className="text-sm sm:text-base text-slate-600 leading-snug">
+                <p className="text-xs sm:text-sm text-slate-600 leading-snug line-clamp-2">
                   Speak, walk, and sail from Lighthouse Port across a 3D archipelago of A1–C2 islands, sandy coves, and mountain peaks.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 tabular-nums">
-                  <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; 4 Islands</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {grandSolvedCount}/{grandTotalCount} Tasks Solved
+                {/* Tight Metadata Chip Row with Icons */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-slate-600 tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
+                    <Compass className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; 4 Islands</span>
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>Ferry &amp; Voice Ready</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>{grandSolvedCount}/{grandTotalCount} Tasks</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
+                    <Users className="w-3 h-3 text-amber-600 shrink-0" />
+                    <span>Ferry &amp; Voice</span>
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Compact District Highlights (clean un-pill boxes) */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Compact District Highlights: Single-row horizontal scroll on mobile with tighter gap */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1">
               {GRAND_WORLD_DISTRICTS.map((d) => (
                 <span
                   key={d.id}
-                  className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700"
+                  className="px-2.5 py-0.5 rounded-md bg-slate-100/80 border border-slate-200/80 text-[11px] sm:text-xs font-medium text-slate-700 whitespace-nowrap shrink-0"
                 >
                   {d.shortName}
                 </span>
@@ -202,12 +215,12 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
           </div>
 
           {/* Primary PLAY CTA + Secondary Standalone Neighborhoods Toggle */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
             <button
               type="button"
               data-testid="town-enter-grand-world"
               onClick={onPlayGrandWorld}
-              className="w-full sm:w-auto min-h-[50px] px-8 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[46px] sm:min-h-[50px] px-8 py-2.5 sm:py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0"
             >
               <Play className="w-4 h-4 fill-current shrink-0" />
               <span>{t('games.playNow')}</span>
@@ -218,7 +231,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
               data-testid="town-open-neighborhoods-btn"
               onClick={() => setNeighborhoodsOpen((v) => !v)}
               aria-expanded={neighborhoodsOpen}
-              className="w-full sm:w-auto min-h-[50px] px-5 py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              className="w-full sm:w-auto min-h-[46px] sm:min-h-[50px] px-5 py-2.5 sm:py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
             >
               <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
               <span>

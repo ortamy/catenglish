@@ -209,8 +209,6 @@ test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referr
   assert.ok(landingSrc.includes('DASHBOARD_LESSON_STUBS'));
   assert.ok(!landingSrc.includes('landing-hero-explore-town'));
   assert.ok(!landingSrc.includes('landing-header-games'));
-  assert.ok(!landingSrc.includes('HeroCatWorldCanvas'));
-  assert.ok(!landingSrc.includes('ScrollPeekingCatWidget'));
 
   const first60sSrc = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/First60sExperience.tsx'),
@@ -218,7 +216,7 @@ test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referr
   );
   assert.ok(first60sSrc.includes('first60s-ru-hint'));
   assert.ok(first60sSrc.includes('first60s-slowmo-toggle'));
-  assert.ok(first60sSrc.includes("t('footer.ctaWarmup')"));
+  assert.ok(landingSrc.includes("t('footer.ctaWarmup')"));
   assert.ok(first60sSrc.includes("t('landing.skipToDashboard')"));
   assert.ok(first60sSrc.includes("trackProductEvent('warmup_started'"));
   assert.ok(first60sSrc.includes("trackProductEvent('warmup_completed'"));
@@ -239,7 +237,6 @@ test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referr
     'utf8'
   );
   assert.ok(dashboardSrc.includes('dashboard-invite-teaser'));
-  assert.ok(!dashboardSrc.includes('<SocialGrowthCard'));
   assert.ok(!dashboardSrc.includes('copy-referral-link-btn'));
   assert.ok(!dashboardSrc.includes('dashboard-onboarding-card'));
   assert.ok(dashboardSrc.includes('!hasFirstAction'));

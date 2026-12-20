@@ -3,23 +3,15 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
-  BookOpenText,
   CheckCircle2,
-  Clapperboard,
   Clock,
   Filter,
-  Layers,
-  MapPin,
   Play,
   RotateCcw,
   Search,
   X,
-  Zap,
 } from 'lucide-react';
-import { useI18n } from '../context/I18nContext';
-import { peekCurriculumBundle, peekVocabDeckCatalog } from '../data/lazyDatasets';
-import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
-import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
+import { peekCurriculumBundle } from '../data/lazyDatasets';
 import {
   filterReadyLessons,
   filterRoadmapTopics,
@@ -30,10 +22,8 @@ import {
   LearnCompletionFilter,
   pickContinueLesson,
 } from '../engine/learnFilter';
-import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
-import { countDueStumbleItems } from '../engine/retentionEngine';
-import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
-import { getWorldBridgesForLesson, WorldBridgeTarget } from '../engine/worldBridgeEngine';
+import { computeLevelFromXp } from '../engine/progressEngine';
+import { WorldBridgeTarget } from '../engine/worldBridgeEngine';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
 import {
   CefrLevel,
@@ -52,8 +42,8 @@ interface LearnViewProps {
   vocabCatalog?: VocabCardEntry[];
   requestedFilter?: { filter: CatalogFilter; nonce: number } | null;
   onStartLesson: (lesson: Lesson) => void;
-  onOpenDetective: () => void;
-  onOpenVocabDeck: () => void;
+  onOpenDetective?: () => void;
+  onOpenVocabDeck?: () => void;
   onOpenDictionary?: (query?: string) => void;
   onOpenQuickSession?: () => void;
   onOpenWorldBridge?: (target: WorldBridgeTarget) => void;
@@ -63,17 +53,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
   lessons,
   roadmap,
   progress,
-  vocabCatalog,
   requestedFilter,
   onStartLesson,
-  onOpenDetective,
-  onOpenVocabDeck,
-  onOpenDictionary,
-  onOpenQuickSession,
-  onOpenWorldBridge,
 }) => {
-  const { t } = useI18n();
-  const dueStumbleCount = useMemo(() => countDueStumbleItems(progress), [progress]);
   const [filter, setFilter] = useState<CatalogFilter>(requestedFilter?.filter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState<LearnCategoryFilter>('all');
   const [completionFilter, setCompletionFilter] = useState<LearnCompletionFilter>('all');
@@ -117,12 +99,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
   }, [filtersOpen]);
 
   const levelInfo = computeLevelFromXp(progress.xp);
-  const resolvedVocabCatalog =
-    vocabCatalog ?? peekVocabDeckCatalog() ?? VOCAB_CARD_SUMMARY_ENTRIES;
-  const vocabStats = useMemo(
-    () => extractVocabularyDeck(progress, resolvedVocabCatalog, getTodayIso()).stats,
-    [progress, resolvedVocabCatalog]
-  );
   const dailyPercent = Math.min(
     100,
     Math.round((progress.todayXp / Math.max(1, progress.dailyGoalXp)) * 100)
@@ -134,16 +110,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   const continueTarget = useMemo(
     () => pickContinueLesson(lessons, progress.lessonRecords),
-    [lessons, progress.lessonRecords]
-  );
-
-  const continueWorldBridges = useMemo(
-    () => getWorldBridgesForLesson(continueTarget.lesson),
-    [continueTarget.lesson]
-  );
-
-  const dueLessons = useMemo(
-    () => lessons.filter((l) => progress.lessonRecords[l.id]?.needsReview),
     [lessons, progress.lessonRecords]
   );
 
@@ -240,165 +206,65 @@ export const LearnView: React.FC<LearnViewProps> = ({
         : 'Continue';
 
   return (
-    <div data-testid="lessons-directory-view" className="space-y-4">
-      {/* Full-Width Continue Learning Banner */}
+    <div data-testid="lessons-directory-view" className="space-y-3">
+      {/* Slim Single-Row / Compact Responsive Continue Learning Strip */}
       <section
         data-testid="lessons-continue-banner"
-        className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-6"
+        className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-5">
-          <div className="min-w-0 flex-1 space-y-2 sm:space-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-xs font-medium text-slate-600 tabular-nums">
-              <span className="font-semibold text-slate-900">
-                {completedCount}/{lessons.length} lessons ({completedPercent}%)
-              </span>
-              <span className="text-slate-300" aria-hidden="true">·</span>
-              <span>
-                Rank {levelInfo.level}
-              </span>
-              <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="text-emerald-700 font-semibold">
-                {progress.todayXp}/{progress.dailyGoalXp} XP today ({dailyPercent}%)
-              </span>
-            </div>
-
-            <div className="space-y-1">
-              <h1 className="font-display text-xl sm:text-3xl font-bold tracking-tight text-slate-900">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
                 Continue Learning
               </h1>
-
-              <p className="hidden sm:block text-sm text-slate-600 max-w-2xl">
-                Browse all {lessons.length} interactive 3D cat lessons across A1–C2. Click any lesson card to launch its live 3D scene and exercises.
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-slate-600 tabular-nums">
+                <span className="font-semibold text-slate-900 whitespace-nowrap">
+                  {completedCount}/{lessons.length} ({completedPercent}%)
+                </span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                <span className="whitespace-nowrap">
+                  Rank {levelInfo.level}
+                </span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                <span className="text-emerald-700 font-semibold whitespace-nowrap">
+                  {progress.todayXp}/{progress.dailyGoalXp} XP
+                </span>
+              </div>
             </div>
 
-            {/* Daily XP Progress Bar */}
-            <div className="max-w-md">
-              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="max-w-[260px] sm:max-w-xs">
+              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#6ED3A7] transition-all duration-300"
                   style={{ width: `${dailyPercent}%` }}
                 />
               </div>
             </div>
-
-            {/* Secondary Quick-Access Actions (left side, below subtitle & progress bar) */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 pt-0.5">
-              {dueLessons.length > 0 && (
-                <button
-                  type="button"
-                  data-testid="lessons-due-review-btn"
-                  onClick={() => onStartLesson(dueLessons[0])}
-                  className="col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 hover:border-amber-400 text-amber-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                  Review Due ({dueLessons.length})
-                </button>
-              )}
-
-              <button
-                type="button"
-                data-testid="lessons-quick-detective-btn"
-                onClick={onOpenDetective}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-[#e8f8f0] border border-emerald-200 hover:border-emerald-400 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Search className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
-                Sleuthpawy ({progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length})
-              </button>
-
-              <button
-                type="button"
-                data-testid="open-vocab-deck-btn"
-                onClick={onOpenVocabDeck}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Layers className="w-3.5 h-3.5 text-[#6ED3A7] shrink-0" />
-                <span>
-                  Vocab Deck ({vocabStats.dueCount}
-                  {vocabStats.challengingCount > 0 ? ` · ${vocabStats.challengingCount} hard` : ''})
-                </span>
-              </button>
-
-              {onOpenDictionary && (
-                <button
-                  type="button"
-                  data-testid="learn-open-dictionary-btn"
-                  onClick={() => onOpenDictionary()}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <BookOpenText className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                  <span>{t('nav.dictionary')}</span>
-                </button>
-              )}
-
-              {onOpenQuickSession && (
-                <button
-                  type="button"
-                  data-testid="learn-quick-session-btn"
-                  onClick={onOpenQuickSession}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Zap className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {dueStumbleCount > 0
-                      ? t('quickSession.ctaReviewDue', { count: dueStumbleCount })
-                      : t('quickSession.ctaStart')}
-                  </span>
-                </button>
-              )}
-
-              {onOpenWorldBridge &&
-                continueWorldBridges
-                  .filter((b) => b.kind === 'town' || b.kind === 'cinema')
-                  .slice(0, 2)
-                  .map((bridge) => (
-                    <button
-                      key={bridge.id}
-                      type="button"
-                      data-testid={`lessons-bridge-${bridge.kind}`}
-                      onClick={() => onOpenWorldBridge(bridge)}
-                      className="w-full sm:w-auto min-h-[42px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      {bridge.kind === 'town' ? (
-                        <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      ) : (
-                        <Clapperboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      )}
-                      <span>
-                        {bridge.kind === 'town'
-                          ? `Meowland ${continueTarget.lesson.estimatedLevel}`
-                          : `Cinema ${continueTarget.lesson.estimatedLevel}`}
-                      </span>
-                    </button>
-                  ))}
-            </div>
           </div>
 
-          {/* Single Prominent Green Primary CTA on the Right */}
-          <div className="flex items-center lg:justify-end shrink-0">
-            <button
-              type="button"
-              data-testid="lessons-continue-cta"
-              onClick={() => onStartLesson(continueTarget.lesson)}
-              className="w-full sm:w-auto min-h-[44px] sm:min-h-[48px] px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
-            >
-              <Play className="w-4 h-4 fill-current shrink-0" />
-              <span className="truncate max-w-[260px] sm:max-w-[320px]">
-                {continueVerb}: {continueTarget.lesson.title}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            data-testid="lessons-continue-cta"
+            onClick={() => onStartLesson(continueTarget.lesson)}
+            className="w-full sm:w-auto min-h-[44px] px-4 sm:px-5 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+          >
+            <Play className="w-4 h-4 fill-current shrink-0" />
+            <span className="truncate max-w-[250px] sm:max-w-[290px]">
+              {continueVerb}: {continueTarget.lesson.title}
+            </span>
+          </button>
         </div>
       </section>
 
       {/* Search & Compact Funnel Filter Bar */}
       <section
         aria-label="Search and filter lessons"
-        className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5"
+        className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3"
       >
         <form
           onSubmit={handleSearchSubmit}
-          className="relative flex flex-col sm:flex-row sm:items-center gap-2.5"
+          className="relative flex flex-col sm:flex-row sm:items-center gap-2"
         >
           {/* Search Input */}
           <div className="relative flex-1 min-w-0">

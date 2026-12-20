@@ -46,8 +46,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd =
-  process.env.NODE_ENV !== 'development' &&
-  (process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE));
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.K_SERVICE) ||
+  process.env.SERVE_DIST === 'true';
 
 function resolveServerBuildMetadata() {
   let version = '1.0.0';
@@ -206,17 +207,17 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '512kb' }));
 
-  const interpretRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
-  const talkRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
-  const cohostRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 40 });
-  const verifyTronRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 12 });
-  const plategaRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
-  const growthRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 20 });
-  const economyRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 25 });
-  const diagnosticsRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
-  const authRegisterRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 10 });
-  const authLoginRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 15 });
-  const authSyncRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const interpretRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const talkRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const cohostRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const verifyTronRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const plategaRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const growthRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 40 });
+  const economyRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 80 });
+  const diagnosticsRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 80 });
+  const authRegisterRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
+  const authLoginRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const authSyncRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 180 });
 
   const enforceIpRateLimit = (
     limiter: IpRateLimiter,
@@ -1367,7 +1368,7 @@ async function startServer() {
     candidateDistDirs[0];
   const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
 
-  if (!isProd || !hasDistBuild) {
+  if (!hasDistBuild) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1386,7 +1387,10 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
+        return next();
+      }
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
