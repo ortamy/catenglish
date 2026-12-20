@@ -59,8 +59,8 @@ test('DashboardView removes cluttered meta-line above Study Dashboard heading', 
     'DashboardView preserves the clear dashboard title'
   );
   assert.ok(
-    dashSrc.includes('px-4 sm:px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5'),
-    'DashboardView header card matches benchmark card spacing and alignment'
+    dashSrc.includes('px-4 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5'),
+    'DashboardView header card uses compact one-screen spacing and alignment'
   );
 });
 

@@ -219,6 +219,8 @@ export const EN_TRANSLATIONS = {
   // Dashboard
   'dashboard.overviewLabel': 'English Learning Overview',
   'dashboard.title': 'Your Study Dashboard',
+  'dashboard.more': 'More',
+  'dashboard.less': 'Less',
   'dashboard.savedLocally': 'Saved locally',
   'dashboard.cloudSynced': 'Cloud synced · {email}',
   'dashboard.changeTrackLevel': 'Change track / level',

@@ -221,6 +221,8 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   // Dashboard
   'dashboard.overviewLabel': 'Обзор изучения английского',
   'dashboard.title': 'Панель обучения',
+  'dashboard.more': 'Ещё',
+  'dashboard.less': 'Свернуть',
   'dashboard.savedLocally': 'Сохранено локально',
   'dashboard.cloudSynced': 'Облако · {email}',
   'dashboard.changeTrackLevel': 'Сменить трек / уровень',

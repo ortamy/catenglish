@@ -221,6 +221,8 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   // Dashboard
   'dashboard.overviewLabel': 'Resumen de aprendizaje de inglés',
   'dashboard.title': 'Tu panel de estudio',
+  'dashboard.more': 'Más',
+  'dashboard.less': 'Menos',
   'dashboard.savedLocally': 'Guardado localmente',
   'dashboard.cloudSynced': 'Nube · {email}',
   'dashboard.changeTrackLevel': 'Cambiar perfil / nivel',

@@ -13,6 +13,7 @@ import {
   Coins,
   Compass,
   Flame,
+  Gamepad2,
   Layers,
   LogIn,
   MessageCircle,
@@ -186,6 +187,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       // ignore storage errors
     }
   };
+  // One-screen dashboard: secondary blocks live behind the "More" accordion (closed by default).
+  const [showMoreDashboard, setShowMoreDashboard] = useState(false);
+  const [authPromptDismissed, setAuthPromptDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('catenglish_auth_prompt_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleDismissAuthPrompt = () => {
+    setAuthPromptDismissed(true);
+    try {
+      window.localStorage.setItem('catenglish_auth_prompt_dismissed_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -199,6 +218,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   useEffect(() => {
     const handleFocusSpatial = () => {
+      setShowMoreDashboard(true);
       setPracticeTab('spatial');
     };
     window.addEventListener('catenglish:focus-spatial-quiz', handleFocusSpatial);
@@ -372,11 +392,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const solvedPuzzlesCount = (progress.solvedPuzzleIds ?? []).length;
 
   const authPromptSection =
-    !linkedAccount && onOpenAccountSync ? (
+    !linkedAccount && !authPromptDismissed && onOpenAccountSync ? (
       <section
         aria-label={t('dashboard.saveProgressTitle')}
         data-testid="dashboard-auth-prompt"
-        className="bg-white dark:bg-[var(--surface-card)] border border-emerald-200/90 rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="bg-white dark:bg-[var(--surface-card)] border border-emerald-200/90 rounded-2xl px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
       >
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
@@ -413,13 +433,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <LogIn className="w-3.5 h-3.5 text-emerald-600" />
             {t('common.logIn')}
           </button>
+          <button
+            type="button"
+            data-testid="dashboard-dismiss-auth-prompt-btn"
+            onClick={handleDismissAuthPrompt}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            className="min-h-[38px] min-w-[38px] rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </section>
     ) : null;
 
   const primaryLessonCard = (spanClassName: string) => (
     <section
-      className={`${spanClassName} bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5`}
+      className={`${spanClassName} min-w-0 flex flex-col justify-between gap-3`}
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-[var(--text-muted)]">
@@ -436,7 +466,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div>
-          <h2 className="font-display text-xl sm:text-3xl font-bold text-slate-900 dark:text-[var(--text-primary)] text-balance">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] text-balance">
             {String(recommended.lesson.order).padStart(2, '0')}. {recommended.lesson.title}
           </h2>
           <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1.5 leading-relaxed max-w-2xl">
@@ -445,46 +475,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="pt-4 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-          <button
-            type="button"
-            data-testid="dashboard-primary-cta"
-            onClick={() => onStartLesson(recommended.lesson)}
-            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            {recommended.ctaLabel}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenLessonsAtLevel('all')}
-            className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-          >
-            {t('dashboard.allLessonsCount', { count: TOTAL_CURRICULUM_LESSONS_COUNT })}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-
-          {progress.track === 'kids' && (
-            <button
-              type="button"
-              data-testid="dashboard-hero-alphabet"
-              onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-300 font-semibold text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-              Meowbloxy Cubes
-            </button>
-          )}
-        </div>
-
+      {/* One screen — one main step: a single green lesson CTA in this card. */}
+      <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
         <button
           type="button"
-          onClick={() => onOpenLessonsAtLevel('roadmap')}
-          className="w-full sm:w-auto min-h-[40px] px-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:underline inline-flex items-center justify-center sm:justify-start whitespace-nowrap shrink-0"
+          data-testid="dashboard-primary-cta"
+          onClick={() => onStartLesson(recommended.lesson)}
+          className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
         >
-          {t('dashboard.exploreRoadmap', { count: TOTAL_CURRICULUM_ROADMAP_COUNT })}
+          <Play className="w-4 h-4 fill-current" />
+          {recommended.ctaLabel}
         </button>
       </div>
     </section>
@@ -492,13 +492,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const dailyGoalCard = (spanClassName: string) => (
     <section
-      className={`${spanClassName} bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-6 flex flex-col justify-between gap-4`}
+      className={`${spanClassName} min-w-0 flex flex-col justify-between gap-3`}
     >
-      <div className="flex items-center gap-4">
-        {/* Circular Progress Ring */}
-        <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+      <div className="flex items-center gap-3">
+        {/* Circular Progress Ring (compact) */}
+        <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
           <svg
-            className="w-24 h-24 -rotate-90"
+            className="w-16 h-16 -rotate-90"
             viewBox="0 0 104 104"
             aria-hidden="true"
           >
@@ -526,7 +526,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             {hasFirstAction ? (
               <>
-                <span className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums leading-none">
+                <span className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums leading-none">
                   {dailyGoal.percent}%
                 </span>
                 <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
@@ -767,6 +767,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       )}
     </div>
+  );
+
+  // Thin quick-link row under the main card: the only other first-screen transitions.
+  const quickLinksRow = (
+    <nav aria-label="Quick links" data-testid="dashboard-quick-links" className="grid grid-cols-3 gap-2">
+      <button
+        type="button"
+        data-testid="dashboard-quick-link-games"
+        onClick={() => onSelectTab('games')}
+        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+      >
+        <Gamepad2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        {t('nav.games')}
+      </button>
+      <button
+        type="button"
+        data-testid="dashboard-quick-link-lessons"
+        onClick={() => onOpenLessonsAtLevel('all')}
+        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+      >
+        <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        {t('nav.lessons')}
+      </button>
+      <button
+        type="button"
+        data-testid="dashboard-quick-link-deck"
+        onClick={onOpenVocabDeck}
+        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+      >
+        <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        {t('dashboard.vocabDeck')}
+      </button>
+    </nav>
   );
 
   const quickLaunchSection = (
@@ -1051,16 +1084,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <motion.div
       {...QUIET_VIEW_PRESET}
-      className="space-y-5 sm:space-y-6"
+      className="space-y-3 sm:space-y-4"
       data-testid="dashboard-view"
     >
+      {/* Save Your Progress — very top of the content (dismissible) */}
+      {authPromptSection}
+
       {/* Study Dashboard Header Card */}
       <section
         aria-label="Study dashboard header"
-        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl px-4 sm:px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl px-4 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
       >
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
             {t('dashboard.title')}
           </h1>
         </div>
@@ -1096,10 +1132,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           aria-label={t('dashboard.referEarnCardTitle')}
           onMouseEnter={() => setEarnCardHovered(true)}
           onMouseLeave={() => setEarnCardHovered(false)}
-          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm"
         >
-          <div className="flex items-start sm:items-center gap-3.5 pr-9 sm:pr-0 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-800/80 dark:bg-emerald-950/75 border border-emerald-600/60 dark:border-emerald-700/70 flex items-center justify-center shrink-0">
+          <div className="flex items-start sm:items-center gap-3 pr-9 sm:pr-0 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-800/80 dark:bg-emerald-950/75 border border-emerald-600/60 dark:border-emerald-700/70 flex items-center justify-center shrink-0 overflow-hidden">
               <GiftIcon3D
                 size="lg"
                 hovered={earnCardHovered}
@@ -1153,17 +1189,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h2>
         </div>
 
-        {/* Hero Split — Next Recommended Lesson (7 cols) + Daily Goal Ring & Rank (5 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* One main card: next lesson (7 cols) + compact daily-goal ring & rank (5 cols) */}
+        <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {primaryLessonCard('lg:col-span-7')}
-          {dailyGoalCard('lg:col-span-5')}
+          {dailyGoalCard('lg:col-span-5 lg:border-l lg:border-slate-100 dark:lg:border-[var(--border-subtle)] lg:pl-4')}
         </div>
-
-        {statsAndGoalSection}
       </section>
 
-      {/* Section 2: Quick Launch · 3D Worlds & Modes */}
-      {quickLaunchSection}
+      {/* Thin quick-link row: Games · Lessons · Word Deck */}
+      {quickLinksRow}
+
+      {/* More accordion: everything secondary stays off the first screen until expanded */}
+      <section aria-label="More dashboard sections" className="space-y-4">
+        <button
+          type="button"
+          data-testid="dashboard-more-toggle"
+          aria-expanded={showMoreDashboard}
+          aria-controls="dashboard-more-panel"
+          onClick={() => setShowMoreDashboard((v) => !v)}
+          className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]"
+        >
+          <span>{showMoreDashboard ? t('dashboard.less') : t('dashboard.more')}</span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] transition-transform ${showMoreDashboard ? 'rotate-180' : ''}`}
+          />
+        </button>
+
+        {showMoreDashboard && (
+          <div id="dashboard-more-panel" data-testid="dashboard-more-panel" className="space-y-5 sm:space-y-6">
+            {statsAndGoalSection}
+
+            {/* Section 2: Quick Launch · 3D Worlds & Modes */}
+            {quickLaunchSection}
 
       {/* Section 3: Recommended for You */}
       <section
@@ -1936,16 +1993,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Section 6: Account Save & Rewards (Mobile Accordion for Share/Rewards) */}
-      <section aria-labelledby="dashboard-section-personal" className="space-y-4">
-        <h2
-          id="dashboard-section-personal"
-          className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]"
-        >
-          {t('dashboard.sectionPersonal')}
-        </h2>
-
-        {authPromptSection}
+          </div>
+        )}
       </section>
     </motion.div>
   );
