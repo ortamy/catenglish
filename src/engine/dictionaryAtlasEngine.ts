@@ -34,7 +34,7 @@ export const DICTIONARY_WORLD_OPTIONS: readonly {
   { id: 'lab', label: 'Tinkerdeny' },
   { id: 'cinema', label: 'Meowscreeny' },
   { id: 'multiplayer', label: 'Meowhub' },
-  { id: 'talk', label: 'PurrChat' },
+  { id: 'talk', label: 'Purrchat' },
   { id: 'vocab', label: 'Vocab Deck' },
 ];
 

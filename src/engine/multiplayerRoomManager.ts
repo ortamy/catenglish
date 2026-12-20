@@ -16,6 +16,8 @@ import {
   sanitizeNickname,
   sanitizeRoomId,
   sanitizeRoomTitle,
+  shouldEmitPresenceSystemMessage,
+  type PresenceSystemRecord,
 } from './multiplayerEngine.ts';
 import {
   getScavengerTrinketById,
@@ -194,6 +196,7 @@ export class MultiplayerRoomManager {
   private rooms = new Map<string, InternalRoom>();
   private chatLimiter = new ChatSpamLimiter();
   private reports: RoomModerationReport[] = [];
+  private lastPresenceSystemByKey = new Map<string, PresenceSystemRecord>();
 
   constructor() {
     for (const preset of PRESET_MULTIPLAYER_ROOMS) {
@@ -341,6 +344,8 @@ export class MultiplayerRoomManager {
     | {
         ok: true;
         roomId: string;
+        didJoin: boolean;
+        didEmitSystemMessage: boolean;
         welcome: Extract<ServerToClientEvent, { type: 'room:welcome' }>;
         broadcastJoin: Extract<ServerToClientEvent, { type: 'player:joined' }>;
         systemMessage: Extract<ServerToClientEvent, { type: 'chat:message' }>;
@@ -484,6 +489,15 @@ export class MultiplayerRoomManager {
       );
     }
 
+    const presenceKey = `${room.roomId}:${rawPlayerId}`;
+    const shouldEmitJoinMsg =
+      !alreadyInside &&
+      shouldEmitPresenceSystemMessage(
+        this.lastPresenceSystemByKey.get(presenceKey),
+        'join',
+        now
+      );
+
     const joinChatMsg: MultiplayerChatMessage = {
       id: `sys_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
       roomId: room.roomId,
@@ -495,7 +509,8 @@ export class MultiplayerRoomManager {
       kind: 'system',
       createdAt: now,
     };
-    if (!alreadyInside) {
+    if (shouldEmitJoinMsg) {
+      this.lastPresenceSystemByKey.set(presenceKey, { kind: 'join', at: now });
       this.appendChat(room, joinChatMsg);
     }
 
@@ -510,6 +525,8 @@ export class MultiplayerRoomManager {
     return {
       ok: true,
       roomId: room.roomId,
+      didJoin: !alreadyInside,
+      didEmitSystemMessage: shouldEmitJoinMsg,
       welcome: {
         type: 'room:welcome',
         selfPlayerId: rawPlayerId,
@@ -545,6 +562,7 @@ export class MultiplayerRoomManager {
     now = Date.now()
   ): {
     roomId: string;
+    didEmitSystemMessage: boolean;
     broadcastLeft: Extract<ServerToClientEvent, { type: 'player:left' }>;
     systemMessage: Extract<ServerToClientEvent, { type: 'chat:message' }>;
   } | null {
@@ -557,6 +575,13 @@ export class MultiplayerRoomManager {
     room.lastMoveAtByPlayer.delete(playerId);
     this.chatLimiter.clearPlayer(playerId);
 
+    const presenceKey = `${room.roomId}:${playerId}`;
+    const shouldEmitLeaveMsg = shouldEmitPresenceSystemMessage(
+      this.lastPresenceSystemByKey.get(presenceKey),
+      'leave',
+      now
+    );
+
     const leaveMsg: MultiplayerChatMessage = {
       id: `sys_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
       roomId: room.roomId,
@@ -568,7 +593,10 @@ export class MultiplayerRoomManager {
       kind: 'system',
       createdAt: now,
     };
-    this.appendChat(room, leaveMsg);
+    if (shouldEmitLeaveMsg) {
+      this.lastPresenceSystemByKey.set(presenceKey, { kind: 'leave', at: now });
+      this.appendChat(room, leaveMsg);
+    }
 
     const summary = this.toSummary(room);
     if (room.isCustom && room.players.size === 0) {
@@ -577,6 +605,7 @@ export class MultiplayerRoomManager {
 
     return {
       roomId,
+      didEmitSystemMessage: shouldEmitLeaveMsg,
       broadcastLeft: {
         type: 'player:left',
         playerId,

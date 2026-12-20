@@ -68,18 +68,13 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
         </div>
 
         <div className="flex items-start gap-3.5 sm:gap-4">
-          <div className="flex flex-col items-center shrink-0 w-16 sm:w-20 gap-1 text-center">
-            <GameModePortrait3D
-              modeId={mode.id}
-              sizeClassName="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl"
-              iconClassName="w-8 h-8 sm:w-10 sm:h-10"
-              hovered={portraitHovered}
-              reducedMotion={progress.reducedMotion}
-            />
-            <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
-              {mode.categoryLabel}
-            </span>
-          </div>
+          <GameModePortrait3D
+            modeId={mode.id}
+            sizeClassName="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl"
+            iconClassName="w-8 h-8 sm:w-10 sm:h-10"
+            hovered={portraitHovered}
+            reducedMotion={progress.reducedMotion}
+          />
 
           <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
             <div className="flex items-center gap-2 flex-wrap">

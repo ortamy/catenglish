@@ -96,10 +96,18 @@ interface TalkWithCatViewProps {
   currentScene: SceneSpec;
   initialFocusMode?: TalkFocusMode;
   focusModeNonce?: number;
+  controlledFocusMode?: TalkFocusMode;
+  onFocusModeChange?: (mode: TalkFocusMode) => void;
+  layoutVariant?: 'classic' | 'overlay';
+  hideHeaderChrome?: boolean;
   onSyncScene: (scene: SceneSpec, react?: 'happy' | 'oops' | 'pet') => void;
   onSpeak: (text: string, options?: SpeakOptions) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
   onThinkingBubbleChange?: (bubble: StageThinkingBubbleConfig | null) => void;
+  onTurnTelemetryChange?: (telemetry: {
+    isReplying: boolean;
+    isDrafting: boolean;
+  }) => void;
   onAwardTalkBonus: (
     xpReward: number,
     coinReward?: number
@@ -125,10 +133,15 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   currentScene,
   initialFocusMode,
   focusModeNonce,
+  controlledFocusMode,
+  onFocusModeChange,
+  layoutVariant = 'classic',
+  hideHeaderChrome = false,
   onSyncScene,
   onSpeak,
   onMeow,
   onThinkingBubbleChange,
+  onTurnTelemetryChange,
   onAwardTalkBonus,
   onSaveTalkPhrase,
 }) => {
@@ -143,13 +156,25 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
   );
   const aiConfig = progress.aiProviderConfig ?? DEFAULT_AI_PROVIDER_CONFIG;
 
-  const [focusMode, setFocusMode] = useState<TalkFocusMode>(initialFocusMode ?? 'friendly');
+  const [internalFocusMode, setInternalFocusMode] = useState<TalkFocusMode>(
+    initialFocusMode ?? 'friendly'
+  );
+  const focusMode = controlledFocusMode ?? internalFocusMode;
+  const setFocusMode = useCallback(
+    (next: TalkFocusMode) => {
+      if (controlledFocusMode === undefined) {
+        setInternalFocusMode(next);
+      }
+      onFocusModeChange?.(next);
+    },
+    [controlledFocusMode, onFocusModeChange]
+  );
 
   useEffect(() => {
-    if (initialFocusMode) {
-      setFocusMode(initialFocusMode);
+    if (initialFocusMode && controlledFocusMode === undefined) {
+      setInternalFocusMode(initialFocusMode);
     }
-  }, [initialFocusMode, focusModeNonce]);
+  }, [initialFocusMode, focusModeNonce, controlledFocusMode]);
   const [serverGeminiEnabled, setServerGeminiEnabled] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
@@ -263,6 +288,10 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
       onThinkingBubbleChange?.(null);
     }
   }, [focusMode, isDrafting, isReplying, onThinkingBubbleChange]);
+
+  useEffect(() => {
+    onTurnTelemetryChange?.({ isReplying, isDrafting });
+  }, [isReplying, isDrafting, onTurnTelemetryChange]);
 
   useEffect(() => {
     return () => {
@@ -492,111 +521,156 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
           ? 'Free Cloud AI'
           : 'Built-in Studio';
 
+  const isOverlay = layoutVariant === 'overlay';
+
   return (
     <section
-      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] flex flex-col overflow-hidden"
+      className={
+        isOverlay
+          ? 'bg-white/90 dark:bg-slate-950/88 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xl flex flex-col overflow-hidden'
+          : 'bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] flex flex-col overflow-hidden'
+      }
       data-testid="talk-with-cat-view"
     >
       {/* Clean Header: Title, Level from Settings, AI Tier & Collapsible Controls on <lg */}
-      <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 dark:border-[var(--border-hairline)] space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2 truncate">
-              <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
-              <span className="truncate">Cozy Lounge · PurrChat</span>
-            </h1>
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 truncate">
-              {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            data-testid="talk-mobile-tools-toggle"
-            onClick={() => setMobileToolsOpen((v) => !v)}
-            aria-expanded={mobileToolsOpen}
-            className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
-              mobileToolsOpen
-                ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-            <span>
-              {FOCUS_OPTIONS.find((f) => f.id === focusMode)?.label.split(' ')[0] ?? 'Mode'}
-              {activeTargets.length > 0 ? ` · ${activeTargets.length}` : ''}
-            </span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform ${mobileToolsOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
-        </div>
-
-        {/* Mode Switcher + Target Words (collapsible drawer on <lg, always visible on lg+) */}
-        <div className={`${mobileToolsOpen ? 'block' : 'hidden lg:block'} space-y-2.5 pt-0.5`}>
-          <div
-            role="group"
-            aria-label="Companion focus"
-            className="grid grid-cols-3 lg:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] w-full lg:w-auto"
-          >
-            {FOCUS_OPTIONS.map((opt) => {
-              const active = focusMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`talk-focus-${opt.id}`}
-                  onClick={() => setFocusMode(opt.id)}
-                  aria-pressed={active}
-                  className={`min-h-[38px] lg:min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
-                    active
-                      ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
-                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Active Target Words from Recent Lessons for Bonus XP */}
-          {activeTargets.length > 0 && (
-            <div
-              data-testid="talk-target-words-bar"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 px-3 py-2 text-xs"
-            >
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                <span className="font-semibold text-emerald-950 dark:text-emerald-300">Target Words (+8 XP):</span>
-                {activeTargets.map((target) => (
-                  <button
-                    key={target.id}
-                    type="button"
-                    onClick={() => {
-                      setChatInput((prev) =>
-                        prev.trim() ? `${prev.trim()} ${target.word}` : target.word
-                      );
-                      inputRef.current?.focus();
-                    }}
-                    title={`${target.meaning} (${target.sourceLabel})`}
-                    className="min-h-[36px] lg:min-h-0 px-2.5 py-1 lg:py-0.5 rounded-lg lg:rounded-md bg-white dark:bg-[var(--surface-card)] border border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 font-semibold hover:bg-emerald-100/60 transition-colors"
-                  >
-                    {target.word}
-                  </button>
-                ))}
-              </div>
-              <span className="text-[11px] text-emerald-800/85 hidden sm:inline">
-                Use naturally in your reply
-              </span>
+      {!hideHeaderChrome ? (
+        <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 dark:border-[var(--border-hairline)] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2 truncate">
+                <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                <span className="truncate">Cozy Lounge · Purrchat</span>
+              </h1>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 truncate">
+                {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
+              </p>
             </div>
-          )}
+
+            <button
+              type="button"
+              data-testid="talk-mobile-tools-toggle"
+              onClick={() => setMobileToolsOpen((v) => !v)}
+              aria-expanded={mobileToolsOpen}
+              className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
+                mobileToolsOpen
+                  ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <span>
+                {FOCUS_OPTIONS.find((f) => f.id === focusMode)?.label.split(' ')[0] ?? 'Mode'}
+                {activeTargets.length > 0 ? ` · ${activeTargets.length}` : ''}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${mobileToolsOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </div>
+
+          {/* Mode Switcher + Target Words (collapsible drawer on <lg, always visible on lg+) */}
+          <div className={`${mobileToolsOpen ? 'block' : 'hidden lg:block'} space-y-2.5 pt-0.5`}>
+            <div
+              role="group"
+              aria-label="Companion focus"
+              className="grid grid-cols-3 lg:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] w-full lg:w-auto"
+            >
+              {FOCUS_OPTIONS.map((opt) => {
+                const active = focusMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`talk-focus-${opt.id}`}
+                    onClick={() => setFocusMode(opt.id)}
+                    aria-pressed={active}
+                    className={`min-h-[38px] lg:min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                      active
+                        ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                        : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Target Words from Recent Lessons for Bonus XP */}
+            {activeTargets.length > 0 && (
+              <div
+                data-testid="talk-target-words-bar"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 px-3 py-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <span className="font-semibold text-emerald-950 dark:text-emerald-300">Target Words (+8 XP):</span>
+                  {activeTargets.map((target) => (
+                    <button
+                      key={target.id}
+                      type="button"
+                      onClick={() => {
+                        setChatInput((prev) =>
+                          prev.trim() ? `${prev.trim()} ${target.word}` : target.word
+                        );
+                        inputRef.current?.focus();
+                      }}
+                      title={`${target.meaning} (${target.sourceLabel})`}
+                      className="min-h-[36px] lg:min-h-0 px-2.5 py-1 lg:py-0.5 rounded-lg lg:rounded-md bg-white dark:bg-[var(--surface-card)] border border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 font-semibold hover:bg-emerald-100/60 transition-colors"
+                    >
+                      {target.word}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-emerald-800/85 hidden sm:inline">
+                  Use naturally in your reply
+                </span>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        activeTargets.length > 0 && (
+          <div
+            data-testid="talk-target-words-bar"
+            className="px-3 py-1.5 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2 bg-emerald-50/55 dark:bg-emerald-950/35 text-[11px] overflow-x-auto"
+          >
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="font-semibold text-emerald-950 dark:text-emerald-300 whitespace-nowrap">
+                +8 XP:
+              </span>
+              {activeTargets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => {
+                    setChatInput((prev) =>
+                      prev.trim() ? `${prev.trim()} ${target.word}` : target.word
+                    );
+                    inputRef.current?.focus();
+                  }}
+                  title={`${target.meaning} (${target.sourceLabel})`}
+                  className="px-2 py-0.5 rounded-md bg-white/90 dark:bg-slate-900/90 border border-emerald-300/80 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0 hover:bg-emerald-100/70 transition-colors"
+                >
+                  {target.word}
+                </button>
+              ))}
+            </div>
+            <span className="hidden sm:inline text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+              {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
+            </span>
+          </div>
+        )
+      )}
 
       {/* Conversation Stream */}
       <div
-        className="px-3 sm:px-4 py-3 space-y-3 min-h-[230px] max-h-[44dvh] sm:max-h-[48dvh] lg:h-[360px] lg:max-h-none overflow-y-auto bg-[#fafcfb] dark:bg-[var(--stage-backdrop)]"
+        className={
+          isOverlay
+            ? 'px-3 sm:px-3.5 py-2.5 space-y-2.5 min-h-[104px] max-h-[24dvh] sm:max-h-[26dvh] lg:max-h-[220px] overflow-y-auto bg-transparent'
+            : 'px-3 sm:px-4 py-3 space-y-3 min-h-[230px] max-h-[44dvh] sm:max-h-[48dvh] lg:h-[360px] lg:max-h-none overflow-y-auto bg-[#fafcfb] dark:bg-[var(--stage-backdrop)]'
+        }
         data-testid="talk-message-list"
       >
         {messages.map((msg) => {
@@ -648,7 +722,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                             showRussian={progress.showRussian}
                             sourceContext={{
                               originMode: 'talk',
-                              originLabel: 'PurrChat · Cozy Lounge',
+                              originLabel: 'Purrchat · Cozy Lounge',
                               originDetail:
                                 focusMode === 'coach'
                                   ? 'Writing Coach'
@@ -972,7 +1046,13 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
       </div>
 
       {/* Sticky Bottom Composer + Collapsible Smart Intent Prompts */}
-      <div className="sticky bottom-0 z-10 px-3 sm:px-4 pt-2 pb-2.5 sm:pb-3 border-t border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] space-y-2">
+      <div
+        className={
+          isOverlay
+            ? 'px-3 pt-1.5 pb-2 border-t border-slate-200/70 dark:border-slate-800/80 bg-white/75 dark:bg-slate-950/75 space-y-1.5'
+            : 'sticky bottom-0 z-10 px-3 sm:px-4 pt-2 pb-2.5 sm:pb-3 border-t border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] space-y-2'
+        }
+      >
         <div
           className={`${
             micStatusNote || !micSupported ? 'flex' : 'flex lg:hidden'

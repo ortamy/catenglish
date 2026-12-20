@@ -1199,7 +1199,7 @@ export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'talk',
-        label: { en: 'Practice in PurrChat', ru: 'Диалог в PurrChat', es: 'Practicar en PurrChat' },
+        label: { en: 'Practice in Purrchat', ru: 'Диалог в Purrchat', es: 'Practicar en Purrchat' },
         detail: 'Natural conversation framing',
         navTab: 'talk',
       },
@@ -2357,7 +2357,7 @@ export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Try to structure your reply with one clear claim followed by a concrete example.',
         iPlusOneFocus: 'structure [noun] with [pattern]',
-        contextLabel: { en: 'PurrChat coaching', ru: 'Совет PurrChat', es: 'Consejo en PurrChat' },
+        contextLabel: { en: 'Purrchat coaching', ru: 'Совет Purrchat', es: 'Consejo en Purrchat' },
         translations: {
           ru: 'Постарайтесь выстроить ответ с одним ясным тезисом и конкретным примером.',
           es: 'Procura estructurar tu respuesta con una idea clara seguida de un ejemplo concreto.',

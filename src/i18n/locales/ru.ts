@@ -91,10 +91,10 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   // Settings Modal
   'settings.title': 'Настройки системы и обучения',
   'settings.subtitle':
-    'Настройте язык интерфейса, режим подсказок, возрастной трек, цель дня, звук, 3D-сцену, PurrChat AI и синхронизацию.',
+    'Настройте язык интерфейса, режим подсказок, возрастной трек, цель дня, звук, 3D-сцену, Purrchat AI и синхронизацию.',
   'settings.tab.learning': 'Обучение',
   'settings.tab.audio3d': 'Звук и 3D',
-  'settings.tab.ai': 'PurrChat AI',
+  'settings.tab.ai': 'Purrchat AI',
   'settings.tab.account': 'Аккаунт и данные',
   'settings.themeTitle': 'Оформление',
   'settings.themeDesc': 'Переключает светлые пастельные и тёмные поверхности.',
@@ -163,8 +163,8 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
     'Применяется в уроках, Tinkerdeny, Meowbloxy, Аркаде и Meowland',
   'settings.aiTitle': 'ИИ-собеседник и уровень речи',
   'settings.aiDesc':
-    'Выберите уровень английского и провайдера ИИ для PurrChat и голосовых заданий. Локальный резерв работает офлайн.',
-  'settings.aiLevelLabel': 'Уровень диалога (PurrChat и голос)',
+    'Выберите уровень английского и провайдера ИИ для Purrchat и голосовых заданий. Локальный резерв работает офлайн.',
+  'settings.aiLevelLabel': 'Уровень диалога (Purrchat и голос)',
   'settings.aiProviderLabel': 'Провайдер модели ИИ',
   'settings.aiTestConnection': 'Проверить соединение',
   'settings.aiChecking': 'Проверка...',

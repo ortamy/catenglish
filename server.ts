@@ -1459,7 +1459,9 @@ async function startServer() {
       const left = roomManager.leaveRoom(prevRoomId, prevPlayerId);
       if (left) {
         broadcastToRoom(prevRoomId, left.broadcastLeft);
-        broadcastToRoom(prevRoomId, left.systemMessage);
+        if (left.didEmitSystemMessage) {
+          broadcastToRoom(prevRoomId, left.systemMessage);
+        }
       }
     }
 
@@ -1506,8 +1508,12 @@ async function startServer() {
         peers.add(meta);
 
         sendToSocket(ws, joined.welcome);
-        broadcastToRoom(joined.roomId, joined.broadcastJoin, ws);
-        broadcastToRoom(joined.roomId, joined.systemMessage, ws);
+        if (joined.didJoin) {
+          broadcastToRoom(joined.roomId, joined.broadcastJoin, ws);
+        }
+        if (joined.didEmitSystemMessage) {
+          broadcastToRoom(joined.roomId, joined.systemMessage, ws);
+        }
         return;
       }
 

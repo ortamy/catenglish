@@ -285,7 +285,7 @@ test('All 8 interactive mode titles stay unified across catalog, DashboardView, 
   const expectedTitles = [
     'Meowhub',
     'Meowland',
-    'PurrChat',
+    'Purrchat',
     'Tinkerdeny',
     'Sleuthpawy',
     'Meowbloxy',
@@ -309,7 +309,7 @@ test('All 8 interactive mode titles stay unified across catalog, DashboardView, 
   for (const expected of expectedTitles) {
     assert.ok(dashboardSource.includes(expected), `DashboardView missing mode name: ${expected}`);
   }
-  for (const expected of ['Meowland', 'Meowhub', 'PurrChat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy']) {
+  for (const expected of ['Meowland', 'Meowhub', 'Purrchat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy']) {
     assert.ok(landingSource.includes(expected), `LandingView missing mode name: ${expected}`);
   }
 

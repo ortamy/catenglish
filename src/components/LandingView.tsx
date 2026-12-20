@@ -77,7 +77,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
   },
   {
     id: 'talk',
-    name: 'PurrChat',
+    name: 'Purrchat',
     level: 'A1–C2',
     subtitleKey: 'footer.sub.talk',
     accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',

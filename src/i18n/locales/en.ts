@@ -89,10 +89,10 @@ export const EN_TRANSLATIONS = {
   // Settings Modal
   'settings.title': 'System & Learning Settings',
   'settings.subtitle':
-    'Configure UI language, scaffolding mode, track, daily goal, audio, 3D preferences, PurrChat AI, and account sync.',
+    'Configure UI language, scaffolding mode, track, daily goal, audio, 3D preferences, Purrchat AI, and account sync.',
   'settings.tab.learning': 'Learning',
   'settings.tab.audio3d': 'Audio & 3D',
-  'settings.tab.ai': 'PurrChat AI',
+  'settings.tab.ai': 'Purrchat AI',
   'settings.tab.account': 'Account & Data',
   'settings.themeTitle': 'Appearance',
   'settings.themeDesc': 'Switch between pastel light and crisp dark surfaces.',
@@ -161,8 +161,8 @@ export const EN_TRANSLATIONS = {
     'Applied across lessons, Tinkerdeny, Meowbloxy, Arcade, and Meowland',
   'settings.aiTitle': 'Cozy Lounge AI & Conversation Level',
   'settings.aiDesc':
-    'Choose the English level and AI backend used in PurrChat and voice challenges. Automatic local fallback keeps chat working offline.',
-  'settings.aiLevelLabel': 'Conversation Level (PurrChat & Voice)',
+    'Choose the English level and AI backend used in Purrchat and voice challenges. Automatic local fallback keeps chat working offline.',
+  'settings.aiLevelLabel': 'Conversation Level (Purrchat & Voice)',
   'settings.aiProviderLabel': 'AI Model Provider',
   'settings.aiTestConnection': 'Test Connection',
   'settings.aiChecking': 'Checking...',

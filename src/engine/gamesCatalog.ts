@@ -112,7 +112,7 @@ export const GAME_MODES: GameModeSpec[] = [
   },
   {
     id: 'talk',
-    title: 'PurrChat',
+    title: 'Purrchat',
     tagline: 'Chat tasks that turn into actions.',
     overview:
       'Practice real conversations with a responsive 3D cat tutor, switch difficulty and focus modes, earn XP for target words, and save useful phrases straight to your Vocab Deck.',

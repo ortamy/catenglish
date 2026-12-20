@@ -858,7 +858,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">PurrChat</p>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Purrchat</p>
             <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
               {getGameModeSpec('talk').tagline}
             </p>

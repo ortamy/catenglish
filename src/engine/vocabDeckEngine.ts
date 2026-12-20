@@ -673,7 +673,7 @@ export function savePhraseToVocabDeckInProgress(
 
   const loungeAnchor: VocabMemoryAnchor = {
     originMode: 'talk',
-    originLabel: 'PurrChat · Cozy Lounge',
+    originLabel: 'Purrchat · Cozy Lounge',
     originDetail: 'Natural Phrasing Upgrade',
     visualTag: 'Cozy Lounge · Two-Cat Dialogue',
     capturedSentence: payload.example.trim() || cleanPhrase,
@@ -689,7 +689,7 @@ export function savePhraseToVocabDeckInProgress(
     level: payload.level ?? 'A2',
     sourceLessonId: 'talk-with-cat',
     sourceLessonTitle: 'Cozy Lounge Studio',
-    meaning: payload.meaning.trim() || 'Natural conversational phrase saved from PurrChat.',
+    meaning: payload.meaning.trim() || 'Natural conversational phrase saved from Purrchat.',
     ruMeaning: payload.ruMeaning?.trim() || 'Разговорное выражение из Cozy Lounge.',
     example: payload.example.trim() || cleanPhrase,
     memoryNote:

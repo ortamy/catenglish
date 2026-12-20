@@ -91,10 +91,10 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   // Settings Modal
   'settings.title': 'Ajustes del sistema y aprendizaje',
   'settings.subtitle':
-    'Configura el idioma de la interfaz, el nivel de apoyo, el perfil de edad, la meta diaria, el audio, el 3D, PurrChat AI y la nube.',
+    'Configura el idioma de la interfaz, el nivel de apoyo, el perfil de edad, la meta diaria, el audio, el 3D, Purrchat AI y la nube.',
   'settings.tab.learning': 'Aprendizaje',
   'settings.tab.audio3d': 'Audio y 3D',
-  'settings.tab.ai': 'PurrChat AI',
+  'settings.tab.ai': 'Purrchat AI',
   'settings.tab.account': 'Cuenta y datos',
   'settings.themeTitle': 'Apariencia',
   'settings.themeDesc': 'Cambia entre superficies claras pastel y oscuras.',
@@ -163,8 +163,8 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
     'Se aplica en lecciones, Tinkerdeny, Meowbloxy, Arcade y Meowland',
   'settings.aiTitle': 'IA de sala y nivel de conversación',
   'settings.aiDesc':
-    'Elige el nivel de inglés y el proveedor de IA en PurrChat. El respaldo local mantiene el chat activo sin conexión.',
-  'settings.aiLevelLabel': 'Nivel de conversación (PurrChat y voz)',
+    'Elige el nivel de inglés y el proveedor de IA en Purrchat. El respaldo local mantiene el chat activo sin conexión.',
+  'settings.aiLevelLabel': 'Nivel de conversación (Purrchat y voz)',
   'settings.aiProviderLabel': 'Proveedor de modelo de IA',
   'settings.aiTestConnection': 'Probar conexión',
   'settings.aiChecking': 'Comprobando...',

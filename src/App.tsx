@@ -74,6 +74,9 @@ const DictionaryView = lazyWithRetry(() =>
 const DoorHub3D = lazyWithRetry(() =>
   import('./components/DoorHub3D').then((m) => ({ default: m.DoorHub3D }))
 );
+const MeowhubCinemaHub = lazyWithRetry(() =>
+  import('./components/MeowhubCinemaHub').then((m) => ({ default: m.MeowhubCinemaHub }))
+);
 
 const InviteEarnView = lazyWithRetry(() =>
   import('./components/InviteEarnView').then((m) => ({ default: m.InviteEarnView }))
@@ -122,8 +125,8 @@ const SleuthpawyFullscreenShell = lazyWithRetry(() =>
 const SleuthpawyIntroView = lazyWithRetry(() =>
   import('./components/SleuthpawyIntroView').then((m) => ({ default: m.SleuthpawyIntroView }))
 );
-const TalkWithCatView = lazyWithRetry(() =>
-  import('./components/TalkWithCatView').then((m) => ({ default: m.TalkWithCatView }))
+const PurrchatExperience = lazyWithRetry(() =>
+  import('./components/PurrchatExperience').then((m) => ({ default: m.PurrchatExperience }))
 );
 const VocabDeckView = lazyWithRetry(() =>
   import('./components/VocabDeckView').then((m) => ({ default: m.VocabDeckView }))
@@ -274,7 +277,6 @@ import {
 import type {
   StagePhysicsOverride,
   StageReactionType,
-  StageThinkingBubbleConfig,
   StageWordAssemblyConfig,
 } from './three/CatStage';
 import {
@@ -530,8 +532,6 @@ export default function App() {
   const [kidsWordAssembly, setKidsWordAssembly] = useState<
     StageWordAssemblyConfig | undefined
   >(undefined);
-  const [talkThinkingBubble, setTalkThinkingBubble] =
-    useState<StageThinkingBubbleConfig | null>(null);
 
   // Instant frictionless guest profile (no email/password needed to play multiplayer)
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
@@ -1956,7 +1956,7 @@ export default function App() {
       if (e.key !== 'Escape') return;
       const blockerOpen = Boolean(
         document.querySelector(
-          '[data-testid="word-lookup-popover"], [role="dialog"], [data-theater-mode="true"]'
+          '[data-testid="word-lookup-popover"], [role="dialog"], [data-theater-mode="true"], [data-purrchat-seated="true"], [data-meowhub-overlay-open="true"]'
         )
       );
       if (blockerOpen) return;
@@ -1995,9 +1995,7 @@ export default function App() {
       if (tab !== 'alphabet') {
         setKidsWordAssembly(undefined);
       }
-      if (tab !== 'talk') {
-        setTalkThinkingBubble(null);
-      } else {
+      if (tab === 'talk') {
         const loungeStarter = buildSceneForTalkAction(
           'lounge-chat',
           activeCatPersona,
@@ -2921,6 +2919,25 @@ export default function App() {
                   }
                 }}
               />
+            ) : isDoorHubActive && activeTab === 'multiplayer' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MeowhubCinemaHub
+                  catPersona={activeCatPersona}
+                  equippedOutfits={equippedOutfits}
+                  professorAccessories={progress.professorAccessories}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  onEnterPortal={(portalId) => {
+                    setMeowhubLaunchIntent({
+                      mode: portalId,
+                      nonce: Date.now(),
+                    });
+                    setModeHubStage('submode');
+                  }}
+                  onSpeak={(txt) => handleSpeak(txt)}
+                  onExit={exitGameHostFullscreen}
+                />
+              </Suspense>
             ) : isDoorHubActive ? (
               <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
                 <DoorHub3D
@@ -2963,6 +2980,54 @@ export default function App() {
                   onExit={exitGameHostFullscreen}
                 />
               </Suspense>
+            ) : activeTab === 'talk' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <PurrchatExperience
+                  progress={progress}
+                  currentScene={stageScene}
+                  initialFocusMode={talkFocusMode}
+                  focusModeNonce={talkFocusModeNonce}
+                  reactionNonce={reactionNonce}
+                  reactionType={
+                    reactionType === 'oops' || reactionType === 'pet' ? reactionType : 'happy'
+                  }
+                  onSyncScene={handleSyncDetectiveScene}
+                  onSpeak={handleSpeak}
+                  onMeow={handleMeow}
+                  onToggleVoice={() =>
+                    updateProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
+                  }
+                  onAwardTalkBonus={handleAwardTalkBonus}
+                  onSaveTalkPhrase={handleSaveTalkPhrase}
+                  onBackToHub={() => {
+                    stopSpeaking();
+                    setModeHubStage('hub');
+                  }}
+                  onExitFullscreen={exitGameHostFullscreen}
+                />
+              </Suspense>
+            ) : activeTab === 'multiplayer' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MultiplayerView
+                  progress={progress}
+                  guestPlayerId={guestProfile.playerId}
+                  guestNickname={guestProfile.nickname}
+                  linkedAccount={linkedAccount}
+                  launchIntent={meowhubLaunchIntent}
+                  immersiveShell
+                  onBackToHub={() => {
+                    stopSpeaking();
+                    setModeHubStage('hub');
+                  }}
+                  onExitFullscreen={exitGameHostFullscreen}
+                  onChangeGuestNickname={handleChangeGuestNickname}
+                  onOpenAccountSync={() => setShowAccountSyncModal(true)}
+                  onOpenOutfitShop={handleOpenOutfitShop}
+                  onAwardMultiplayerReward={handleAwardMultiplayerReward}
+                  onSpeak={handleSpeak}
+                  onMeow={() => handleMeow('happy')}
+                />
+              </Suspense>
             ) : (
               <>
                 <ActiveModeBreadcrumb
@@ -3000,20 +3065,6 @@ export default function App() {
                         onMeow={handleMeow}
                         onOpenOutfitShop={handleOpenOutfitShop}
                         onRecordRunFinish={handleRecordGambitRunFinish}
-                      />
-                    ) : activeTab === 'multiplayer' ? (
-                      <MultiplayerView
-                        progress={progress}
-                        guestPlayerId={guestProfile.playerId}
-                        guestNickname={guestProfile.nickname}
-                        linkedAccount={linkedAccount}
-                        launchIntent={meowhubLaunchIntent}
-                        onChangeGuestNickname={handleChangeGuestNickname}
-                        onOpenAccountSync={() => setShowAccountSyncModal(true)}
-                        onOpenOutfitShop={handleOpenOutfitShop}
-                        onAwardMultiplayerReward={handleAwardMultiplayerReward}
-                        onSpeak={handleSpeak}
-                        onMeow={() => handleMeow('happy')}
                       />
                     ) : activeTab === 'lab' ? (
                       <div className="space-y-4">
@@ -3175,13 +3226,7 @@ export default function App() {
                               wordAssembly={activeWordAssembly}
                               onToggleSlowMo={handleToggleSlowMo}
                               onChangePlaybackRate={handleChangePlaybackRate}
-                              showVoiceControl={activeTab === 'talk'}
-                              voiceEnabled={progress.voiceEnabled}
-                              onToggleVoice={() =>
-                                updateProgress((p) => ({ ...p, voiceEnabled: !p.voiceEnabled }))
-                              }
                               onMeow={() => handleMeow('happy')}
-                              thinkingBubble={activeTab === 'talk' ? talkThinkingBubble : null}
                               reducedMotion={progress.reducedMotion}
                               staticSceneMode={progress.staticSceneMode}
                               onReplay={handleReplayScene}
@@ -3191,30 +3236,15 @@ export default function App() {
                         </div>
 
                         <div className="lg:col-span-6 min-w-0">
-                          {activeTab === 'alphabet' ? (
-                            <KidsAlphabetView
-                              progress={progress}
-                              initialSubMode={alphabetSubMode}
-                              subModeNonce={alphabetSubModeNonce}
-                              onSyncScene={handleSyncDetectiveScene}
-                              onSyncWordAssembly={setKidsWordAssembly}
-                              onReplayStage={handleReplayScene}
-                              onRecordAlphabet={handleRecordKidsAlphabet}
-                            />
-                          ) : (
-                            <TalkWithCatView
-                              progress={progress}
-                              currentScene={stageScene}
-                              initialFocusMode={talkFocusMode}
-                              focusModeNonce={talkFocusModeNonce}
-                              onSyncScene={handleSyncDetectiveScene}
-                              onSpeak={handleSpeak}
-                              onMeow={handleMeow}
-                              onThinkingBubbleChange={setTalkThinkingBubble}
-                              onAwardTalkBonus={handleAwardTalkBonus}
-                              onSaveTalkPhrase={handleSaveTalkPhrase}
-                            />
-                          )}
+                          <KidsAlphabetView
+                            progress={progress}
+                            initialSubMode={alphabetSubMode}
+                            subModeNonce={alphabetSubModeNonce}
+                            onSyncScene={handleSyncDetectiveScene}
+                            onSyncWordAssembly={setKidsWordAssembly}
+                            onReplayStage={handleReplayScene}
+                            onRecordAlphabet={handleRecordKidsAlphabet}
+                          />
                         </div>
                       </div>
                     )}

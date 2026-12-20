@@ -59,6 +59,7 @@ interface CatMultiplayerStageProps {
   gatherArrived: boolean;
   localEmoteRequest: { emote: MultiplayerActionState; nonce: number } | null;
   reducedMotion?: boolean;
+  staticSceneMode?: boolean;
   touchVectorRef?: React.MutableRefObject<{ x: number; z: number }>;
   onEmitMove: (pos: Vec3Town, yaw: number, action: MultiplayerActionState) => void;
   onReachGatherSpot?: (pos: Vec3Town) => void;
@@ -167,6 +168,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
   gatherArrived,
   localEmoteRequest,
   reducedMotion = false,
+  staticSceneMode = false,
   touchVectorRef,
   onEmitMove,
   onReachGatherSpot,
@@ -1020,6 +1022,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         updateProjectedLabel(aiSlot.host.id, aiSlot.host.anchorPos, viewW, viewH);
       }
 
+      if (disposed || document.hidden) return;
       if (isSoftwareGl) {
         afterDraw(animate);
       } else {
@@ -1027,7 +1030,29 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       }
     };
 
-    if (isSoftwareGl) {
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      if (document.hidden) {
+        if (isSoftwareGl) {
+          window.clearTimeout(frameId);
+        } else {
+          cancelAnimationFrame(frameId);
+        }
+        stateRef.current.keys.clear();
+      } else {
+        lastTime = performance.now();
+        if (isSoftwareGl) {
+          frameId = window.setTimeout(animate, 20);
+        } else {
+          frameId = requestAnimationFrame(animate);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (staticSceneMode) {
+      renderer.render(threeScene, camera);
+    } else if (isSoftwareGl) {
       frameId = window.setTimeout(animate, 20);
     } else {
       frameId = requestAnimationFrame(animate);
@@ -1035,6 +1060,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
 
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (isSoftwareGl) {
         window.clearTimeout(frameId);
       } else {
@@ -1085,7 +1111,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
           : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
       } overflow-hidden bg-slate-100 dark:bg-[var(--stage-backdrop)] select-none`}
     >
-      {webglFallback ? (
+      {webglFallback || staticSceneMode ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-emerald-50 dark:from-emerald-950/50 to-slate-100 dark:to-[var(--surface-muted)]">
           <Cat className="w-10 h-10 text-emerald-600 mb-2" />
           <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{roomTitle}</p>

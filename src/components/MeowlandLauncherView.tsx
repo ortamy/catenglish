@@ -150,19 +150,13 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
         <div className="lg:col-span-7 p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-4 sm:gap-5">
           <div className="space-y-3 sm:space-y-4">
             <div className="flex items-start gap-3 sm:gap-4">
-              {/* Left Column: 3D Portrait + Short Mode Caption below it */}
-              <div className="flex flex-col items-center shrink-0 w-16 sm:w-20 lg:w-24 gap-1 text-center">
-                <GameModePortrait3D
-                  modeId="town"
-                  sizeClassName="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl"
-                  iconClassName="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10"
-                  hovered={portraitHovered}
-                  reducedMotion={reducedMotion}
-                />
-                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
-                  3D Open World
-                </span>
-              </div>
+              <GameModePortrait3D
+                modeId="town"
+                sizeClassName="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-2xl sm:rounded-3xl"
+                iconClassName="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10"
+                hovered={portraitHovered}
+                reducedMotion={reducedMotion}
+              />
 
               {/* Right Column: Title Row, Clamped Description, and Tight Metadata Chip Row */}
               <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">

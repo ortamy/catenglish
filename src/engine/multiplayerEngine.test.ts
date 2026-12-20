@@ -8,8 +8,11 @@ import { getGrandWorldTerrainHeight, getLocationPhysicsLayout } from './catTownW
 import { isValidCatOutfitId } from './catOutfitShopEngine';
 import { lookupWord } from './wordLookupEngine';
 import {
+  appendDedupedChatMessage,
   ChatSpamLimiter,
+  computeReconnectDelayMs,
   computeTagSuffix,
+  dedupeChatHistory,
   formatPlayerDisplayName,
   generateRandomGuestNickname,
   generateRoomCode,
@@ -18,10 +21,15 @@ import {
   MAX_ROOM_CAPACITY,
   MULTIPLAYER_CLUE_TAG_SPOTS,
   MULTIPLAYER_GATHER_SPOTS,
+  PRESENCE_SYSTEM_MSG_COOLDOWN_MS,
   PRESET_MULTIPLAYER_ROOMS,
+  RECONNECT_BASE_DELAY_MS,
+  RECONNECT_MAX_DELAY_MS,
   sanitizeChatMessage,
   sanitizeNickname,
   sanitizeRoomId,
+  shouldEmitPresenceSystemMessage,
+  shouldReuseActiveSocket,
 } from './multiplayerEngine';
 import {
   createInitialCityQuestState,
@@ -738,3 +746,187 @@ test('All 14 Speaking Club breakout rooms keep spawn points and co-host anchors 
     }
   }
 });
+
+test('Presence idempotency & cooldown stop joined/left spam loops for Lantern Night Market', () => {
+  const manager = new MultiplayerRoomManager();
+  const marketRoom = PRESET_MULTIPLAYER_ROOMS.find((r) => r.themeId === 'lantern-night-market');
+  assert.ok(marketRoom, 'Lantern Night Market room must exist');
+
+  const t0 = 1_700_000_000_000;
+  // First join succeeds and emits exactly 1 join system message
+  const firstJoin = manager.joinRoom(
+    {
+      type: 'room:join',
+      roomId: marketRoom.roomId,
+      playerId: 'plyr_cosmo_16',
+      nickname: 'CosmoWhisker16',
+      catPersona: 'classic',
+      equippedOutfits: [],
+      professorAccessories: false,
+    },
+    t0
+  );
+  assert.equal(firstJoin.ok, true);
+  if (!firstJoin.ok) return;
+  assert.equal(firstJoin.didJoin, true);
+  assert.equal(firstJoin.didEmitSystemMessage, true);
+  assert.equal(firstJoin.welcome.players.length, 1);
+
+  // Repeated room:join (re-render / StrictMode / duplicate frame) emits NO extra join message
+  const dupJoin = manager.joinRoom(
+    {
+      type: 'room:join',
+      roomId: marketRoom.roomId,
+      playerId: 'plyr_cosmo_16',
+      nickname: 'CosmoWhisker16',
+      catPersona: 'classic',
+      equippedOutfits: [],
+      professorAccessories: false,
+    },
+    t0 + 500
+  );
+  assert.equal(dupJoin.ok, true);
+  if (!dupJoin.ok) return;
+  assert.equal(dupJoin.didJoin, false);
+  assert.equal(dupJoin.didEmitSystemMessage, false);
+  assert.equal(dupJoin.welcome.players.length, 1);
+
+  // Rapid leave + rejoin flap within cooldown suppresses spam logs and preserves 1/12 count
+  const rapidLeave = manager.leaveRoom(marketRoom.roomId, 'plyr_cosmo_16', t0 + 1_200);
+  assert.ok(rapidLeave);
+  assert.equal(rapidLeave.didEmitSystemMessage, false);
+
+  const rapidRejoin = manager.joinRoom(
+    {
+      type: 'room:join',
+      roomId: marketRoom.roomId,
+      playerId: 'plyr_cosmo_16',
+      nickname: 'CosmoWhisker16',
+      catPersona: 'classic',
+      equippedOutfits: [],
+      professorAccessories: false,
+    },
+    t0 + 1_600
+  );
+  assert.equal(rapidRejoin.ok, true);
+  if (!rapidRejoin.ok) return;
+  assert.equal(rapidRejoin.didEmitSystemMessage, false);
+  assert.equal(rapidRejoin.welcome.players.length, 1);
+
+  const sysCount = rapidRejoin.welcome.chatHistory.filter(
+    (m) => m.kind === 'system' && m.text.includes('CosmoWhisker16')
+  ).length;
+  assert.equal(sysCount, 1, 'Chat history must contain only 1 presence log during rapid flap');
+
+  // After cooldown passes, legitimate leave logs cleanly
+  const realLeave = manager.leaveRoom(
+    marketRoom.roomId,
+    'plyr_cosmo_16',
+    t0 + PRESENCE_SYSTEM_MSG_COOLDOWN_MS + 5_000
+  );
+  assert.ok(realLeave);
+  assert.equal(realLeave.didEmitSystemMessage, true);
+
+  // Pure helper checks: cooldown, socket reuse, backoff ceiling, chat dedupe
+  assert.equal(
+    shouldEmitPresenceSystemMessage({ kind: 'join', at: t0 }, 'join', t0 + 4_000),
+    false
+  );
+  assert.equal(
+    shouldEmitPresenceSystemMessage({ kind: 'join', at: t0 }, 'leave', t0 + 1_000),
+    false
+  );
+  assert.equal(
+    shouldEmitPresenceSystemMessage(
+      { kind: 'join', at: t0 },
+      'leave',
+      t0 + PRESENCE_SYSTEM_MSG_COOLDOWN_MS + 1
+    ),
+    true
+  );
+  assert.equal(
+    shouldReuseActiveSocket({
+      activeRoomId: marketRoom.roomId,
+      activePlayerId: 'plyr_cosmo_16',
+      nextRoomId: marketRoom.roomId,
+      nextPlayerId: 'plyr_cosmo_16',
+      readyState: 1,
+    }),
+    true
+  );
+  assert.equal(
+    shouldReuseActiveSocket({
+      activeRoomId: marketRoom.roomId,
+      activePlayerId: 'plyr_cosmo_16',
+      nextRoomId: 'other-room',
+      nextPlayerId: 'plyr_cosmo_16',
+      readyState: 1,
+    }),
+    false
+  );
+  assert.equal(computeReconnectDelayMs(0), RECONNECT_BASE_DELAY_MS);
+  assert.ok(computeReconnectDelayMs(2) > computeReconnectDelayMs(1));
+  assert.equal(computeReconnectDelayMs(99), RECONNECT_MAX_DELAY_MS);
+
+  const dupHistory = dedupeChatHistory([
+    firstJoin.systemMessage.message,
+    { ...firstJoin.systemMessage.message, id: 'sys_dup_2', createdAt: t0 + 1_500 },
+    { ...firstJoin.systemMessage.message, id: 'sys_dup_3', createdAt: t0 + 3_000 },
+  ]);
+  assert.equal(dupHistory.length, 1);
+  assert.equal(
+    appendDedupedChatMessage(dupHistory, {
+      ...firstJoin.systemMessage.message,
+      id: 'sys_dup_4',
+      createdAt: t0 + 4_000,
+    }).length,
+    1
+  );
+});
+
+test('MultiplayerView and server.ts keep Chat/Split/Hide toggles detached from socket lifecycle', () => {
+  const viewSource = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/MultiplayerView.tsx'),
+    'utf8'
+  );
+  const serverSource = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+
+  // Stale socket handlers must be nulled before close and verified against wsRef.current
+  assert.ok(viewSource.includes('socket.onclose = null'));
+  assert.ok(viewSource.includes('if (wsRef.current !== ws) return;'));
+  assert.ok(viewSource.includes('shouldReuseActiveSocket('));
+  assert.ok(viewSource.includes('computeReconnectDelayMs('));
+  assert.ok(viewSource.includes('appendDedupedChatMessage('));
+  assert.ok(viewSource.includes('dedupeChatHistory('));
+
+  // Auto-open effect must respect intentionalLeaveRef
+  assert.ok(
+    viewSource.includes('if (!immersiveShell || activeRoom || launchIntent || intentionalLeaveRef.current) return;')
+  );
+
+  // connectAndJoin dependency array must not include volatile rooms or connectionState
+  const connectIdx = viewSource.indexOf('const connectAndJoin = useCallback(');
+  const connectEnd = viewSource.indexOf('// Execute Meowhub Cinema Hall launch intent');
+  assert.ok(connectIdx > 0 && connectEnd > connectIdx);
+  const connectBlock = viewSource.slice(connectIdx, connectEnd);
+  assert.ok(connectBlock.includes('[detachSocket, handleServerEvent]'));
+
+  // Split, Chat, Hide buttons must only flip local UI state — never reconnect or leave
+  for (const testId of [
+    'data-testid="meowhub-chat-drawer-toggle-btn"',
+    'data-testid="meowhub-view-mode-toggle"',
+    'data-testid="meowhub-overlay-collapse-btn"',
+  ]) {
+    const idx = viewSource.indexOf(testId);
+    assert.ok(idx > 0, `Missing ${testId}`);
+    const snippet = viewSource.slice(idx, idx + 360);
+    assert.equal(snippet.includes('connectAndJoin'), false, `${testId} must not call connectAndJoin`);
+    assert.equal(snippet.includes('handleLeaveRoom'), false, `${testId} must not call handleLeaveRoom`);
+  }
+
+  // Server must gate join/leave system message broadcasts on idempotency flags
+  assert.ok(serverSource.includes('if (joined.didJoin)'));
+  assert.ok(serverSource.includes('if (joined.didEmitSystemMessage)'));
+  assert.ok(serverSource.includes('if (left.didEmitSystemMessage)'));
+});
+

@@ -77,7 +77,7 @@ test('hasCompletedFirstLearningAction distinguishes fresh guest state from first
 test('all 8 game modes preserve fun names with plain-language taglines and zero-free fresh summaries', () => {
   const expectedTitles = [
     'Meowland',
-    'PurrChat',
+    'Purrchat',
     'Meowhub',
     'Tinkerdeny',
     'Sleuthpawy',

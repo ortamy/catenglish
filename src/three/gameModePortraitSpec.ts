@@ -254,7 +254,7 @@ export function evaluateGameModePortraitPose(
       };
     }
     case 'talk': {
-      // PurrChat: expressive listening/speaking head tilts & rhythmic ear perks
+      // Purrchat: expressive listening/speaking head tilts & rhythmic ear perks
       const cadence = Math.sin(t * 2.8);
       const nod = Math.sin(t * 4.2);
       return {

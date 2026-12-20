@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,14 +10,18 @@ import {
   ChevronUp,
   Clock,
   Cloud,
+  Columns2,
   Dices,
+  DoorOpen,
   Flag,
   Gamepad2,
   Hand,
   Lightbulb,
   LogOut,
   MapPin,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   Music,
   Pause,
   Play,
@@ -32,12 +37,16 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
 import { CAT_OUTFIT_CATALOG, resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { getLocationSpec, TOWN_LOCATIONS, TownLocationId, Vec3Town } from '../engine/catTownWorld';
 import {
+  appendDedupedChatMessage,
+  computeReconnectDelayMs,
   computeTagSuffix,
+  dedupeChatHistory,
   formatPlayerDisplayName,
   generateRandomGuestNickname,
   generateRoomCode,
@@ -46,6 +55,7 @@ import {
   PRESET_MULTIPLAYER_ROOMS,
   sanitizeNickname,
   sanitizeRoomId,
+  shouldReuseActiveSocket,
 } from '../engine/multiplayerEngine';
 import {
   computeLiveTimerRemaining,
@@ -59,6 +69,13 @@ import {
   SPEAKING_ROUND_COIN_REWARD,
   SPEAKING_ROUND_XP_REWARD,
 } from '../engine/speakingClubCatalog';
+import {
+  buildOptimisticRoomSummary,
+  buildOptimisticSelfPlayer,
+  pickDirectClubRoom,
+  resolveMeowhubEscapeAction,
+} from '../engine/meowhubCinemaEngine';
+import { QUIET_PANEL_PRESET } from '../engine/quietMotion';
 import { CatMultiplayerStage } from '../three/CatMultiplayerStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { CefrLevel, UserProgress } from '../types/learning';
@@ -234,6 +251,9 @@ interface MultiplayerViewProps {
   guestNickname: string;
   linkedAccount: LinkedAccountSummary | null;
   launchIntent?: { mode: 'quick-join' | 'clubs' | 'host'; nonce: number } | null;
+  immersiveShell?: boolean;
+  onBackToHub?: () => void;
+  onExitFullscreen?: () => void;
   onChangeGuestNickname: (nextName: string) => void;
   onOpenAccountSync: () => void;
   onOpenOutfitShop: () => void;
@@ -248,6 +268,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   guestNickname,
   linkedAccount,
   launchIntent,
+  immersiveShell = false,
+  onBackToHub,
+  onExitFullscreen,
   onChangeGuestNickname,
   onOpenAccountSync,
   onOpenOutfitShop,
@@ -306,6 +329,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [mobileCoopOpen, setMobileCoopOpen] = useState(false);
   const [editingNicknameInRoom, setEditingNicknameInRoom] = useState(false);
 
+  // Immersive in-world room HUD & collapsible drawers
+  const [roomViewMode, setRoomViewMode] = useState<'in-world' | 'split'>('in-world');
+  const [roomsDrawerOpen, setRoomsDrawerOpen] = useState(false);
+  const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
+  const [hudCollapsed, setHudCollapsed] = useState(false);
+
   // Emotes & touch D-pad
   const [localEmoteRequest, setLocalEmoteRequest] = useState<{
     emote: MultiplayerActionState;
@@ -321,8 +350,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [selectedQuizOption, setSelectedQuizOption] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const wsRoomIdRef = useRef<string | null>(null);
+  const wsPlayerIdRef = useRef<string | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectAttemptRef = useRef<number>(0);
   const intentionalLeaveRef = useRef(false);
+  const activeWelcomeRoomIdRef = useRef<string | null>(null);
   const pendingRoomTargetRef = useRef<{
     roomId: string;
     locationId?: TownLocationId;
@@ -333,13 +366,34 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const customRoomInputRef = useRef<HTMLInputElement | null>(null);
   const handledLaunchNonceRef = useRef<number>(-1);
+  const roomsRef = useRef(rooms);
+  roomsRef.current = rooms;
+  const nicknameInputRef = useRef(nicknameInput);
+  nicknameInputRef.current = nicknameInput;
+  const guestPlayerIdRef = useRef(guestPlayerId);
+  guestPlayerIdRef.current = guestPlayerId;
+  const activeRoomId = activeRoom?.roomId ?? null;
+  const activeRoomIdRef = useRef<string | null>(activeRoomId);
+  activeRoomIdRef.current = activeRoomId;
+  const connectionStateRef = useRef(connectionState);
+  connectionStateRef.current = connectionState;
+  const linkedAccountRef = useRef(linkedAccount);
+  linkedAccountRef.current = linkedAccount;
+  const onChangeGuestNicknameRef = useRef(onChangeGuestNickname);
+  onChangeGuestNicknameRef.current = onChangeGuestNickname;
 
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
     [progress]
   );
+  const equippedOutfitsRef = useRef(equippedOutfits);
+  equippedOutfitsRef.current = equippedOutfits;
   const catPersona = progress.activeCatPersona ?? 'classic';
+  const catPersonaRef = useRef(catPersona);
+  catPersonaRef.current = catPersona;
   const professorAccessories = Boolean(progress.professorAccessories);
+  const professorAccessoriesRef = useRef(professorAccessories);
+  professorAccessoriesRef.current = professorAccessories;
   const preferredCefrLevel: CefrLevel =
     progress.track === 'kids' ? 'A1' : progress.track === 'teens' ? 'A2' : 'B1';
 
@@ -425,7 +479,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   // Sync live appearance changes (persona, outfits, nickname) while inside room
   useEffect(() => {
-    if (!activeRoom || connectionState !== 'connected') return;
+    if (!activeRoomId || connectionState !== 'connected') return;
     sendWs({
       type: 'player:appearance',
       nickname: sanitizeNickname(guestNickname),
@@ -435,7 +489,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       isAccountLinked: Boolean(linkedAccount),
     });
   }, [
-    activeRoom,
+    activeRoomId,
     connectionState,
     guestNickname,
     catPersona,
@@ -449,20 +503,25 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     (event: ServerToClientEvent) => {
       switch (event.type) {
         case 'room:welcome': {
+          const isSameRoom = activeWelcomeRoomIdRef.current === event.room.roomId;
+          activeWelcomeRoomIdRef.current = event.room.roomId;
+          reconnectAttemptRef.current = 0;
           setRoomError(null);
           setConnectionState('connected');
           setSelfPlayerId(event.selfPlayerId);
           setActiveRoom(event.room);
           setPlayers(event.players);
-          setChatHistory(event.chatHistory);
+          setChatHistory(dedupeChatHistory(event.chatHistory));
           setActivity(event.activity);
           const resolvedTheme =
             event.topic?.themeId ?? event.room.themeId ?? SPEAKING_CLUB_ROOMS[0].themeId;
           setTopicState(event.topic ?? createInitialTopicState(resolvedTheme));
           setTimerTickMs(Date.now());
-          rewardedSpeakingRoundsRef.current.clear();
-          setSpeakingRoundToast(null);
-          setSelectedQuizOption(null);
+          if (!isSameRoom) {
+            rewardedSpeakingRoundsRef.current.clear();
+            setSpeakingRoundToast(null);
+            setSelectedQuizOption(null);
+          }
           break;
         }
         case 'player:joined': {
@@ -510,10 +569,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           break;
         }
         case 'chat:message': {
-          setChatHistory((prev) => {
-            if (prev.some((m) => m.id === event.message.id)) return prev;
-            return [...prev, event.message].slice(-60);
-          });
+          setChatHistory((prev) => appendDedupedChatMessage(prev, event.message));
           if (event.message.kind === 'chat' || event.message.kind === 'ai-cohost') {
             const bubbleDuration = event.message.kind === 'ai-cohost' ? 6000 : 4200;
             setChatBubblesByPlayer((prev) => ({
@@ -580,15 +636,51 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     [guestPlayerId, onAwardMultiplayerReward, t]
   );
 
+  const detachSocket = useCallback((socket: WebSocket | null) => {
+    if (!socket) return;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onerror = null;
+    socket.onclose = null;
+    if (
+      socket.readyState === WebSocket.OPEN ||
+      socket.readyState === WebSocket.CONNECTING
+    ) {
+      socket.close();
+    }
+  }, []);
+
   const connectAndJoin = useCallback(
-    (target: {
-      roomId: string;
-      locationId?: TownLocationId;
-      themeId?: SpeakingClubThemeId;
-      roomTitle?: string;
-    }) => {
-      const cleanName = sanitizeNickname(nicknameInput);
-      onChangeGuestNickname(cleanName);
+    (
+      target: {
+        roomId: string;
+        locationId?: TownLocationId;
+        themeId?: SpeakingClubThemeId;
+        roomTitle?: string;
+      },
+      options?: { forceReconnect?: boolean }
+    ) => {
+      const playerId = guestPlayerIdRef.current;
+      const cleanName = sanitizeNickname(nicknameInputRef.current);
+      const currentWs = wsRef.current;
+
+      // Idempotency guard: never tear down or re-join if this exact (playerId, roomId) socket is already live
+      if (
+        shouldReuseActiveSocket({
+          activeRoomId: wsRoomIdRef.current,
+          activePlayerId: wsPlayerIdRef.current,
+          nextRoomId: target.roomId,
+          nextPlayerId: playerId,
+          readyState: currentWs ? currentWs.readyState : null,
+          forceReconnect: options?.forceReconnect,
+        })
+      ) {
+        intentionalLeaveRef.current = false;
+        pendingRoomTargetRef.current = target;
+        return;
+      }
+
+      onChangeGuestNicknameRef.current(cleanName);
       setNicknameInput(cleanName);
       setRoomError(null);
       intentionalLeaveRef.current = false;
@@ -599,19 +691,63 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         reconnectTimerRef.current = null;
       }
 
+      // Detach handlers BEFORE closing so a replaced socket can never trigger a self-reconnect loop
       if (wsRef.current) {
-        wsRef.current.close();
+        const stale = wsRef.current;
         wsRef.current = null;
+        wsRoomIdRef.current = null;
+        wsPlayerIdRef.current = null;
+        detachSocket(stale);
       }
+
+      // Immediately enter the live 3D room scene optimistically so users never flash a flat catalog
+      const optimisticRoom = buildOptimisticRoomSummary(target, roomsRef.current);
+      const switchedRoom = activeRoomIdRef.current !== optimisticRoom.roomId;
+      setActiveRoom(optimisticRoom);
+      setTopicState((prev) =>
+        prev?.themeId === optimisticRoom.themeId
+          ? prev
+          : createInitialTopicState(optimisticRoom.themeId ?? SPEAKING_CLUB_ROOMS[0].themeId)
+      );
+      if (switchedRoom) {
+        activeWelcomeRoomIdRef.current = null;
+        setChatHistory([]);
+      }
+      setPlayers((prev) => {
+        if (!switchedRoom && prev.length > 0 && connectionStateRef.current === 'connected') {
+          return prev;
+        }
+        return [
+          buildOptimisticSelfPlayer({
+            playerId,
+            nickname: cleanName,
+            catPersona: catPersonaRef.current,
+            equippedOutfits: equippedOutfitsRef.current,
+            professorAccessories: professorAccessoriesRef.current,
+            isAccountLinked: Boolean(linkedAccountRef.current),
+            room: optimisticRoom,
+          }),
+        ];
+      });
+      setSelfPlayerId(playerId);
 
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const url = `${proto}//${window.location.host}/ws/multiplayer`;
       setConnectionState('connecting');
 
-      const ws = new WebSocket(url);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        setConnectionState('idle');
+        return;
+      }
       wsRef.current = ws;
+      wsRoomIdRef.current = target.roomId;
+      wsPlayerIdRef.current = playerId;
 
       ws.onopen = () => {
+        if (wsRef.current !== ws || intentionalLeaveRef.current) return;
         ws.send(
           JSON.stringify({
             type: 'room:join',
@@ -619,17 +755,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             locationId: target.locationId,
             themeId: target.themeId,
             roomTitle: target.roomTitle,
-            playerId: guestPlayerId,
-            nickname: cleanName,
-            catPersona,
-            equippedOutfits,
-            professorAccessories,
-            isAccountLinked: Boolean(linkedAccount),
+            playerId: guestPlayerIdRef.current,
+            nickname: sanitizeNickname(nicknameInputRef.current),
+            catPersona: catPersonaRef.current,
+            equippedOutfits: equippedOutfitsRef.current,
+            professorAccessories: professorAccessoriesRef.current,
+            isAccountLinked: Boolean(linkedAccountRef.current),
           } satisfies ClientToServerEvent)
         );
       };
 
       ws.onmessage = (evt) => {
+        if (wsRef.current !== ws) return;
         try {
           const parsed = JSON.parse(String(evt.data)) as ServerToClientEvent;
           handleServerEvent(parsed);
@@ -639,81 +776,156 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       };
 
       ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        wsRoomIdRef.current = null;
+        wsPlayerIdRef.current = null;
         if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
           setConnectionState('reconnecting');
           if (reconnectTimerRef.current !== null) {
             window.clearTimeout(reconnectTimerRef.current);
           }
+          const delayMs = computeReconnectDelayMs(reconnectAttemptRef.current);
+          reconnectAttemptRef.current += 1;
           reconnectTimerRef.current = window.setTimeout(() => {
             reconnectTimerRef.current = null;
             if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
-              connectAndJoin(pendingRoomTargetRef.current);
+              connectAndJoin(pendingRoomTargetRef.current, { forceReconnect: true });
             }
-          }, 1600);
+          }, delayMs);
         } else {
           setConnectionState('idle');
         }
       };
     },
-    [
-      nicknameInput,
-      onChangeGuestNickname,
-      guestPlayerId,
-      catPersona,
-      equippedOutfits,
-      professorAccessories,
-      linkedAccount,
-      handleServerEvent,
-    ]
+    [detachSocket, handleServerEvent]
   );
 
-  // Execute DoorHub3D launch intent once per doorway transition
+  // Execute Meowhub Cinema Hall launch intent once per screening doorway transition
   useEffect(() => {
     if (!launchIntent || launchIntent.nonce === handledLaunchNonceRef.current) return;
     handledLaunchNonceRef.current = launchIntent.nonce;
+    setRoomViewMode('in-world');
+    setHudCollapsed(false);
 
     if (launchIntent.mode === 'quick-join') {
-      const target = selectQuickJoinRoom(rooms, preferredCefrLevel, levelFilter);
-      if (target) {
-        connectAndJoin({
-          roomId: target.roomId,
-          locationId: target.locationId,
-          themeId: target.themeId,
-          roomTitle: target.title,
-        });
-      }
+      const target = pickDirectClubRoom(rooms, preferredCefrLevel, levelFilter);
+      setRoomsDrawerOpen(false);
+      setChatDrawerOpen(false);
+      connectAndJoin({
+        roomId: target.roomId,
+        locationId: target.locationId,
+        themeId: target.themeId,
+        roomTitle: target.title,
+      });
+      return;
+    }
+
+    if (launchIntent.mode === 'clubs') {
+      // Directly enter one of the 14 real 3D club rooms — never dump back to a flat catalog!
+      const target = pickDirectClubRoom(rooms, preferredCefrLevel, levelFilter);
+      setRoomsDrawerOpen(false);
+      setChatDrawerOpen(false);
+      connectAndJoin({
+        roomId: target.roomId,
+        locationId: target.locationId,
+        themeId: target.themeId,
+        roomTitle: target.title,
+      });
       return;
     }
 
     if (launchIntent.mode === 'host') {
+      const spec = getSpeakingClubRoomByTheme(customThemeId);
+      setRoomsDrawerOpen(true);
+      setChatDrawerOpen(false);
+      connectAndJoin({
+        roomId: sanitizeRoomId(customRoomCode) ?? generateRoomCode(),
+        locationId: spec.locationId,
+        themeId: spec.themeId,
+        roomTitle: `${spec.title} (Custom)`,
+      });
       window.setTimeout(() => {
-        customRoomInputRef.current?.scrollIntoView({
-          behavior: progress.reducedMotion ? 'auto' : 'smooth',
-          block: 'center',
-        });
         customRoomInputRef.current?.focus();
-      }, 80);
+      }, 120);
     }
   }, [
     launchIntent,
     rooms,
     preferredCefrLevel,
     levelFilter,
+    customRoomCode,
+    customThemeId,
     connectAndJoin,
     progress.reducedMotion,
+  ]);
+
+  // If immersiveShell mounts with no active room yet (e.g. direct entry), auto-open a matching 3D room once
+  useEffect(() => {
+    if (!immersiveShell || activeRoom || launchIntent || intentionalLeaveRef.current) return;
+    const target = pickDirectClubRoom(roomsRef.current, preferredCefrLevel, levelFilter);
+    connectAndJoin({
+      roomId: target.roomId,
+      locationId: target.locationId,
+      themeId: target.themeId,
+      roomTitle: target.title,
+    });
+  }, [immersiveShell, activeRoom, launchIntent, preferredCefrLevel, levelFilter, connectAndJoin]);
+
+  // Deterministic Escape handling inside active immersive Meowhub rooms
+  useEffect(() => {
+    if (!immersiveShell || !activeRoom) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const blockerOpen = Boolean(
+        document.querySelector('[data-testid="word-lookup-popover"], [role="dialog"]')
+      );
+      const action = resolveMeowhubEscapeAction({
+        blockerOpen,
+        roomsDrawerOpen,
+        chatDrawerOpen,
+        catalogViewOpen: roomViewMode === 'split',
+        inRoom: true,
+      });
+      if (action === 'ignore') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (action === 'close-drawer') {
+        setRoomsDrawerOpen(false);
+        setChatDrawerOpen(false);
+      } else if (action === 'close-catalog') {
+        setRoomViewMode('in-world');
+      } else if (action === 'back-to-hub') {
+        onBackToHub?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [
+    immersiveShell,
+    activeRoom,
+    roomsDrawerOpen,
+    chatDrawerOpen,
+    roomViewMode,
+    onBackToHub,
   ]);
 
   const handleLeaveRoom = useCallback(() => {
     intentionalLeaveRef.current = true;
     pendingRoomTargetRef.current = null;
+    activeWelcomeRoomIdRef.current = null;
+    reconnectAttemptRef.current = 0;
     if (reconnectTimerRef.current !== null) {
       window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
     if (wsRef.current) {
       sendWs({ type: 'room:leave' });
-      wsRef.current.close();
+      const stale = wsRef.current;
       wsRef.current = null;
+      wsRoomIdRef.current = null;
+      wsPlayerIdRef.current = null;
+      detachSocket(stale);
     }
     setActiveRoom(null);
     setTopicState(null);
@@ -723,9 +935,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     setActivity(null);
     setConnectionState('idle');
     fetchRooms();
-  }, [sendWs, fetchRooms]);
+  }, [detachSocket, sendWs, fetchRooms]);
 
   useEffect(() => {
+    intentionalLeaveRef.current = false;
+    if (pendingRoomTargetRef.current && !wsRef.current) {
+      connectAndJoin(pendingRoomTargetRef.current);
+    }
     return () => {
       intentionalLeaveRef.current = true;
       if (reconnectTimerRef.current !== null) {
@@ -733,11 +949,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         reconnectTimerRef.current = null;
       }
       if (wsRef.current) {
-        wsRef.current.close();
+        const stale = wsRef.current;
         wsRef.current = null;
+        wsRoomIdRef.current = null;
+        wsPlayerIdRef.current = null;
+        detachSocket(stale);
       }
     };
-  }, []);
+  }, [connectAndJoin, detachSocket]);
 
   // Award XP & Coins cleanly when server records correct quiz answer or gather arrival
   useEffect(() => {
@@ -824,6 +1043,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   // VIEW 1: INSTANT GUEST LOGIN + SHARED ROOMS LOBBY
   // =========================================================================
   if (!activeRoom) {
+    if (immersiveShell) {
+      return (
+        <div
+          data-testid="meowhub-room-entering"
+          className="relative flex-1 min-h-0 flex items-center justify-center bg-[#090D16] text-slate-200 text-sm font-semibold"
+        >
+          Entering 3D club room...
+        </div>
+      );
+    }
     const guestTag = computeTagSuffix(guestPlayerId);
     const totalSeated = rooms.reduce((sum, r) => sum + r.playerCount, 0);
     const totalCapacity = rooms.reduce((sum, r) => sum + r.maxCapacity, 0);
@@ -1323,8 +1552,489 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     }, 60);
   };
 
+  const filteredDrawerRooms = filterSpeakingRoomsByLevel(rooms, levelFilter);
+  const overlayBlocksEscape =
+    immersiveShell && (roomsDrawerOpen || chatDrawerOpen || roomViewMode === 'split');
+
+  // Immersive full-viewport 3D room with collapsible overlay drawer (no flat catalog jump!)
+  if (immersiveShell && roomViewMode === 'in-world') {
+    return (
+      <div
+        data-testid="multiplayer-active-room"
+        data-meowhub-overlay-open={overlayBlocksEscape ? 'true' : undefined}
+        className="relative flex-1 min-h-0 flex flex-col bg-[#090D16] overflow-hidden"
+      >
+        {/* Single full-viewport live 3D room stage (re-mounted cleanly per themeId for full dispose()) */}
+        <div className="relative flex-1 min-h-0">
+          <CatMultiplayerStage
+            key={`${activeRoom.locationId}:${activeThemeId}`}
+            locationId={activeRoom.locationId}
+            themeId={activeThemeId}
+            selfPlayerId={selfPlayerId}
+            selfPersona={catPersona}
+            selfOutfits={equippedOutfits}
+            selfProfessorAccessories={professorAccessories}
+            players={players}
+            mutedPlayerIds={mutedPlayerIds}
+            chatBubblesByPlayer={chatBubblesByPlayer}
+            gatherSpot={gather?.spot ?? null}
+            gatherArrived={selfArrivedGather}
+            localEmoteRequest={localEmoteRequest}
+            reducedMotion={progress.reducedMotion}
+            staticSceneMode={progress.staticSceneMode}
+            touchVectorRef={touchVectorRef}
+            onEmitMove={handleEmitMove}
+            onReachGatherSpot={handleReachGatherSpot}
+            onCatTap={onMeow}
+            onCoHostTap={(_host) => {
+              onMeow();
+              sendWs({ type: 'topic:nudge_ai' });
+            }}
+            className="rounded-none border-0"
+          />
+
+          {/* Compact Collapsible Top Overlay Bar */}
+          {hudCollapsed ? (
+            <div
+              data-testid="meowhub-room-hud"
+              className="absolute top-2.5 left-2.5 right-14 z-30 flex items-center justify-between gap-2 px-3 py-1.5 rounded-2xl bg-[#090D16]/80 backdrop-blur-md border border-slate-700/80 text-white shadow-lg"
+            >
+              <span className="text-xs font-bold truncate">{activeRoomDisplayTitle}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="meowhub-drawer-toggle-btn"
+                  onClick={() => {
+                    setHudCollapsed(false);
+                    setRoomsDrawerOpen(true);
+                    setChatDrawerOpen(false);
+                  }}
+                  className="min-h-[28px] px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold whitespace-nowrap shrink-0"
+                >
+                  Rooms
+                </button>
+                <button
+                  type="button"
+                  data-testid="meowhub-overlay-collapse-btn"
+                  onClick={() => setHudCollapsed(false)}
+                  className="min-h-[28px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  <span>Show</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <header
+              data-testid="meowhub-room-hud"
+              className="absolute top-2.5 left-2.5 right-2.5 z-30 flex flex-wrap items-center justify-between gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-[#090D16]/84 backdrop-blur-md border border-slate-700/80 text-white shadow-xl"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {onBackToHub && (
+                  <button
+                    type="button"
+                    data-testid="meowhub-back-to-hub-btn"
+                    onClick={() => {
+                      handleLeaveRoom();
+                      onBackToHub();
+                    }}
+                    className="min-h-[32px] px-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <DoorOpen className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                    <span>Hub</span>
+                  </button>
+                )}
+                <div className="min-w-0 flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-bold truncate max-w-[140px] sm:max-w-[240px]">
+                    {activeRoomDisplayTitle}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-500/25 border border-indigo-400/50 text-[10px] font-bold text-indigo-200 whitespace-nowrap shrink-0">
+                    {clubSpec.level}
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-200 whitespace-nowrap shrink-0 tabular-nums">
+                    <Users className="w-3 h-3 shrink-0" />
+                    <span>
+                      {players.length}/{activeRoom.maxCapacity}
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="meowhub-drawer-toggle-btn"
+                  aria-expanded={roomsDrawerOpen}
+                  onClick={() => {
+                    setRoomsDrawerOpen((v) => !v);
+                    setChatDrawerOpen(false);
+                  }}
+                  className={`min-h-[32px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    roomsDrawerOpen
+                      ? 'border-indigo-400 bg-indigo-600 text-white'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>Rooms</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="meowhub-chat-drawer-toggle-btn"
+                  aria-expanded={chatDrawerOpen}
+                  onClick={() => {
+                    setChatDrawerOpen((v) => !v);
+                    setRoomsDrawerOpen(false);
+                  }}
+                  className={`min-h-[32px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    chatDrawerOpen
+                      ? 'border-emerald-400 bg-emerald-600 text-white'
+                      : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  <span>Chat</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="meowhub-view-mode-toggle"
+                  onClick={() => {
+                    setRoomsDrawerOpen(false);
+                    setChatDrawerOpen(false);
+                    setRoomViewMode('split');
+                  }}
+                  title="Switch to Split / Detailed Room UI"
+                  className="min-h-[32px] px-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Columns2 className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span>Split</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="meowhub-overlay-collapse-btn"
+                  onClick={() => {
+                    setRoomsDrawerOpen(false);
+                    setChatDrawerOpen(false);
+                    setHudCollapsed(true);
+                  }}
+                  title="Collapse overlay bar"
+                  className="min-h-[32px] px-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden md:inline">Hide</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="leave-room-btn"
+                  onClick={() => {
+                    handleLeaveRoom();
+                    if (onExitFullscreen) {
+                      onExitFullscreen();
+                    } else {
+                      onBackToHub?.();
+                    }
+                  }}
+                  className="min-h-[32px] px-2.5 rounded-xl border border-rose-500/50 bg-rose-950/75 hover:bg-rose-900/90 text-rose-100 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                >
+                  <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Exit</span>
+                </button>
+              </div>
+            </header>
+          )}
+
+          {/* Compact Topic Strip at bottom left when drawers are closed */}
+          {!roomsDrawerOpen && !chatDrawerOpen && !hudCollapsed && (
+            <div className="pointer-events-none absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md z-20 flex flex-col gap-1.5">
+              <div className="pointer-events-auto rounded-2xl bg-[#090D16]/78 backdrop-blur-md border border-slate-700/75 px-3 py-2 text-white shadow-lg flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 truncate">
+                    {localizedActiveRoom.topicTitle} · {timerMins}:{timerSecs}
+                  </p>
+                  <p className="text-xs text-slate-100 truncate">
+                    {activeQ.question.prompt}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatDrawerOpen(true);
+                    setRoomsDrawerOpen(false);
+                  }}
+                  className="min-h-[30px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap shrink-0"
+                >
+                  Reply
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Collapsible In-Scene Rooms / Filters / Nickname / Host Drawer */}
+          <AnimatePresence>
+            {roomsDrawerOpen && (
+              <motion.aside
+                {...QUIET_PANEL_PRESET}
+                data-testid="meowhub-rooms-drawer"
+                className="absolute top-16 left-2.5 sm:left-3 bottom-3 w-[min(360px,calc(100%-20px))] z-40 rounded-2xl bg-[#0D1320]/94 backdrop-blur-md border border-slate-700/90 text-white shadow-2xl flex flex-col overflow-hidden"
+              >
+                <div className="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-white">14 Speaking Club Rooms</p>
+                    <p className="text-[10px] text-slate-400">Switch straight into any 3D room</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close rooms drawer"
+                    onClick={() => setRoomsDrawerOpen(false)}
+                    className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                  {/* Guest Nickname Editor */}
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Guest Nickname
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        data-testid="multiplayer-nickname-input"
+                        maxLength={MAX_NICKNAME_LENGTH}
+                        value={nicknameInput}
+                        onChange={(e) => setNicknameInput(e.target.value)}
+                        onBlur={() => {
+                          const clean = sanitizeNickname(nicknameInput);
+                          onChangeGuestNickname(clean);
+                          setNicknameInput(clean);
+                        }}
+                        className="flex-1 min-w-0 min-h-[34px] px-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-400"
+                      />
+                      <button
+                        type="button"
+                        data-testid="multiplayer-random-name-btn"
+                        aria-label="Randomize nickname"
+                        onClick={() => {
+                          const next = generateRandomGuestNickname();
+                          setNicknameInput(next);
+                          onChangeGuestNickname(next);
+                        }}
+                        className="w-[34px] h-[34px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 shrink-0"
+                      >
+                        <Dices className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Level Filters */}
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Level Filter
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {SPEAKING_CLUB_LEVEL_FILTERS.map((flt) => {
+                        const active = levelFilter === flt.id;
+                        return (
+                          <button
+                            key={flt.id}
+                            type="button"
+                            data-testid={`meowhub-level-filter-${flt.id}`}
+                            aria-pressed={active}
+                            onClick={() => setLevelFilter(flt.id)}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-colors ${
+                              active
+                                ? 'bg-indigo-500 text-white'
+                                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
+                            }`}
+                          >
+                            {getLocalizedLevelFilterLabel(flt.id, locale)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Instant 14-Room 3D Switcher */}
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Rooms ({filteredDrawerRooms.length})
+                    </p>
+                    <div className="space-y-1.5">
+                      {filteredDrawerRooms.map((room) => {
+                        const isCurrent = room.roomId === activeRoom.roomId;
+                        const locMeta = getLocalizedRoomMetadata(
+                          room.themeId ?? SPEAKING_CLUB_ROOMS[0].themeId,
+                          locale
+                        );
+                        return (
+                          <button
+                            key={room.roomId}
+                            type="button"
+                            data-testid={`meowhub-drawer-room-${room.roomId}`}
+                            onClick={() => {
+                              connectAndJoin({
+                                roomId: room.roomId,
+                                locationId: room.locationId,
+                                themeId: room.themeId,
+                                roomTitle: room.title,
+                              });
+                              setRoomsDrawerOpen(false);
+                            }}
+                            className={`w-full px-3 py-2 rounded-xl border text-left transition-colors ${
+                              isCurrent
+                                ? 'border-emerald-400/80 bg-emerald-950/50 text-white'
+                                : 'border-slate-800 bg-slate-900/80 hover:bg-slate-800 text-slate-100'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold truncate">{locMeta.title}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-indigo-300 whitespace-nowrap shrink-0">
+                                {room.level}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                              {locMeta.topicTitle}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Quick Host Private Room */}
+                  <div className="pt-2 border-t border-slate-800 space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      Host Private Room
+                    </p>
+                    <input
+                      ref={customRoomInputRef}
+                      type="text"
+                      data-testid="custom-room-code-input"
+                      value={customRoomCode}
+                      onChange={(e) => setCustomRoomCode(e.target.value.toUpperCase())}
+                      placeholder="ROOM-CODE"
+                      className="w-full min-h-[34px] px-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-white"
+                    />
+                    <select
+                      aria-label={t('meowhub.customRoomTitle')}
+                      value={customThemeId}
+                      onChange={(e) => setCustomThemeId(e.target.value as SpeakingClubThemeId)}
+                      className="w-full min-h-[34px] px-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+                    >
+                      {SPEAKING_CLUB_ROOMS.map((spec) => (
+                        <option key={spec.themeId} value={spec.themeId}>
+                          {getLocalizedRoomMetadata(spec.themeId, locale).title} ({spec.level})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="join-custom-room-btn"
+                      onClick={() => {
+                        const cleanCode = sanitizeRoomId(customRoomCode) ?? generateRoomCode();
+                        const spec = getSpeakingClubRoomByTheme(customThemeId);
+                        connectAndJoin({
+                          roomId: cleanCode,
+                          locationId: spec.locationId,
+                          themeId: spec.themeId,
+                          roomTitle: `${spec.title} (${cleanCode})`,
+                        });
+                        setRoomsDrawerOpen(false);
+                      }}
+                      className="w-full min-h-[34px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold whitespace-nowrap"
+                    >
+                      Create
+                    </button>
+                  </div>
+                </div>
+              </motion.aside>
+            )}
+          </AnimatePresence>
+
+          {/* Collapsible In-Scene Compact Chat Drawer */}
+          <AnimatePresence>
+            {chatDrawerOpen && (
+              <motion.aside
+                {...QUIET_PANEL_PRESET}
+                data-testid="meowhub-chat-drawer"
+                className="absolute top-16 right-2.5 sm:right-3 bottom-3 w-[min(350px,calc(100%-20px))] z-40 rounded-2xl bg-[#0D1320]/94 backdrop-blur-md border border-slate-700/90 text-white shadow-2xl flex flex-col overflow-hidden"
+              >
+                <div className="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">{localizedActiveRoom.topicTitle}</p>
+                    <p className="text-[10px] text-slate-400 truncate">{activeQ.question.prompt}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close chat drawer"
+                    onClick={() => setChatDrawerOpen(false)}
+                    className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div
+                  data-testid="multiplayer-chat-feed"
+                  className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2 text-xs"
+                >
+                  {visibleChat.length === 0 ? (
+                    <p className="text-slate-400 text-[11px]">
+                      Say hi to the cats in {activeRoomDisplayTitle}!
+                    </p>
+                  ) : (
+                    visibleChat.map((m) => (
+                      <div key={m.id} className="rounded-xl bg-slate-900/90 border border-slate-800 px-2.5 py-2">
+                        <p className="text-[10px] font-bold text-indigo-300 mb-0.5">{m.nickname}</p>
+                        <p className="text-slate-100 leading-snug">{m.text}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleSendChat}
+                  className="p-2.5 border-t border-slate-800 flex items-center gap-1.5"
+                >
+                  <input
+                    ref={chatInputRef}
+                    type="text"
+                    data-testid="multiplayer-chat-input"
+                    maxLength={MAX_CHAT_LENGTH}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Reply in English..."
+                    className="flex-1 min-w-0 min-h-[36px] px-3 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="multiplayer-chat-send-btn"
+                    className="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5 shrink-0" />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </motion.aside>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-3 sm:space-y-4" data-testid="multiplayer-active-room">
+    <div
+      className="space-y-3 sm:space-y-4"
+      data-testid="multiplayer-active-room"
+      data-meowhub-overlay-open={immersiveShell ? 'true' : undefined}
+    >
       {/* Compact Room Top Strip */}
       <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center justify-between gap-2 min-w-0">
@@ -1437,9 +2147,24 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </button>
           )}
 
+          {immersiveShell && (
+            <button
+              type="button"
+              data-testid="meowhub-view-mode-toggle"
+              onClick={() => setRoomViewMode('in-world')}
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 text-xs font-bold text-indigo-800 dark:text-indigo-200 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Room</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={handleLeaveRoom}
+            onClick={() => {
+              handleLeaveRoom();
+              if (immersiveShell) onBackToHub?.();
+            }}
             className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 text-xs font-bold text-rose-700 dark:text-rose-300 items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />

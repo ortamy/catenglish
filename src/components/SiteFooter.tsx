@@ -63,7 +63,7 @@ const WORLD_MODE_LINKS: {
 }[] = [
   { id: 'multiplayer', name: 'Meowhub', subtitleKey: 'footer.sub.multiplayer', testId: 'footer-mode-meowhub' },
   { id: 'town', name: 'Meowland', subtitleKey: 'footer.sub.town', testId: 'footer-mode-meowland' },
-  { id: 'talk', name: 'PurrChat', subtitleKey: 'footer.sub.talk', testId: 'footer-mode-purrchat' },
+  { id: 'talk', name: 'Purrchat', subtitleKey: 'footer.sub.talk', testId: 'footer-mode-purrchat' },
   { id: 'lab', name: 'Tinkerdeny', subtitleKey: 'footer.sub.lab', testId: 'footer-mode-tinkerdeny' },
   { id: 'detective', name: 'Sleuthpawy', subtitleKey: 'footer.sub.detective', testId: 'footer-mode-sleuthpawy' },
   { id: 'alphabet', name: 'Meowbloxy', subtitleKey: 'footer.sub.alphabet', testId: 'footer-mode-meowbloxy' },

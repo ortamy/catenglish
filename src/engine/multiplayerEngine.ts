@@ -1,5 +1,6 @@
 import type {
   MultiplayerActionState,
+  MultiplayerChatMessage,
   MultiplayerGatherSpot,
   MultiplayerPlayerState,
   MultiplayerQuizQuestion,
@@ -556,6 +557,105 @@ export function generateRoomCode(): string {
   let out = 'cat-';
   for (let i = 0; i < 4; i++) {
     out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export const PRESENCE_SYSTEM_MSG_COOLDOWN_MS = 10_000;
+export const RECONNECT_BASE_DELAY_MS = 1_600;
+export const RECONNECT_MAX_DELAY_MS = 15_000;
+export const MAX_CHAT_HISTORY_LENGTH = 60;
+
+export type PresenceSystemKind = 'join' | 'leave';
+
+export interface PresenceSystemRecord {
+  kind: PresenceSystemKind;
+  at: number;
+}
+
+/**
+ * Returns true when emitting a join/leave system chat message is allowed
+ * for the given (roomId, playerId) pair. Suppresses duplicate same-kind logs
+ * and rapid join/leave flaps inside the cooldown window.
+ */
+export function shouldEmitPresenceSystemMessage(
+  lastRecord: PresenceSystemRecord | undefined,
+  nextKind: PresenceSystemKind,
+  nowMs: number,
+  cooldownMs = PRESENCE_SYSTEM_MSG_COOLDOWN_MS
+): boolean {
+  if (!lastRecord) return true;
+  if (lastRecord.kind === nextKind && nowMs - lastRecord.at < cooldownMs) {
+    return false;
+  }
+  if (nowMs - lastRecord.at < Math.min(cooldownMs, 2_500)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Bounded exponential backoff for WebSocket reconnect attempts.
+ */
+export function computeReconnectDelayMs(attempt: number): number {
+  const clamped = Math.max(0, Math.min(attempt, 6));
+  return Math.min(RECONNECT_MAX_DELAY_MS, RECONNECT_BASE_DELAY_MS * 2 ** clamped);
+}
+
+/**
+ * Idempotency guard checking whether the current socket already targets
+ * the exact same (playerId, roomId) session and should be kept alive.
+ */
+export function shouldReuseActiveSocket(params: {
+  activeRoomId: string | null;
+  activePlayerId: string | null;
+  nextRoomId: string;
+  nextPlayerId: string;
+  readyState: number | null;
+  forceReconnect?: boolean;
+}): boolean {
+  if (params.forceReconnect) return false;
+  if (params.readyState !== 0 && params.readyState !== 1) return false;
+  return (
+    params.activeRoomId === params.nextRoomId &&
+    params.activePlayerId === params.nextPlayerId
+  );
+}
+
+/**
+ * Appends a chat message while deduplicating by message id and suppressing
+ * rapid duplicate identical system presence entries for the same room.
+ */
+export function appendDedupedChatMessage(
+  history: MultiplayerChatMessage[],
+  incoming: MultiplayerChatMessage,
+  maxLen = MAX_CHAT_HISTORY_LENGTH,
+  cooldownMs = PRESENCE_SYSTEM_MSG_COOLDOWN_MS
+): MultiplayerChatMessage[] {
+  if (history.some((m) => m.id === incoming.id)) {
+    return history;
+  }
+  if (incoming.kind === 'system') {
+    for (let i = history.length - 1; i >= 0; i--) {
+      const prev = history[i];
+      if (prev.kind !== 'system') continue;
+      if (prev.roomId !== incoming.roomId) continue;
+      if (prev.text === incoming.text && incoming.createdAt - prev.createdAt < cooldownMs) {
+        return history;
+      }
+      break;
+    }
+  }
+  return [...history, incoming].slice(-maxLen);
+}
+
+export function dedupeChatHistory(
+  messages: MultiplayerChatMessage[],
+  maxLen = MAX_CHAT_HISTORY_LENGTH
+): MultiplayerChatMessage[] {
+  let out: MultiplayerChatMessage[] = [];
+  for (const msg of messages) {
+    out = appendDedupedChatMessage(out, msg, maxLen);
   }
   return out;
 }
