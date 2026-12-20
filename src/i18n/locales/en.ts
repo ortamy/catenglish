@@ -251,7 +251,7 @@ export const EN_TRANSLATIONS = {
     '1-tap access to all 8 interactive modes, 3D puzzles, and your cat’s wardrobe.',
 
   // Games Hub
-  'games.title': 'Games & 3D Worlds',
+  'games.title': 'Games',
   'games.subtitle':
     'Explore every interactive world, speaking club, and 3D puzzle lab. Open any mode to view highlights and press Play.',
   'games.bestMatch': 'Best Match',

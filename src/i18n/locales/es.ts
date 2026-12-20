@@ -253,7 +253,7 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
     'Acceso directo a los 8 modos interactivos, puzles 3D y el vestuario de tu gato.',
 
   // Games Hub
-  'games.title': 'Juegos y mundos 3D',
+  'games.title': 'Juegos',
   'games.subtitle':
     'Explora cada mundo interactivo, club de conversación y laboratorio 3D. Abre cualquier modo para ver detalles y jugar.',
   'games.bestMatch': 'Recomendado',

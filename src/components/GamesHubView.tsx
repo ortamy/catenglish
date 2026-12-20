@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Star } from 'lucide-react';
+import { ArrowRight, Gamepad2, Star } from 'lucide-react';
 import {
   GAME_MODE_CATEGORIES,
   GameModeCategory,
@@ -41,15 +41,21 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
     <motion.div
       data-testid="games-hub-view"
       {...QUIET_VIEW_PRESET}
-      className="max-w-5xl mx-auto space-y-6"
+      className="max-w-5xl mx-auto space-y-4 sm:space-y-5"
     >
-      {/* Header & Interactive Category Filter Bar */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] [text-wrap:balance]">
-            {t('games.title')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-2xl">
+      {/* Header & Interactive Category Filter Card */}
+      <section
+        data-testid="games-header-card"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 shadow-xs"
+      >
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <Gamepad2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
+              {t('games.title')}
+            </h1>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-2xl leading-relaxed">
             {t('games.subtitle')}
           </p>
         </div>
@@ -57,7 +63,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
         <div
           role="region"
           aria-label={t('games.title')}
-          className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] self-start md:self-auto"
+          className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] self-start md:self-auto overflow-x-auto no-scrollbar max-w-full shrink-0"
         >
           {GAME_MODE_CATEGORIES.map((cat) => {
             const active = categoryFilter === cat.id;
@@ -75,7 +81,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                 type="button"
                 data-testid={`games-filter-${cat.id}`}
                 onClick={() => setCategoryFilter(cat.id)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   active
                     ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                     : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'

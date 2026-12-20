@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   BookmarkCheck,
   BookOpen,
   Compass,
+  Filter,
   GitBranch,
   Layers,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { QUIET_PANEL_PRESET } from '../engine/quietMotion';
 import {
   playDictionaryFilterToggle,
   playMorphemeBlockClick,
@@ -140,6 +142,32 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     nonce: number;
   } | null>(null);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        filterPopoverRef.current &&
+        !filterPopoverRef.current.contains(event.target as Node)
+      ) {
+        setFiltersOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setFiltersOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [filtersOpen]);
+
   useEffect(() => {
     if (!initialQuery) return;
     const clean = initialQuery.query.trim();
@@ -215,6 +243,17 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         : false,
     [activeEntry, progress, resolvedCatalog]
   );
+
+  const activeFacetFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.cefr !== 'all') count++;
+    if (filters.world !== 'all') count++;
+    if (filters.familyId !== 'all') count++;
+    if (filters.morphKey !== 'all') count++;
+    if (filters.savedOnly) count++;
+    if (filters.idiomsOnly) count++;
+    return count;
+  }, [filters]);
 
   const hasActiveFilters =
     filters.query.trim().length > 0 ||
@@ -328,47 +367,54 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
   return (
     <div data-testid="dictionary-atlas-view" className="space-y-4 sm:space-y-5">
-      {/* Header & Smart Filter Studio */}
-      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-          <div className="space-y-1 min-w-0 flex-1">
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('dictionary.eyebrow')}</span>
-            </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
+      {/* Header Banner Card */}
+      <section
+        data-testid="dictionary-header-banner"
+        aria-label="Dictionary header"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 shadow-xs"
+      >
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Compass className="w-5 h-5 text-emerald-600 shrink-0" />
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
               {t('dictionary.title')}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-2xl leading-relaxed">
-              {t('dictionary.subtitle')}
-            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span
-              data-testid="dictionary-result-count"
-              className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums mr-1"
-            >
-              {t('dictionary.entriesShown', {
-                shown: filteredEntries.length,
-                total: DICTIONARY_ENTRIES.length,
-              })}
-            </span>
-            <button
-              type="button"
-              data-testid="dictionary-open-vocab-deck-btn"
-              onClick={onOpenVocabDeck}
-              className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-            >
-              <Layers className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>{t('dictionary.openDeck')}</span>
-            </button>
-          </div>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-2xl leading-relaxed">
+            {t('dictionary.subtitle')}
+          </p>
         </div>
 
-        {/* Search + World & Saved Filters */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-          <div className="md:col-span-6 relative">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] sm:pt-0 sm:border-t-0 flex items-center justify-between sm:justify-end gap-2 shrink-0">
+          <span
+            data-testid="dictionary-result-count"
+            className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums"
+          >
+            {t('dictionary.entriesShown', {
+              shown: filteredEntries.length,
+              total: DICTIONARY_ENTRIES.length,
+            })}
+          </span>
+          <button
+            type="button"
+            data-testid="dictionary-open-vocab-deck-btn"
+            onClick={onOpenVocabDeck}
+            className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+          >
+            <Layers className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            <span>{t('dictionary.openDeck')}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Search & Compact Funnel Filter Bar */}
+      <section
+        aria-label="Search and filter dictionary entries"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-2.5 sm:p-3 space-y-2 shadow-xs"
+      >
+        <div className="relative flex flex-col sm:flex-row sm:items-center gap-2">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0">
             <label htmlFor="dictionary-search-input" className="sr-only">
               {t('dictionary.searchPlaceholder')}
             </label>
@@ -386,7 +432,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 setFilters((prev) => ({ ...prev, query: e.target.value }))
               }
               placeholder={t('dictionary.searchPlaceholder')}
-              className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
             />
             {filters.query && (
               <button
@@ -394,171 +440,350 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 data-testid="dictionary-search-clear-btn"
                 onClick={() => setFilters((prev) => ({ ...prev, query: '' }))}
                 aria-label={t('common.clear')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[34px] min-h-[34px] rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 flex items-center justify-center"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="md:col-span-3">
-            <label htmlFor="dictionary-world-select" className="sr-only">
-              {t('dictionary.allWorlds')}
-            </label>
-            <select
-              id="dictionary-world-select"
-              data-testid="dictionary-world-select"
-              value={filters.world}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  world: e.target.value as DictionaryFilterState['world'],
-                }))
-              }
-              className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs sm:text-sm font-semibold text-slate-800 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
-            >
-              <option value="all">{t('dictionary.allWorlds')}</option>
-              {DICTIONARY_WORLD_OPTIONS.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-3 flex items-center gap-2">
+          {/* Filter Popover Trigger */}
+          <div ref={filterPopoverRef} className="flex-1 sm:flex-initial sm:relative">
             <button
               type="button"
-              data-testid="dictionary-saved-filter"
-              aria-pressed={filters.savedOnly}
-              onClick={() =>
-                setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
-              }
-              className={`flex-1 min-h-[42px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-                filters.savedOnly
-                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
+              data-testid="dictionary-filter-toggle-btn"
+              aria-expanded={filtersOpen}
+              aria-controls="dictionary-filters-popover"
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                filtersOpen || activeFacetFilterCount > 0
+                  ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
+                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
-              <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t('dictionary.filterSaved')}</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="dictionary-idioms-filter"
-              aria-pressed={filters.idiomsOnly}
-              onClick={() =>
-                setFilters((prev) => ({ ...prev, idiomsOnly: !prev.idiomsOnly }))
-              }
-              className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-                filters.idiomsOnly
-                  ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('dictionary.filterIdioms')}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* CEFR Filter Strip + Clickable Root/Morpheme Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
-          <div
-            role="group"
-            aria-label="Filter dictionary by CEFR level"
-            className="flex flex-wrap items-center gap-1"
-          >
-            <button
-              type="button"
-              data-testid="dictionary-cefr-all"
-              aria-pressed={filters.cefr === 'all'}
-              onClick={() => handleSelectCefrFilter('all')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                filters.cefr === 'all'
-                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
-                  : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
-              }`}
-            >
-              {t('dictionary.allLevels')}
-            </button>
-            {DICTIONARY_CEFR_LEVELS.map((lvl) => {
-              const active = filters.cefr === lvl;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  data-testid={`dictionary-cefr-${lvl}`}
-                  aria-pressed={active}
-                  onClick={() => handleSelectCefrFilter(lvl)}
-                  className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
-                    active
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
-                  }`}
+              <Filter className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>{t('shop.filter.button')}</span>
+              {activeFacetFilterCount > 0 && (
+                <span
+                  data-testid="dictionary-filter-badge"
+                  className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums"
                 >
-                  {lvl}
+                  {activeFacetFilterCount}
+                </span>
+              )}
+            </button>
+
+            {/* Filter Popover Panel */}
+            <AnimatePresence>
+              {filtersOpen && (
+                <motion.div
+                  key="dictionary-filters-popover"
+                  {...QUIET_PANEL_PRESET}
+                  id="dictionary-filters-popover"
+                  data-testid="dictionary-filters-panel"
+                  role="region"
+                  aria-label="Dictionary filters"
+                  className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-[480px] md:w-[520px] max-h-[72dvh] overflow-y-auto z-50 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-2">
+                      <Filter className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                        {t('shop.filter.title')}
+                      </h2>
+                      {activeFacetFilterCount > 0 && (
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          · {activeFacetFilterCount} active
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          data-testid="dictionary-reset-filters-btn"
+                          onClick={resetAllFilters}
+                          className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{t('dictionary.clearFilters')}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setFiltersOpen(false)}
+                        aria-label="Close filters"
+                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-muted)]"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* CEFR Level filter group */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                      {t('dictionary.allLevels')}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Filter dictionary by CEFR level"
+                      className="flex flex-wrap items-center gap-1"
+                    >
+                      <button
+                        type="button"
+                        data-testid="dictionary-cefr-all"
+                        aria-pressed={filters.cefr === 'all'}
+                        onClick={() => handleSelectCefrFilter('all')}
+                        className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                          filters.cefr === 'all'
+                            ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
+                        }`}
+                      >
+                        {t('dictionary.allLevels')}
+                      </button>
+                      {DICTIONARY_CEFR_LEVELS.map((lvl) => {
+                        const active = filters.cefr === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            data-testid={`dictionary-cefr-${lvl}`}
+                            aria-pressed={active}
+                            onClick={() => handleSelectCefrFilter(lvl)}
+                            className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
+                              active
+                                ? 'bg-emerald-700 text-white'
+                                : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
+                            }`}
+                          >
+                            {lvl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* World & Root Family Dropdowns */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label htmlFor="dictionary-world-select" className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                        {t('dictionary.allWorlds')}
+                      </label>
+                      <select
+                        id="dictionary-world-select"
+                        data-testid="dictionary-world-select"
+                        value={filters.world}
+                        onChange={(e) =>
+                          setFilters((prev) => ({
+                            ...prev,
+                            world: e.target.value as DictionaryFilterState['world'],
+                          }))
+                        }
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                      >
+                        <option value="all">{t('dictionary.allWorlds')}</option>
+                        {DICTIONARY_WORLD_OPTIONS.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label htmlFor="dictionary-family-select" className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                        {t('dictionary.allRootFamilies')}
+                      </label>
+                      <select
+                        id="dictionary-family-select"
+                        data-testid="dictionary-family-select"
+                        value={filters.familyId}
+                        onChange={(e) => handleSelectRootFamily(e.target.value)}
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] focus:outline-none focus:border-emerald-500"
+                      >
+                        <option value="all">{t('dictionary.allRootFamilies')}</option>
+                        {DICTIONARY_ROOT_FAMILIES.map((fam) => (
+                          <option key={fam.id} value={fam.id}>
+                            {fam.rootLabel} ({fam.origin})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Saved & Idioms Toggle Buttons */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="dictionary-saved-filter"
+                      aria-pressed={filters.savedOnly}
+                      onClick={() =>
+                        setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
+                      }
+                      className={`flex-1 min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                        filters.savedOnly
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
+                      }`}
+                    >
+                      <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{t('dictionary.filterSaved')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="dictionary-idioms-filter"
+                      aria-pressed={filters.idiomsOnly}
+                      onClick={() =>
+                        setFilters((prev) => ({ ...prev, idiomsOnly: !prev.idiomsOnly }))
+                      }
+                      className={`flex-1 min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                        filters.idiomsOnly
+                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{t('dictionary.filterIdioms')}</span>
+                    </button>
+                  </div>
+
+                  {/* Morpheme Directory Chips */}
+                  <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+                    <p className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                      {t('dictionary.anatomyHeading')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs max-h-28 overflow-y-auto">
+                      {topMorphemes.map((item) => {
+                        const active = filters.morphKey.toLowerCase() === item.morphKey.toLowerCase();
+                        return (
+                          <button
+                            key={item.morphKey}
+                            type="button"
+                            data-testid={`dictionary-morph-chip-${item.morphKey}`}
+                            aria-pressed={active}
+                            onClick={() => handleClickMorphemeBlock(item.morphKey)}
+                            className={`min-h-[28px] px-2.5 rounded-lg border font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
+                              active
+                                ? 'bg-emerald-700 border-emerald-700 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-emerald-400 hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
+                            }`}
+                          >
+                            {item.displayText} ({item.count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Active Filter Chips Strip (Under Search Input) */}
+        {activeFacetFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] mr-1">
+              Active:
+            </span>
+            {filters.cefr !== 'all' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>{filters.cefr}</span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCefrFilter('all')}
+                  aria-label={`Remove level ${filters.cefr} filter`}
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
                 </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              aria-label="Filter by root family"
-              data-testid="dictionary-family-select"
-              value={filters.familyId}
-              onChange={(e) => handleSelectRootFamily(e.target.value)}
-              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] focus:outline-none focus:border-emerald-500"
-            >
-              <option value="all">{t('dictionary.allRootFamilies')}</option>
-              {DICTIONARY_ROOT_FAMILIES.map((fam) => (
-                <option key={fam.id} value={fam.id}>
-                  {fam.rootLabel} ({fam.origin})
-                </option>
-              ))}
-            </select>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                data-testid="dictionary-reset-filters-btn"
-                onClick={resetAllFilters}
-                className="min-h-[34px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t('dictionary.clearFilters')}</span>
-              </button>
+              </span>
             )}
+            {filters.world !== 'all' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>
+                  {DICTIONARY_WORLD_OPTIONS.find((w) => w.id === filters.world)?.label || filters.world}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, world: 'all' }))}
+                  aria-label="Remove world filter"
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {filters.familyId !== 'all' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>
+                  Family: {DICTIONARY_ROOT_FAMILIES.find((f) => f.id === filters.familyId)?.rootLabel || filters.familyId}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectRootFamily('all')}
+                  aria-label="Remove root family filter"
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {filters.morphKey !== 'all' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>Morph: {filters.morphKey}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, morphKey: 'all' }))}
+                  aria-label="Remove morpheme filter"
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {filters.savedOnly && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>{t('dictionary.filterSaved')}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, savedOnly: false }))}
+                  aria-label="Remove saved words filter"
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {filters.idiomsOnly && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+                <span>{t('dictionary.filterIdioms')}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilters((prev) => ({ ...prev, idiomsOnly: false }))}
+                  aria-label="Remove idioms filter"
+                  className="hover:text-emerald-950 dark:hover:text-white"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline ml-1"
+            >
+              {t('dictionary.clearFilters')}
+            </button>
           </div>
-        </div>
-
-        {/* Clickable Popular Morphemes & Active Filter Indicator */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          {topMorphemes.map((item) => {
-            const active = filters.morphKey.toLowerCase() === item.morphKey.toLowerCase();
-            return (
-              <button
-                key={item.morphKey}
-                type="button"
-                data-testid={`dictionary-morph-chip-${item.morphKey}`}
-                aria-pressed={active}
-                onClick={() => handleClickMorphemeBlock(item.morphKey)}
-                className={`min-h-[30px] px-2.5 rounded-lg border font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors tabular-nums ${
-                  active
-                    ? 'bg-emerald-700 border-emerald-700 text-white'
-                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-emerald-400 hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
-                }`}
-              >
-                {item.displayText} ({item.count})
-              </button>
-            );
-          })}
-        </div>
+        )}
 
         {scaffolding.englishImmersionOnly && (
-          <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+          <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300 pt-1">
             {t('dictionary.immersionNotice')}
           </p>
         )}

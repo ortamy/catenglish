@@ -102,6 +102,8 @@ test('TopNav replaces More dropdown with unified Games tab across desktop and mo
   assert.ok(topNavSource.includes('topnav-burger-btn'));
   assert.ok(topNavSource.includes('topnav-burger-menu'));
   assert.ok(topNavSource.includes('aria-expanded={menuOpen}'));
+  assert.ok(topNavSource.includes('setMenuOpen(false)'));
+  assert.ok(topNavSource.includes('[activeTab, showVocabDeck, isLandingActive]'));
   assert.ok(topNavSource.includes('topnav-settings-btn'));
   assert.ok(topNavSource.includes('topnav-profile-btn'));
   assert.ok(topNavSource.includes('topnav-auth-btn'));

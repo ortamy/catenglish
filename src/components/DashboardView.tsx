@@ -13,7 +13,6 @@ import {
   Coins,
   Compass,
   Flame,
-  HardDrive,
   Layers,
   LogIn,
   MessageCircle,
@@ -26,14 +25,10 @@ import {
   UserPlus,
   Users,
   Volume2,
-  Flower2,
-  Leaf,
-  Snowflake,
-  Sun,
   X,
   Zap,
 } from 'lucide-react';
-import { SEASON_SPECS, type SeasonId } from '../engine/seasonalThemeEngine';
+import type { SeasonId } from '../engine/seasonalThemeEngine';
 import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   DASHBOARD_LESSON_STUBS,
@@ -146,7 +141,7 @@ const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
-  activeSeason = null,
+  activeSeason: _activeSeason = null,
   playerId = 'guest',
   authToken,
   linkedAccount,
@@ -1062,61 +1057,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Study Dashboard Header Card */}
       <section
         aria-label="Study dashboard header"
-        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5"
+        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl px-4 sm:px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
       >
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex flex-wrap items-center gap-1.5">
-            <span>{t('dashboard.overviewLabel')}</span>
-            <span aria-hidden="true">·</span>
-            <span>{progress.track}</span>
-            {progress.preferredCefrLevel && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{progress.preferredCefrLevel}</span>
-              </>
-            )}
-            {activeSeason && (() => {
-              const spec = SEASON_SPECS[activeSeason];
-              const SeasonIcon =
-                activeSeason === 'winter'
-                  ? Snowflake
-                  : activeSeason === 'spring'
-                    ? Flower2
-                    : activeSeason === 'summer'
-                      ? Sun
-                      : Leaf;
-              return (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    data-testid="dashboard-season-badge"
-                    className={`inline-flex items-center gap-1 font-medium ${spec.accentTextClass}`}
-                  >
-                    <SeasonIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>{t(spec.greetingKey)}</span>
-                  </span>
-                </>
-              );
-            })()}
-            <span aria-hidden="true">·</span>
-            {linkedAccount ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                <Cloud className="w-3 h-3 text-emerald-600" />
-                {t('dashboard.cloudSynced', { email: linkedAccount.email })}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1">
-                <HardDrive className="w-3 h-3 text-slate-400 dark:text-[var(--text-subtle)]" />
-                {t('dashboard.savedLocally')}
-              </span>
-            )}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] mt-1 text-balance">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
             {t('dashboard.title')}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           {onReplayFirst60s && (
             <button
               type="button"

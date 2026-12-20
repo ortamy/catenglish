@@ -171,6 +171,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isGamesActive = !isLandingActive && !showVocabDeck && (activeTab === 'games' || isGameModeTab(activeTab));
 
   useEffect(() => {
+    setMenuOpen(false);
+  }, [activeTab, showVocabDeck, isLandingActive]);
+
+  useEffect(() => {
     if (!menuOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
