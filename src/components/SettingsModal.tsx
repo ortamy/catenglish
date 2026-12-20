@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   Award,
@@ -14,12 +15,14 @@ import {
   KeyRound,
   Languages,
   Loader2,
+  Moon,
   Play,
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
   Snowflake,
   Sparkles,
+  Sun,
   Volume2,
   VolumeX,
   Wifi,
@@ -29,6 +32,12 @@ import {
   detectSeasonFromDate,
   type SeasonalPreference,
 } from '../engine/seasonalThemeEngine';
+import type { UiTheme } from '../engine/uiThemeEngine';
+import {
+  QUIET_BACKDROP_PRESET,
+  QUIET_DIALOG_PRESET,
+  QUIET_TAB_INDICATOR_TRANSITION,
+} from '../engine/quietMotion';
 import { neuralTts } from '../audio/neuralTtsService';
 import { VOICE_PRESET_LIST } from '../audio/ttsVoices';
 import {
@@ -74,6 +83,8 @@ interface SettingsModalProps {
   onToggleStaticSceneMode: () => void;
   seasonalPreference?: SeasonalPreference;
   onSelectSeasonalPreference?: (pref: SeasonalPreference) => void;
+  uiTheme?: UiTheme;
+  onSelectUiTheme?: (theme: UiTheme) => void;
   onToggleProfessor: () => void;
   onToggleSleuthpawyJoystick?: () => void;
   onSelectPersona?: (persona: CatPersonaId) => void;
@@ -124,6 +135,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleStaticSceneMode,
   seasonalPreference = 'auto',
   onSelectSeasonalPreference,
+  uiTheme = 'light',
+  onSelectUiTheme,
   onToggleProfessor,
   onToggleSleuthpawyJoystick,
   onSelectPersona,
@@ -195,8 +208,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const activePersona = progress.activeCatPersona ?? 'classic';
   const equippedCount = resolveEffectiveEquippedOutfits(progress).length;
   const aiConfig: AiProviderConfig = progress.aiProviderConfig ?? DEFAULT_AI_PROVIDER_CONFIG;
@@ -223,29 +234,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settings-modal-title"
-      data-testid="settings-modal"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="settings-modal-backdrop"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+          data-testid="settings-modal"
+          {...QUIET_BACKDROP_PRESET}
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
+        >
+          <motion.div
+            key="settings-modal-panel"
+            {...QUIET_DIALOG_PRESET}
+            className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
+          >
         {/* Modal Header */}
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] flex items-center justify-between gap-3">
           <div>
             <h2
               id="settings-modal-title"
-              className="font-display text-lg font-bold text-slate-900"
+              className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]"
             >
               {t('settings.title')}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
               {t('settings.subtitle')}
             </p>
           </div>
@@ -254,18 +273,74 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             data-testid="settings-modal-close-btn"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
+        {/* Appearance (Light / Dark) Quick Switch Bar */}
+        {onSelectUiTheme && (
+          <div
+            data-testid="settings-theme-switcher"
+            className="px-4 sm:px-5 py-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)] bg-slate-50/50 dark:bg-[var(--surface-subtle)] flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] leading-tight">
+                {t('settings.themeTitle')}
+              </p>
+              <p className="hidden sm:block text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 truncate">
+                {t('settings.themeDesc')}
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label={t('settings.themeTitle')}
+              className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] shrink-0"
+            >
+              {(
+                [
+                  { id: 'light', labelKey: 'settings.theme.light', Icon: Sun },
+                  { id: 'dark', labelKey: 'settings.theme.dark', Icon: Moon },
+                ] as const
+              ).map(({ id, labelKey, Icon }) => {
+                const active = uiTheme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`settings-theme-${id}`}
+                    aria-pressed={active}
+                    onClick={() => onSelectUiTheme(id)}
+                    className={`min-h-[38px] sm:min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                      active
+                        ? 'bg-white dark:bg-[var(--surface-elevated)] text-slate-900 dark:text-[var(--text-primary)] border border-slate-200/80 dark:border-[var(--border-strong)] shadow-xs'
+                        : 'text-slate-600 dark:text-[var(--text-muted)] border border-transparent hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        active
+                          ? id === 'dark'
+                            ? 'text-emerald-400'
+                            : 'text-amber-500'
+                          : ''
+                      }`}
+                    />
+                    <span>{t(labelKey)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Section Tabs */}
-        <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-slate-100 bg-slate-50/70">
+        <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)] bg-slate-50/70 dark:bg-[var(--surface-subtle)]">
           <div
             role="tablist"
             aria-label={t('settings.title')}
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 p-1 bg-slate-100 rounded-xl border border-slate-200"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)]"
           >
             {settingsTabs.map((tab) => {
               const active = activeSection === tab.id;
@@ -277,13 +352,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid={`settings-tab-${tab.id}`}
                   aria-selected={active}
                   onClick={() => setActiveSection(tab.id)}
-                  className={`shrink-0 sm:shrink min-h-[40px] px-3 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+                  className={`relative shrink-0 sm:shrink min-h-[40px] px-3 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-center transition-colors border border-transparent ${
                     active
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-slate-900 dark:text-[var(--text-primary)]'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {tab.label}
+                  {active && (
+                    <motion.span
+                      layoutId="settings-active-tab-pill"
+                      transition={QUIET_TAB_INDICATOR_TRANSITION}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-[var(--surface-elevated)] border border-transparent dark:border-[var(--border-strong)] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
@@ -296,16 +379,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-5" data-testid="settings-section-learning">
               {/* Interface Language Selector */}
               <div
-                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5"
+                className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] p-3.5 space-y-2.5"
                 data-testid="settings-language-selector"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                      <Languages className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Languages className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                       {t('settings.languageTitle')}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                    <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 leading-snug">
                       {t('settings.languageSubtitle')}
                     </p>
                   </div>
@@ -326,28 +409,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
                           active
-                            ? 'bg-emerald-50 border-emerald-500 text-slate-900 shadow-2xs'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-slate-900 dark:text-[var(--text-primary)] shadow-2xs'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-bold">{loc.nativeName}</span>
                           <span
                             className={`text-[10px] font-bold uppercase ${
-                              active ? 'text-emerald-700' : 'text-slate-400'
+                              active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-[var(--text-subtle)]'
                             }`}
                           >
                             {loc.shortCode}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                        <span className="text-[10px] text-slate-500 dark:text-[var(--text-muted)] block mt-0.5">
                           {loc.englishName}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 leading-snug">
+                <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] leading-snug">
                   {t('settings.languageExtensible')}
                 </p>
               </div>
@@ -358,10 +441,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 data-testid="settings-scaffolding-selector"
               >
                 <div>
-                  <label className="text-xs font-bold text-slate-900 block">
+                  <label className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] block">
                     {t('settings.scaffoldingTitle')}
                   </label>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                     {t('settings.scaffoldingSubtitle')}
                   </p>
                 </div>
@@ -381,21 +464,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`p-3 rounded-xl border text-left transition-colors ${
                           active
-                            ? 'bg-emerald-50 border-emerald-500 text-slate-900'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-slate-900 dark:text-[var(--text-primary)]'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         <span className="text-xs font-bold block">
                           {modeOpt.title}
                         </span>
-                        <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                        <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                           {modeOpt.desc}
                         </p>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] font-medium text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5">
                   {t('settings.scaffolding.ruleNotice')}
                 </p>
               </div>
@@ -403,10 +486,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Age / Learning Track */}
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <label className="text-xs font-bold text-slate-900">
+                  <label className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {t('settings.trackTitle')}
                   </label>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                     {t('settings.trackIndependent')}
                   </span>
                 </div>
@@ -444,17 +527,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`p-3 rounded-xl border text-left transition-colors ${
                           active
-                            ? 'bg-emerald-50 border-emerald-500 text-slate-900'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-slate-900 dark:text-[var(--text-primary)]'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         <div className="flex items-baseline justify-between gap-1">
                           <span className="text-xs font-bold">{t(labelKey)}</span>
-                          <span className="text-[10px] font-medium text-slate-500">
+                          <span className="text-[10px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                             {t(ageKey)}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+                        <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                           {t(descKey)}
                         </p>
                       </button>
@@ -469,17 +552,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 data-testid="settings-ru-hints-toggle"
                 onClick={onToggleRussian}
                 aria-pressed={progress.showRussian}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
+                className="w-full rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] hover:bg-slate-100/70 dark:hover:bg-[var(--surface-hover)] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                    <Languages className="w-4 h-4 text-emerald-700" />
+                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] flex items-center justify-center shrink-0">
+                    <Languages className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900">
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {t('settings.ruHintsTitle')}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
                       {t('settings.ruHintsDesc')}
                     </p>
                   </div>
@@ -488,7 +571,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className={`shrink-0 min-w-[46px] px-2.5 py-1 rounded-lg text-center text-xs font-bold ${
                     progress.showRussian
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-200 text-slate-700'
+                      : 'bg-slate-200 dark:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)]'
                   }`}
                 >
                   {progress.showRussian ? t('common.on') : t('common.off')}
@@ -497,7 +580,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Daily XP Target */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-900 block">
+                <label className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] block">
                   {t('settings.dailyGoalTitle')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -512,8 +595,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
                           active
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         {t('settings.dailyGoalPerDay', { goal })}
@@ -528,25 +611,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeSection === 'audio-3d' && (
             <div className="space-y-5" data-testid="settings-section-audio-3d">
               {/* Audio & Scene Accessibility Toggles */}
-              <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] divide-y divide-slate-100 dark:divide-[var(--border-subtle)] overflow-hidden">
                 <button
                   type="button"
                   data-testid="settings-sound-toggle"
                   onClick={onToggleSound}
                   aria-pressed={progress.soundEnabled}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
                     {progress.soundEnabled ? (
-                      <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <Volume2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     ) : (
-                      <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
+                      <VolumeX className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" />
                     )}
                     <div>
-                      <span className="text-xs font-semibold text-slate-800 block">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                         {t('settings.soundTitle')}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                         {t('settings.soundDesc')}
                       </span>
                     </div>
@@ -554,8 +637,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       progress.soundEnabled
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {progress.soundEnabled ? t('common.on') : t('common.off')}
@@ -567,15 +650,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-voice-toggle"
                   onClick={onToggleVoice}
                   aria-pressed={progress.voiceEnabled}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Volume2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <Volume2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <div>
-                      <span className="text-xs font-semibold text-slate-800 block">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                         {t('settings.voiceTitle')}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                         {t('settings.voiceDesc')}
                       </span>
                     </div>
@@ -583,8 +666,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       progress.voiceEnabled
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {progress.voiceEnabled ? t('common.on') : t('common.off')}
@@ -596,15 +679,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-reduced-motion-toggle"
                   onClick={onToggleReducedMotion}
                   aria-pressed={progress.reducedMotion}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <SlidersHorizontal className="w-4 h-4 text-slate-600 shrink-0" />
+                    <SlidersHorizontal className="w-4 h-4 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                     <div>
-                      <span className="text-xs font-semibold text-slate-800 block">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                         {t('settings.reducedMotionTitle')}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                         {t('settings.reducedMotionDesc')}
                       </span>
                     </div>
@@ -612,8 +695,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       progress.reducedMotion
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {progress.reducedMotion ? t('common.on') : t('common.off')}
@@ -625,15 +708,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-static-scene-toggle"
                   onClick={onToggleStaticSceneMode}
                   aria-pressed={progress.staticSceneMode}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Eye className="w-4 h-4 text-slate-600 shrink-0" />
+                    <Eye className="w-4 h-4 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                     <div>
-                      <span className="text-xs font-semibold text-slate-800 block">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                         {t('settings.staticSceneTitle')}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                         {t('settings.staticSceneDesc')}
                       </span>
                     </div>
@@ -641,8 +724,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       progress.staticSceneMode
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {progress.staticSceneMode ? t('common.on') : t('common.off')}
@@ -657,10 +740,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <Snowflake className="w-4 h-4 text-sky-600 shrink-0" />
                       <div>
-                        <span className="text-xs font-semibold text-slate-800 block">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                           {t('season.title')}
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                           {t('season.desc')}
                         </span>
                       </div>
@@ -689,8 +772,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             onClick={() => onSelectSeasonalPreference(opt.id)}
                             className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-xl border text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                               active
-                                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-900 dark:text-emerald-300'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                             }`}
                           >
                             {opt.label}
@@ -706,15 +789,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-professor-toggle"
                   onClick={onToggleProfessor}
                   aria-pressed={progress.professorAccessories}
-                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Glasses className="w-4 h-4 text-slate-600 shrink-0" />
+                    <Glasses className="w-4 h-4 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                     <div>
-                      <span className="text-xs font-semibold text-slate-800 block">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                         {t('settings.professorTitle')}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                         {t('settings.professorDesc')}
                       </span>
                     </div>
@@ -722,8 +805,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                       progress.professorAccessories
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {progress.professorAccessories ? t('common.on') : t('common.off')}
@@ -736,15 +819,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     data-testid="settings-sleuthpawy-joystick-toggle"
                     onClick={onToggleSleuthpawyJoystick}
                     aria-pressed={Boolean(progress.sleuthpawyTouchJoystick)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors"
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
                   >
                     <div className="flex items-center gap-2.5">
-                      <Gamepad2 className="w-4 h-4 text-slate-600 shrink-0" />
+                      <Gamepad2 className="w-4 h-4 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                       <div>
-                        <span className="text-xs font-semibold text-slate-800 block">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                           {t('settings.sleuthpawyJoystickTitle')}
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                           {t('settings.sleuthpawyJoystickDesc')}
                         </span>
                       </div>
@@ -752,8 +835,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span
                       className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
                         progress.sleuthpawyTouchJoystick
-                          ? 'bg-emerald-100 text-emerald-900'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                       }`}
                     >
                       {progress.sleuthpawyTouchJoystick ? t('common.on') : t('common.off')}
@@ -764,15 +847,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* Neural Voice & Accent (Kokoro) */}
               <div
-                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:p-4 space-y-3"
+                className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] p-3.5 sm:p-4 space-y-3"
                 data-testid="settings-voice-studio"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {t('settings.voiceStudioTitle')}
                     </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                       {t('settings.voiceStudioDesc')}
                     </p>
                   </div>
@@ -781,15 +864,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {ttsStatus.state === 'loading' ? (
                       <span
                         data-testid="settings-tts-status"
-                        className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5 tabular-nums"
+                        className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5 tabular-nums"
                       >
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
                         {t('settings.voiceDownloading', { progress: ttsStatus.progress })}
                       </span>
                     ) : ttsStatus.state === 'ready' ? (
                       <span
                         data-testid="settings-tts-status"
-                        className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1.5"
+                        className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1.5"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                         {t('settings.voiceReady')}
@@ -800,9 +883,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         data-testid="settings-tts-warmup-btn"
                         onClick={() => neuralTts.warmup(true)}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 inline-flex items-center gap-1"
+                        className="min-h-[34px] px-2.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] font-semibold text-amber-900 dark:text-amber-300 inline-flex items-center gap-1"
                       >
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                         {t('settings.voiceRetry')}
                       </button>
                     ) : (
@@ -810,9 +893,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         data-testid="settings-tts-warmup-btn"
                         onClick={() => neuralTts.warmup()}
-                        className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                        className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5"
                       >
-                        <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         {t('settings.voiceLoad')}
                       </button>
                     )}
@@ -820,7 +903,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {ttsStatus.state === 'loading' && (
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[var(--surface-hover)] overflow-hidden">
                     <div
                       className="h-full bg-emerald-600 transition-all duration-300"
                       style={{ width: `${Math.max(4, ttsStatus.progress)}%` }}
@@ -836,8 +919,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={preset.id}
                         className={`rounded-xl border p-2.5 transition-colors flex items-center justify-between gap-2 ${
                           selected
-                            ? 'border-emerald-500 bg-white shadow-2xs'
-                            : 'border-slate-200 bg-white/80 hover:bg-white'
+                            ? 'border-emerald-500 bg-white dark:bg-[var(--surface-card)] shadow-2xs'
+                            : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white/80 dark:bg-[var(--surface-card-alpha)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
                         }`}
                       >
                         <button
@@ -853,14 +936,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                               {preset.label}
                             </span>
-                            <span className="text-[10px] font-semibold text-slate-500">
+                            <span className="text-[10px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                               {preset.accent}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate mt-0.5">
                             {preset.description}
                           </p>
                         </button>
@@ -876,8 +959,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className={`min-w-[34px] min-h-[34px] rounded-lg border inline-flex items-center justify-center shrink-0 transition-colors ${
                             selected
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                              ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                              : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                           }`}
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
@@ -896,21 +979,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       slowWordClarity: !ttsSettings.slowWordClarity,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
+                  className="w-full rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
                 >
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold text-slate-800 block">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] block">
                       {t('settings.slowClarityTitle')}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                       {t('settings.slowClarityDesc')}
                     </span>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${
                       ttsSettings.slowWordClarity
-                        ? 'bg-emerald-100 text-emerald-900'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {ttsSettings.slowWordClarity ? t('common.on') : t('common.off')}
@@ -922,8 +1005,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-2.5" data-testid="settings-mascot-switcher">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
-                    <p className="text-xs font-bold text-slate-900">{t('settings.mascotTitle')}</p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{t('settings.mascotTitle')}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                       {t('settings.mascotDesc')}
                     </p>
                   </div>
@@ -935,7 +1018,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClose();
                         onOpenOutfitShop();
                       }}
-                      className="w-full sm:w-auto min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 shrink-0"
+                      className="w-full sm:w-auto min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
                       {t('nav.outfitShop')} ({equippedCount})
@@ -955,35 +1038,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={isSelected}
                         className={`rounded-xl border p-3 text-left transition-colors flex flex-col justify-between gap-1.5 ${
                           isSelected
-                            ? 'border-emerald-500 bg-emerald-50/70'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                            : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="flex items-center -space-x-1 shrink-0">
                               <span
-                                className="w-4 h-4 rounded-full border border-slate-300"
+                                className="w-4 h-4 rounded-full border border-slate-300 dark:border-[var(--border-strong)]"
                                 style={{ backgroundColor: persona.coatColors[0] }}
                               />
                               <span
-                                className="w-4 h-4 rounded-full border border-slate-300"
+                                className="w-4 h-4 rounded-full border border-slate-300 dark:border-[var(--border-strong)]"
                                 style={{ backgroundColor: persona.coatColors[1] }}
                               />
                             </div>
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                               {persona.name}
                             </span>
                           </div>
                           <span
                             className={`text-[11px] font-bold shrink-0 ${
-                              isSelected ? 'text-emerald-700' : 'text-slate-400'
+                              isSelected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-[var(--text-subtle)]'
                             }`}
                           >
                             {isSelected ? t('common.active') : t('common.select')}
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-600 leading-snug">
+                        <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] leading-snug">
                           {persona.highlights.join(' · ')}
                         </p>
                       </button>
@@ -997,18 +1080,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeSection === 'ai' && (
             <div className="space-y-4" data-testid="settings-ai-panel">
               <div>
-                <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                <h3 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2">
                   <Bot className="w-4 h-4 text-emerald-600 shrink-0" />
                   {t('settings.aiTitle')}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                   {t('settings.aiDesc')}
                 </p>
               </div>
 
               {/* Conversation Difficulty Setting */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
+                <label className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block">
                   {t('settings.aiLevelLabel')}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1030,8 +1113,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={selected}
                         className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold transition-colors ${
                           selected
-                            ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
-                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         {opt.label}
@@ -1043,7 +1126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {/* AI Provider Tier Selector */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-700 block">
+                <label className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block">
                   {t('settings.aiProviderLabel')}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1080,19 +1163,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         aria-pressed={active}
                         className={`rounded-xl border p-3 text-left transition-colors ${
                           active
-                            ? 'border-emerald-500 bg-emerald-50/70'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                            : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                           <Icon
                             className={`w-3.5 h-3.5 ${
-                              active ? 'text-emerald-700' : 'text-slate-500'
+                              active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-[var(--text-muted)]'
                             }`}
                           />
                           {tier.title}
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 leading-snug">
                           {tier.desc}
                         </p>
                       </button>
@@ -1102,12 +1185,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {aiConfig.mode === 'paid' && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label
                         htmlFor="settings-ai-paid-endpoint"
-                        className="text-[11px] font-semibold text-slate-700 block mb-1"
+                        className="text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                       >
                         API Endpoint URL
                       </label>
@@ -1120,13 +1203,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           handleAiFieldChange({ paidEndpoint: e.target.value })
                         }
                         placeholder="https://api.openai.com/v1/chat/completions"
-                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="settings-ai-paid-model"
-                        className="text-[11px] font-semibold text-slate-700 block mb-1"
+                        className="text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                       >
                         Model ID
                       </label>
@@ -1139,14 +1222,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           handleAiFieldChange({ paidModel: e.target.value })
                         }
                         placeholder="gpt-4o-mini"
-                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                       />
                     </div>
                   </div>
                   <div>
                     <label
                       htmlFor="settings-ai-paid-key"
-                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                      className="text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                     >
                       API Key (stored locally on this device only)
                     </label>
@@ -1161,13 +1244,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }
                         placeholder="sk-..."
                         autoComplete="off"
-                        className="flex-1 min-w-0 min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                        className="flex-1 min-w-0 min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPaidApiKey((v) => !v)}
                         aria-label={showPaidApiKey ? 'Hide API key' : 'Show API key'}
-                        className="min-w-[42px] min-h-[42px] sm:min-w-[38px] sm:min-h-[38px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                        className="min-w-[42px] min-h-[42px] sm:min-w-[38px] sm:min-h-[38px] rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] flex items-center justify-center text-slate-600 dark:text-[var(--text-muted)]"
                       >
                         {showPaidApiKey ? (
                           <EyeOff className="w-4 h-4" />
@@ -1181,11 +1264,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
 
               {aiConfig.mode === 'local' && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label
                       htmlFor="settings-ai-local-url"
-                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                      className="text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                     >
                       Local Base URL
                     </label>
@@ -1198,13 +1281,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         handleAiFieldChange({ localBaseUrl: e.target.value })
                       }
                       placeholder="http://localhost:11434"
-                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="settings-ai-local-model"
-                      className="text-[11px] font-semibold text-slate-700 block mb-1"
+                      className="text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                     >
                       Local Model ID
                     </label>
@@ -1217,7 +1300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         handleAiFieldChange({ localModel: e.target.value })
                       }
                       placeholder="llama3.2"
-                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -1229,12 +1312,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   data-testid="settings-test-ai-btn"
                   onClick={handleRunConnectionTest}
                   disabled={testingConnection}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
                 >
                   {testingConnection ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 dark:text-emerald-400" />
                   ) : (
-                    <Wifi className="w-3.5 h-3.5 text-emerald-700" />
+                    <Wifi className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   )}
                   {testingConnection ? t('settings.aiChecking') : t('settings.aiTestConnection')}
                 </button>
@@ -1243,7 +1326,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div
                     data-testid="settings-ai-status-result"
                     className={`flex items-center gap-1.5 text-xs ${
-                      connectionResult.ok ? 'text-emerald-800' : 'text-amber-800'
+                      connectionResult.ok ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'
                     }`}
                   >
                     {connectionResult.ok ? (
@@ -1252,7 +1335,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                     )}
                     <span className="font-semibold">{connectionResult.statusLabel}:</span>
-                    <span className="text-slate-600">{connectionResult.detail}</span>
+                    <span className="text-slate-600 dark:text-[var(--text-muted)]">{connectionResult.detail}</span>
                   </div>
                 )}
               </div>
@@ -1262,15 +1345,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {activeSection === 'account' && (
             <div className="space-y-4" data-testid="settings-section-account">
               {onOpenAccountSync && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
                       <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
                       {linkedAccount
                         ? t('settings.accountSynced', { email: linkedAccount.email })
                         : t('settings.accountSaveOptional')}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                       {linkedAccount
                         ? t('settings.accountSyncedDesc')
                         : t('settings.accountGuestDesc')}
@@ -1283,28 +1366,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClose();
                       onOpenAccountSync();
                     }}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center shrink-0"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0"
                   >
                     {linkedAccount ? t('settings.accountManage') : t('settings.accountLinkEmail')}
                   </button>
                 </div>
               )}
 
-              <div className="rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600">
-                <HardDrive className="w-4 h-4 text-slate-400 shrink-0" />
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600 dark:text-[var(--text-muted)]">
+                <HardDrive className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" />
                 <span>
                   {t('settings.localSaveDesc')}
                 </span>
               </div>
 
-              <div className="rounded-xl border border-rose-200/80 bg-rose-50/30 p-4">
+              <div className="rounded-xl border border-rose-200/80 dark:border-rose-800/70 bg-rose-50/30 dark:bg-rose-950/30 p-4">
                 {!confirmingReset ? (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                         {t('settings.resetBtn')}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                         {t('settings.localSaveDesc')}
                       </p>
                     </div>
@@ -1312,7 +1395,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       data-testid="settings-reset-progress-btn"
                       onClick={() => setConfirmingReset(true)}
-                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 inline-flex items-center justify-center gap-1.5 shrink-0"
+                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-white dark:bg-[var(--surface-card)] hover:bg-rose-50 dark:hover:bg-rose-950/55 text-xs font-semibold text-rose-700 dark:text-rose-300 inline-flex items-center justify-center gap-1.5 shrink-0"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       {t('settings.resetBtn')}
@@ -1320,14 +1403,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <p className="text-xs font-medium text-slate-800">
+                    <p className="text-xs font-medium text-slate-800 dark:text-[var(--text-primary)]">
                       {t('settings.resetConfirmPrompt')}
                     </p>
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
                       <button
                         type="button"
                         onClick={() => setConfirmingReset(false)}
-                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 inline-flex items-center justify-center"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center"
                       >
                         {t('settings.resetCancel')}
                       </button>
@@ -1352,12 +1435,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-4 py-3.5 sm:px-5 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
+        <div className="px-4 py-3.5 sm:px-5 border-t border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
           <button
             type="button"
             data-testid="settings-open-profile-btn"
             onClick={onOpenProfile}
-            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             <Award className="w-3.5 h-3.5 text-emerald-600" />
             {t('settings.profileStatsTitle')}
@@ -1366,12 +1449,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center transition-colors"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center transition-colors"
           >
             {t('common.close')}
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

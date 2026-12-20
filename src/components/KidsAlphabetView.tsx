@@ -44,6 +44,8 @@ type WordSetFilter = 'all' | 'starter' | 'explorer';
 
 interface KidsAlphabetViewProps {
   progress: UserProgress;
+  initialSubMode?: AlphabetSubMode;
+  subModeNonce?: number;
   onSyncScene: (scene: SceneSpec, reactionType?: 'happy' | 'oops' | 'pet') => void;
   onSyncWordAssembly: (config: StageWordAssemblyConfig | undefined) => void;
   onReplayStage: () => void;
@@ -60,11 +62,11 @@ interface KidsAlphabetViewProps {
 }
 
 const TILE_ACCENT_CLASSES = [
-  'border-rose-200 bg-rose-50/70 text-rose-900 hover:border-rose-400',
-  'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400',
-  'border-sky-200 bg-sky-50/70 text-sky-900 hover:border-sky-400',
-  'border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-400',
-  'border-violet-200 bg-violet-50/70 text-violet-900 hover:border-violet-400',
+  'border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/40 text-rose-900 dark:text-rose-300 hover:border-rose-400',
+  'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 hover:border-emerald-400',
+  'border-sky-200 dark:border-sky-800/70 bg-sky-50/70 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 hover:border-sky-400',
+  'border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:border-amber-400',
+  'border-violet-200 dark:border-violet-800/70 bg-violet-50/70 dark:bg-violet-950/40 text-violet-900 dark:text-violet-300 hover:border-violet-400',
 ];
 
 const DEFAULT_CUBES_STAGE_SCENE: SceneSpec = {
@@ -77,12 +79,20 @@ const DEFAULT_CUBES_STAGE_SCENE: SceneSpec = {
 
 export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
   progress,
+  initialSubMode,
+  subModeNonce,
   onSyncScene,
   onSyncWordAssembly,
   onReplayStage,
   onRecordAlphabet,
 }) => {
-  const [subMode, setSubMode] = useState<AlphabetSubMode>('explore');
+  const [subMode, setSubMode] = useState<AlphabetSubMode>(initialSubMode ?? 'explore');
+
+  useEffect(() => {
+    if (initialSubMode) {
+      setSubMode(initialSubMode);
+    }
+  }, [initialSubMode, subModeNonce]);
 
   // Explore state
   const [activeLetterChar, setActiveLetterChar] = useState<string>('A');
@@ -460,22 +470,22 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
   return (
     <div className="space-y-4" data-testid="kids-alphabet-view">
       {/* Friendly Header + Mode Switcher */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
               Meowbloxy
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
               Tap 3D letter cubes so the cat leaps, pushes, and builds your first words!
             </p>
           </div>
 
           <div className="text-left sm:text-right shrink-0">
-            <p className="font-display text-sm sm:text-base font-bold text-emerald-700 tabular-nums">
+            <p className="font-display text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {learnedLetters.length}/26 letters · {spelledWords.length}/{KIDS_FIRST_WORDS.length} words
             </p>
-            <div className="w-40 sm:ml-auto h-2 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+            <div className="w-40 sm:ml-auto h-2 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden mt-1.5">
               <div
                 className="h-full bg-[#6ED3A7] transition-all duration-300"
                 style={{ width: `${letterProgressPercent}%` }}
@@ -499,7 +509,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'explore'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
+                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-slate-300'
             }`}
           >
             ABC Explore
@@ -513,7 +523,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'spell'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
+                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-slate-300'
             }`}
           >
             Spell Words
@@ -530,7 +540,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             className={`min-h-[48px] px-1.5 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-colors leading-tight text-center ${
               subMode === 'hunt'
                 ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white hover:border-slate-300'
+                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-slate-300'
             }`}
           >
             Sound Hunt
@@ -542,7 +552,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
       {subMode === 'explore' && (
         <>
           {/* Active Letter Spotlight Card */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-4 min-w-0">
                 <div
@@ -559,13 +569,13 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-emerald-700">
+                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     {activeLetterMeta.phonicsSound}
                   </p>
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                     {activeLetterMeta.letter} is for {activeLetterMeta.word}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                     {activeLetterMeta.funCue}
                   </p>
                 </div>
@@ -601,8 +611,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 }
                 className={`w-full sm:w-auto min-h-[46px] px-4 py-2.5 rounded-xl border font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
                   exploreStageView === 'action'
-                    ? 'bg-slate-900 border-slate-900 text-white'
-                    : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <Sparkles className="w-4 h-4" />
@@ -614,13 +624,13 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
           </section>
 
           {/* 3D Cube Group Switcher + Big A-Z Tactile Buttons */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-display text-sm sm:text-base font-bold text-slate-900">
+                <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   Pick Any Letter A–Z
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
                   Tap a letter here or tap its bright cube directly on the 3D floor.
                 </p>
               </div>
@@ -643,8 +653,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     }}
                     className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white'
+                        ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
                     }`}
                   >
                     Cubes {group.label}
@@ -654,8 +664,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             </div>
 
             {/* Mobile Group Focus Bar (<sm) */}
-            <div className="flex sm:hidden items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
-              <span className="text-xs font-bold text-slate-700">
+            <div className="flex sm:hidden items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2">
+              <span className="text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)]">
                 {showAllLettersMobile
                   ? 'All 26 Letters'
                   : `Group ${KIDS_ALPHABET_GROUPS[exploreGroupIdx]?.label ?? 'A–E'}`}
@@ -664,7 +674,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 type="button"
                 data-testid="alphabet-mobile-expand-letters"
                 onClick={() => setShowAllLettersMobile((v) => !v)}
-                className="min-h-[38px] px-3 rounded-lg bg-white border border-slate-200 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+                className="min-h-[38px] px-3 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
               >
                 {showAllLettersMobile
                   ? `Only ${KIDS_ALPHABET_GROUPS[exploreGroupIdx]?.label ?? 'Group'}`
@@ -693,7 +703,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                         ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm scale-[1.03]'
                         : onStageNow
                           ? `${TILE_ACCENT_CLASSES[item.colorIndex % TILE_ACCENT_CLASSES.length]}`
-                          : 'bg-white border-slate-200 text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     <span className="font-display text-lg font-extrabold leading-none">
@@ -709,7 +719,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       <span
                         aria-hidden="true"
                         className={`absolute top-1 right-1 w-3.5 h-3.5 rounded-full flex items-center justify-center ${
-                          isSelected ? 'bg-white text-emerald-700' : 'bg-emerald-500 text-white'
+                          isSelected ? 'bg-white dark:bg-[var(--surface-card)] text-emerald-700 dark:text-emerald-400' : 'bg-emerald-500 text-white'
                         }`}
                       >
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -727,7 +737,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
       {subMode === 'spell' && (
         <>
           {/* Word Set Filter & Word Picker */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Word sets">
                 {(
@@ -743,8 +753,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     onClick={() => setWordSetFilter(opt.id)}
                     className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors whitespace-nowrap ${
                       wordSetFilter === opt.id
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white'
+                        ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
                     }`}
                   >
                     {opt.label}
@@ -756,7 +766,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               <div
                 role="group"
                 aria-label="Cat cube action style"
-                className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 w-full sm:w-auto"
+                className="grid grid-cols-2 sm:inline-flex items-center p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] w-full sm:w-auto"
               >
                 <button
                   type="button"
@@ -770,8 +780,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   aria-pressed={deliveryStyle === 'carry'}
                   className={`min-h-[40px] sm:min-h-[34px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     deliveryStyle === 'carry'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Hand className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -789,8 +799,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   aria-pressed={deliveryStyle === 'push'}
                   className={`min-h-[40px] sm:min-h-[34px] px-2.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                     deliveryStyle === 'push'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Footprints className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -814,8 +824,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       isActive
                         ? 'bg-emerald-600 border-emerald-700 text-white'
                         : isDone
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:border-emerald-400'
-                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-300 hover:border-emerald-400'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     {isDone && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -827,20 +837,20 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
           </section>
 
           {/* Word Builder Slots & Big Letter Cube Tiles */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   Spell “{activeWordItem.word}”
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
                   {activeWordItem.hint}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => speakForKid(activeWordItem.spokenPrompt)}
-                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Volume2 className="w-4 h-4 text-emerald-600" />
                 Hear Word
@@ -866,8 +876,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       filledBlock
                         ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
                         : isNext
-                          ? 'bg-amber-50/70 border-amber-400 border-dashed text-amber-800'
-                          : 'bg-slate-50 border-slate-200 border-dashed text-slate-400'
+                          ? 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-400 border-dashed text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] border-dashed text-slate-400 dark:text-[var(--text-subtle)]'
                     }`}
                   >
                     <span className="font-display text-2xl sm:text-3xl font-extrabold leading-none">
@@ -887,7 +897,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
 
             {/* Tactile Scattered Cube Tiles */}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-600">
+              <p className="text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)]">
                 Tap a scattered 3D cube on the stage or tap a big tile below:
               </p>
               <div className="flex flex-wrap gap-2.5">
@@ -904,7 +914,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       onClick={() => handlePickSpellCube(block.id)}
                       className={`min-w-[60px] min-h-[60px] px-3 py-2 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${
                         used
-                          ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-50 cursor-not-allowed'
+                          ? 'bg-slate-100 dark:bg-[var(--surface-muted)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)] opacity-50 cursor-not-allowed'
                           : `${accent} shadow-xs active:scale-95`
                       }`}
                     >
@@ -923,7 +933,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
             </div>
 
             {/* Action & Helper Controls */}
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
               {spellCollectedIds.length > 0 && !isWordComplete && (
                 <button
                   type="button"
@@ -931,7 +941,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     setSpellCollectedIds((prev) => prev.slice(0, -1));
                     setSpellFeedback(null);
                   }}
-                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center"
                 >
                   Undo
                 </button>
@@ -941,7 +951,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 <button
                   type="button"
                   onClick={handleResetSpell}
-                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                   Scatter Again
@@ -953,7 +963,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                   type="button"
                   data-testid="alphabet-spell-auto"
                   onClick={handleAutoAssembleWord}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Watch Cat Spell It
@@ -969,7 +979,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                       setSpellRewardSceneOpen(false);
                       setSpellSequenceNonce((n) => n + 1);
                     }}
-                    className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
+                    className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
                   >
                     Replay Moves
                   </button>
@@ -979,8 +989,8 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                     onClick={() => setSpellRewardSceneOpen((v) => !v)}
                     className={`flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                       spellRewardSceneOpen
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                        ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                        : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -1005,21 +1015,21 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
                 data-testid="alphabet-spell-feedback"
                 className={`rounded-xl border px-4 py-3 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 ${
                   spellFeedback.tone === 'good'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
                     : spellFeedback.tone === 'try'
-                      ? 'bg-amber-50 border-amber-200 text-amber-950'
-                      : 'bg-slate-50 border-slate-200 text-slate-800'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-300'
+                      : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{spellFeedback.message}</span>
                 <div className="flex items-center gap-2 shrink-0 tabular-nums">
                   {spellFeedback.awardedXp && spellFeedback.awardedXp > 0 ? (
-                    <span className="font-display font-bold text-emerald-700">
+                    <span className="font-display font-bold text-emerald-700 dark:text-emerald-400">
                       +{spellFeedback.awardedXp} XP
                     </span>
                   ) : null}
                   {spellFeedback.awardedCoins && spellFeedback.awardedCoins > 0 ? (
-                    <span className="rounded-md bg-amber-100 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                    <span className="rounded-md bg-amber-100 dark:bg-amber-900/45 border border-amber-200 dark:border-amber-800/70 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
                       +{spellFeedback.awardedCoins} Coins
                       {spellFeedback.dailyGoalCoinsAwarded && spellFeedback.dailyGoalCoinsAwarded > 0
                         ? ` (incl. +${spellFeedback.dailyGoalCoinsAwarded} Goal Bonus!)`
@@ -1035,18 +1045,18 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
 
       {/* MODE 3: SOUND HUNT */}
       {subMode === 'hunt' && (
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold text-emerald-700">
+              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                 Listening Challenge · Round {huntRoundNum}
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                 Find the {huntRound.target.phonicsSound} cube!
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
                 Clue: It starts the word{' '}
-                <strong className="text-slate-900">{huntRound.target.word}</strong>!
+                <strong className="text-slate-900 dark:text-[var(--text-primary)]">{huntRound.target.word}</strong>!
                 {huntPeekLetter ? ` (Look for ${huntRound.target.letter}!)` : ''}
               </p>
             </div>
@@ -1064,7 +1074,7 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               <button
                 type="button"
                 onClick={() => setHuntPeekLetter((v) => !v)}
-                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 {huntPeekLetter ? <Eye className="w-4 h-4 shrink-0" /> : <HelpCircle className="w-4 h-4 shrink-0" />}
                 {huntPeekLetter ? 'Hide Letter' : 'Show Clue'}
@@ -1107,19 +1117,19 @@ export const KidsAlphabetView: React.FC<KidsAlphabetViewProps> = ({
               data-testid="alphabet-hunt-feedback"
               className={`rounded-xl border px-4 py-3 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3 ${
                 huntFeedback.tone === 'good'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                  : 'bg-amber-50 border-amber-200 text-amber-950'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-300'
               }`}
             >
               <span>{huntFeedback.message}</span>
               <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end shrink-0 tabular-nums">
                 {huntFeedback.awardedXp && huntFeedback.awardedXp > 0 ? (
-                  <span className="font-display font-bold text-emerald-700">
+                  <span className="font-display font-bold text-emerald-700 dark:text-emerald-400">
                     +{huntFeedback.awardedXp} XP
                   </span>
                 ) : null}
                 {huntFeedback.awardedCoins && huntFeedback.awardedCoins > 0 ? (
-                  <span className="rounded-md bg-amber-100 border border-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                  <span className="rounded-md bg-amber-100 dark:bg-amber-900/45 border border-amber-200 dark:border-amber-800/70 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
                     +{huntFeedback.awardedCoins} Coins
                     {huntFeedback.dailyGoalCoinsAwarded && huntFeedback.dailyGoalCoinsAwarded > 0
                       ? ` (incl. +${huntFeedback.dailyGoalCoinsAwarded} Goal Bonus!)`

@@ -19,6 +19,7 @@ import {
   playWrongSound,
 } from '../audio/soundEffects';
 import type { SpeakOptions } from '../audio/ttsVoices';
+import { useI18n } from '../context/I18nContext';
 import {
   CINEMA_POV_BEATS,
   SLEUTHPAWY_CANONICAL_CASE_COUNT,
@@ -102,6 +103,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   onSwitchToQuickView,
   onExit,
 }) => {
+  const { t } = useI18n();
   const [roomId, setRoomId] = useState<SleuthpawyRoomId>(() =>
     resolveInitialRoomId(initialCaseId?.caseId)
   );
@@ -177,12 +179,16 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
     setRoomId(resolveInitialRoomId(initialCaseId.caseId));
   }, [initialCaseId]);
 
-  // Escape exits fullscreen & body scroll lock
+  // Escape exits fullscreen & body scroll lock (when no popover/dialog is active)
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const popoverOrDialogOpen = Boolean(
+          document.querySelector('[data-testid="word-lookup-popover"], [role="dialog"]')
+        );
+        if (popoverOrDialogOpen) return;
         onExit();
       }
     };
@@ -585,7 +591,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               data-testid="sleuthpawy-hub-btn"
               onClick={() => enterRoom('hub')}
               aria-label="Back to Sleuthpawy Hub"
-              className="min-w-[36px] min-h-[36px] px-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+              className="min-w-[36px] min-h-[36px] px-2 rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
               <span className="hidden sm:inline">Hub</span>
@@ -642,8 +648,8 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               title="Slow-Mo"
               className={`min-w-[34px] min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${
                 slowMoActive
-                  ? 'border-sky-400 bg-sky-500 text-slate-950'
-                  : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                  ? 'border-sky-400 bg-sky-500 text-slate-950 dark:text-[var(--text-primary)]'
+                  : 'border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-200'
               }`}
             >
               <Timer className="w-3.5 h-3.5" />
@@ -656,12 +662,12 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               onClick={onToggleSound}
               aria-label={progress.soundEnabled ? 'Mute sound' : 'Unmute sound'}
               title={progress.soundEnabled ? 'Sound on' : 'Sound muted'}
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
+              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-200 inline-flex items-center justify-center"
             >
               {progress.soundEnabled ? (
                 <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                <VolumeX className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)]" />
               )}
             </button>
           )}
@@ -675,7 +681,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
             className={`min-w-[34px] min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
               flow.hintGlowActive && activeRoom && !roomSolved
                 ? 'border-amber-400 bg-amber-500 text-slate-950'
-                : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-emerald-300'
+                : 'border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-emerald-300'
             }`}
           >
             <Magnet className="w-3.5 h-3.5" />
@@ -688,7 +694,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               onClick={handleRescatter}
               aria-label="Re-scatter blocks"
               title="Re-scatter blocks"
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center"
+              className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-200 inline-flex items-center justify-center"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -699,7 +705,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
             onClick={onSwitchToQuickView}
             aria-label="Quick Word and Case View"
             title="Quick View"
-            className="hidden sm:inline-flex min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-emerald-400 items-center justify-center"
+            className="hidden sm:inline-flex min-w-[34px] min-h-[34px] rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-emerald-400 items-center justify-center"
           >
             <ListChecks className="w-3.5 h-3.5" />
           </button>
@@ -708,11 +714,11 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
             type="button"
             data-testid="sleuthpawy-fullscreen-exit-btn"
             onClick={onExit}
-            aria-label="Exit Sleuthpawy"
-            className="min-w-[34px] min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1"
+            aria-label={t('common.exit')}
+            className="min-h-[36px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
-            <X className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Exit</span>
+            <X className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('common.exit')}</span>
           </button>
         </div>
       </header>
@@ -794,7 +800,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
                       className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 ${
                         solved
                           ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
-                          : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                          : 'border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-100'
                       }`}
                     >
                       <span
@@ -880,11 +886,11 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               onClick={handleToggleContrastVariant}
               className="min-h-[40px] px-4 rounded-xl border border-amber-500/70 bg-slate-950/95 text-white text-xs font-bold inline-flex items-center gap-2"
             >
-              <span className={contrastVariant === 'A' ? 'text-amber-300' : 'text-slate-500'}>
+              <span className={contrastVariant === 'A' ? 'text-amber-300' : 'text-slate-500 dark:text-[var(--text-muted)]'}>
                 {activeRoom.contrastLabels.aShort}
               </span>
-              <span className="text-slate-500">↔</span>
-              <span className={contrastVariant === 'B' ? 'text-sky-300' : 'text-slate-500'}>
+              <span className="text-slate-500 dark:text-[var(--text-muted)]">↔</span>
+              <span className={contrastVariant === 'B' ? 'text-sky-300' : 'text-slate-500 dark:text-[var(--text-muted)]'}>
                 {activeRoom.contrastLabels.bShort}
               </span>
             </button>
@@ -904,7 +910,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
                   onClick={() => handleSelectCinemaBeat(b.id)}
                   className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold transition-colors ${
                     active
-                      ? 'border-sky-400 bg-sky-500 text-slate-950'
+                      ? 'border-sky-400 bg-sky-500 text-slate-950 dark:text-[var(--text-primary)]'
                       : visited
                       ? 'border-emerald-700 bg-slate-950/95 text-emerald-300'
                       : 'border-slate-700 bg-slate-950/95 text-slate-200'
@@ -917,7 +923,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
             <button
               type="button"
               onClick={() => enterRoom('hub')}
-              className="min-h-[40px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1"
+              className="min-h-[40px] px-3.5 rounded-xl border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1"
             >
               <span>Done</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -944,7 +950,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
                 <button
                   type="button"
                   onClick={() => enterRoom('hub')}
-                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 text-slate-200 text-xs font-semibold"
+                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 text-slate-200 text-xs font-semibold"
                 >
                   Hub
                 </button>

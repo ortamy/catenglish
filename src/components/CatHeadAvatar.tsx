@@ -62,10 +62,10 @@ export const CatHeadAvatar: React.FC<CatHeadAvatarProps> = ({
       data-animate-state={animateState}
       className={`relative inline-flex items-center justify-center shrink-0 rounded-full border ${
         isCompanion
-          ? 'bg-amber-50 border-amber-200'
+          ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70'
           : isPink
-            ? 'bg-rose-50 border-rose-200'
-            : 'bg-emerald-50 border-emerald-200'
+            ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70'
+            : 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70'
       } ${boxSize} ${shouldAnimateBob ? 'catenglish-avatar-bob' : ''} ${className}`}
       aria-hidden="true"
     >

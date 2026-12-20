@@ -130,9 +130,9 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
                 }}
                 className={`inline text-inherit underline decoration-dotted underline-offset-4 rounded-xs transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-200/80 text-emerald-950 font-semibold px-0.5 decoration-emerald-700'
+                    ? 'bg-emerald-200/80 text-emerald-950 dark:text-emerald-300 font-semibold px-0.5 decoration-emerald-700'
                     : isHighlightedTarget
-                      ? 'bg-emerald-100 text-emerald-950 font-bold px-1.5 py-0.5 rounded-md decoration-emerald-600'
+                      ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-950 dark:text-emerald-300 font-bold px-1.5 py-0.5 rounded-md decoration-emerald-600'
                       : 'decoration-emerald-500/70 hover:bg-emerald-500/15'
                 }`}
                 title={`Tap to look up "${surface}"`}

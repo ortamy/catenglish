@@ -228,23 +228,23 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
         aria-modal="true"
         aria-label={headingText}
         data-testid="dashboard-onboarding-card"
-        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5"
+        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-[var(--surface-card)] p-5 sm:p-6 shadow-2xl space-y-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-emerald-700 tabular-nums">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {t('dashboard.setupStep', { step, total: 4 })}
             </p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-1">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1">
               {headingText}
             </h2>
             {step === 2 && (
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
                 {t('quickSetup.whoSubtitle')}
               </p>
             )}
             {step === 3 && (
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
                 {t('quickSetup.goalSubtitle')}
               </p>
             )}
@@ -256,7 +256,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                 type="button"
                 data-testid="onboarding-back-btn"
                 onClick={() => setStep((s) => (s > 1 ? ((s - 1) as SetupStep) : 1))}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 {t('common.back')}
               </button>
@@ -265,7 +265,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
               type="button"
               data-testid="onboarding-dismiss-btn"
               onClick={handleSkipCurrent}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               {t('dashboard.skipForNow')}
             </button>
@@ -275,7 +275,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                 data-testid="onboarding-close-btn"
                 onClick={onClose}
                 aria-label={t('common.close')}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -300,17 +300,17 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   }}
                   className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[108px] flex flex-col justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     active
-                      ? 'border-emerald-500 bg-emerald-50/70'
-                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <div>
-                    <p className="text-sm font-bold text-slate-900">{opt.label}</p>
-                    <p className="text-xs font-semibold text-emerald-800 mt-0.5">
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{opt.label}</p>
+                    <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mt-0.5">
                       {opt.hint}
                     </p>
                   </div>
-                  <p className="text-xs text-slate-600 leading-snug">{opt.outcome}</p>
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-snug">{opt.outcome}</p>
                 </button>
               );
             })}
@@ -338,12 +338,12 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   }}
                   className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     active
-                      ? 'border-emerald-500 bg-emerald-50/70'
-                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
-                  <p className="text-sm font-bold text-slate-900">{t(opt.labelKey)}</p>
-                  <p className="text-xs text-slate-600">{t(opt.hintKey)}</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{t(opt.labelKey)}</p>
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t(opt.hintKey)}</p>
                 </button>
               );
             })}
@@ -371,12 +371,12 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   }}
                   className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[76px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     active
-                      ? 'border-emerald-500 bg-emerald-50/70'
-                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
-                  <p className="text-sm font-bold text-slate-900">{t(opt.labelKey)}</p>
-                  <p className="text-xs text-slate-600">{t(opt.hintKey)}</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{t(opt.labelKey)}</p>
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t(opt.hintKey)}</p>
                 </button>
               );
             })}
@@ -398,22 +398,22 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                     aria-pressed={active}
                     className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                       active
-                        ? 'border-emerald-500 bg-emerald-50/70'
-                        : 'border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50'
+                        ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                        : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                     }`}
                   >
-                    <p className="text-sm font-bold text-slate-900">{lvl.label}</p>
-                    <p className="text-xs text-slate-600 mt-1">{lvl.hint}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{lvl.label}</p>
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1">{lvl.hint}</p>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
-              <p className="text-xs text-slate-600">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
                 Tailors your Recommended Lessons and Games Hub order for{' '}
-                <strong className="font-semibold text-slate-900">{selectedTrack}</strong> at{' '}
-                <strong className="font-semibold text-slate-900">{selectedLevel}</strong>.
+                <strong className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">{selectedTrack}</strong> at{' '}
+                <strong className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">{selectedLevel}</strong>.
               </p>
               <button
                 type="button"

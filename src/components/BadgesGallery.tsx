@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 import { BADGE_DEFINITIONS } from '../data/badges';
 import {
@@ -7,6 +8,11 @@ import {
   computeBadgesGalleryState,
   filterBadgesGalleryItems,
 } from '../engine/badgesEngine';
+import {
+  QUIET_CANVAS_SAFE_CARD_PRESET,
+  QUIET_PANEL_PRESET,
+  QUIET_TAB_INDICATOR_TRANSITION,
+} from '../engine/quietMotion';
 import { UserProgress } from '../types/learning';
 import { CatBadgeEmblem } from './CatBadgeEmblem';
 
@@ -30,6 +36,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
 }) => {
   const [filter, setFilter] = useState<BadgeGalleryFilter>('all');
   const [selectedBadgeId, setSelectedBadgeId] = useState<string>('early-bird');
+  const [hoveredBadgeId, setHoveredBadgeId] = useState<string | null>(null);
 
   const gallery = useMemo(
     () => computeBadgesGalleryState(progress, BADGE_DEFINITIONS),
@@ -59,16 +66,16 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
         <div className="min-w-0">
           <h2
             id="badges-gallery-heading"
-            className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900"
+            className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]"
           >
             Cat Badges Gallery
           </h2>
           <p
             data-testid="badges-gallery-summary"
-            className="text-xs sm:text-sm text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
+            className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
           >
             <span>
-              <strong className="font-semibold text-slate-900">
+              <strong className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                 {gallery.totalUnlocked} / {gallery.totalBadges}
               </strong>{' '}
               unlocked
@@ -91,7 +98,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
         <div
           role="group"
           aria-label="Filter badges"
-          className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 self-start max-w-full"
+          className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] self-start max-w-full"
         >
           {FILTER_TABS.map((tab) => {
             const active = filter === tab.id;
@@ -103,13 +110,23 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                 data-testid={`badges-filter-${tab.id}`}
                 onClick={() => setFilter(tab.id)}
                 aria-pressed={active}
-                className={`min-h-[34px] px-2.5 sm:px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`relative min-h-[34px] px-2.5 sm:px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                   active
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'text-slate-900 dark:text-[var(--text-primary)]'
+                    : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
-                {tab.label} ({count})
+                {active && (
+                  <motion.span
+                    layoutId="badges-active-filter-pill"
+                    transition={QUIET_TAB_INDICATOR_TRANSITION}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-white dark:bg-[var(--surface-card)] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">
+                  {tab.label} ({count})
+                </span>
               </button>
             );
           })}
@@ -120,69 +137,78 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
       {spotlightItem && (
         <div
           data-testid="badge-spotlight"
-          className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+          className="bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200/70 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start sm:items-center gap-4 min-w-0">
             <CatBadgeEmblem
               badgeId={spotlightItem.badge.id}
               unlocked={spotlightItem.unlocked}
               size="lg"
+              interactive={true}
+              reducedMotion={progress.reducedMotion}
+              staticSceneMode={progress.staticSceneMode}
             />
 
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <span className="font-semibold text-slate-500 whitespace-nowrap">
-                  {spotlightItem.categoryLabel}
-                </span>
-                <span aria-hidden="true" className="text-slate-300">
-                  ·
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap ${
-                    spotlightItem.unlocked ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                >
-                  {spotlightItem.unlocked ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Unlocked
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-3.5 h-3.5" />
-                      Locked
-                    </>
-                  )}
-                </span>
-                <span className="text-slate-600 tabular-nums font-medium whitespace-nowrap">
-                  ({spotlightItem.progressText})
-                </span>
-              </div>
-
-              <h3
-                data-testid="badge-spotlight-title"
-                className="font-display text-lg sm:text-xl font-bold text-slate-900"
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={spotlightItem.badge.id}
+                {...QUIET_PANEL_PRESET}
+                className="min-w-0 space-y-1.5"
               >
-                {spotlightItem.badge.title}
-              </h3>
-
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
-                {spotlightItem.unlocked
-                  ? spotlightItem.catStory
-                  : spotlightItem.unlockRequirement}
-              </p>
-
-              <div className="pt-1 max-w-md">
-                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      spotlightItem.unlocked ? 'bg-emerald-500' : 'bg-[#6ED3A7]'
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                  <span className="font-semibold text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
+                    {spotlightItem.categoryLabel}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap ${
+                      spotlightItem.unlocked ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
-                    style={{ width: `${spotlightItem.progressPercent}%` }}
-                  />
+                  >
+                    {spotlightItem.unlocked ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Unlocked
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-3.5 h-3.5" />
+                        Locked
+                      </>
+                    )}
+                  </span>
+                  <span className="text-slate-600 dark:text-[var(--text-muted)] tabular-nums font-medium whitespace-nowrap">
+                    ({spotlightItem.progressText})
+                  </span>
                 </div>
-              </div>
-            </div>
+
+                <h3
+                  data-testid="badge-spotlight-title"
+                  className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]"
+                >
+                  {spotlightItem.badge.title}
+                </h3>
+
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed max-w-2xl">
+                  {spotlightItem.unlocked
+                    ? spotlightItem.catStory
+                    : spotlightItem.unlockRequirement}
+                </p>
+
+                <div className="pt-1 max-w-md">
+                  <div className="h-1.5 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        spotlightItem.unlocked ? 'bg-emerald-500' : 'bg-[#6ED3A7]'
+                      }`}
+                      style={{ width: `${spotlightItem.progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           {onActionTarget && (
@@ -190,10 +216,10 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
               type="button"
               data-testid="badge-spotlight-cta"
               onClick={() => onActionTarget(spotlightItem.ctaTarget)}
-              className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center transition-colors"
             >
               <span>{spotlightItem.ctaLabel}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             </button>
           )}
         </div>
@@ -203,12 +229,12 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
       {visibleItems.length === 0 ? (
         <div
           data-testid="badges-empty-filter"
-          className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-2"
+          className="bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200/70 shadow-xs p-5 text-center space-y-2"
         >
-          <p className="font-display text-base font-bold text-slate-900">
+          <p className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
             No unlocked badges yet
           </p>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-md mx-auto">
             Complete your first lesson or answer 5 Spatial Quiz scenes at 80%+ accuracy to unlock your first cat medallion.
           </p>
           <div className="pt-1">
@@ -224,35 +250,39 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
       ) : (
         <div
           data-testid="badges-grid"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
         >
           {visibleItems.map((item) => {
             const isSelected = spotlightItem?.badge.id === item.badge.id;
             return (
-              <button
+              <motion.button
                 key={item.badge.id}
                 type="button"
                 data-testid={`badge-card-${item.badge.id}`}
                 data-unlocked={item.unlocked ? 'true' : 'false'}
+                {...QUIET_CANVAS_SAFE_CARD_PRESET}
                 onClick={() => setSelectedBadgeId(item.badge.id)}
+                onMouseEnter={() => setHoveredBadgeId(item.badge.id)}
+                onMouseLeave={() =>
+                  setHoveredBadgeId((cur) => (cur === item.badge.id ? null : cur))
+                }
                 aria-pressed={isSelected}
-                className={`text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                className={`text-left rounded-3xl border p-3.5 flex flex-col justify-between gap-2 transition-colors ${
                   isSelected
-                    ? 'bg-white border-emerald-500 ring-1 ring-emerald-500/20'
+                    ? 'bg-emerald-50/35 border-emerald-400/70 ring-1 ring-emerald-500/20 shadow-sm'
                     : item.unlocked
-                      ? 'bg-white border-slate-200 hover:border-slate-300'
-                      : 'bg-white/80 border-slate-200 hover:border-slate-300'
+                      ? 'bg-white dark:bg-[var(--surface-card)] border-slate-200/70 shadow-xs hover:border-slate-300/80 hover:shadow-sm'
+                      : 'bg-slate-50/90 dark:bg-[var(--surface-subtle)] border-slate-200/60 shadow-xs hover:border-slate-300/75'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <CatBadgeEmblem
-                    badgeId={item.badge.id}
-                    unlocked={item.unlocked}
-                    size="md"
-                  />
+                {/* Compact 1-row Header: Category + Status */}
+                <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] truncate">
+                    {item.categoryLabel}
+                  </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap ${
-                      item.unlocked ? 'text-emerald-700' : 'text-slate-400'
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                      item.unlocked ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {item.unlocked ? (
@@ -269,26 +299,35 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                   </span>
                 </div>
 
-                <div className="space-y-1 min-w-0">
-                  <p className="text-[11px] font-medium text-slate-500">
-                    {item.categoryLabel}
-                  </p>
-                  <p className="font-display text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                    {item.badge.title}
-                  </p>
-                  <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                    {item.badge.description}
-                  </p>
+                {/* Tight Medallion + Title + Description lockup */}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CatBadgeEmblem
+                    badgeId={item.badge.id}
+                    unlocked={item.unlocked}
+                    size="md"
+                    hovered={hoveredBadgeId === item.badge.id}
+                    reducedMotion={progress.reducedMotion}
+                    staticSceneMode={progress.staticSceneMode}
+                  />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-tight">
+                      {item.badge.title}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] line-clamp-2 leading-snug">
+                      {item.badge.description}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                {/* Compact Progress Footer */}
+                <div className="pt-1.5 border-t border-slate-100/80 space-y-1">
                   <div className="flex items-center justify-between text-[11px] tabular-nums">
-                    <span className="text-slate-500 truncate">{item.progressText}</span>
-                    <span className="font-semibold text-slate-700 shrink-0 ml-1">
+                    <span className="text-slate-600 dark:text-[var(--text-muted)] truncate">{item.progressText}</span>
+                    <span className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] shrink-0 ml-1">
                       {item.progressPercent}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-slate-200/75 rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-300 ${
                         item.unlocked ? 'bg-emerald-500' : 'bg-[#6ED3A7]'
@@ -297,7 +336,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                     />
                   </div>
                 </div>
-              </button>
+              </motion.button>
             );
           })}
         </div>

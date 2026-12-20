@@ -277,10 +277,10 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   return (
     <div
       data-testid="town-drawer-sheet"
-      className="bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[58vh] sm:max-h-[68vh]"
+      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-[58vh] sm:max-h-[68vh]"
     >
       {/* Unified Drawer Header */}
-      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+      <div className="px-4 py-3 border-b border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[var(--surface-card)]">
         <div className="flex items-center gap-2 min-w-0">
           {activeSheet === 'districts' && <Compass className="w-4 h-4 text-emerald-600 shrink-0" />}
           {activeSheet === 'bag' && <Backpack className="w-4 h-4 text-emerald-600 shrink-0" />}
@@ -290,10 +290,10 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
           {activeSheet === 'coach' && <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0" />}
 
           <div className="min-w-0">
-            <h2 className="font-display text-sm font-bold text-slate-900 truncate">
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
               {meta.title}
             </h2>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
               {activeSheet === 'coach'
                 ? geminiEnabled
                   ? 'Gemini AI + Physics Engine'
@@ -308,7 +308,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
           data-testid="town-drawer-close-btn"
           onClick={onClose}
           aria-label={`Close ${meta.title}`}
-          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
+          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -325,11 +325,11 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               className="space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-600 inline-flex items-center gap-1">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)] inline-flex items-center gap-1">
                   <Navigation className="w-3.5 h-3.5 text-emerald-600" />
                   7 Biomes &amp; Districts
                 </span>
-                <span className="text-[11px] text-slate-500 tabular-nums">
+                <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                   {effectiveCityQuests.visitedDistrictIds.length}/{GRAND_WORLD_DISTRICTS.length} visited
                 </span>
               </div>
@@ -346,14 +346,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                       className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                         active
                           ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-emerald-50 hover:border-emerald-300'
+                          : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300'
                       }`}
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold truncate">{d.shortName}</p>
                         <p
                           className={`text-[10px] truncate ${
-                            active ? 'text-emerald-100' : 'text-slate-500'
+                            active ? 'text-emerald-100' : 'text-slate-500 dark:text-[var(--text-muted)]'
                           }`}
                         >
                           {d.subtitle}
@@ -371,10 +371,10 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {/* City Scavenger Hunt Clue Tracker */}
             <section
               data-testid="town-scavenger-panel"
-              className="rounded-xl bg-amber-50/75 border border-amber-200 p-3 space-y-2"
+              className="rounded-xl bg-amber-50/75 border border-amber-200 dark:border-amber-800/70 p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-amber-950 inline-flex items-center gap-1.5">
+                <span className="text-[11px] font-bold text-amber-950 dark:text-amber-300 inline-flex items-center gap-1.5">
                   <Search className="w-3.5 h-3.5 text-amber-600" />
                   City Trinket Hunt · {scavengerState.foundTrinketIds.length}/{MEOWLAND_SCAVENGER_TRINKETS.length}
                 </span>
@@ -389,16 +389,16 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
 
               {activeHintTrinket ? (
-                <div className="rounded-lg bg-white border border-amber-200/80 p-2 space-y-1">
+                <div className="rounded-lg bg-white dark:bg-[var(--surface-card)] border border-amber-200/80 dark:border-amber-800/70 p-2 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900">
+                    <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {activeHintTrinket.icon} {activeHintTrinket.name} ({activeHintTrinket.cefr})
                     </span>
-                    <span className="text-[10px] font-semibold text-amber-700 shrink-0">
+                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 shrink-0">
                       {getCompassBearingHint(catPos, activeHintTrinket.pos)}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-700 leading-snug">
+                  <div className="text-[11px] text-slate-700 dark:text-[var(--text-secondary)] leading-snug">
                     <InteractiveText
                       text={activeHintTrinket.clue}
                       showRussian={showRussian}
@@ -413,11 +413,11 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     />
                   </div>
                   {showRussian && (
-                    <p className="text-[10px] text-slate-500">{activeHintTrinket.ruClue}</p>
+                    <p className="text-[10px] text-slate-500 dark:text-[var(--text-muted)]">{activeHintTrinket.ruClue}</p>
                   )}
                 </div>
               ) : (
-                <p className="text-xs font-semibold text-emerald-800">
+                <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   All {MEOWLAND_SCAVENGER_TRINKETS.length} Meowland trinkets discovered!
                 </p>
               )}
@@ -435,14 +435,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                       title={found ? `${t.name} (Found)` : `Track clue: ${t.shortLabel}`}
                       className={`min-h-[28px] px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
                         found
-                          ? 'bg-emerald-100 border-emerald-300 text-emerald-900 opacity-85'
+                          ? 'bg-emerald-100 dark:bg-emerald-900/50 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 opacity-85'
                           : isActiveHint
-                            ? 'bg-amber-200 border-amber-500 text-amber-950'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-100'
+                            ? 'bg-amber-200 border-amber-500 text-amber-950 dark:text-amber-300'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-amber-100 dark:hover:bg-amber-900/60'
                       }`}
                     >
                       <span>{t.icon}</span>
-                      {found && <Check className="w-3 h-3 text-emerald-700" />}
+                      {found && <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />}
                     </button>
                   );
                 })}
@@ -450,13 +450,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             </section>
 
             {onOpenArchipelagoModal && (
-              <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-sky-950 inline-flex items-center gap-1.5">
-                    <Anchor className="w-3.5 h-3.5 text-sky-700" />
+                    <Anchor className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
                     Archipelago &amp; Lighthouse Port
                   </p>
-                  <p className="text-[11px] text-sky-800">
+                  <p className="text-[11px] text-sky-800 dark:text-sky-300">
                     {litBeaconIslandIds.length}/4 crystal beacons lit · Sail from Lighthouse Jetty
                   </p>
                 </div>
@@ -494,7 +494,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {/* Quick-Equip + Place Prop Controls */}
             <div
               data-testid="town-quick-equip-bar"
-              className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2"
+              className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-2.5 space-y-2"
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 {MEOWLAND_ITEMS.map((item) => {
@@ -511,14 +511,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                       className={`min-h-[36px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                         equipped
                           ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
                       }`}
                     >
                       <span>{item.icon}</span>
                       <span>{item.shortLabel}</span>
                       <span
                         className={`text-[10px] tabular-nums ${
-                          equipped ? 'text-emerald-100' : 'text-slate-500'
+                          equipped ? 'text-emerald-100' : 'text-slate-500 dark:text-[var(--text-muted)]'
                         }`}
                       >
                         ×{count}
@@ -538,14 +538,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     maxLength={42}
                     placeholder="Sign text..."
                     aria-label="Chalkboard sign message"
-                    className="flex-1 min-w-[120px] min-h-[38px] px-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                    className="flex-1 min-w-[120px] min-h-[38px] px-2.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs text-slate-900 dark:text-[var(--text-primary)]"
                   />
                 )}
                 <button
                   type="button"
                   data-testid="town-place-prop-btn"
                   onClick={onPlaceSelectedProp}
-                  className="min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5 text-[#6ED3A7]" />
                   Place {getPlaceableSpec(inventoryState.selectedPlaceableId).shortLabel}
@@ -554,9 +554,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-open-shop"
                   onClick={onOpenOutfitShop}
-                  className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-700" />
+                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   Outfit Shop
                 </button>
               </div>
@@ -565,14 +565,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {propFeedback && (
               <p
                 data-testid="town-prop-feedback"
-                className="text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                className="text-xs font-medium text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
               >
                 <span>{propFeedback}</span>
                 <button
                   type="button"
                   onClick={onDismissPropFeedback}
                   aria-label="Dismiss note"
-                  className="text-emerald-700 hover:text-emerald-950 font-bold"
+                  className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-950 font-bold"
                 >
                   ×
                 </button>
@@ -580,7 +580,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             )}
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold text-slate-600">
+              <p className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)]">
                 Carryable Items (Hold in Paw)
               </p>
               <div className="grid grid-cols-1 gap-1.5">
@@ -590,13 +590,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 flex items-center justify-between gap-2"
+                      className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] px-2.5 py-2 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 truncate">
+                        <p className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                           {item.icon} {item.name} · {item.cefr}
                         </p>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                           {item.interactionLabel} · {count} owned
                         </p>
                       </div>
@@ -608,7 +608,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                             className={`min-h-[34px] px-2.5 rounded-lg font-semibold border ${
                               equipped
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
                             }`}
                           >
                             {equipped ? 'Equipped' : 'Equip'}
@@ -617,7 +617,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                         <button
                           type="button"
                           onClick={() => onBuyItem(item.id)}
-                          className="min-h-[34px] px-2.5 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-bold tabular-nums"
+                          className="min-h-[34px] px-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 font-bold tabular-nums"
                         >
                           +{item.price}c
                         </button>
@@ -628,8 +628,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-600">
+            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+              <p className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)]">
                 Placeable City Props ({mp.placedProps.length}/16 active)
               </p>
               <div className="grid grid-cols-1 gap-1.5">
@@ -639,13 +639,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   return (
                     <div
                       key={prop.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 flex items-center justify-between gap-2"
+                      className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] px-2.5 py-2 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 truncate">
+                        <p className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                           {prop.icon} {prop.name} · {prop.cefr}
                         </p>
-                        <p className="text-[11px] text-slate-500 truncate">{prop.phrase}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">{prop.phrase}</p>
                       </div>
                       <button
                         type="button"
@@ -654,8 +654,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                           owned
                             ? selected
                               ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'bg-white border-slate-200 text-slate-800 hover:bg-emerald-50'
-                            : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                              : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
+                            : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60'
                         }`}
                       >
                         {owned ? (selected ? 'Selected' : 'Select') : `Buy ${prop.price}c`}
@@ -667,16 +667,16 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
 
               {mp.placedProps.length > 0 && (
                 <div className="pt-2 space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500">Placed in City</p>
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">Placed in City</p>
                   {mp.placedProps.map((placed) => {
                     const pSpec = getPlaceableSpec(placed.propType);
                     const isOwn = placed.ownerId === mp.selfPlayerId;
                     return (
                       <div
                         key={placed.id}
-                        className="rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                        className="rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 flex items-center justify-between gap-2"
                       >
-                        <span className="text-[11px] text-slate-700 truncate">
+                        <span className="text-[11px] text-slate-700 dark:text-[var(--text-secondary)] truncate">
                           {pSpec.icon} {pSpec.name}
                           {placed.customText ? `: "${placed.customText}"` : ''} · by{' '}
                           {placed.ownerNickname}
@@ -686,7 +686,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                             type="button"
                             onClick={() => mp.removeWorldProp(placed.id)}
                             aria-label={`Remove ${pSpec.name}`}
-                            className="min-w-[28px] min-h-[28px] rounded-md border border-slate-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center shrink-0"
+                            className="min-w-[28px] min-h-[28px] rounded-md border border-slate-200 dark:border-[var(--border-hairline)] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/55 flex items-center justify-center shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -704,13 +704,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
         {activeSheet === 'quests' && isGrandWorld && (
           <section data-testid="town-city-quests-panel" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-900 tabular-nums">
+              <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
                 {completedQuestsCount}/{GRAND_WORLD_QUESTS.length} Quests Completed
               </span>
               {(mp.connectionState === 'connected' || mp.demoBuddyActive) && (
                 <span
                   data-testid="town-coop-quest-badge"
-                  className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold"
+                  className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 text-[11px] font-bold"
                 >
                   {mp.connectionState === 'connected' ? 'Co-Op Synced' : 'Buddy Co-Op'}
                 </span>
@@ -726,8 +726,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   onClick={() => onChangeQuestCefrFilter(lvl)}
                   className={`min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold shrink-0 ${
                     questCefrFilter === lvl
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                      ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                      : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   {lvl === 'all' ? 'All A1–C2' : lvl}
@@ -738,16 +738,16 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {deckHighlightWords && deckHighlightWords.length > 0 && (
               <div
                 data-testid="town-quests-deck-spotlight"
-                className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
               >
-                <span className="text-emerald-950 truncate">
+                <span className="text-emerald-950 dark:text-emerald-300 truncate">
                   <strong>Words in your Deck:</strong> {deckHighlightWords.join(' · ')}
                 </span>
                 {onOpenVocabDeck && (
                   <button
                     type="button"
                     onClick={onOpenVocabDeck}
-                    className="font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0 whitespace-nowrap"
+                    className="font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 underline shrink-0 whitespace-nowrap"
                   >
                     Practice
                   </button>
@@ -775,22 +775,22 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     key={quest.id}
                     className={`rounded-xl border p-3 space-y-2 ${
                       done
-                        ? 'bg-emerald-50/70 border-emerald-200'
-                        : 'bg-slate-50/70 border-slate-200'
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70'
+                        : 'bg-slate-50/70 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                           {quest.title} · {quest.level}
                         </p>
-                        <p className="text-[11px] text-slate-600 mt-0.5">{quest.summary}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5">{quest.summary}</p>
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 ${
                           done
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-amber-50 border border-amber-200 text-amber-900'
+                            : 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
                         }`}
                       >
                         {done ? 'Complete ✓' : `+${quest.coinReward}c`}
@@ -805,8 +805,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                             key={step.id}
                             className={`rounded-lg px-2.5 py-1.5 text-[11px] flex items-start gap-2 ${
                               stepDone
-                                ? 'bg-white text-emerald-900 border border-emerald-200'
-                                : 'bg-white text-slate-700 border border-slate-200'
+                                ? 'bg-white dark:bg-[var(--surface-card)] text-emerald-900 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
+                                : 'bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] border border-slate-200 dark:border-[var(--border-hairline)]'
                             }`}
                           >
                             <CheckCircle2
@@ -816,7 +816,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                             />
                             <div className="min-w-0 flex-1">
                               <p className="font-semibold">{step.label}</p>
-                              <div className="text-slate-500">
+                              <div className="text-slate-500 dark:text-[var(--text-muted)]">
                                 <InteractiveText
                                   text={step.cue}
                                   showRussian={showRussian}
@@ -839,8 +839,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     </div>
 
                     {qc && !qcDone && (
-                      <div className="rounded-lg bg-white border border-emerald-200 p-2.5 space-y-1.5">
-                        <p className="text-[11px] font-bold text-emerald-900">{qc.prompt}</p>
+                      <div className="rounded-lg bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 p-2.5 space-y-1.5">
+                        <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300">{qc.prompt}</p>
                         <div className="flex flex-wrap gap-1">
                           {qc.options.map((opt) => (
                             <button
@@ -853,14 +853,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                                   onAdvanceCityQuests({ completedCheckId: qc.id });
                                 }
                               }}
-                              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-400 text-[11px] font-semibold text-slate-800"
+                              className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-400 text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)]"
                             >
                               {opt}
                             </button>
                           ))}
                         </div>
                         {quickCheckFeedback[qc.id] === 'wrong' && (
-                          <p className="text-[10px] font-medium text-amber-800">
+                          <p className="text-[10px] font-medium text-amber-800 dark:text-amber-300">
                             Hint: {qc.explanation}
                           </p>
                         )}
@@ -868,14 +868,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     )}
 
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <p className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                         {doneSteps}/{quest.steps.length} steps
                       </p>
                       {onStartLessonById && (
                         <button
                           type="button"
                           onClick={() => onStartLessonById(quest.lessonId)}
-                          className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-400 text-[11px] font-semibold text-slate-800 inline-flex items-center gap-1"
+                          className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-400 text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1"
                         >
                           <BookOpen className="w-3 h-3 text-emerald-600" />
                           Lesson: {quest.lessonTitle}
@@ -893,7 +893,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
         {activeSheet === 'friends' && isGrandWorld && (
           <section data-testid="town-friends-panel" className="space-y-3">
             {mp.roomError && (
-              <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900">
+              <p className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3 py-2 text-amber-900 dark:text-amber-300">
                 {mp.roomError}
               </p>
             )}
@@ -904,7 +904,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-friends-create"
                   onClick={() => mp.createFriendRoom()}
-                  className="w-full min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="w-full min-h-[40px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#6ED3A7]" />
                   Create Friend Room
@@ -918,7 +918,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     onChange={(e) => mp.setRoomCodeInput(e.target.value)}
                     placeholder="Room code (e.g. gw-cat1)"
                     aria-label="Friend room code"
-                    className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono text-xs"
+                    className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] font-mono text-xs"
                   />
                   <button
                     type="button"
@@ -931,12 +931,12 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 p-2.5 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-emerald-900 truncate">
+                  <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 truncate">
                     Room Code: <span className="font-mono">{mp.activeRoomId}</span>
                   </p>
-                  <p className="text-[11px] text-emerald-800">
+                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
                     {mp.connectionState === 'connected'
                       ? 'WebSocket live sync active'
                       : mp.connectionState === 'connecting'
@@ -949,7 +949,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     type="button"
                     data-testid="town-friends-copy"
                     onClick={onCopyInviteCode}
-                    className="min-h-[34px] px-2.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-semibold inline-flex items-center gap-1"
+                    className="min-h-[34px] px-2.5 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"
                   >
                     {copiedRoomCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedRoomCode ? 'Copied' : 'Invite'}
@@ -959,7 +959,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     data-testid="town-friends-leave"
                     onClick={mp.leaveFriendRoom}
                     aria-label="Leave friend room"
-                    className="min-h-[34px] px-2 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center"
+                    className="min-h-[34px] px-2 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] inline-flex items-center justify-center"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -967,9 +967,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               </div>
             )}
 
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+            <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                   Mini-Games (Solo &amp; Friends)
                 </span>
@@ -988,7 +988,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-friends-gather-btn"
                   onClick={mp.startGatherChallenge}
-                  className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                  className="min-h-[36px] px-2.5 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-950 dark:text-amber-300 font-semibold inline-flex items-center gap-1.5 text-[11px]"
                 >
                   <Flag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   District Dash
@@ -997,7 +997,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-minigame-clue-tag"
                   onClick={() => mp.startMiniGame('clue-tag')}
-                  className="min-h-[36px] px-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                  className="min-h-[36px] px-2.5 rounded-xl border border-violet-300 bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 text-violet-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
                 >
                   <Compass className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                   Clue Tag
@@ -1006,7 +1006,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-minigame-quiz-relay"
                   onClick={() => mp.startMiniGame('quiz-relay')}
-                  className="min-h-[36px] px-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                  className="min-h-[36px] px-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-950 dark:text-emerald-300 font-semibold inline-flex items-center gap-1.5 text-[11px]"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   Word Relay
@@ -1015,7 +1015,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   type="button"
                   data-testid="town-minigame-scavenger-hunt"
                   onClick={() => mp.startMiniGame('scavenger-hunt')}
-                  className="min-h-[36px] px-2.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
+                  className="min-h-[36px] px-2.5 rounded-xl border border-sky-300 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-950 font-semibold inline-flex items-center gap-1.5 text-[11px]"
                 >
                   <Search className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                   Trinket Hunt
@@ -1031,7 +1031,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 className={`min-h-[36px] px-2.5 rounded-xl border font-semibold inline-flex items-center gap-1.5 ${
                   mp.demoBuddyActive
                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 <Cat className="w-3.5 h-3.5" />
@@ -1042,7 +1042,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 type="button"
                 data-testid="town-emote-wave"
                 onClick={() => mp.sendEmote('wave')}
-                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-medium inline-flex items-center gap-1"
               >
                 <Hand className="w-3.5 h-3.5 text-emerald-600" />
                 Wave
@@ -1051,7 +1051,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 type="button"
                 data-testid="town-emote-dance"
                 onClick={() => mp.sendEmote('dance')}
-                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-medium inline-flex items-center gap-1"
               >
                 <Music className="w-3.5 h-3.5 text-emerald-600" />
                 Dance
@@ -1063,7 +1063,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   mp.sendEmote('meow');
                   onMeow('happy');
                 }}
-                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-medium inline-flex items-center gap-1"
               >
                 <Cat className="w-3.5 h-3.5 text-emerald-600" />
                 Meow
@@ -1073,15 +1073,15 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {(mp.connectionState === 'connected' || mp.demoBuddyActive) && (
               <div
                 data-testid="town-friends-coop-status"
-                className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
+                className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
               >
-                <span className="font-semibold text-emerald-950">
+                <span className="font-semibold text-emerald-950 dark:text-emerald-300">
                   Co-Op Quests · {completedQuestsCount}/{GRAND_WORLD_QUESTS.length} done together
                 </span>
                 <button
                   type="button"
                   onClick={onSwitchToQuests}
-                  className="font-bold text-emerald-800 hover:text-emerald-950 underline shrink-0"
+                  className="font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 underline shrink-0"
                 >
                   View Quests
                 </button>
@@ -1090,7 +1090,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
 
             {mp.remotePlayers.length > 0 && (
               <div data-testid="town-friends-roster" className="space-y-1.5">
-                <p className="text-[11px] font-bold text-slate-600">
+                <p className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)]">
                   Cats Nearby ({mp.remotePlayers.length})
                 </p>
                 <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-0.5">
@@ -1102,17 +1102,17 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     return (
                       <div
                         key={rp.playerId}
-                        className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                        className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <p className="text-[11px] font-bold text-slate-900 truncate">
+                          <p className="text-[11px] font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                             {rp.nickname}
                             {heldSpec ? ` · ${heldSpec.icon}` : ''}
                             {rp.equippedOutfits.length > 0
                               ? ` · ${rp.equippedOutfits.length} outfit${rp.equippedOutfits.length > 1 ? 's' : ''}`
                               : ''}
                           </p>
-                          <p className="text-[10px] text-slate-500 truncate">
+                          <p className="text-[10px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                             {distSpec.shortName} · {rp.score} pts
                           </p>
                         </div>
@@ -1120,7 +1120,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                           type="button"
                           data-testid={`town-friend-meet-${rp.playerId}`}
                           onClick={() => onJumpToFriend(rp.pos, rp.nickname)}
-                          className="min-h-[32px] px-2.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-[11px] font-semibold text-slate-800 shrink-0"
+                          className="min-h-[32px] px-2.5 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] shrink-0"
                         >
                           Meet
                         </button>
@@ -1132,7 +1132,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             )}
 
             {mp.activeGatherSpot && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-950 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3 py-2 text-[11px] font-semibold text-amber-950 dark:text-amber-300 flex items-center justify-between gap-2">
                 <span>{mp.activeGatherSpot.prompt}</span>
                 <span className="shrink-0">
                   {mp.gatherArrived ? 'Arrived ✓' : 'Run to beacon!'}
@@ -1146,7 +1146,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   key={quickLine}
                   type="button"
                   onClick={() => mp.sendChat(quickLine)}
-                  className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-medium text-slate-700"
+                  className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300 text-[11px] font-medium text-slate-700 dark:text-[var(--text-secondary)]"
                 >
                   {quickLine}
                 </button>
@@ -1155,7 +1155,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
 
             <div className="max-h-[120px] overflow-y-auto space-y-1.5 pr-1">
               {mp.chatMessages.length === 0 ? (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 dark:text-[var(--text-subtle)]">
                   Say hello to nearby friends or turn on Practice Buddy!
                 </p>
               ) : (
@@ -1164,11 +1164,11 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     key={m.id}
                     className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
                       m.kind === 'system'
-                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-950'
-                        : 'bg-slate-50 border border-slate-200 text-slate-800'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)]'
                     }`}
                   >
-                    <span className="font-bold text-slate-900">{m.nickname}: </span>
+                    <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{m.nickname}: </span>
                     <span>{m.text}</span>
                   </div>
                 ))
@@ -1190,14 +1190,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 value={friendChatInput}
                 onChange={(e) => onChangeFriendChatInput(e.target.value)}
                 placeholder="Chat with friends..."
-                className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs text-slate-900 dark:text-[var(--text-primary)]"
               />
               <button
                 type="submit"
                 data-testid="town-friends-chat-send"
                 disabled={!friendChatInput.trim()}
                 aria-label="Send friend chat"
-                className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
+                className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
@@ -1220,8 +1220,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     onClick={() => onSelectHotspot(hs)}
                     className={`min-h-[36px] px-3 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                       active
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300'
+                        : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     {solved ? (
@@ -1238,14 +1238,14 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {activeHotspot && (
               <section
                 data-testid="town-hotspot-card"
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
+                className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-[11px] font-bold text-emerald-700">
+                    <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                       Physics Hotspot · {activeHotspot.verbTag} {activeHotspot.prepositionTag}
                     </p>
-                    <h3 className="font-display text-sm font-bold text-slate-900 mt-0.5">
+                    <h3 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                       {activeHotspot.title}
                     </h3>
                   </div>
@@ -1255,15 +1255,15 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                       type="button"
                       onClick={() => onSpeak(activeHotspot.sentence)}
                       aria-label="Speak hotspot sentence"
-                      className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center"
+                      className="min-w-[34px] min-h-[34px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] flex items-center justify-center"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                     </button>
                     <span
                       className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums ${
                         completedIds.includes(activeHotspot.id)
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
+                          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70'
                       }`}
                     >
                       {completedIds.includes(activeHotspot.id)
@@ -1273,7 +1273,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-white border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900">
+                <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2 text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                   <InteractiveText
                     text={activeHotspot.sentence}
                     showRussian={showRussian}
@@ -1287,12 +1287,12 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     onSpeak={onSpeak}
                     onMeow={() => onMeow('curious')}
                   />
-                  <p className="text-[11px] font-normal text-slate-500 mt-1">
+                  <p className="text-[11px] font-normal text-slate-500 dark:text-[var(--text-muted)] mt-1">
                     Tap any underlined word for dictionary &amp; context card.
                   </p>
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                   {showRussian ? activeHotspot.ruPhysicsCue : activeHotspot.physicsCue}
                 </p>
 
@@ -1308,16 +1308,16 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             )}
 
             {activeVoiceChallenge && (
-              <div className="space-y-2 pt-1 border-t border-slate-100">
+              <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-emerald-800">
+                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                     Voice Challenge · {voiceLevel}
                   </span>
                   <button
                     type="button"
                     data-testid="town-voice-hints-toggle"
                     onClick={onToggleVoiceHints}
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)]"
                   >
                     {showVoiceHints ? 'Hide' : 'Show'}
                   </button>
@@ -1326,13 +1326,13 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 {showVoiceHints && (
                   <div
                     data-testid="town-voice-challenge"
-                    className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                         Say: &ldquo;{activeVoiceChallenge.prompt}&rdquo;
                       </p>
-                      <p className="text-[11px] text-slate-600">{activeVoiceChallenge.hint}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)]">{activeVoiceChallenge.hint}</p>
                     </div>
                     <button
                       type="button"
@@ -1357,9 +1357,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 type="button"
                 data-testid="town-meow-btn"
                 onClick={() => onMeow('friendly')}
-                className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+                className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
               >
-                <Cat className="w-3.5 h-3.5 text-emerald-700" />
+                <Cat className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 Meow
               </button>
 
@@ -1369,16 +1369,16 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 onClick={onCyclePlaybackRate}
                 className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
                   playbackRate < 1
-                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                    : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)]'
                 }`}
               >
-                <Gauge className="w-3.5 h-3.5 text-emerald-700" />
+                <Gauge className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 {formatPlaybackRateLabel(playbackRate)}
               </button>
             </div>
 
-            <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-950">
+            <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 text-xs text-emerald-950 dark:text-emerald-300">
               <p className="font-semibold">{coachPromptState.prompt}</p>
             </div>
 
@@ -1391,8 +1391,8 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                   key={m.id}
                   className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-slate-900 text-white ml-6'
-                      : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'
+                      ? 'bg-slate-900 dark:bg-emerald-600 text-white ml-6'
+                      : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] mr-4'
                   }`}
                 >
                   <InteractiveText
@@ -1409,7 +1409,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     onMeow={() => onMeow('curious')}
                   />
                   {m.formula && (
-                    <code className="block mt-1 font-mono text-[10px] text-emerald-800">
+                    <code className="block mt-1 font-mono text-[10px] text-emerald-800 dark:text-emerald-300">
                       {m.formula}
                     </code>
                   )}
@@ -1418,7 +1418,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-slate-500">Quick Action Phrases</p>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">Quick Action Phrases</p>
               <div className="flex flex-wrap gap-1.5">
                 {coachPromptState.quickChips.map((chip) => (
                   <button
@@ -1426,7 +1426,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     type="button"
                     data-testid={`town-chip-${chip.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     onClick={() => void onRunCommand(chip)}
-                    className="min-h-[34px] px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-medium text-slate-700 transition-colors"
+                    className="min-h-[34px] px-2.5 py-1 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/50 text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)] transition-colors"
                   >
                     {chip}
                   </button>

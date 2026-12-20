@@ -417,16 +417,16 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   return (
     <div className="space-y-5" data-testid="word-detective-view">
       {/* 1. Compact Header + Collapsible 3-Clue Detective Strategy Guide */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 space-y-3">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-emerald-700 tabular-nums">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases solved
             </p>
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
               Sleuthpawy
             </h1>
-            <p className="hidden sm:block text-xs text-slate-600 mt-0.5">
+            <p className="hidden sm:block text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
               Spot word parts, sentence role, and context clues to decode unfamiliar words.
             </p>
           </div>
@@ -437,7 +437,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 type="button"
                 data-testid="detective-back-intro-btn"
                 onClick={onBackToIntro}
-                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Intro</span>
@@ -448,7 +448,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               type="button"
               onClick={() => setGuideOpen((v) => !v)}
               aria-expanded={guideOpen}
-              className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition-colors"
+              className="min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 transition-colors"
             >
               <span>{guideOpen ? 'Hide guide' : '3-Clue Guide'}</span>
               {guideOpen ? (
@@ -464,8 +464,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               aria-pressed={showRuNotes}
               className={`min-h-[40px] sm:min-h-[36px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 showRuNotes
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-900 dark:text-emerald-300'
+                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
               }`}
             >
               <Languages className="w-3.5 h-3.5" />
@@ -475,36 +475,36 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
         </div>
 
         {guideOpen && (
-          <div className="space-y-3 pt-2 border-t border-slate-100">
+          <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-bold text-emerald-700">1. Word Parts</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">un- + happy · re- + read</p>
-                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">1. Word Parts</p>
+                <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">un- + happy · re- + read</p>
+                <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                   Prefixes &amp; suffixes narrow down the core idea.
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-bold text-emerald-700">2. How It’s Used</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">a brush → to brush</p>
-                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">2. How It’s Used</p>
+                <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">a brush → to brush</p>
+                <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                   Object Packaging [a] vs. Launch Vector [to →] in the Domino Chain.
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-bold text-emerald-700">3. Context</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">run fast ≠ run a shop</p>
-                <p className="text-[11px] text-slate-600 mt-1 leading-snug">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">3. Context</p>
+                <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">run fast ≠ run a shop</p>
+                <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                   One spelling can shift meaning completely by topic.
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#e8f8f0] border border-emerald-200 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <p className="text-xs font-bold text-slate-900">
+            <div className="rounded-xl bg-[#e8f8f0] dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 Spot clues → Guess → Check a dictionary
               </p>
-              <p className="text-[11px] font-medium text-slate-600">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)]">
                 Clues help. They do not explain every word.
               </p>
             </div>
@@ -513,7 +513,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
       </section>
 
       {/* 2. Interactive Mystery Case Lab */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         {/* Mobile Compact Case Stepper & Drawer Trigger */}
         <div className="flex lg:hidden items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -521,18 +521,18 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               type="button"
               onClick={() => handleStepCase(-1)}
               aria-label="Previous mystery case"
-              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2 text-xs font-bold text-slate-700 tabular-nums">
+            <span className="px-2 text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)] tabular-nums">
               Case {activeCaseIndex + 1}/{filteredCases.length}
             </span>
             <button
               type="button"
               onClick={() => handleStepCase(1)}
               aria-label="Next mystery case"
-              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center"
+              className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -543,7 +543,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             data-testid="detective-case-drawer-toggle"
             onClick={() => setCasePickerOpen((v) => !v)}
             aria-expanded={casePickerOpen}
-            className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
           >
             <span>{casePickerOpen ? 'Close Cases' : `Cases (${filteredCases.length})`}</span>
             <ChevronDown
@@ -555,13 +555,13 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
         {/* Full Case Filter & Case Chips (collapsible drawer on <lg, always visible on lg+) */}
         <div className={`${casePickerOpen ? 'block' : 'hidden lg:block'} space-y-3`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
               Mystery Cases
             </h2>
             <div
               role="tablist"
               aria-label="Filter Sleuthpawy cases by level"
-              className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl"
+              className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-[var(--surface-muted)] p-1 rounded-xl"
             >
               {(
                 [
@@ -594,8 +594,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     }}
                     className={`min-h-[38px] lg:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                       active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                        : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {tab.label}
@@ -617,10 +617,10 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   onClick={() => handleSelectCase(item)}
                   className={`min-h-[40px] lg:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
                     active
-                      ? 'bg-slate-900 border-slate-900 text-white'
+                      ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
                       : solved
-                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950 hover:bg-emerald-50'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
+                        : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   {solved && (
@@ -633,7 +633,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   <span>{item.word}</span>
                   <span
                     className={`text-[10px] font-bold ${
-                      active ? 'text-emerald-300' : 'text-slate-400'
+                      active ? 'text-emerald-300' : 'text-slate-400 dark:text-[var(--text-subtle)]'
                     }`}
                   >
                     {item.level}
@@ -653,12 +653,12 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               ? { transform: `translate3d(${clueOffset.x}px, ${clueOffset.y}px, 0)` }
               : undefined
           }
-          className={`rounded-2xl border bg-slate-50/95 p-3.5 sm:p-4 transition-shadow ${
+          className={`rounded-2xl border bg-slate-50/95 dark:bg-[var(--surface-subtle)] p-3.5 sm:p-4 transition-shadow ${
             isClueDragging
               ? 'border-emerald-400 shadow-2xl z-40 relative'
               : hasClueMoved
-                ? 'border-emerald-300 shadow-xl z-40 relative'
-                : 'border-slate-200'
+                ? 'border-emerald-300 dark:border-emerald-700/80 shadow-xl z-40 relative'
+                : 'border-slate-200 dark:border-[var(--border-hairline)]'
           } ${clueCollapsed ? 'space-y-0' : 'space-y-4'}`}
         >
           <div
@@ -670,19 +670,19 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <div className="flex items-start gap-2 min-w-0">
               <GripHorizontal
                 aria-hidden="true"
-                className="w-4 h-4 text-slate-400 shrink-0 mt-1"
+                className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] shrink-0 mt-1"
               />
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-emerald-700 truncate">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 truncate">
                   {activeCase.clueStrategyLabel} · {activeCase.level}
                 </p>
-                <h3 className="font-display text-base sm:text-xl font-bold text-slate-900 mt-0.5 truncate">
+                <h3 className="font-display text-base sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 truncate">
                   Target:{' '}
                   <span className="underline decoration-emerald-400 decoration-2 underline-offset-4">
                     {activeCase.word}
                   </span>
                   {clueCollapsed && (
-                    <span className="ml-2 text-xs font-semibold text-slate-500 no-underline">
+                    <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] no-underline">
                       {isCaseSolved
                         ? '· Solved'
                         : `· ${activeCase.wordBlocks.length} blocks`}
@@ -700,7 +700,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   onClick={resetCluePosition}
                   aria-label="Reset clue card position"
                   title="Reset position"
-                  className="min-w-[36px] min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center"
+                  className="min-w-[36px] min-h-[36px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center"
                 >
                   <LocateFixed className="w-3.5 h-3.5" />
                 </button>
@@ -709,9 +709,9 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSpeak(activeCase.sentence)}
-                className="shrink-0 min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5"
+                className="shrink-0 min-h-[38px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center gap-1.5"
               >
-                <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 <span className="hidden sm:inline">{t('common.listen')}</span>
                 <span className="sm:hidden">{t('common.listen')}</span>
               </button>
@@ -723,7 +723,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 aria-expanded={!clueCollapsed}
                 aria-label={clueCollapsed ? 'Expand clue card' : 'Collapse clue card'}
                 title={clueCollapsed ? 'Expand clue' : 'Collapse clue'}
-                className="min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-slate-900 inline-flex items-center justify-center"
+                className="min-w-[38px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center"
               >
                 {clueCollapsed ? (
                   <ChevronDown className="w-4 h-4" />
@@ -738,13 +738,13 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <>
 
           {locale !== 'en' && (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
               {t('lesson.englishImmersionNotice')}
             </p>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-1.5">
-            <p className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
+          <div className="bg-white dark:bg-[var(--surface-card)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-1.5">
+            <p className="text-sm sm:text-base font-medium text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
               <InteractiveText
                 as="span"
                 text={activeCase.sentence}
@@ -756,7 +756,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               />
             </p>
             {showRuNotes && (
-              <p className="text-xs text-slate-600 pt-1 border-t border-slate-100">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)]">
                 {activeCase.sentenceRu}
               </p>
             )}
@@ -765,7 +765,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           {/* Clue Step A: Interactive 3D Scattered Word-Part Blocks */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold text-slate-700">
+              <p className="text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)]">
                 Collect 3D blocks or tap a part:
               </p>
               <div className="flex items-center gap-1.5">
@@ -783,7 +783,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     type="button"
                     data-testid="detective-reset-blocks"
                     onClick={handleResetCaseBlocks}
-                    className="min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                    className="min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
                     Scatter
@@ -803,7 +803,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 return (
                   <React.Fragment key={block.text + idx}>
                     {idx > 0 && (
-                      <span className="text-xs font-bold text-slate-400" aria-hidden="true">
+                      <span className="text-xs font-bold text-slate-400 dark:text-[var(--text-subtle)]" aria-hidden="true">
                         +
                       </span>
                     )}
@@ -816,12 +816,12 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                         collected
                           ? 'bg-emerald-600 border-emerald-700 text-white'
                           : selected
-                            ? 'bg-slate-900 border-slate-900 text-white'
+                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
                             : block.kind === 'prefix'
-                              ? 'bg-[#e8f8f0] border-[#6ED3A7] text-slate-900 hover:bg-[#d5f2e4]'
+                              ? 'bg-[#e8f8f0] dark:bg-emerald-950/45 border-[#6ED3A7] text-slate-900 dark:text-[var(--text-primary)] hover:bg-[#d5f2e4] dark:hover:bg-emerald-900/55'
                               : block.kind === 'suffix'
-                                ? 'bg-amber-50 border-amber-300 text-slate-900 hover:bg-amber-100'
-                                : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-100'
+                                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-slate-900 dark:text-[var(--text-primary)] hover:bg-amber-100 dark:hover:bg-amber-900/60'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-300 dark:border-[var(--border-strong)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       <span>{block.text}</span>
@@ -834,8 +834,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               })}
             </div>
             {inspectedBlockIndex !== null && activeCase.wordBlocks[inspectedBlockIndex] && (
-              <p className="text-xs text-slate-700 bg-white rounded-xl border border-slate-200 px-3 py-2">
-                <span className="font-bold text-emerald-800">
+              <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] bg-white dark:bg-[var(--surface-card)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2">
+                <span className="font-bold text-emerald-800 dark:text-emerald-300">
                   {activeCase.wordBlocks[inspectedBlockIndex].text}
                 </span>{' '}
                 (
@@ -857,9 +857,9 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
           {/* Clue Step B: Live 3D Role/Context Contrast Toggle when available */}
           {activeCase.contrast && (
-            <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">
                   Compare Meaning &amp; Scene Live:
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -868,8 +868,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     onClick={() => handleSwitchContrast('A')}
                     className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                       selectedContrast === 'A'
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                     }`}
                   >
                     {activeCase.contrast.labelA}
@@ -879,17 +879,17 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     onClick={() => handleSwitchContrast('B')}
                     className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                       selectedContrast === 'B'
-                        ? 'bg-slate-900 border-slate-900 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                     }`}
                   >
                     {activeCase.contrast.labelB}
                   </button>
                 </div>
               </div>
-              <div className="text-xs text-slate-700 flex items-center justify-between gap-2">
+              <div className="text-xs text-slate-700 dark:text-[var(--text-secondary)] flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-bold text-slate-900">
+                  <p className="font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     “
                     <InteractiveText
                       as="span"
@@ -904,7 +904,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     />
                     ”
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                     <InteractiveText
                       as="span"
                       text={
@@ -927,7 +927,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                         : activeCase.contrast!.sentenceB
                     )
                   }
-                  className="shrink-0 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900"
+                  className="shrink-0 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                 </button>
@@ -937,7 +937,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
           {/* Clue Step C: Guess the Meaning */}
           <div className="space-y-2.5 pt-1">
-            <p className="text-xs font-bold text-slate-800">
+            <p className="text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">
               Guess: What does “{activeCase.word}” mean in this sentence?
             </p>
             <div className="space-y-1.5">
@@ -954,8 +954,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     aria-pressed={picked}
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium transition-colors ${
                       picked
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
-                        : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300 font-semibold'
+                        : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     {opt}
@@ -968,9 +968,9 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDictionaryOpen((v) => !v)}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-slate-900 inline-flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5"
               >
-                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                <BookOpen className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 {dictionaryOpen ? t('detective.hideDictionary') : t('detective.checkDictionary')}
               </button>
 
@@ -978,7 +978,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 type="button"
                 onClick={handleCheckGuess}
                 disabled={!selectedOption}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 {isCaseSolved ? t('detective.checkGuess') : t('detective.checkGuessXp')}
               </button>
@@ -989,8 +989,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 role="status"
                 className={`rounded-xl border p-3 text-xs leading-relaxed ${
                   caseFeedback.correct
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
+                    : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-300'
                 }`}
               >
                 <p className="font-semibold">
@@ -1002,7 +1002,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   />
                 </p>
                 {caseFeedback.correct && showRuNotes && (
-                  <p className="mt-1 text-emerald-900">{activeCase.ruExplanation}</p>
+                  <p className="mt-1 text-emerald-900 dark:text-emerald-300">{activeCase.ruExplanation}</p>
                 )}
               </div>
             )}
@@ -1012,17 +1012,17 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
           {dictionaryOpen && (
             <div
               data-testid="detective-dictionary-card"
-              className="rounded-xl bg-white border border-emerald-200 p-4 space-y-2"
+              className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 p-4 space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-display text-base font-bold text-slate-900">
+                  <span className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {activeCase.word}
                   </span>
-                  <span className="ml-2 text-xs text-slate-500 font-mono">
+                  <span className="ml-2 text-xs text-slate-500 dark:text-[var(--text-muted)] font-mono">
                     {activeCase.phonetic}
                   </span>
-                  <span className="ml-2 text-[11px] font-semibold text-emerald-700">
+                  <span className="ml-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     {activeCase.partOfSpeech}
                   </span>
                 </div>
@@ -1031,22 +1031,22 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     type="button"
                     onClick={() => onSpeak(activeCase.word, { role: 'detective', isSingleWord: true })}
                     aria-label={`Pronounce ${activeCase.word}`}
-                    className="min-h-[38px] sm:min-h-[32px] px-2.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                    className="min-h-[38px] sm:min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1"
                   >
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     {t('common.speak')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDictionaryOpen(false)}
                     aria-label="Close dictionary card"
-                    className="min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center"
+                    className="min-w-[38px] min-h-[38px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
                 <InteractiveText
                   as="span"
                   text={activeCase.dictionaryDefinition}
@@ -1055,16 +1055,16 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 />
               </p>
               {showRuNotes && (
-                <p className="text-xs font-semibold text-emerald-800">
+                <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   RU: {activeCase.ruTranslation}
                 </p>
               )}
               {(activeCase.physicsCue || activeCase.vectorFormula || activeCase.contrastPair) && (
-                <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs space-y-1.5">
+                <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2 text-xs space-y-1.5">
                   {activeCase.physicsCue && (
                     <div>
-                      <p className="text-slate-800 leading-relaxed">
-                        <span className="font-bold text-emerald-700 mr-1.5">3D Physics Cue:</span>
+                      <p className="text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">3D Physics Cue:</span>
                         <InteractiveText
                           as="span"
                           text={activeCase.physicsCue}
@@ -1073,20 +1073,20 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                         />
                       </p>
                       {showRuNotes && activeCase.ruPhysicsCue && (
-                        <p className="text-[11px] text-slate-500 italic mt-0.5">
+                        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic mt-0.5">
                           {activeCase.ruPhysicsCue}
                         </p>
                       )}
                     </div>
                   )}
                   {activeCase.vectorFormula && (
-                    <p className="font-mono text-[11px] font-semibold text-slate-900 bg-white border border-slate-200 rounded-md px-2 py-0.5 inline-block">
+                    <p className="font-mono text-[11px] font-semibold text-slate-900 dark:text-[var(--text-primary)] bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-0.5 inline-block">
                       {activeCase.vectorFormula}
                     </p>
                   )}
                   {activeCase.contrastPair && (
-                    <p className="text-[11px] text-slate-600">
-                      <span className="font-semibold text-slate-800">Contrast: </span>
+                    <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)]">
+                      <span className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">Contrast: </span>
                       <InteractiveText
                         as="span"
                         text={activeCase.contrastPair}
@@ -1097,8 +1097,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                   )}
                 </div>
               )}
-              <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
+              <p className="text-[11px] text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                 <InteractiveText
                   as="span"
                   text={activeCase.cautionNote}
@@ -1114,9 +1114,9 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     type="button"
                     data-testid="detective-practice-lesson-btn"
                     onClick={() => onPracticeLesson(lessonBridge.id)}
-                    className="min-h-[36px] px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[36px] px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60 text-emerald-950 dark:text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>
                       Practice in 3D Lesson: {lessonBridge.title} ({lessonBridge.estimatedLevel})
                     </span>
@@ -1131,7 +1131,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
       </section>
 
       {/* 3. Try Your Own Word — Interactive Clue Scanner (Accordion on <lg) */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -1141,16 +1141,16 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             className="lg:pointer-events-none flex-1 min-w-0 text-left flex items-center justify-between gap-2 min-h-[40px]"
           >
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Search className="w-4 h-4 text-emerald-700 shrink-0" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2">
+                <Search className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 {t('detective.scannerTitle')}
               </h2>
-              <p className="text-xs text-slate-600 mt-0.5 truncate sm:whitespace-normal">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5 truncate sm:whitespace-normal">
                 {t('detective.scannerSubtitle')}
               </p>
             </div>
             <ChevronDown
-              className={`w-4 h-4 text-slate-500 shrink-0 lg:hidden transition-transform ${
+              className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] shrink-0 lg:hidden transition-transform ${
                 scannerOpen ? 'rotate-180' : ''
               }`}
             />
@@ -1160,7 +1160,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <button
               type="button"
               onClick={handlePreviewScannedWord}
-              className="hidden lg:inline-flex shrink-0 min-h-[36px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors items-center"
+              className="hidden lg:inline-flex shrink-0 min-h-[36px] px-3 rounded-xl bg-[#e8f8f0] dark:bg-emerald-950/45 hover:bg-[#d5f2e4] dark:hover:bg-emerald-900/55 text-emerald-950 dark:text-emerald-300 text-xs font-semibold transition-colors items-center"
             >
               {t('detective.showOn3d')}
             </button>
@@ -1172,7 +1172,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             <button
               type="button"
               onClick={handlePreviewScannedWord}
-              className="lg:hidden w-full min-h-[42px] px-3 rounded-xl bg-[#e8f8f0] hover:bg-[#d5f2e4] text-emerald-950 text-xs font-semibold transition-colors inline-flex items-center justify-center"
+              className="lg:hidden w-full min-h-[42px] px-3 rounded-xl bg-[#e8f8f0] dark:bg-emerald-950/45 hover:bg-[#d5f2e4] dark:hover:bg-emerald-900/55 text-emerald-950 dark:text-emerald-300 text-xs font-semibold transition-colors inline-flex items-center justify-center"
             >
               {t('detective.showOn3d')} · “{scannerReport.cleanWord}”
             </button>
@@ -1190,8 +1190,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 }}
                 className={`min-h-[38px] lg:min-h-[30px] px-2.5 py-1 rounded-lg text-xs lg:text-[11px] font-semibold border transition-colors ${
                   scanWord.trim().toLowerCase() === preset.word
-                    ? 'bg-slate-900 border-slate-900 text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 {preset.word}
@@ -1201,7 +1201,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
             <div className="sm:col-span-2">
-              <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label htmlFor="scanner-word-input" className="block text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] mb-1">
                 {t('detective.targetWord')}
               </label>
               <input
@@ -1210,11 +1210,11 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 value={scanWord}
                 onChange={(e) => setScanWord(e.target.value)}
                 placeholder="e.g. unhappy, uncle, brush"
-                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white"
               />
             </div>
             <div className="sm:col-span-3">
-              <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label htmlFor="scanner-sentence-input" className="block text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] mb-1">
                 {t('detective.contextSentence')}
               </label>
               <input
@@ -1223,7 +1223,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 value={scanSentence}
                 onChange={(e) => setScanSentence(e.target.value)}
                 placeholder="e.g. This is a brush. / I brush my cat."
-                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white"
               />
             </div>
           </div>
@@ -1232,21 +1232,21 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
         {scannerReport.cleanWord && (
           <div
             data-testid="word-scanner-report"
-            className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
+            className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-2.5"
           >
             <div className="flex flex-wrap items-center gap-2">
               {scannerReport.parts.map((part, idx) => (
                 <React.Fragment key={part.text + idx}>
-                  {idx > 0 && <span className="text-xs font-bold text-slate-400">+</span>}
+                  {idx > 0 && <span className="text-xs font-bold text-slate-400 dark:text-[var(--text-subtle)]">+</span>}
                   <div
                     className={`px-2.5 py-1 rounded-lg border text-xs ${
                       part.kind === 'root'
-                        ? 'bg-white border-slate-300 text-slate-900'
-                        : 'bg-[#e8f8f0] border-[#6ED3A7] text-slate-900'
+                        ? 'bg-white dark:bg-[var(--surface-card)] border-slate-300 dark:border-[var(--border-strong)] text-slate-900 dark:text-[var(--text-primary)]'
+                        : 'bg-[#e8f8f0] dark:bg-emerald-950/45 border-[#6ED3A7] text-slate-900 dark:text-[var(--text-primary)]'
                     }`}
                   >
                     <span className="font-bold">{part.text}</span>
-                    <span className="text-[11px] text-slate-600 ml-1.5">({part.meaning})</span>
+                    <span className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] ml-1.5">({part.meaning})</span>
                   </div>
                 </React.Fragment>
               ))}
@@ -1255,31 +1255,31 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             {scannerReport.falseClueWarning && (
               <div
                 data-testid="false-clue-warning"
-                className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 flex items-start gap-2"
+                className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3 py-2 text-xs text-amber-950 dark:text-amber-300 flex items-start gap-2"
               >
-                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>{scannerReport.falseClueWarning}</span>
               </div>
             )}
 
-            <div className="text-xs text-slate-700 space-y-1">
+            <div className="text-xs text-slate-700 dark:text-[var(--text-secondary)] space-y-1">
               <p>
-                <span className="font-bold text-slate-900">{t('detective.howUsed')}</span>{' '}
+                <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{t('detective.howUsed')}</span>{' '}
                 {scannerReport.roleClue}
               </p>
               {scannerReport.possiblePos.length > 0 && (
                 <p>
-                  <span className="font-bold text-slate-900">{t('detective.likelyRoles')}</span>{' '}
+                  <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{t('detective.likelyRoles')}</span>{' '}
                   {scannerReport.possiblePos.join(' · ')}
                 </p>
               )}
               {scannerReport.polysemyNote && (
                 <p>
-                  <span className="font-bold text-slate-900">{t('detective.contextWatch')}</span>{' '}
+                  <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{t('detective.contextWatch')}</span>{' '}
                   {scannerReport.polysemyNote}
                 </p>
               )}
-              <p className="text-[11px] text-emerald-800 font-semibold pt-0.5">
+              <p className="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold pt-0.5">
                 {scannerReport.strategySummary}
               </p>
             </div>

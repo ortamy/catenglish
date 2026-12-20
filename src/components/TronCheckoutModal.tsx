@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   Check,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { CRYPTO_WALLET_CONFIG } from '../config/cryptoWalletConfig';
 import { estimateTrxAmount, isValidTronTxid } from '../engine/cryptoStoreEngine';
+import { QUIET_BACKDROP_PRESET, QUIET_DIALOG_PRESET } from '../engine/quietMotion';
 import type {
   CryptoCheckoutState,
   CryptoDropItem,
@@ -88,10 +90,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     []
   );
 
-  if (!item) return null;
-
   const address = CRYPTO_WALLET_CONFIG.recipientAddress;
-  const trxEstimate = estimateTrxAmount(item.priceUsdt);
+  const trxEstimate = item ? estimateTrxAmount(item.priceUsdt) : 0;
 
   const handleCopyAddress = async () => {
     try {
@@ -101,6 +101,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     } catch {
       // Clipboard fallback still shows feedback cleanly
     }
+    if (!item) return;
     setCopied(true);
     trackingHooks?.onAddressCopy?.(item, address);
     const tid = window.setTimeout(() => setCopied(false), 2200);
@@ -108,11 +109,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   };
 
   const handleQrTap = () => {
+    if (!item) return;
     setQrScanLogged(true);
     trackingHooks?.onQrScanIntent?.(item, address);
   };
 
   const handleVerifyOnChainPayment = async () => {
+    if (!item) return;
     const cleanTxid = txidInput.trim();
     if (!isValidTronTxid(cleanTxid)) {
       setTxidError(
@@ -183,6 +186,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   };
 
   const handleDemoPreview = () => {
+    if (!item) return;
     setTxidError(null);
     trackingHooks?.onPaymentSubmitted?.(item, {
       simulated: true,
@@ -197,32 +201,40 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   const vbSize = qrMatrix.size + quietZone * 2;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tron-checkout-title"
-      data-testid="tron-checkout-modal"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl">
+    <AnimatePresence>
+      {item && (
+        <motion.div
+          key="tron-checkout-backdrop"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tron-checkout-title"
+          data-testid="tron-checkout-modal"
+          {...QUIET_BACKDROP_PRESET}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            key="tron-checkout-panel"
+            {...QUIET_DIALOG_PRESET}
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-2xl"
+          >
         {/* Light Studio Modal Header */}
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-              <span className="text-emerald-700 uppercase tracking-wider font-mono">
+              <span className="text-emerald-700 dark:text-emerald-400 uppercase tracking-wider font-mono">
                 {CRYPTO_WALLET_CONFIG.network}
               </span>
               <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="text-slate-700 font-mono">{item.dropCode}</span>
+              <span className="text-slate-700 dark:text-[var(--text-secondary)] font-mono">{item.dropCode}</span>
               <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="text-slate-500">Crypto Only</span>
+              <span className="text-slate-500 dark:text-[var(--text-muted)]">Crypto Only</span>
             </div>
             <h2
               id="tron-checkout-title"
-              className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5 truncate"
+              className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 truncate"
             >
               {item.name}
             </h2>
@@ -233,7 +245,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             data-testid="tron-checkout-close"
             onClick={onClose}
             aria-label="Close TRON checkout modal"
-            className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -253,10 +265,10 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   key={step}
                   className={`rounded-lg px-2 py-1.5 border text-center font-semibold transition-colors ${
                     isCurrent
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
                       : reached
-                        ? 'border-emerald-200 bg-emerald-50/50 text-emerald-700'
-                        : 'border-slate-200 bg-slate-50 text-slate-500'
+                        ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/35 text-emerald-700 dark:text-emerald-400'
+                        : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-500 dark:text-[var(--text-muted)]'
                   }`}
                 >
                   <span className="block truncate">{step}</span>
@@ -269,21 +281,21 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           <div
             role="alert"
             data-testid="tron-network-warning"
-            className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed"
+            className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-300 leading-relaxed"
           >
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <p>{CRYPTO_WALLET_CONFIG.warningBanner}</p>
           </div>
 
           {/* Price + QR + Wallet Address Layout */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-slate-200 bg-[#f4f7f5] p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)] p-4">
             {/* Scannable TRON SVG QR Card */}
             <div className="sm:col-span-5 flex flex-col items-center gap-2">
               <button
                 type="button"
                 data-testid="tron-qr-card"
                 onClick={handleQrTap}
-                className="group relative rounded-2xl p-2.5 bg-white border border-slate-200 hover:border-emerald-500 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 transition-colors"
+                className="group relative rounded-2xl p-2.5 bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-500 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 transition-colors"
                 title="Scan TRON (TRC-20) wallet address"
               >
                 <svg
@@ -310,13 +322,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   )}
                 </svg>
 
-                <span className="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-bold text-slate-800 tracking-wide">
-                  <QrCode className="w-3 h-3 text-emerald-700" />
+                <span className="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-bold text-slate-800 dark:text-[var(--text-primary)] tracking-wide">
+                  <QrCode className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                   TRON · TRC-20
                 </span>
               </button>
 
-              <p className="text-[11px] text-slate-600 text-center">
+              <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] text-center">
                 {qrScanLogged
                   ? 'Wallet scan ready · Verify TRC-20'
                   : 'Scan with TronLink, Trust Wallet, or Binance'}
@@ -325,39 +337,39 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
 
             {/* Price & Address Box */}
             <div className="sm:col-span-7 space-y-3 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-slate-200">
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-[var(--border-hairline)]">
                 <div>
-                  <p className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
+                  <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] uppercase tracking-wider font-semibold">
                     Exact Amount Due
                   </p>
                   <p
                     data-testid="tron-price-usdt"
-                    className="font-display text-2xl font-bold text-slate-900 tabular-nums mt-0.5"
+                    className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5"
                   >
                     {item.priceUsdt.toFixed(2)}{' '}
-                    <span className="text-emerald-700 text-base">USDT</span>
+                    <span className="text-emerald-700 dark:text-emerald-400 text-base">USDT</span>
                   </p>
                 </div>
                 <div className="text-right tabular-nums">
-                  <p className="text-[11px] text-slate-500">Or TRX equiv.</p>
-                  <p className="text-xs font-mono font-bold text-slate-800">
+                  <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">Or TRX equiv.</p>
+                  <p className="text-xs font-mono font-bold text-slate-800 dark:text-[var(--text-primary)]">
                     ~{trxEstimate} TRX
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-[var(--text-muted)]">
                   <span>Recipient Address ({CRYPTO_WALLET_CONFIG.network})</span>
-                  <span className="text-emerald-700 font-semibold">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     {CRYPTO_WALLET_CONFIG.acceptedAssets.join(' / ')}
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 flex items-center justify-between gap-2">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] px-3 py-2.5 flex items-center justify-between gap-2">
                   <code
                     data-testid="tron-recipient-address"
-                    className="font-mono text-xs text-slate-900 break-all select-all"
+                    className="font-mono text-xs text-slate-900 dark:text-[var(--text-primary)] break-all select-all"
                   >
                     {address}
                   </code>
@@ -369,13 +381,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   onClick={handleCopyAddress}
                   className={`w-full min-h-[40px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                     copied
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)]'
                   }`}
                 >
                   {copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-700" />
+                      <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                       Copied!
                     </>
                   ) : (
@@ -393,15 +405,15 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           {checkoutState === 'Unlocked' ? (
             <div
               data-testid="tron-unlocked-panel"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"
+              className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 p-4 space-y-3"
             >
               <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 <div>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     Drop Unlocked: {item.name}
                   </p>
-                  <p className="text-xs text-emerald-800">
+                  <p className="text-xs text-emerald-800 dark:text-emerald-300">
                     Added permanently to your Catenglish Crypto Vault loadout.
                   </p>
                 </div>
@@ -422,10 +434,10 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor="tron-txid-input"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]"
                 >
                   Transaction Hash (TXID){' '}
-                  <span className="text-emerald-700 font-normal">(Required: 64-char hex hash)</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-normal">(Required: 64-char hex hash)</span>
                 </label>
                 <input
                   id="tron-txid-input"
@@ -438,7 +450,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   }}
                   disabled={checkoutState !== 'Ready'}
                   placeholder="Paste 64-character TRON TXID hex hash (e.g. 9f2c...)"
-                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
+                  className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs font-mono text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
                 />
                 {txidError && (
                   <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium">
@@ -473,7 +485,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   data-testid="tron-simulate-demo-btn"
                   disabled={checkoutState !== 'Ready'}
                   onClick={handleDemoPreview}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] disabled:opacity-50 text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap transition-colors"
                 >
                   Preview Only (Demo)
                 </button>
@@ -481,7 +493,9 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

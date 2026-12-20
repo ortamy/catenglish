@@ -640,9 +640,9 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
           }}
           aria-label="Center Cat"
           title="Center Cat"
-          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-xs flex items-center justify-center text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] transition-colors"
         >
-          <Crosshair className="w-4 h-4 text-emerald-700" />
+          <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
         </button>
       )}
       <button
@@ -654,8 +654,8 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
         title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
         className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
           isFullscreen
-            ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
-            : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-[#6ED3A7] hover:bg-slate-800 dark:hover:bg-emerald-500'
+            : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
         }`}
       >
         {isFullscreen ? (
@@ -673,8 +673,8 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
         className={`${
           isFullscreen
             ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
-            : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
-        } overflow-hidden bg-[#f3f7f4]`}
+            : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
+        } overflow-hidden bg-[#f3f7f4] dark:bg-[var(--stage-backdrop)]`}
       >
         <StaticSceneFallback scene={sceneSpec} />
         {stageControls}
@@ -688,8 +688,8 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
       className={`${
         isFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
-          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
-      } overflow-hidden bg-[#f3f7f4]`}
+          : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
+      } overflow-hidden bg-[#f3f7f4] dark:bg-[var(--stage-backdrop)]`}
     >
       <div ref={mountRef} className="w-full h-full" />
       {stageControls}

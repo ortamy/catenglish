@@ -47,6 +47,7 @@ import {
   Vec3Town,
 } from '../engine/catTownWorld';
 import { isPlayerWithinGatherRadius } from '../engine/multiplayerEngine';
+import { useI18n } from '../context/I18nContext';
 import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import {
@@ -297,6 +298,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onArchipelagoFerryClick,
   className = '',
 }) => {
+  const { t } = useI18n();
   const locSpec = getLocationSpec(locationId);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const friendOverlayRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -2527,18 +2529,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       data-surface={hudPhysics.surfaceId ?? 'ground'}
       data-portal-passed={hudPhysics.portalId ?? 'none'}
       className={`relative w-full h-full overflow-hidden ${
-        isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-slate-200'
-      } ${isDarkAtmosphere ? 'bg-slate-950' : 'bg-[#eef5f1]'} ${className}`}
+        isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)]'
+      } ${isDarkAtmosphere ? 'bg-slate-950' : 'bg-[#eef5f1] dark:bg-[var(--stage-backdrop)]'} ${className}`}
     >
       {!webglFallback ? (
         <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50">
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[var(--surface-subtle)]">
           <Cat className="w-8 h-8 text-emerald-600 mb-2" />
-          <p className="text-sm font-bold text-slate-900">
+          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
             {locSpec.title} 3D stage is in fallback view
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">
             Use the hotspots and Action Chat console to practice English commands here.
           </p>
         </div>
@@ -2564,7 +2566,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                 className="absolute will-change-transform flex flex-col items-center gap-1"
               >
                 {showBubble && (
-                  <div className="max-w-[180px] rounded-xl bg-white/95 border border-emerald-200 shadow-sm px-2.5 py-1 text-[11px] font-medium text-slate-900 leading-snug text-center break-words">
+                  <div className="max-w-[180px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-emerald-200 dark:border-emerald-800/70 shadow-sm px-2.5 py-1 text-[11px] font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug text-center break-words">
                     {bubble.text}
                   </div>
                 )}
@@ -2572,7 +2574,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                   className={`px-2 py-0.5 rounded-lg text-[11px] font-bold shadow-xs border whitespace-nowrap ${
                     rp.catPersona === 'pink-teacher'
                       ? 'bg-pink-50 text-pink-900 border-pink-300'
-                      : 'bg-white/95 text-slate-900 border-slate-200'
+                      : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                   }`}
                 >
                   {rp.nickname}
@@ -2585,14 +2587,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       {/* Compact Top-Left Location & Physics Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
       {!isFullscreen && (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-164px)] rounded-xl border border-slate-200 bg-white/95 px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
-          <span className="font-bold text-slate-900 truncate">{locSpec.shortName}</span>
+        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-164px)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
+          <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{locSpec.shortName}</span>
           <span className="text-slate-300 hidden lg:inline" aria-hidden="true">·</span>
-          <span className="hidden lg:inline font-mono text-[11px] text-slate-600 tabular-nums">
+          <span className="hidden lg:inline font-mono text-[11px] text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
             ({hudCoords.x.toFixed(1)}, {hudCoords.y.toFixed(1)}, {hudCoords.z.toFixed(1)})
           </span>
           <span className="text-slate-300 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700 truncate">
+          <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
             {!hudPhysics.grounded
               ? 'Airborne'
               : hudPhysics.surfaceLabel
@@ -2612,9 +2614,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }}
           title="Center Cat"
           aria-label="Center Cat"
-          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 inline-flex items-center justify-center shadow-xs transition-colors"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center shadow-xs transition-colors"
         >
-          <Crosshair className="w-4 h-4 text-emerald-700" />
+          <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
         </button>
         <button
           type="button"
@@ -2639,7 +2641,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }}
           title="Reset cat & view"
           aria-label="Reset cat and view"
-          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-xs transition-colors"
+          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shadow-xs transition-colors"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -2650,7 +2652,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             onClick={onToggleFullscreen}
             aria-label={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
             title={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-xs transition-colors"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shadow-xs transition-colors"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
@@ -2660,18 +2662,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             type="button"
             data-testid="town-exit-fullscreen-btn"
             onClick={onExitWorld}
-            aria-label="Exit 3D World"
-            title="Exit 3D World"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-900 hover:bg-slate-800 text-[#6ED3A7] flex items-center justify-center shadow-xs transition-colors"
+            aria-label={t('common.exit')}
+            title={t('common.exit')}
+            className="min-h-[40px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-[#6ED3A7] text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-xs transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 shrink-0" />
+            <span>{t('common.exit')}</span>
           </button>
         )}
       </div>
 
       {/* Bottom Controls Hint (only when not fullscreen so fullscreen HUD stays clean) */}
       {!isFullscreen && (
-        <div className="pointer-events-none hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-white/95 border border-slate-200 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-xs whitespace-nowrap">
+        <div className="pointer-events-none hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-1 text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)] shadow-xs whitespace-nowrap">
           WASD / Arrow keys to move · Space to jump · Click ground to walk · Tap glowing hotspots
         </div>
       )}

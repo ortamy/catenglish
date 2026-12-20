@@ -96,16 +96,16 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
     <section
       data-testid="town-minimap"
       aria-label="Meowland 2D World Minimap"
-      className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"
+      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-hidden shadow-xs"
     >
-      <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Compass className="w-4 h-4 text-emerald-600 shrink-0" />
           <div className="min-w-0">
-            <h2 className="font-display text-xs sm:text-sm font-bold text-slate-900 truncate">
+            <h2 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
               World Minimap · {district.shortName}
             </h2>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
               Tap any biome, district, or archipelago island
             </p>
           </div>
@@ -115,7 +115,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Hide minimap"
-            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0"
+            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -125,7 +125,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
       <div className="p-3 space-y-2">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="w-full h-auto rounded-xl border border-slate-200 bg-[#dff0e5] select-none"
+          className="w-full h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#dff0e5] select-none"
           role="img"
           aria-label="Top-down map of all 7 Meowland districts and biomes"
         >
@@ -508,14 +508,14 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
           />
         </svg>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> You
             <span className="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block ml-1.5" /> Friends
             <span className="w-2.5 h-2.5 rotate-45 bg-emerald-500 inline-block ml-1.5" /> Pickups
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-900 inline-block ml-1.5" /> Trinkets
           </span>
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 tabular-nums">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
             <MapPin className="w-3 h-3 text-emerald-600" />
             ({playerPos.x.toFixed(0)}m, {playerPos.z.toFixed(0)}m)
           </span>

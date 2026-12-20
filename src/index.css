@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Outfit", system-ui, -apple-system, sans-serif;
@@ -6,12 +7,69 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  color-scheme: light;
+  --theme-color-scheme: light;
+  --surface-canvas: #f8faf9;
+  --surface-card: #ffffff;
+  --surface-card-alpha: rgba(255, 255, 255, 0.94);
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --surface-hover: #e2e8f0;
+  --surface-elevated: #ffffff;
+  --border-hairline: #e2e8f0;
+  --border-subtle: #f1f5f9;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+  --accent-primary: #10b981;
+  --accent-mint: #6ed3a7;
+  --accent-soft-bg: #ecfdf5;
+  --accent-soft-border: #6ee7b7;
+  --accent-soft-text: #065f46;
+  --stage-backdrop: #eef4f0;
+  --stage-control-bg: rgba(255, 255, 255, 0.95);
+  --stage-control-border: #e2e8f0;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+  --theme-color-scheme: dark;
+  --surface-canvas: #0b0d10;
+  --surface-card: #12151a;
+  --surface-card-alpha: rgba(18, 21, 26, 0.94);
+  --surface-subtle: #151920;
+  --surface-muted: #181d25;
+  --surface-hover: #212731;
+  --surface-elevated: #1c2129;
+  --border-hairline: #262d38;
+  --border-subtle: #1d232c;
+  --border-strong: #353e4d;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+  --accent-primary: #10b981;
+  --accent-mint: #6ed3a7;
+  --accent-soft-bg: rgba(16, 185, 129, 0.14);
+  --accent-soft-border: rgba(110, 211, 167, 0.42);
+  --accent-soft-text: #6ee7b7;
+  --stage-backdrop: #10141a;
+  --stage-control-bg: rgba(18, 21, 26, 0.94);
+  --stage-control-border: #2c3442;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #f8faf9;
-    color: #0f172a;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    color-scheme: var(--theme-color-scheme);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior-y: none;
@@ -23,6 +81,13 @@
   .font-display {
     font-family: var(--font-display);
   }
+}
+
+html[data-theme-switching="true"] *,
+html[data-theme-switching="true"] *::before,
+html[data-theme-switching="true"] *::after {
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
 }
 
 .tabular-nums {

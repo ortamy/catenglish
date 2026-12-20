@@ -68,8 +68,8 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
         <span
           className={`inline-block min-w-[64px] px-2 py-0.5 mx-1 rounded-md border text-center font-bold ${
             selected
-              ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-              : 'bg-slate-100 border-slate-300 text-slate-400'
+              ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+              : 'bg-slate-100 dark:bg-[var(--surface-muted)] border-slate-300 dark:border-[var(--border-strong)] text-slate-400 dark:text-[var(--text-subtle)]'
           }`}
         >
           {selected ?? '___'}
@@ -94,18 +94,18 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
     return (
       <div className="space-y-3">
         {exercise.type === 'correct-error' && exercise.erroneousSentence && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5">
-            <p className="text-[11px] font-semibold text-rose-700">
+          <div className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/40 px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
               Spot & fix this sentence:
             </p>
-            <p className="text-sm font-semibold text-slate-900 line-through decoration-rose-500 mt-0.5">
+            <p className="text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] line-through decoration-rose-500 mt-0.5">
               <InteractiveText as="span" text={exercise.erroneousSentence} />
             </p>
           </div>
         )}
 
         {exercise.type === 'fill-gap' && exercise.gapTemplate && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900">
+          <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-4 py-3 text-sm font-medium text-slate-900 dark:text-[var(--text-primary)]">
             {renderGapSentence(exercise.gapTemplate, selectedOption)}
           </div>
         )}
@@ -116,15 +116,15 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
             const isCorrectOpt = option === exercise.correctAnswer;
 
             let btnStyle =
-              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+              'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]';
             if (feedback !== 'idle') {
               if (feedback === 'correct' && isCorrectOpt) {
-                btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                btnStyle = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
               } else if (isSelected && feedback === 'wrong') {
-                btnStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+                btnStyle = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
               }
             } else if (isSelected) {
-              btnStyle = 'bg-slate-900 border-slate-900 text-white';
+              btnStyle = 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white';
             }
 
             return (
@@ -138,10 +138,10 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
               >
                 <span>{option}</span>
                 {feedback === 'correct' && isCorrectOpt && (
-                  <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 )}
                 {feedback === 'wrong' && isSelected && (
-                  <X className="w-4 h-4 text-rose-700 shrink-0" />
+                  <X className="w-4 h-4 text-rose-700 dark:text-rose-300 shrink-0" />
                 )}
               </button>
             );
@@ -157,7 +157,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   if (exercise.type === 'choose-scene') {
     return (
       <div className="space-y-2.5">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
           Tap each option to preview it in the 3D scene, then check your answer.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -166,13 +166,13 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
             const isCorrectOpt = choice.id === exercise.correctAnswer;
 
             let cardStyle =
-              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+              'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]';
             if (feedback === 'correct' && isCorrectOpt) {
-              cardStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+              cardStyle = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
             } else if (feedback === 'wrong' && isSelected) {
-              cardStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+              cardStyle = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
             } else if (isSelected) {
-              cardStyle = 'bg-slate-900 border-slate-900 text-white';
+              cardStyle = 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white';
             }
 
             return (
@@ -193,17 +193,17 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                     className={`text-[11px] mt-0.5 ${
                       isSelected && feedback === 'idle'
                         ? 'text-slate-300'
-                        : 'text-slate-500'
+                        : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {isSelected ? 'Shown in 3D scene' : 'Tap to preview in 3D'}
                   </p>
                 </div>
                 {feedback === 'correct' && isCorrectOpt && (
-                  <Check className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 )}
                 {feedback === 'wrong' && isSelected && (
-                  <X className="w-4 h-4 text-rose-700 shrink-0" />
+                  <X className="w-4 h-4 text-rose-700 dark:text-rose-300 shrink-0" />
                 )}
               </button>
             );
@@ -221,13 +221,13 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
 
     return (
       <div className="space-y-3">
-        <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-1.5 text-[11px] text-slate-700">
-          <span className="font-semibold text-emerald-800">Domino Chain: </span>
+        <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-1.5 text-[11px] text-slate-700 dark:text-[var(--text-secondary)]">
+          <span className="font-semibold text-emerald-800 dark:text-emerald-300">Domino Chain: </span>
           <span className="font-mono font-medium">
             Actor / Anchor → Action Vector → Target → Place / Time Frame
           </span>
           {showRussian && (
-            <p className="text-[11px] text-slate-500 mt-0.5 italic">
+            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 italic">
               Цепочка домино: Актёр / Опора → Вектор действия → Цель → Место / Время
             </p>
           )}
@@ -235,10 +235,10 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
 
         <div
           aria-label="Assembled sentence tray"
-          className="min-h-[56px] rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center gap-2"
+          className="min-h-[56px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3 flex flex-wrap items-center gap-2"
         >
           {selectedWords.length === 0 ? (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-400 dark:text-[var(--text-subtle)]">
               Tap scattered 3D word cubes on stage or tiles below in order...
             </span>
           ) : (
@@ -253,11 +253,11 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                     selectedTokenIndices.filter((_, i) => i !== posIdx)
                   )
                 }
-                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-emerald-500 inline-flex items-center gap-1.5 transition-colors"
               >
                 <span>{shuffledTokens[tokenIdx]}</span>
                 {feedback === 'idle' && (
-                  <X className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                  <X className="w-3 h-3 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
                 )}
               </button>
             ))
@@ -277,8 +277,8 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 }
                 className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
                   used
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50'
+                    ? 'bg-slate-100 dark:bg-[var(--surface-muted)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-300 dark:border-[var(--border-strong)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 {tok}
@@ -291,7 +291,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
               type="button"
               onClick={() => onChangeTokenIndices([])}
               aria-label="Clear selected words"
-              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1"
+              className="min-h-[44px] px-3 rounded-xl text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Clear
@@ -333,7 +333,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
     return (
       <div className="space-y-3">
         {/* Draggable Cat Token Bar */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
           <div
             draggable={feedback === 'idle'}
             onDragStart={() => setDraggingCat(true)}
@@ -344,13 +344,13 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-grab active:cursor-grabbing select-none focus-visible:outline-2 focus-visible:outline-emerald-600 ${
               draggingCat
                 ? 'bg-emerald-600 text-white border-emerald-700'
-                : 'bg-white text-slate-900 border-slate-300'
+                : 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] border-slate-300 dark:border-[var(--border-strong)]'
             }`}
           >
-            <GripHorizontal className="w-3.5 h-3.5 text-emerald-700" />
+            <GripHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             Drag Cat Token
           </div>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
             Drag, tap, or use ← / → keys
           </span>
         </div>
@@ -366,13 +366,13 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
             const isCorrectOpt = target.id === exercise.correctAnswer;
 
             let zoneStyle =
-              'bg-white border-dashed border-slate-300 text-slate-800 hover:border-emerald-500 hover:bg-emerald-50/40';
+              'bg-white dark:bg-[var(--surface-card)] border-dashed border-slate-300 dark:border-[var(--border-strong)] text-slate-800 dark:text-[var(--text-primary)] hover:border-emerald-500 hover:bg-emerald-50/40';
             if (feedback === 'correct' && isCorrectOpt) {
-              zoneStyle = 'bg-emerald-50 border-solid border-emerald-500 text-emerald-950';
+              zoneStyle = 'bg-emerald-50 dark:bg-emerald-950/45 border-solid border-emerald-500 text-emerald-950 dark:text-emerald-300';
             } else if (feedback === 'wrong' && isSelected) {
-              zoneStyle = 'bg-rose-50 border-solid border-rose-400 text-rose-950';
+              zoneStyle = 'bg-rose-50 dark:bg-rose-950/35 border-solid border-rose-400 text-rose-950';
             } else if (isSelected) {
-              zoneStyle = 'bg-slate-900 border-solid border-slate-900 text-white';
+              zoneStyle = 'bg-slate-900 dark:bg-emerald-600 border-solid border-slate-900 dark:border-emerald-500 text-white';
             }
 
             return (
@@ -394,7 +394,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 {isSelected && (
                   <span
                     className={`text-[10px] ${
-                      feedback === 'idle' ? 'text-emerald-300' : 'text-slate-600'
+                      feedback === 'idle' ? 'text-emerald-300' : 'text-slate-600 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {feedback === 'correct'
@@ -429,13 +429,13 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
             const isCorrectOpt = opt.id === exercise.correctAnswer;
 
             let btnStyle =
-              'bg-white border-slate-200 text-slate-900 hover:bg-slate-50';
+              'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]';
             if (feedback === 'correct' && isCorrectOpt) {
-              btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+              btnStyle = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
             } else if (feedback === 'wrong' && isSelected) {
-              btnStyle = 'bg-rose-50 border-rose-400 text-rose-950';
+              btnStyle = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
             } else if (isSelected) {
-              btnStyle = 'bg-slate-900 border-slate-900 text-white';
+              btnStyle = 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white';
             }
 
             return (
@@ -457,15 +457,15 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
         </div>
 
         {activeCompare && (
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
-            <p className="text-xs font-semibold text-slate-900">
+          <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]">
               <InteractiveText as="span" text={activeCompare.exampleSentence} />
             </p>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
               <InteractiveText as="span" text={activeCompare.explanation} />
             </p>
             {showRussian && activeCompare.ruExplanation && (
-              <p className="text-xs text-slate-500 mt-1">{activeCompare.ruExplanation}</p>
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">{activeCompare.ruExplanation}</p>
             )}
           </div>
         )}
@@ -506,10 +506,10 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-base sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50 scroll-mb-36"
+          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50 scroll-mb-36"
         />
       </label>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
         Capitalization and ending period are flexible. Press Enter to check.
       </p>
     </div>

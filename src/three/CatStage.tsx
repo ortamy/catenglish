@@ -2291,8 +2291,8 @@ export const CatStage: React.FC<CatStageProps> = ({
       className={`${
         !isControlledFullscreen && localFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
-          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
-      } overflow-hidden bg-[#f4f7f5] select-none`}
+          : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
+      } overflow-hidden bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)] select-none`}
     >
       {/* Screen-reader live scene description */}
       <span className="sr-only" aria-live="polite">
@@ -2316,7 +2316,7 @@ export const CatStage: React.FC<CatStageProps> = ({
           style={{ opacity: thinkingBubble?.active ? 1 : 0 }}
           className="pointer-events-none absolute top-0 left-0 z-10 transition-opacity duration-200"
         >
-          <div className="relative flex items-center gap-1 rounded-2xl bg-white border border-slate-200 px-3 py-1.5 shadow-md">
+          <div className="relative flex items-center gap-1 rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-1.5 shadow-md">
             <span
               className={`w-1.5 h-1.5 rounded-full bg-emerald-600 ${
                 reducedMotion ? '' : 'catenglish-dot-1'
@@ -2333,7 +2333,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               }`}
             />
             <span
-              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-white border-r border-b border-slate-200"
+              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-white dark:bg-[var(--surface-card)] border-r border-b border-slate-200 dark:border-[var(--border-hairline)]"
               aria-hidden="true"
             />
           </div>
@@ -2342,8 +2342,8 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Center Cat / Full Screen */}
       <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-        <div className="inline-flex items-center rounded-lg bg-white/95 px-2.5 py-1.5 border border-slate-200 min-w-0">
-          <span className="text-[11px] font-semibold tracking-tight text-slate-900 truncate">
+        <div className="inline-flex items-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 py-1.5 border border-slate-200 dark:border-[var(--border-hairline)] min-w-0">
+          <span className="text-[11px] font-semibold tracking-tight text-slate-900 dark:text-[var(--text-primary)] truncate">
             {wordPlan?.mode === 'alphabet-explore'
               ? 'ABC Cubes · Tap a Letter'
               : wordPlan?.mode === 'alphabet-spell'
@@ -2365,14 +2365,14 @@ export const CatStage: React.FC<CatStageProps> = ({
               title={voiceEnabled ? 'Voice On' : 'Voice Off'}
               className={`min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg border shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 voiceEnabled
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100'
-                  : 'bg-white/95 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                  : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
               }`}
             >
               {voiceEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <VolumeX className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--text-muted)] shrink-0" />
               )}
               <span className="hidden sm:inline">
                 {voiceEnabled ? 'Voice On' : 'Muted'}
@@ -2386,9 +2386,9 @@ export const CatStage: React.FC<CatStageProps> = ({
               onClick={onMeow}
               aria-label="Play cat meow"
               title="Meow"
-              className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <Cat className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Cat className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               <span className="hidden sm:inline">Meow</span>
             </button>
           )}
@@ -2407,7 +2407,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               className={`min-w-[36px] min-h-[36px] px-2.5 flex items-center justify-center gap-1 rounded-lg border shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 isSlowMo
                   ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
-                  : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+                  : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
               }`}
             >
               <Gauge className="w-3.5 h-3.5 shrink-0" />
@@ -2422,9 +2422,9 @@ export const CatStage: React.FC<CatStageProps> = ({
               onClick={onReplay}
               aria-label="Replay cat scene animation"
               title="Replay scene"
-              className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="min-w-[36px] min-h-[36px] px-2 flex items-center justify-center gap-1 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] shadow-xs transition-colors text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <Play className="w-3.5 h-3.5 fill-current text-emerald-700" />
+              <Play className="w-3.5 h-3.5 fill-current text-emerald-700 dark:text-emerald-400" />
               <span className="hidden sm:inline">Replay</span>
             </button>
           )}
@@ -2434,9 +2434,9 @@ export const CatStage: React.FC<CatStageProps> = ({
               onClick={handleResetView}
               aria-label="Center Cat"
               title="Center Cat"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <Crosshair className="w-4 h-4 text-emerald-700" />
+              <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             </button>
           )}
           <button
@@ -2454,8 +2454,8 @@ export const CatStage: React.FC<CatStageProps> = ({
             title={effectiveFullscreen ? 'Exit Full Screen' : 'Full Screen'}
             className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
               effectiveFullscreen
-                ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
-                : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-[#6ED3A7] hover:bg-slate-800 dark:hover:bg-emerald-500'
+                : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
             }`}
           >
             {effectiveFullscreen ? (
@@ -2476,21 +2476,21 @@ export const CatStage: React.FC<CatStageProps> = ({
             return (
               <div
                 data-testid="word-assembly-stage-bar"
-                className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 border border-slate-200 px-3 py-1.5 shadow-xs max-w-xl w-full"
+                className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-1.5 shadow-xs max-w-xl w-full"
               >
                 <div className="min-w-0 flex-1 text-left">
                   {hoveredCubeInfo ? (
-                    <p className="text-[11px] sm:text-xs font-medium text-slate-800 truncate tabular-nums">
-                      <span className="font-bold text-emerald-700">“{hoveredCubeInfo.text}”</span>{' '}
+                    <p className="text-[11px] sm:text-xs font-medium text-slate-800 dark:text-[var(--text-primary)] truncate tabular-nums">
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">“{hoveredCubeInfo.text}”</span>{' '}
                       ({hoveredCubeInfo.x.toFixed(1)}, {hoveredCubeInfo.y.toFixed(1)},{' '}
                       {hoveredCubeInfo.z.toFixed(1)}) · {hoveredCubeInfo.dist.toFixed(2)}m from cat
                     </p>
                   ) : wordPlan.mode === 'alphabet-explore' ? (
-                    <p className="text-[11px] sm:text-xs font-medium text-slate-700 truncate">
+                    <p className="text-[11px] sm:text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)] truncate">
                       Tap any 3D cube to bounce &amp; hear it!
                     </p>
                   ) : (
-                    <p className="text-[11px] sm:text-xs font-medium text-slate-700 truncate">
+                    <p className="text-[11px] sm:text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)] truncate">
                       {collectedIds.length >= targetCount
                         ? `Assembled (${collectedIds.length}/${targetCount}) · Tap Replay or Scatter`
                         : `Tap a 3D cube to collect (${collectedIds.length}/${targetCount} slots)`}
@@ -2517,7 +2517,7 @@ export const CatStage: React.FC<CatStageProps> = ({
                       type="button"
                       data-testid="stage-reset-assembly"
                       onClick={wordAssembly.onReset}
-                      className="min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                      className="min-h-[28px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
                     >
                       <RotateCcw className="w-3 h-3" />
                       {wordPlan.mode === 'alphabet-explore' ? 'Reset' : 'Scatter'}
@@ -2529,8 +2529,8 @@ export const CatStage: React.FC<CatStageProps> = ({
           })()}
 
           {!isSlowMo && !wordPlan && sceneSpec.caption && (
-            <div className="rounded-xl bg-white/95 border border-slate-200 px-3.5 py-1.5 shadow-xs max-w-md text-center">
-              <p className="text-xs sm:text-sm font-medium text-slate-800">
+            <div className="rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-1.5 shadow-xs max-w-md text-center">
+              <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-[var(--text-primary)]">
                 {sceneSpec.caption}
               </p>
             </div>
@@ -2539,14 +2539,14 @@ export const CatStage: React.FC<CatStageProps> = ({
           {isSlowMo && (
             <div
               data-testid="slowmo-physics-hud"
-              className="pointer-events-auto w-full max-w-xl rounded-xl bg-white/95 border border-emerald-200 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-xs space-y-1"
+              className="pointer-events-auto w-full max-w-xl rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-emerald-200 dark:border-emerald-800/70 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-xs space-y-1"
             >
               {sceneSpec.caption && (
-                <div className="hidden sm:flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
-                  <p className="text-xs font-semibold text-slate-800 truncate">
+                <div className="hidden sm:flex items-center justify-between gap-2 pb-1 border-b border-slate-100 dark:border-[var(--border-subtle)]">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] truncate">
                     {sceneSpec.caption}
                   </p>
-                  <span className="text-[10px] font-medium text-emerald-700 shrink-0">
+                  <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
                     {boundaryMeta.zoneLabel}
                   </span>
                 </div>
@@ -2555,7 +2555,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               {/* Row 1: Speed presets, Pause/Play, Scrub Timeline, Active Boundary Badge */}
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <div
-                  className="inline-flex rounded-lg bg-slate-100 p-0.5 shrink-0"
+                  className="inline-flex rounded-lg bg-slate-100 dark:bg-[var(--surface-muted)] p-0.5 shrink-0"
                   role="group"
                   aria-label="Slow-mo playback speed"
                 >
@@ -2571,7 +2571,7 @@ export const CatStage: React.FC<CatStageProps> = ({
                         className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold tabular-nums transition-colors ${
                           active
                             ? 'bg-emerald-600 text-white'
-                            : 'text-slate-600 hover:text-slate-900'
+                            : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {rateOption}x
@@ -2585,12 +2585,12 @@ export const CatStage: React.FC<CatStageProps> = ({
                   data-testid="slowmo-play-pause"
                   onClick={handleTogglePause}
                   aria-label={isPaused ? 'Resume slow-mo animation' : 'Pause slow-mo animation'}
-                  className="min-w-[26px] min-h-[26px] px-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center shrink-0 transition-colors"
+                  className="min-w-[26px] min-h-[26px] px-1.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0 transition-colors"
                 >
                   {isPaused ? (
-                    <Play className="w-3 h-3 fill-current text-emerald-700" />
+                    <Play className="w-3 h-3 fill-current text-emerald-700 dark:text-emerald-400" />
                   ) : (
-                    <Pause className="w-3 h-3 text-slate-700" />
+                    <Pause className="w-3 h-3 text-slate-700 dark:text-[var(--text-secondary)]" />
                   )}
                 </button>
 
@@ -2608,24 +2608,24 @@ export const CatStage: React.FC<CatStageProps> = ({
 
                 <span
                   data-testid="slowmo-boundary-badge"
-                  className="shrink-0 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-emerald-900 tabular-nums"
+                  className="shrink-0 rounded-md bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-emerald-900 dark:text-emerald-300 tabular-nums"
                 >
                   {telemetry.boundaryBadge}
                 </span>
               </div>
 
               {/* Row 2: Transition Chain + Real-Time Position & Vector Readout */}
-              <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-600 tabular-nums min-w-0">
-                <span className="font-medium text-slate-800 truncate">
+              <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-600 dark:text-[var(--text-muted)] tabular-nums min-w-0">
+                <span className="font-medium text-slate-800 dark:text-[var(--text-primary)] truncate">
                   {telemetry.phaseLabel}
-                  <span className="hidden sm:inline text-slate-400"> · </span>
-                  <span className="hidden sm:inline text-slate-600">
+                  <span className="hidden sm:inline text-slate-400 dark:text-[var(--text-subtle)]"> · </span>
+                  <span className="hidden sm:inline text-slate-600 dark:text-[var(--text-muted)]">
                     {telemetry.transitionTrail}
                   </span>
                 </span>
-                <span className="shrink-0 text-sky-700 font-semibold">
+                <span className="shrink-0 text-sky-700 dark:text-sky-400 font-semibold">
                   v={telemetry.velocity.speed.toFixed(2)}m/s
-                  <span className="hidden sm:inline text-slate-500 font-normal">
+                  <span className="hidden sm:inline text-slate-500 dark:text-[var(--text-muted)] font-normal">
                     {' '}
                     · ({telemetry.position.x.toFixed(1)}, {telemetry.position.y.toFixed(1)},{' '}
                     {telemetry.position.z.toFixed(1)})
@@ -2633,7 +2633,7 @@ export const CatStage: React.FC<CatStageProps> = ({
                 </span>
               </div>
 
-              <p className="hidden lg:block text-[10px] text-slate-500 truncate">
+              <p className="hidden lg:block text-[10px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                 {boundaryMeta.zoneLabel}: {boundaryMeta.keyBoundsLabel} ·{' '}
                 {telemetry.vectorDirectionLabel}
               </p>

@@ -257,13 +257,13 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
   return (
     <div
       data-testid="share-cat-card-panel"
-      className="rounded-xl border border-slate-200 bg-gradient-to-br from-[#f8fbf9] via-white to-[#eef7f2] p-3.5 sm:p-4 space-y-3"
+      className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-br from-[#f8fbf9] via-white to-[#eef7f2] p-3.5 sm:p-4 space-y-3"
     >
       <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-14 h-14 rounded-xl border border-emerald-200 bg-[#eef4f0] shrink-0 flex items-center justify-center overflow-hidden">
+          <div className="w-14 h-14 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-[#eef4f0] dark:bg-[var(--stage-backdrop)] shrink-0 flex items-center justify-center overflow-hidden">
             {personaThumb ? (
               <img
                 src={personaThumb}
@@ -271,14 +271,14 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
                 className="w-full h-full object-contain p-1"
               />
             ) : (
-              <Sparkles className="w-5 h-5 text-emerald-700" />
+              <Sparkles className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-bold text-slate-900 truncate">{t('shareCard.title')}</p>
-            <p className="text-[11px] text-slate-600 leading-snug">{t('shareCard.subtitle')}</p>
-            <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-semibold text-slate-700 tabular-nums">
-              <span className="inline-flex items-center gap-1 text-emerald-800">
+            <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{t('shareCard.title')}</p>
+            <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] leading-snug">{t('shareCard.subtitle')}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] tabular-nums">
+              <span className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-300">
                 <Trophy className="w-3 h-3" />
                 {t('shareCard.rankLabel', { level: levelInfo.level })}
               </span>
@@ -292,7 +292,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
               {beaconsLit > 0 && (
                 <>
                   <span className="text-slate-300">·</span>
-                  <span className="text-sky-800">
+                  <span className="text-sky-800 dark:text-sky-300">
                     {t('archipelago.beaconsLit', { lit: beaconsLit })}
                   </span>
                 </>
@@ -306,7 +306,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
             type="button"
             data-testid="share-card-copy-caption-btn"
             onClick={handleCopyCaption}
-            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             {copiedCaption ? (
               <>
@@ -315,7 +315,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-slate-500" />
+                <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--text-muted)]" />
                 <span>{t('shareCard.copyText')}</span>
               </>
             )}
@@ -325,7 +325,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
             type="button"
             data-testid="share-card-download-btn"
             onClick={handleDownloadPng}
-            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <Download className="w-3.5 h-3.5 text-emerald-300" />
             <span>{t('shareCard.downloadPng')}</span>
@@ -338,7 +338,7 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
           {equippedNames.slice(0, 5).map((name) => (
             <span
               key={name}
-              className="px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50/70 text-[11px] font-semibold text-emerald-950"
+              className="px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-950 dark:text-emerald-300"
             >
               {name}
             </span>

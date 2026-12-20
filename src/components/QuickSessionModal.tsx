@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   Award,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
+import { QUIET_BACKDROP_PRESET, QUIET_PANEL_TRANSITION } from '../engine/quietMotion';
 import {
   buildQuickSessionItems,
   countDueStumbleItems,
@@ -93,8 +95,6 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const currentItem = items[currentIndex];
   const dueCount = countDueStumbleItems(progress);
   const isCorrect =
@@ -159,23 +159,34 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
       : 100;
 
   return (
-    <div
-      data-testid="quick-session-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quick-session-heading"
-      className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
-    >
-      <div className="w-full max-w-3xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="quick-session-modal-backdrop"
+          data-testid="quick-session-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-session-heading"
+          {...QUIET_BACKDROP_PRESET}
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+        >
+          <motion.div
+            key="quick-session-modal-panel"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={QUIET_PANEL_TRANSITION}
+            className="w-full max-w-3xl bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden my-auto"
+          >
         {/* Top Bar */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 <Clock className="w-3.5 h-3.5" />
                 {t('quickSession.title')}
               </span>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                 {dueCount > 0
                   ? t('quickSession.dueBadge', { count: dueCount })
                   : t('quickSession.caughtUp')}
@@ -183,7 +194,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             </div>
             <h2
               id="quick-session-heading"
-              className="font-display text-lg sm:text-xl font-bold text-slate-900 mt-0.5 truncate"
+              className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 truncate"
             >
               {summary
                 ? t('quickSession.completeTitle')
@@ -199,14 +210,14 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             data-testid="quick-session-close-btn"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
+            className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Progress Bar */}
-        <div className="h-1.5 bg-slate-100 w-full">
+        <div className="h-1.5 bg-slate-100 dark:bg-[var(--surface-muted)] w-full">
           <div
             className="h-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
@@ -216,38 +227,38 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
         <div className="p-4 sm:p-6">
           {summary ? (
             <div data-testid="quick-session-summary" className="text-center space-y-5 py-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                 <Award className="w-7 h-7" />
               </div>
               <div className="space-y-1.5 max-w-md mx-auto">
-                <h3 className="font-display text-2xl font-bold text-slate-900">
+                <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   {t('quickSession.completeTitle')}
                 </h3>
-                <p className="text-sm text-slate-600">{t('quickSession.completeDesc')}</p>
+                <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('quickSession.completeDesc')}</p>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 max-w-md mx-auto">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] font-semibold text-slate-500">XP</p>
-                  <p className="font-display text-xl font-bold text-slate-900 tabular-nums mt-0.5">
+                <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">XP</p>
+                  <p className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5">
                     +{summary.awardedXp}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-                  <p className="text-[11px] font-semibold text-amber-800 inline-flex items-center gap-1 justify-center">
+                <div className="rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/40 p-3">
+                  <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1 justify-center">
                     <Coins className="w-3 h-3" />
                     Coins
                   </p>
-                  <p className="font-display text-xl font-bold text-amber-950 tabular-nums mt-0.5">
+                  <p className="font-display text-xl font-bold text-amber-950 dark:text-amber-300 tabular-nums mt-0.5">
                     +{summary.awardedCoins}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
-                  <p className="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1 justify-center">
+                <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 p-3">
+                  <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1 justify-center">
                     <Flame className="w-3 h-3" />
                     Accuracy
                   </p>
-                  <p className="font-display text-xl font-bold text-emerald-950 tabular-nums mt-0.5">
+                  <p className="font-display text-xl font-bold text-emerald-950 dark:text-emerald-300 tabular-nums mt-0.5">
                     {correctCount}/{items.length}
                   </p>
                 </div>
@@ -257,7 +268,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                 type="button"
                 data-testid="quick-session-done-btn"
                 onClick={onClose}
-                className="min-h-[44px] px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors"
+                className="min-h-[44px] px-6 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors"
               >
                 {t('quickSession.doneBtn')}
                 <ArrowRight className="w-4 h-4" />
@@ -265,10 +276,10 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             </div>
           ) : currentItem ? (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-              <div className="md:col-span-5 rounded-2xl border border-slate-200 bg-slate-50/40 overflow-hidden h-[210px] md:h-[290px]">
+              <div className="md:col-span-5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/40 overflow-hidden h-[210px] md:h-[290px]">
                 <Suspense
                   fallback={
-                    <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-500">
+                    <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                       {t('common.loading3d')}
                     </div>
                   }
@@ -296,12 +307,12 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)]">
                         <Sparkles className="w-3 h-3 text-emerald-600" />
                         {currentItem.sourceLabel}
                       </span>
                       {currentItem.hesitatedMs && currentItem.hesitatedMs >= 15_000 && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
                           {t('stumble.hesitationTag', {
                             sec: Math.round(currentItem.hesitatedMs / 1000),
                           })}
@@ -316,7 +327,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                           ? onSpeak(currentItem.spokenSentence)
                           : speakEnglish(currentItem.spokenSentence, true)
                       }
-                      className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                      className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1"
                     >
                       <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
                       {t('common.listen')}
@@ -326,7 +337,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                   {/* Target English study question always stays strictly in English */}
                   <p
                     data-testid="quick-session-prompt"
-                    className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug"
+                    className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug"
                   >
                     {currentItem.prompt}
                   </p>
@@ -337,14 +348,14 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                       const isAnswer =
                         opt.toLowerCase() === currentItem.correctAnswer.toLowerCase();
                       let style =
-                        'border-slate-200 bg-slate-50/70 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900';
+                        'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900 dark:text-[var(--text-primary)]';
                       if (selectedOption !== null) {
                         if (isAnswer) {
-                          style = 'border-emerald-500 bg-emerald-50 text-emerald-950';
+                          style = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-300';
                         } else if (picked) {
-                          style = 'border-rose-400 bg-rose-50 text-rose-950';
+                          style = 'border-rose-400 bg-rose-50 dark:bg-rose-950/35 text-rose-950';
                         } else {
-                          style = 'border-slate-200 bg-white text-slate-400';
+                          style = 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-400 dark:text-[var(--text-subtle)]';
                         }
                       }
 
@@ -368,8 +379,8 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                       data-testid="quick-session-feedback"
                       className={`rounded-xl border p-3 text-xs leading-relaxed ${
                         isCorrect
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                          : 'border-amber-200 bg-amber-50 text-amber-950'
+                          ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-300'
+                          : 'border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-300'
                       }`}
                     >
                       <p className="font-bold flex items-center gap-1.5 mb-0.5">
@@ -384,14 +395,14 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                 </div>
 
                 {selectedOption !== null && (
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
                     {currentItem.kind === 'stumble' && currentItem.reviewItemId ? (
                       <div className="grid grid-cols-3 gap-2">
                         <button
                           type="button"
                           data-testid="quick-session-rate-again"
                           onClick={() => handleAdvanceCard('again')}
-                          className="min-h-[44px] px-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-900 text-xs font-bold inline-flex items-center justify-center gap-1"
+                          className="min-h-[44px] px-2.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 text-rose-900 dark:text-rose-300 text-xs font-bold inline-flex items-center justify-center gap-1"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           {t('quickSession.rateAgain')}
@@ -400,7 +411,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                           type="button"
                           data-testid="quick-session-rate-good"
                           onClick={() => handleAdvanceCard('good')}
-                          className="min-h-[44px] px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold"
+                          className="min-h-[44px] px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-300 text-xs font-bold"
                         >
                           {t('quickSession.rateGood')}
                         </button>
@@ -408,7 +419,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                           type="button"
                           data-testid="quick-session-rate-easy"
                           onClick={() => handleAdvanceCard('easy')}
-                          className="min-h-[44px] px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                          className="min-h-[44px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold"
                         >
                           {t('quickSession.rateEasy')}
                         </button>
@@ -434,7 +445,9 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             </div>
           ) : null}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

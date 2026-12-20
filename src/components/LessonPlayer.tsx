@@ -115,27 +115,27 @@ const Why3DBreakdownAccordion: React.FC<Why3DBreakdownAccordionProps> = ({
   return (
     <div
       data-testid="why-3d-breakdown-accordion"
-      className="mt-2 rounded-xl border border-slate-200 bg-white/95 overflow-hidden"
+      className="mt-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white/95 dark:bg-[var(--stage-control-bg)] overflow-hidden"
     >
       <button
         type="button"
         data-testid="why-3d-breakdown-toggle"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-50 transition-colors"
+        className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors"
       >
         <span className="inline-flex items-center gap-1.5">
-          <Lightbulb className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+          <Lightbulb className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
           <span>{t('lesson.why3dBreakdown')}</span>
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-slate-500 transition-transform duration-200 shrink-0 ${
+          className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] transition-transform duration-200 shrink-0 ${
             open ? 'rotate-180' : ''
           }`}
         />
       </button>
       {open && (
-        <div className="px-3 pb-3 pt-1 border-t border-slate-100 space-y-2.5">
+        <div className="px-3 pb-3 pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)] space-y-2.5">
           {children}
         </div>
       )}
@@ -203,18 +203,18 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (!item.physicsCue && !item.vectorFormula && !item.contrastPair) return null;
     const boxTone =
       tone === 'emerald'
-        ? 'bg-white/90 border-emerald-200 text-emerald-950'
+        ? 'bg-white/90 dark:bg-[var(--surface-card-alpha)] border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
         : tone === 'rose'
-          ? 'bg-white/90 border-rose-200 text-rose-950'
+          ? 'bg-white/90 dark:bg-[var(--surface-card-alpha)] border-rose-200 dark:border-rose-800/70 text-rose-950'
           : tone === 'amber'
-            ? 'bg-white/90 border-amber-200 text-amber-950'
-            : 'bg-white border-slate-200 text-slate-800';
+            ? 'bg-white/90 dark:bg-[var(--surface-card-alpha)] border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-300'
+            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)]';
     return (
       <div className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 mt-2 ${boxTone}`}>
         {item.physicsCue && (
           <div>
-            <p className="font-medium text-slate-900 leading-relaxed">
-              <span className="font-bold text-emerald-700 mr-1.5">3D Physics Cue:</span>
+            <p className="font-medium text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
+              <span className="font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">3D Physics Cue:</span>
               <InteractiveText
                 as="span"
                 text={item.physicsCue}
@@ -229,20 +229,20 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               />
             </p>
             {showRuNotes && item.ruPhysicsCue && (
-              <p className="text-[11px] text-slate-500 italic mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic mt-0.5 leading-relaxed">
                 {item.ruPhysicsCue}
               </p>
             )}
           </div>
         )}
         {item.vectorFormula && (
-          <p className="font-mono text-[11px] font-semibold text-slate-900 bg-slate-100 border border-slate-200 rounded-md px-2 py-1 inline-block max-w-full break-words">
+          <p className="font-mono text-[11px] font-semibold text-slate-900 dark:text-[var(--text-primary)] bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-1 inline-block max-w-full break-words">
             {item.vectorFormula}
           </p>
         )}
         {item.contrastPair && (
-          <p className="text-[11px] text-slate-700 leading-relaxed">
-            <span className="font-bold text-slate-900">Contrast: </span>
+          <p className="text-[11px] text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
+            <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">Contrast: </span>
             <InteractiveText
               as="span"
               text={item.contrastPair}
@@ -670,7 +670,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     <div
       data-testid="lesson-player"
       data-lesson-stage={stage}
-      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4"
     >
       {/* Top Bar: Back + Stage Progress + EN/RU Toggle + XP */}
       <div className="flex items-center justify-between gap-2">
@@ -678,14 +678,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           type="button"
           onClick={onExit}
           aria-label={t('lesson.backToLessons')}
-          className="min-w-[44px] min-h-[44px] -ml-1.5 px-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl"
+          className="min-w-[44px] min-h-[44px] -ml-1.5 px-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] rounded-xl"
         >
           <ArrowLeft className="w-4 h-4" />
           {t('common.back')}
         </button>
 
         <div className="flex-1 max-w-[200px]">
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="h-2 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
             <div
               className="h-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${overallPercent}%` }}
@@ -701,15 +701,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             title={t('settings.ruHintsTitle')}
             className={`min-h-[40px] px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
               showRuNotes
-                ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
             }`}
           >
             <Languages className="w-3.5 h-3.5" />
             {showRuNotes ? 'EN + RU' : 'EN'}
           </button>
 
-          <span className="text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap pl-1">
+          <span className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] tabular-nums whitespace-nowrap pl-1">
             +{earnedXp} XP
           </span>
         </div>
@@ -718,7 +718,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       {locale !== 'en' && stage !== 'done' && (
         <p
           data-testid="lesson-immersion-notice"
-          className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5"
+          className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-lg px-2.5 py-1.5"
         >
           {t('lesson.englishImmersionNotice')}
         </p>
@@ -737,10 +737,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               key={item.id}
               className={`flex-1 min-w-[60px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center whitespace-nowrap transition-colors ${
                 isCurrent
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
                   : isPast
-                    ? 'bg-emerald-50 text-emerald-800'
-                    : 'bg-slate-100 text-slate-400'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)]'
               }`}
             >
               {idx + 1}. {t(item.shortKey)}
@@ -755,10 +755,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       {stage === 'explore' && currentExplore && (
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-semibold text-emerald-700">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               {lesson.levelLabel ?? lesson.estimatedLevel} · {lesson.title}
             </p>
-            <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
+            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
               {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue))
                 ? 'Switch scene roles to see when have becomes has'
                 : 'Tap a word to see the cat act it out'}
@@ -795,8 +795,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       aria-pressed={active}
                       className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
                         active
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                       }`}
                     >
                       {opt.label}
@@ -805,17 +805,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 })}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       <InteractiveText
                         as="span"
                         text={currentExplore.exampleSentence}
                         sourceContext={lessonSourceContext}
                       />
                     </p>
-                    <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                    <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] mt-1 leading-relaxed">
                       <InteractiveText
                         as="span"
                         text={currentExplore.explanation}
@@ -823,7 +823,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       />
                     </p>
                     {showRuNotes && (
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                         {currentExplore.ruExplanation}
                       </p>
                     )}
@@ -843,7 +843,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       type="button"
                       onClick={() => onSpeak(currentExplore.exampleSentence)}
                       aria-label={`Listen: ${currentExplore.exampleSentence}`}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 transition-colors"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -851,7 +851,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       type="button"
                       onClick={() => setReplayNonce((n) => n + 1)}
                       aria-label="Replay cat demonstration"
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                     </button>
@@ -864,7 +864,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <button
             type="button"
             onClick={() => resetForNextStep('understand')}
-            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
           >
             {t('lesson.continueToRule')}
             <ArrowRight className="w-4 h-4" />
@@ -878,16 +878,16 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       {stage === 'understand' && (
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-semibold text-emerald-700">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               {t('lesson.patternContrast', { track })}
             </p>
-            <h2 className="font-display text-xl font-bold text-slate-900 mt-0.5">
+            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
               {lesson.understand.title}
             </h2>
           </div>
 
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
-            <p className="text-sm text-slate-800 leading-relaxed">
+          <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-1.5">
+            <p className="text-sm text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
               <InteractiveText
                 as="span"
                 text={lesson.understand.explanation}
@@ -895,7 +895,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               />
             </p>
             {lesson.trackNotes?.[track] && (
-              <p className="text-xs font-medium text-emerald-800">
+              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
                 Tip ({track}):{' '}
                 <InteractiveText
                   as="span"
@@ -905,7 +905,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               </p>
             )}
             {showRuNotes && (
-              <p className="text-xs text-slate-500 leading-relaxed pt-1 border-t border-slate-200">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] leading-relaxed pt-1 border-t border-slate-200 dark:border-[var(--border-hairline)]">
                 {lesson.understand.ruExplanation}
               </p>
             )}
@@ -928,13 +928,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   aria-pressed={active}
                   className={`text-left rounded-xl border p-3.5 transition-colors ${
                     active
-                      ? 'bg-emerald-50/70 border-emerald-500'
-                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-500'
+                      : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
-                  <p className="text-[11px] font-bold text-emerald-800">{data.label}</p>
-                  <p className="text-sm font-bold text-slate-900 mt-1">{data.example}</p>
-                  <p className="text-xs text-slate-600 mt-1">{data.note}</p>
+                  <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">{data.label}</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1">{data.example}</p>
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1">{data.note}</p>
                 </button>
               );
             })}
@@ -959,7 +959,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <button
               type="button"
               onClick={() => onSpeak(currentContrast.example)}
-              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center justify-center gap-1.5"
+              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center justify-center gap-1.5"
             >
               <Volume2 className="w-4 h-4" />
               {t('lesson.hearContrast')}
@@ -968,7 +968,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <button
               type="button"
               onClick={() => advanceToNextAvailableStage('understand')}
-              className="w-full sm:w-auto min-h-[48px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full sm:w-auto min-h-[48px] px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
             >
               {t('lesson.startPractice')}
               <ArrowRight className="w-4 h-4" />
@@ -985,12 +985,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                <span className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                   {currentStageMeta ? t(currentStageMeta.shortKey) : t('lesson.stage.apply')} · {exerciseIdx + 1} /{' '}
                   {stageExercises.length}
                 </span>
                 {currentExercise.isTransfer && (
-                  <span className="text-[11px] font-semibold text-emerald-700">
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     · New context
                   </span>
                 )}
@@ -1011,8 +1011,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   }}
                   className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
                     showHint
-                      ? 'bg-amber-50 border-amber-300 text-amber-950'
-                      : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-300'
+                      : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
@@ -1022,7 +1022,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   type="button"
                   onClick={() => onSpeak(currentExercise.spokenSentence)}
                   aria-label="Hear English sentence"
-                  className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1"
+                  className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                   {t('common.listen')}
@@ -1031,7 +1031,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 <InteractiveText
                   as="span"
                   text={currentExercise.prompt}
@@ -1045,7 +1045,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 (currentExercise.ruPromptHint || currentExercise.ruHint) && (
                   <p
                     data-testid="lesson-first-a1-ru-hint"
-                    className="text-xs sm:text-sm font-medium text-emerald-800 leading-snug"
+                    className="text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-300 leading-snug"
                   >
                     {currentExercise.ruPromptHint ?? currentExercise.ruHint}
                   </p>
@@ -1053,7 +1053,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
 
             {showHint && (
-              <div className="text-xs text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-1">
+              <div className="text-xs text-amber-950 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl px-3.5 py-2.5 space-y-1">
                 <p>
                   <span className="font-bold">{t('lesson.hintLabel')} </span>
                   <InteractiveText
@@ -1063,7 +1063,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   />
                 </p>
                 {showRuNotes && currentExercise.ruHint && (
-                  <p className="text-amber-800">{currentExercise.ruHint}</p>
+                  <p className="text-amber-800 dark:text-amber-300">{currentExercise.ruHint}</p>
                 )}
                 {renderPhysicsBreakdown(currentExercise, 'amber')}
               </div>
@@ -1089,8 +1089,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 role="status"
                 className={`rounded-xl p-3.5 border space-y-1.5 ${
                   feedback === 'correct'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                    : 'bg-rose-50 border-rose-200 text-rose-950'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
+                    : 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70 text-rose-950'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1137,7 +1137,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <div
                     data-testid="real-world-contrast-pair"
                     className={`pt-2.5 mt-2.5 border-t space-y-2.5 ${
-                      feedback === 'correct' ? 'border-emerald-200/80' : 'border-rose-200/80'
+                      feedback === 'correct' ? 'border-emerald-200/80 dark:border-emerald-800/70' : 'border-rose-200/80 dark:border-rose-800/70'
                     }`}
                   >
                     <button
@@ -1147,15 +1147,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       onClick={() => setContrastPairOpen((v) => !v)}
                       className="w-full min-h-[38px] flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 hover:bg-white/60 transition-colors"
                     >
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 min-w-0">
-                        <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] min-w-0">
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                         <span>{t('lesson.contrastPairTitle')}</span>
-                        <span className="text-[11px] font-medium text-slate-500 hidden sm:inline">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] hidden sm:inline">
                           {t('lesson.contrastPairCompare')}
                         </span>
                       </div>
                       <ChevronDown
-                        className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                        className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] shrink-0 transition-transform duration-200 ${
                           contrastPairOpen ? 'rotate-180' : ''
                         }`}
                       />
@@ -1170,33 +1170,33 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         onClick={() => handlePlayContrastSide('correct')}
                         className={`text-left rounded-xl border p-3 transition-colors flex flex-col justify-between gap-2 ${
                           activeContrastSide === 'correct'
-                            ? 'bg-white border-emerald-500 ring-1 ring-emerald-400/50 text-emerald-950'
-                            : 'bg-white/95 border-slate-200 text-slate-900 hover:bg-white hover:border-emerald-300'
+                            ? 'bg-white dark:bg-[var(--surface-card)] border-emerald-500 ring-1 ring-emerald-400/50 text-emerald-950 dark:text-emerald-300'
+                            : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-emerald-300'
                         }`}
                       >
                         <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             <span>{resolvedContrast.correctSide.badge}</span>
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] break-words">
                             {resolvedContrast.correctSide.label}
                           </p>
-                          <p className="text-xs text-slate-700 leading-relaxed">
+                          <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
                             {resolvedContrast.correctSide.explanation}
                           </p>
                           {showRuNotes && resolvedContrast.correctSide.ruExplanation && (
-                            <p className="text-[11px] text-slate-500 italic leading-relaxed">
+                            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic leading-relaxed">
                               {resolvedContrast.correctSide.ruExplanation}
                             </p>
                           )}
                           {resolvedContrast.correctSide.vectorFormula && (
-                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 bg-slate-100/90 border border-slate-200 rounded-md px-2 py-1 block w-full break-words">
+                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 dark:text-[var(--text-primary)] bg-slate-100/90 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-1 block w-full break-words">
                               {resolvedContrast.correctSide.vectorFormula}
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 pt-1.5 border-t border-slate-200/70">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 pt-1.5 border-t border-slate-200/70">
                           <Play className="w-3 h-3 fill-current shrink-0" />
                           <span>
                             {activeContrastSide === 'correct'
@@ -1214,15 +1214,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                         className={`text-left rounded-xl border p-3 transition-colors flex flex-col justify-between gap-2 ${
                           activeContrastSide === 'incorrect'
                             ? feedback === 'wrong'
-                              ? 'bg-white border-rose-500 ring-1 ring-rose-400/50 text-rose-950'
-                              : 'bg-white border-amber-500 ring-1 ring-amber-400/50 text-amber-950'
-                            : 'bg-white/95 border-slate-200 text-slate-900 hover:bg-white hover:border-slate-300'
+                              ? 'bg-white dark:bg-[var(--surface-card)] border-rose-500 ring-1 ring-rose-400/50 text-rose-950'
+                              : 'bg-white dark:bg-[var(--surface-card)] border-amber-500 ring-1 ring-amber-400/50 text-amber-950 dark:text-amber-300'
+                            : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-slate-300'
                         }`}
                       >
                         <div className="space-y-1.5">
                           <div
                             className={`flex items-center gap-1.5 text-[11px] font-bold ${
-                              feedback === 'wrong' ? 'text-rose-800' : 'text-amber-800'
+                              feedback === 'wrong' ? 'text-rose-800 dark:text-rose-300' : 'text-amber-800 dark:text-amber-300'
                             }`}
                           >
                             {feedback === 'wrong' ? (
@@ -1232,26 +1232,26 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                             )}
                             <span>{resolvedContrast.incorrectSide.badge}</span>
                           </div>
-                          <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] break-words">
                             {resolvedContrast.incorrectSide.label}
                           </p>
-                          <p className="text-xs text-slate-700 leading-relaxed">
+                          <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
                             {resolvedContrast.incorrectSide.explanation}
                           </p>
                           {showRuNotes && resolvedContrast.incorrectSide.ruExplanation && (
-                            <p className="text-[11px] text-slate-500 italic leading-relaxed">
+                            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic leading-relaxed">
                               {resolvedContrast.incorrectSide.ruExplanation}
                             </p>
                           )}
                           {resolvedContrast.incorrectSide.vectorFormula && (
-                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 bg-slate-100/90 border border-slate-200 rounded-md px-2 py-1 block w-full break-words">
+                            <p className="font-mono text-[10.5px] font-semibold text-slate-900 dark:text-[var(--text-primary)] bg-slate-100/90 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-1 block w-full break-words">
                               {resolvedContrast.incorrectSide.vectorFormula}
                             </p>
                           )}
                         </div>
                         <div
                           className={`flex items-center gap-1.5 text-[11px] font-semibold pt-1.5 border-t border-slate-200/70 ${
-                            feedback === 'wrong' ? 'text-rose-800' : 'text-amber-800'
+                            feedback === 'wrong' ? 'text-rose-800 dark:text-rose-300' : 'text-amber-800 dark:text-amber-300'
                           }`}
                         >
                           <Play className="w-3 h-3 fill-current shrink-0" />
@@ -1272,14 +1272,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             )}
 
             {/* Action Buttons: Never allow skipping unanswered exercises */}
-            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.25rem)] lg:static z-20 bg-white/95 backdrop-blur-xs pt-2 pb-1 -mx-1 px-1 rounded-xl border-t border-slate-100 lg:border-t-0 lg:bg-transparent lg:p-0 lg:m-0">
+            <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.25rem)] lg:static z-20 bg-white/95 dark:bg-[var(--stage-control-bg)] backdrop-blur-xs pt-2 pb-1 -mx-1 px-1 rounded-xl border-t border-slate-100 dark:border-[var(--border-subtle)] lg:border-t-0 lg:bg-transparent lg:p-0 lg:m-0">
               {feedback === 'idle' ? (
                 <button
                   type="button"
                   data-testid="lesson-check-answer-btn"
                   disabled={!canSubmit}
                   onClick={handleCheckAnswer}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
                 >
                   {t('lesson.checkAnswer')}
                 </button>
@@ -1290,7 +1290,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     onClick={() => {
                       clearInputState();
                     }}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4" />
                     {t('common.tryAgain')}
@@ -1298,7 +1298,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <button
                     type="button"
                     onClick={handleContinueExercise}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-semibold text-sm inline-flex items-center justify-center gap-1.5"
                   >
                     {stage === 'review' ? t('lesson.keepForLater') : t('lesson.reviewLater')}
                     <ArrowRight className="w-4 h-4" />
@@ -1329,7 +1329,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       {/* ================================================================= */}
       {stage === 'done' && (
         <div className="py-8 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
             {missedIds.length === 0 ? (
               <CheckCircle2 className="w-7 h-7" />
             ) : (
@@ -1337,17 +1337,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             )}
           </div>
           <div>
-            <h2 className="font-display text-xl font-bold text-slate-900">
+            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
               {lesson.title} completed
             </h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
               First-attempt score: {firstAttemptCorrectIds.length} / {lesson.exercises.length}
             </p>
           </div>
           <button
             type="button"
             onClick={onExit}
-            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-colors"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
           >
             {t('lesson.backToLessons')}
           </button>

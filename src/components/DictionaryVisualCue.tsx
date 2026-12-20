@@ -13,14 +13,14 @@ const MOTIF_ACCENTS: Record<
   { stroke: string; fillSoft: string; chipBg: string }
 > = {
   'lens-beam': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70' },
-  'speech-wave': { stroke: '#0369a1', fillSoft: '#e0f2fe', chipBg: 'bg-sky-50/70' },
-  'send-arc': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70' },
+  'speech-wave': { stroke: '#0369a1', fillSoft: '#e0f2fe', chipBg: 'bg-sky-50/70 dark:bg-sky-950/40' },
+  'send-arc': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
   'carry-bridge': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70' },
-  'step-yield': { stroke: '#047857', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70' },
+  'step-yield': { stroke: '#047857', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
   'arch-build': { stroke: '#4338ca', fillSoft: '#e0e7ff', chipBg: 'bg-indigo-50/70' },
-  'vector-path': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70' },
-  'polarity-flip': { stroke: '#b45309', fillSoft: '#fef3c7', chipBg: 'bg-amber-50/70' },
-  'shield-cushion': { stroke: '#6d28d9', fillSoft: '#ede9fe', chipBg: 'bg-violet-50/70' },
+  'vector-path': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
+  'polarity-flip': { stroke: '#b45309', fillSoft: '#fef3c7', chipBg: 'bg-amber-50/70 dark:bg-amber-950/40' },
+  'shield-cushion': { stroke: '#6d28d9', fillSoft: '#ede9fe', chipBg: 'bg-violet-50/70 dark:bg-violet-950/40' },
   'idiom-spark': { stroke: '#be185d', fillSoft: '#fce7f3', chipBg: 'bg-pink-50/70' },
 };
 
@@ -133,10 +133,10 @@ export const DictionaryVisualCue: React.FC<DictionaryVisualCueProps> = ({
   return (
     <div
       data-testid="dictionary-visual-cue"
-      className={`rounded-xl border border-slate-200 ${palette.chipBg} p-3 flex flex-col sm:flex-row sm:items-center gap-3`}
+      className={`rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] ${palette.chipBg} p-3 flex flex-col sm:flex-row sm:items-center gap-3`}
     >
       <div
-        className={`w-24 h-[60px] rounded-lg bg-white border border-slate-200/90 flex items-center justify-center shrink-0 ${
+        className={`w-24 h-[60px] rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200/90 dark:border-[var(--border-hairline)] flex items-center justify-center shrink-0 ${
           reducedMotion ? '' : 'transition-transform duration-200 hover:scale-[1.02]'
         }`}
       >
@@ -150,10 +150,10 @@ export const DictionaryVisualCue: React.FC<DictionaryVisualCueProps> = ({
       </div>
 
       <div className="min-w-0 space-y-1">
-        <p className="font-mono text-xs sm:text-[13px] font-bold text-slate-900 break-words">
+        <p className="font-mono text-xs sm:text-[13px] font-bold text-slate-900 dark:text-[var(--text-primary)] break-words">
           {formula}
         </p>
-        <p className="text-xs text-slate-600 leading-relaxed">{caption}</p>
+        <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">{caption}</p>
       </div>
     </div>
   );

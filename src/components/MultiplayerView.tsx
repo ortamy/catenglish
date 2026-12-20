@@ -105,14 +105,14 @@ const CatCinemaSeating: React.FC<CatCinemaSeatingProps> = ({
 
   return (
     <div
-      className="rounded-xl bg-slate-50/90 border border-slate-200/80 px-3 py-2.5 space-y-2"
+      className="rounded-xl bg-slate-50/90 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-2.5 space-y-2"
       aria-label={`${roomTitle}: ${t('meowhub.cinemaSeatedCount', { occupied: clampedOccupied, capacity: safeCapacity })}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-slate-600">
+        <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--text-muted)]">
           {t('meowhub.cinemaSeatingLabel')}
         </span>
-        <span className="text-[11px] font-bold text-slate-800 tabular-nums">
+        <span className="text-[11px] font-bold text-slate-800 dark:text-[var(--text-primary)] tabular-nums">
           {t('meowhub.cinemaSeatedCount', {
             occupied: clampedOccupied,
             capacity: safeCapacity,
@@ -233,6 +233,7 @@ interface MultiplayerViewProps {
   guestPlayerId: string;
   guestNickname: string;
   linkedAccount: LinkedAccountSummary | null;
+  launchIntent?: { mode: 'quick-join' | 'clubs' | 'host'; nonce: number } | null;
   onChangeGuestNickname: (nextName: string) => void;
   onOpenAccountSync: () => void;
   onOpenOutfitShop: () => void;
@@ -246,6 +247,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   guestPlayerId,
   guestNickname,
   linkedAccount,
+  launchIntent,
   onChangeGuestNickname,
   onOpenAccountSync,
   onOpenOutfitShop,
@@ -329,6 +331,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   } | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
+  const customRoomInputRef = useRef<HTMLInputElement | null>(null);
+  const handledLaunchNonceRef = useRef<number>(-1);
 
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
@@ -663,6 +667,42 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     ]
   );
 
+  // Execute DoorHub3D launch intent once per doorway transition
+  useEffect(() => {
+    if (!launchIntent || launchIntent.nonce === handledLaunchNonceRef.current) return;
+    handledLaunchNonceRef.current = launchIntent.nonce;
+
+    if (launchIntent.mode === 'quick-join') {
+      const target = selectQuickJoinRoom(rooms, preferredCefrLevel, levelFilter);
+      if (target) {
+        connectAndJoin({
+          roomId: target.roomId,
+          locationId: target.locationId,
+          themeId: target.themeId,
+          roomTitle: target.title,
+        });
+      }
+      return;
+    }
+
+    if (launchIntent.mode === 'host') {
+      window.setTimeout(() => {
+        customRoomInputRef.current?.scrollIntoView({
+          behavior: progress.reducedMotion ? 'auto' : 'smooth',
+          block: 'center',
+        });
+        customRoomInputRef.current?.focus();
+      }, 80);
+    }
+  }, [
+    launchIntent,
+    rooms,
+    preferredCefrLevel,
+    levelFilter,
+    connectAndJoin,
+    progress.reducedMotion,
+  ]);
+
   const handleLeaveRoom = useCallback(() => {
     intentionalLeaveRef.current = true;
     pendingRoomTargetRef.current = null;
@@ -798,15 +838,15 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     return (
       <div className="space-y-6" data-testid="multiplayer-lobby">
         {/* Clean Full-Width Hero Header */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-4 lg:gap-8">
+        <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-4 lg:gap-8">
           <div className="flex-1 min-w-0 max-w-3xl space-y-2">
-            <p className="text-xs font-semibold text-emerald-700">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               {t('meowhub.heroEyebrow')}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
               {t('meowhub.heroTitle')}
             </h1>
-            <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
+            <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed max-w-2xl">
               {t('meowhub.heroBody', {
                 count: SPEAKING_CLUB_ROOMS.length,
                 persona: personaLabel,
@@ -840,8 +880,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               onClick={onOpenAccountSync}
               className={`w-full sm:w-auto min-h-[44px] px-4 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
                 linkedAccount
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
+                  ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-800 dark:text-[var(--text-primary)]'
               }`}
             >
               <Cloud className="w-4 h-4 text-emerald-600" />
@@ -853,12 +893,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </div>
 
         {/* Instant Guest Nickname Card */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-3.5">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-6 space-y-3.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-slate-900">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
               {t('meowhub.step1Title')}
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
               {t('meowhub.step1Sub')}
             </span>
           </div>
@@ -877,16 +917,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 }
               }}
               placeholder={t('meowhub.nicknamePlaceholder')}
-              className="flex-1 min-w-[200px] min-h-[44px] px-3.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:border-emerald-500"
+              className="flex-1 min-w-[200px] min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
             />
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <span
                 data-testid="multiplayer-session-badge"
-                className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 {t('meowhub.sessionLabel')}
-                <span className="font-mono font-bold text-slate-900 tabular-nums">
+                <span className="font-mono font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
                   #{guestTag}
                 </span>
               </span>
@@ -896,12 +936,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
                   catPersona === 'pink-teacher'
                     ? 'border-pink-200 bg-pink-50/70 text-pink-900'
-                    : 'border-slate-200 bg-slate-50 text-slate-800'
+                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-800 dark:text-[var(--text-primary)]'
                 }`}
               >
                 {personaLabel}
                 {outfitNames.length > 0 && (
-                  <span className="text-slate-500 font-normal">
+                  <span className="text-slate-500 dark:text-[var(--text-muted)] font-normal">
                     · {outfitNames.length}{' '}
                     {outfitNames.length === 1
                       ? t('meowhub.itemSingular')
@@ -918,7 +958,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   setNicknameInput(rand);
                   onChangeGuestNickname(rand);
                 }}
-                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-colors"
               >
                 <Dices className="w-4 h-4 text-emerald-600" />
                 {t('meowhub.randomName')}
@@ -927,7 +967,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </div>
 
           {roomError && (
-            <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 rounded-xl px-3 py-2">
               {roomError}
             </p>
           )}
@@ -937,10 +977,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {t('meowhub.step2Title')}
               </h2>
-              <p className="text-xs text-slate-500 tabular-nums">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                 {t('meowhub.seatsSummary', {
                   seated: totalSeated,
                   capacity: totalCapacity,
@@ -951,7 +991,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div
-                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-1"
                 role="group"
                 aria-label={t('meowhub.filterAria')}
               >
@@ -965,8 +1005,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       onClick={() => setLevelFilter(flt.id)}
                       className={`min-h-[40px] px-3 rounded-lg text-xs font-bold transition-colors ${
                         active
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                          : 'text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {getLocalizedLevelFilterLabel(flt.id, locale)}
@@ -979,7 +1019,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 type="button"
                 onClick={fetchRooms}
                 disabled={loadingRooms}
-                className="w-full sm:w-auto min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="w-full sm:w-auto min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingRooms ? 'animate-spin' : ''}`} />
                 {t('meowhub.refresh')}
@@ -1020,12 +1060,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   onBlur={() =>
                     setHoveredRoomId((prev) => (prev === room.roomId ? null : prev))
                   }
-                  className="group bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-md overflow-hidden flex flex-col transition-all"
+                  className="group bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-300 hover:shadow-md overflow-hidden flex flex-col transition-all"
                 >
                   {/* Live Animated 3D Room Preview */}
                   <div
-                    className={`relative w-full aspect-[16/9] overflow-hidden border-b border-slate-100 ${
-                      isDarkScene ? 'bg-slate-900' : 'bg-[#eef5f1]'
+                    className={`relative w-full aspect-[16/9] overflow-hidden border-b border-slate-100 dark:border-[var(--border-subtle)] ${
+                      isDarkScene ? 'bg-slate-900' : 'bg-[#eef5f1] dark:bg-[var(--stage-backdrop)]'
                     }`}
                   >
                     {previewThemeId ? (
@@ -1049,7 +1089,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         className={`w-full h-full flex flex-col items-center justify-center p-5 text-center ${
                           isDarkScene
                             ? 'bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-slate-100'
-                            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] text-slate-800'
+                            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] text-slate-800 dark:text-[var(--text-primary)]'
                         }`}
                       >
                         <MapPin
@@ -1069,7 +1109,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       <span className="px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-bold tracking-wide">
                         {roomLevel}
                       </span>
-                      <span className="px-2.5 py-1 rounded-lg bg-white/95 text-slate-900 text-[11px] font-bold shadow-sm">
+                      <span className="px-2.5 py-1 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] text-[11px] font-bold shadow-sm">
                         {topicTitle}
                       </span>
                     </div>
@@ -1094,10 +1134,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
                     <div className="space-y-2">
                       <div>
-                        <h3 className="font-display text-lg font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
+                        <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-800 transition-colors">
                           {displayTitle}
                         </h3>
-                        <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed mt-0.5">
+                        <p className="text-xs sm:text-[13px] text-slate-600 dark:text-[var(--text-muted)] leading-relaxed mt-0.5">
                           {displayDescription}
                         </p>
                       </div>
@@ -1109,7 +1149,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             return (
                               <span
                                 key={host.id}
-                                className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-900"
+                                className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/70 text-[11px] font-semibold text-amber-900 dark:text-amber-300"
                                 title={hostCopy?.stanceLabel ?? host.stanceLabel}
                               >
                                 {host.name} · {hostCopy?.roleLabel ?? host.roleLabel}
@@ -1129,7 +1169,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                               <span
                                 key={kw}
                                 title={gloss ?? undefined}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700"
+                                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)]"
                               >
                                 <InteractiveText
                                   text={kw}
@@ -1157,8 +1197,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       accentHex={accentHex}
                     />
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
-                      <span className="text-xs text-slate-500 tabular-nums">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+                      <span className="text-xs text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                         {isFull
                           ? t('meowhub.lobbyFull')
                           : room.playerCount === 0
@@ -1179,7 +1219,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             roomTitle: room.title,
                           })
                         }
-                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition-colors"
+                        className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition-colors"
                       >
                         {isFull ? t('meowhub.roomFull') : t('meowhub.joinRoom')}
                       </button>
@@ -1192,26 +1232,27 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </section>
 
         {/* Create or Join Custom Speaking Room Code */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <h2 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 space-y-3">
+          <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2">
             <Plus className="w-4 h-4 text-emerald-600" />
             {t('meowhub.customRoomTitle')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <input
+              ref={customRoomInputRef}
               type="text"
               data-testid="custom-room-code-input"
               aria-label={t('meowhub.customRoomTitle')}
               value={customRoomCode}
               onChange={(e) => setCustomRoomCode(e.target.value)}
               placeholder={t('meowhub.customCodePlaceholder')}
-              className="sm:col-span-5 min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:border-emerald-500"
+              className="sm:col-span-5 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] text-sm font-mono text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
             />
             <select
               aria-label={t('meowhub.customRoomTitle')}
               value={customThemeId}
               onChange={(e) => setCustomThemeId(e.target.value as SpeakingClubThemeId)}
-              className="sm:col-span-4 min-h-[42px] px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-emerald-500"
+              className="sm:col-span-4 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] bg-white dark:bg-[var(--surface-card)] focus:outline-none focus:border-emerald-500"
             >
               {SPEAKING_CLUB_ROOMS.map((spec) => {
                 const localizedOpt = getLocalizedRoomMetadata(spec.themeId, locale);
@@ -1285,25 +1326,25 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   return (
     <div className="space-y-3 sm:space-y-4" data-testid="multiplayer-active-room">
       {/* Compact Room Top Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+      <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h1 className="font-display text-sm sm:text-lg font-bold text-slate-900 truncate max-w-[180px] sm:max-w-none">
+              <h1 className="font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] truncate max-w-[180px] sm:max-w-none">
                 {activeRoomDisplayTitle}
               </h1>
-              <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] sm:text-[11px] font-bold shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-emerald-600 text-white text-[10px] sm:text-[11px] font-bold shrink-0">
                 {clubSpec.level}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] sm:text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-[10px] sm:text-[11px] font-bold text-emerald-800 dark:text-emerald-300 tabular-nums shrink-0">
                 {players.length}/{activeRoom.maxCapacity}
                 <span className="hidden sm:inline"> {t('meowhub.learnersAndHosts')}</span>
               </span>
-              <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+              <span className="hidden sm:inline text-[11px] font-mono text-slate-500 dark:text-[var(--text-muted)]">
                 #{activeRoom.roomId}
               </span>
             </div>
-            <p className="hidden lg:block text-xs text-slate-500 mt-0.5">
+            <p className="hidden lg:block text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
               {t('meowhub.controlsTip')}
             </p>
           </div>
@@ -1317,8 +1358,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               aria-label="Room actions"
               className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center ${
                 roomActionsOpen
-                  ? 'bg-slate-900 border-slate-900 text-white'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
+                  ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                  : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)]'
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -1327,7 +1368,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="leave-room-btn"
               onClick={handleLeaveRoom}
-              className="min-h-[40px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 text-xs font-bold text-rose-700 dark:text-rose-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               {t('meowhub.leave')}
@@ -1344,7 +1385,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <button
               type="button"
               onClick={() => setEditingNicknameInRoom(true)}
-              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap shrink-0"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap shrink-0"
             >
               {t('meowhub.changeName')}
             </button>
@@ -1364,7 +1405,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 maxLength={MAX_NICKNAME_LENGTH}
                 value={nicknameInput}
                 onChange={(e) => setNicknameInput(e.target.value)}
-                className="w-32 min-h-[38px] lg:min-h-[34px] px-2.5 rounded-lg border border-emerald-400 text-sm lg:text-xs font-semibold text-slate-900"
+                className="w-32 min-h-[38px] lg:min-h-[34px] px-2.5 rounded-lg border border-emerald-400 text-sm lg:text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]"
               />
               <button
                 type="submit"
@@ -1378,7 +1419,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={onOpenOutfitShop}
-            className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             {t('meowhub.outfits')}
@@ -1389,7 +1430,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               type="button"
               data-testid="room-save-account-btn"
               onClick={onOpenAccountSync}
-              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] lg:min-h-[36px] px-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold text-amber-900 dark:text-amber-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Cloud className="w-3.5 h-3.5 shrink-0" />
               {t('meowhub.saveAccount')}
@@ -1399,7 +1440,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex min-h-[36px] px-3 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 text-xs font-bold text-rose-700 dark:text-rose-300 items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             {t('meowhub.leave')}
@@ -1411,7 +1452,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       {speakingRoundToast && (
         <div
           data-testid="meowhub-round-reward-toast"
-          className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-emerald-900"
+          className="rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold text-emerald-900 dark:text-emerald-300"
         >
           <span className="inline-flex items-center gap-2">
             <Trophy className="w-4 h-4 text-emerald-600" />
@@ -1420,7 +1461,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={() => setSpeakingRoundToast(null)}
-            className="text-emerald-700 hover:text-emerald-950 font-semibold"
+            className="text-emerald-700 dark:text-emerald-400 hover:text-emerald-950 font-semibold"
           >
             {t('meowhub.dismiss')}
           </button>
@@ -1433,18 +1474,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           {/* Interactive Topic Board (1-2 line compact prompt banner on <lg + collapsible tools) */}
           <div
             data-testid="meowhub-topic-board"
-            className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 space-y-2.5 sm:space-y-3"
+            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3 sm:p-4 space-y-2.5 sm:space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[11px] font-bold">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 text-[11px] font-bold">
                   {localizedActiveRoom.topicTitle}
                 </span>
-                <span className="text-[11px] font-bold text-slate-600 tabular-nums">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
                   Q{activeQ.displayNumber}/{activeQ.totalQuestions}
                 </span>
                 <span
-                  className="hidden sm:inline text-[11px] font-semibold text-slate-500 tabular-nums"
+                  className="hidden sm:inline text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums"
                   title={t('meowhub.roundProgress', {
                     progress: activeQ.roundProgress,
                     target: activeQ.roundTarget,
@@ -1465,8 +1506,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   data-testid="meowhub-timer-display"
                   className={`min-h-[34px] lg:min-h-[30px] px-2.5 rounded-lg border text-xs font-mono font-bold inline-flex items-center gap-1.5 tabular-nums ${
                     resolvedTopic.timerRunning
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                      ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-700 dark:text-[var(--text-secondary)]'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5 text-emerald-600" />
@@ -1483,7 +1524,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         action: resolvedTopic.timerRunning ? 'pause' : 'start',
                       })
                     }
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
                     {resolvedTopic.timerRunning ? (
                       <>
@@ -1501,7 +1542,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     type="button"
                     aria-label={t('meowhub.reset')}
                     onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
-                    className="min-h-[30px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
+                    className="min-h-[30px] px-2 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)]"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -1512,7 +1553,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   data-testid="meowhub-mobile-topic-tools-toggle"
                   onClick={() => setMobileTopicToolsOpen((v) => !v)}
                   aria-expanded={mobileTopicToolsOpen}
-                  className="lg:hidden min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
+                  className="lg:hidden min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1"
                 >
                   <span>
                     {mobileTopicToolsOpen
@@ -1529,10 +1570,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </div>
 
             {/* Active 1–2 Line Conversation Prompt Banner (Target English stays strictly in English) */}
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5 space-y-2">
+            <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-2.5 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <p
-                  className={`text-xs sm:text-[15px] font-bold text-slate-900 leading-snug ${
+                  className={`text-xs sm:text-[15px] font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug ${
                     mobileTopicToolsOpen ? '' : 'line-clamp-2 lg:line-clamp-none'
                   }`}
                 >
@@ -1553,7 +1594,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   aria-label={t('common.listen')}
                   onClick={() => onSpeak(activeQ.question.prompt)}
-                  className="shrink-0 min-w-[38px] min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center gap-1 text-[11px] font-semibold"
+                  className="shrink-0 min-w-[38px] min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center gap-1 text-[11px] font-semibold"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
                   <span className="hidden sm:inline">{t('common.listen')}</span>
@@ -1571,7 +1612,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         action: resolvedTopic.timerRunning ? 'pause' : 'start',
                       })
                     }
-                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
                   >
                     {resolvedTopic.timerRunning ? (
                       <>
@@ -1589,7 +1630,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     type="button"
                     aria-label={t('meowhub.reset')}
                     onClick={() => sendWs({ type: 'topic:timer_toggle', action: 'reset' })}
-                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 inline-flex items-center gap-1"
+                    className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] inline-flex items-center gap-1"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     {t('meowhub.reset')}
@@ -1604,9 +1645,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
                       switchToMobileChat();
                     }}
-                    className="text-left min-h-[38px] lg:min-h-[28px] px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-medium transition-colors"
+                    className="text-left min-h-[38px] lg:min-h-[28px] px-2.5 py-1 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-300 text-slate-700 dark:text-[var(--text-secondary)] font-medium transition-colors"
                   >
-                    <span className="font-bold text-emerald-700 mr-1">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400 mr-1">
                       {t('meowhub.starterLabel')}
                     </span>
                     {activeQ.question.starter}
@@ -1617,7 +1658,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       type="button"
                       data-testid="meowhub-topic-shuffle-btn"
                       onClick={() => sendWs({ type: 'topic:shuffle' })}
-                      className="min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      className="min-h-[38px] lg:min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
                       <Shuffle className="w-3.5 h-3.5 shrink-0" />
                       {t('meowhub.shuffle')}
@@ -1626,15 +1667,15 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       type="button"
                       data-testid="meowhub-topic-next-btn"
                       onClick={() => sendWs({ type: 'topic:next' })}
-                      className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                      className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                     >
                       {t('meowhub.nextPrompt')}
                     </button>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500">
-                  <strong className="text-slate-700">{t('meowhub.focusLabel')}</strong>{' '}
+                <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
+                  <strong className="text-slate-700 dark:text-[var(--text-secondary)]">{t('meowhub.focusLabel')}</strong>{' '}
                   {activeQ.question.focusTip}
                 </p>
               </div>
@@ -1654,7 +1695,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       <span
                         key={host.id}
                         title={hostCopy?.stanceLabel ?? host.stanceLabel}
-                        className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-950"
+                        className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-950 dark:text-amber-300"
                       >
                         {host.name} · {hostCopy?.roleLabel ?? host.roleLabel}
                       </span>
@@ -1675,7 +1716,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   data-testid="meowhub-vocab-toggle-btn"
                   onClick={() => setShowVocabHints((v) => !v)}
-                  className="min-h-[38px] lg:min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="min-h-[38px] lg:min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                   {t('meowhub.vocabHints')}
@@ -1690,9 +1731,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               {showVocabHints && (
                 <div
                   data-testid="meowhub-vocab-hints"
-                  className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
+                  className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)]"
                 >
-                  <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] mr-1">
                     {t('meowhub.tapAnyWord')}
                   </span>
                   {clubSpec.keywords.map((kw) => {
@@ -1702,7 +1743,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     return (
                       <span
                         key={kw}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 inline-flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1"
                       >
                         <InteractiveText
                           text={kw}
@@ -1711,7 +1752,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           onMeow={onMeow}
                         />
                         {gloss && (
-                          <span className="text-[10px] font-normal text-slate-500">
+                          <span className="text-[10px] font-normal text-slate-500 dark:text-[var(--text-muted)]">
                             ({gloss})
                           </span>
                         )}
@@ -1725,7 +1766,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
           {/* Mobile 3-Tab Room Switcher (<lg): 3D Room / Club Chat / Cats Here */}
           <div
-            className="lg:hidden grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200"
+            className="lg:hidden grid grid-cols-3 gap-1.5 bg-white dark:bg-[var(--surface-card)] p-1.5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)]"
             role="tablist"
             aria-label="Meowhub room panels"
           >
@@ -1737,8 +1778,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               onClick={() => setMobileRoomTab('stage')}
               className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 mobileRoomTab === 'stage'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-50'
+                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -1756,8 +1797,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               }}
               className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 mobileRoomTab === 'chat'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-50'
+                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -1775,8 +1816,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               }}
               className={`min-h-[42px] px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 mobileRoomTab === 'players'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-50'
+                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               <Users className="w-3.5 h-3.5 shrink-0" />
@@ -1821,7 +1862,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               />
 
               {connectionState === 'reconnecting' && (
-                <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-xs font-bold text-amber-900">
+                <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/45 border border-amber-300 dark:border-amber-700/70 text-xs font-bold text-amber-900 dark:text-amber-300">
                   {t('meowhub.reconnecting')}
                 </div>
               )}
@@ -1832,7 +1873,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   data-testid="meowhub-quick-reply-btn"
                   onClick={switchToMobileChat}
-                  className="lg:hidden absolute bottom-3 left-3 z-10 min-h-[40px] px-3.5 rounded-xl bg-white/95 hover:bg-white border border-emerald-300 shadow-md text-xs font-bold text-slate-900 inline-flex items-center gap-2"
+                  className="lg:hidden absolute bottom-3 left-3 z-10 min-h-[40px] px-3.5 rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] border border-emerald-300 dark:border-emerald-700/80 shadow-md text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center gap-2"
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
                   {t('meowhub.replyInChat')}
@@ -1841,7 +1882,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
               {/* Touch D-Pad for Mobile/Pointer convenience (40px targets) */}
               {showTouchPad && (
-                <div className="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1.5 bg-white/95 p-2 rounded-2xl border border-slate-200 shadow-md touch-none">
+                <div className="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1.5 bg-white/95 dark:bg-[var(--stage-control-bg)] p-2 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-md touch-none">
                   <div />
                   <button
                     type="button"
@@ -1850,7 +1891,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     onPointerUp={() => setTouchVector(0, 0)}
                     onPointerLeave={() => setTouchVector(0, 0)}
                     onPointerCancel={() => setTouchVector(0, 0)}
-                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] active:bg-emerald-200 flex items-center justify-center"
                   >
                     <ArrowUp className="w-4 h-4" />
                   </button>
@@ -1862,7 +1903,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     onPointerUp={() => setTouchVector(0, 0)}
                     onPointerLeave={() => setTouchVector(0, 0)}
                     onPointerCancel={() => setTouchVector(0, 0)}
-                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] active:bg-emerald-200 flex items-center justify-center"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
@@ -1873,7 +1914,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     onPointerUp={() => setTouchVector(0, 0)}
                     onPointerLeave={() => setTouchVector(0, 0)}
                     onPointerCancel={() => setTouchVector(0, 0)}
-                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] active:bg-emerald-200 flex items-center justify-center"
                   >
                     <ArrowDown className="w-4 h-4" />
                   </button>
@@ -1884,7 +1925,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     onPointerUp={() => setTouchVector(0, 0)}
                     onPointerLeave={() => setTouchVector(0, 0)}
                     onPointerCancel={() => setTouchVector(0, 0)}
-                    className="w-10 h-10 rounded-xl bg-slate-100 active:bg-emerald-200 flex items-center justify-center"
+                    className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] active:bg-emerald-200 flex items-center justify-center"
                   >
                     <ArrowRight className="w-4 h-4" />
                   </button>
@@ -1893,12 +1934,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </div>
 
             {/* Emote & Action Bar */}
-            <div className="order-2 lg:order-3 bg-white rounded-2xl border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="order-2 lg:order-3 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('jump')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                   {t('meowhub.emoteJump')}
@@ -1906,7 +1947,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('wave')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
                 >
                   <Hand className="w-3.5 h-3.5 text-emerald-600" />
                   {t('meowhub.emoteWave')}
@@ -1914,14 +1955,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('sit')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] whitespace-nowrap shrink-0"
                 >
                   {t('meowhub.emoteSit')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleTriggerEmote('dance')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Music className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   {t('meowhub.emoteDance')}
@@ -1930,7 +1971,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   data-testid="multiplayer-meow-btn"
                   onClick={() => handleTriggerEmote('meow')}
-                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-900 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] lg:min-h-[34px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-bold text-emerald-900 dark:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Volume2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   {t('meowhub.emoteMeow')}
@@ -1944,8 +1985,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   onClick={() => setMobileCoopOpen((v) => !v)}
                   className={`lg:hidden min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     mobileCoopOpen || quiz || gather
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                      : 'border-slate-200 text-slate-700'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)]'
                   }`}
                 >
                   <Gamepad2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -1956,8 +1997,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   onClick={() => setShowTouchPad((s) => !s)}
                   className={`min-h-[40px] lg:min-h-[34px] px-3 rounded-xl border text-xs font-semibold ${
                     showTouchPad
-                      ? 'bg-slate-900 border-slate-900 text-white'
-                      : 'border-slate-200 text-slate-600 hover:text-slate-900'
+                      ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {showTouchPad ? t('meowhub.hideDPad') : t('meowhub.showDPad')}
@@ -1969,10 +2010,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <div
               className={`order-3 lg:order-1 ${
                 mobileCoopOpen || quiz || gather ? 'block' : 'hidden lg:block'
-              } bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3`}
+              } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-3`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">
                   <Gamepad2 className="w-4 h-4 text-emerald-600" />
                   {t('meowhub.playTogether')}
                 </div>
@@ -1994,8 +2035,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         onClick={() => sendWs({ type: 'mode:start', mode: m.id })}
                         className={`min-h-[38px] lg:min-h-[32px] px-3 rounded-lg text-xs font-bold transition-colors ${
                           isCurrent
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                            ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-slate-700 dark:text-[var(--text-secondary)]'
                         }`}
                       >
                         {m.label}
@@ -2008,20 +2049,20 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               {quiz && activity && (
                 <div
                   data-testid="multiplayer-quiz-panel"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2.5"
+                  className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/60 dark:bg-emerald-950/40 p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                       {t('meowhub.modeQuizRelay')} · {quiz.question.level}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
                       {t('meowhub.quizAnswered', {
                         done: quiz.answeredPlayerIds.length,
                         total: Math.max(1, players.length),
                       })}
                     </span>
                   </div>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     <InteractiveText
                       text={quiz.question.prompt}
                       track={progress.track}
@@ -2057,10 +2098,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             showOutcome && isCorrect
                               ? 'bg-emerald-600 border-emerald-700 text-white'
                               : showOutcome && picked && !isCorrect
-                                ? 'bg-rose-100 border-rose-300 text-rose-800'
+                                ? 'bg-rose-100 dark:bg-rose-900/45 border-rose-300 text-rose-800 dark:text-rose-300'
                                 : picked
-                                  ? 'bg-slate-900 border-slate-900 text-white'
-                                  : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
+                                  ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)]'
                           }`}
                         >
                           {opt}
@@ -2069,12 +2110,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     })}
                   </div>
                   {selfAnsweredQuiz && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-700 dark:text-[var(--text-secondary)]">
                       <span>{quiz.question.explanation}</span>
                       <button
                         type="button"
                         onClick={() => sendWs({ type: 'mode:start', mode: 'quiz-relay' })}
-                        className="min-h-[38px] lg:min-h-[30px] px-3 rounded-lg bg-slate-900 text-white font-bold text-[11px]"
+                        className="min-h-[38px] lg:min-h-[30px] px-3 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white font-bold text-[11px]"
                       >
                         {t('meowhub.nextQuestion')}
                       </button>
@@ -2086,20 +2127,20 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               {gather && activity && (
                 <div
                   data-testid="multiplayer-gather-panel"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 flex flex-wrap items-center justify-between gap-2"
+                  className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 flex flex-wrap items-center justify-between gap-2"
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-emerald-600" />
                       {gather.spot.prompt}
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)]">
                       {t('meowhub.gatherInstruction')}{' '}
                       <strong>
                         {gather.arrivedPlayerIds.length}/{Math.max(1, players.length)}
                       </strong>
                       {selfArrivedGather && (
-                        <span className="ml-2 text-emerald-700 font-bold inline-flex items-center gap-1">
+                        <span className="ml-2 text-emerald-700 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           {t('meowhub.youArrived')}
                         </span>
@@ -2109,7 +2150,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <button
                     type="button"
                     onClick={() => sendWs({ type: 'mode:start', mode: 'spatial-gather' })}
-                    className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 text-white text-[11px] font-bold"
+                    className="min-h-[38px] lg:min-h-[32px] px-3 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white text-[11px] font-bold"
                   >
                     {t('meowhub.newSpot')}
                   </button>
@@ -2123,18 +2164,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         <div
           className={`${
             mobileRoomTab === 'chat' || mobileRoomTab === 'players' ? 'flex' : 'hidden lg:flex'
-          } lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex-col h-[calc(100dvh-235px)] min-h-[340px] max-h-[540px] lg:h-[760px] lg:max-h-none`}
+          } lg:col-span-5 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-hidden flex-col h-[calc(100dvh-235px)] min-h-[340px] max-h-[540px] lg:h-[760px] lg:max-h-none`}
         >
           {/* Desktop Tabs (mobile uses unified 3-tab bar above) */}
-          <div className="hidden lg:grid grid-cols-2 border-b border-slate-200 bg-slate-50/80">
+          <div className="hidden lg:grid grid-cols-2 border-b border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/80 dark:bg-[var(--surface-subtle)]">
             <button
               type="button"
               data-testid="multiplayer-tab-chat"
               onClick={() => setSideTab('chat')}
               className={`min-h-[44px] text-xs font-bold inline-flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
                 sideTab === 'chat'
-                  ? 'border-emerald-500 bg-white text-slate-900'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-emerald-500 bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)]'
+                  : 'border-transparent text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-800 dark:hover:text-[var(--text-primary)]'
               }`}
             >
               <MessageSquare className="w-4 h-4" />
@@ -2146,8 +2187,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               onClick={() => setSideTab('players')}
               className={`min-h-[44px] text-xs font-bold inline-flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
                 sideTab === 'players'
-                  ? 'border-emerald-500 bg-white text-slate-900'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'border-emerald-500 bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)]'
+                  : 'border-transparent text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-800 dark:hover:text-[var(--text-primary)]'
               }`}
             >
               <Users className="w-4 h-4" />
@@ -2160,8 +2201,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           {sideTab === 'chat' ? (
             <>
               {/* Subtle Coach Hints Toggle Bar */}
-              <div className="px-3.5 py-2 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-slate-500 truncate">
+              <div className="px-3.5 py-2 border-b border-slate-100 dark:border-[var(--border-subtle)] bg-slate-50/50 dark:bg-[var(--surface-subtle)] flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-500 dark:text-[var(--text-muted)] truncate">
                   {t('meowhub.tapEnglishWord')}
                 </span>
                 <button
@@ -2170,8 +2211,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   onClick={() => setShowCoachHints((v) => !v)}
                   className={`min-h-[30px] px-2.5 py-0.5 rounded-md font-bold border transition-colors shrink-0 ${
                     showCoachHints
-                      ? 'bg-amber-50 border-amber-200 text-amber-900'
-                      : 'bg-white border-slate-200 text-slate-500'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
+                      : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 dark:text-[var(--text-muted)]'
                   }`}
                 >
                   {t('meowhub.coachHintsToggle', {
@@ -2186,7 +2227,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 className="flex-1 overflow-y-auto p-3.5 space-y-2.5"
               >
                 {visibleChat.length === 0 && (
-                  <p className="text-xs text-slate-400 text-center py-6">
+                  <p className="text-xs text-slate-400 dark:text-[var(--text-subtle)] text-center py-6">
                     {t('meowhub.emptyChat')}
                   </p>
                 )}
@@ -2199,7 +2240,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     return (
                       <div
                         key={msg.id}
-                        className="text-[11px] text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 text-center"
+                        className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] bg-slate-50 dark:bg-[var(--surface-subtle)] rounded-lg px-2.5 py-1.5 text-center"
                       >
                         {msg.kind === 'emote' ? (
                           <span>
@@ -2218,14 +2259,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       <div
                         key={msg.id}
                         data-testid="meowhub-ai-cohost-msg"
-                        className="rounded-xl p-3 border border-amber-200 bg-amber-50/75 mr-2 space-y-1.5"
+                        className="rounded-xl p-3 border border-amber-200 dark:border-amber-800/70 bg-amber-50/75 mr-2 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-amber-950">
+                            <span className="text-[11px] font-bold text-amber-950 dark:text-amber-300">
                               {msg.nickname}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 text-[10px] font-bold text-amber-950">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 text-[10px] font-bold text-amber-950 dark:text-amber-300">
                               {localizedHost?.roleLabel ??
                                 msg.hostRoleLabel ??
                                 t('meowhub.aiCoHostBadge')}
@@ -2235,12 +2276,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             type="button"
                             aria-label={`Read ${msg.nickname}'s reply aloud`}
                             onClick={() => onSpeak(msg.text)}
-                            className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded text-amber-800 hover:bg-amber-100"
+                            className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <p className="text-xs text-slate-900 leading-relaxed break-words">
+                        <p className="text-xs text-slate-900 dark:text-[var(--text-primary)] leading-relaxed break-words">
                           <InteractiveText
                             text={msg.text}
                             track={progress.track}
@@ -2255,7 +2296,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           />
                         </p>
                         {showCoachHints && msg.coachHint && (
-                          <div className="rounded-lg bg-white/85 border border-amber-200/80 px-2.5 py-1.5 text-[11px] text-amber-950">
+                          <div className="rounded-lg bg-white/85 dark:bg-[var(--surface-card-alpha)] border border-amber-200/80 dark:border-amber-800/70 px-2.5 py-1.5 text-[11px] text-amber-950 dark:text-amber-300">
                             <strong className="font-bold mr-1">
                               {t('meowhub.coachHintLabel')}
                             </strong>
@@ -2271,15 +2312,15 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       key={msg.id}
                       className={`group rounded-xl p-2.5 border ${
                         isSelf
-                          ? 'bg-emerald-50/70 border-emerald-200 ml-4'
-                          : 'bg-white border-slate-200 mr-4'
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 ml-4'
+                          : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] mr-4'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] font-bold text-slate-800">
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-[var(--text-primary)]">
                           {msg.nickname}
                           {isSelf && (
-                            <span className="text-emerald-700 ml-1">
+                            <span className="text-emerald-700 dark:text-emerald-400 ml-1">
                               {t('meowhub.youTag')}
                             </span>
                           )}
@@ -2291,7 +2332,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                               aria-label={`Mute ${msg.nickname}`}
                               title={t('meowhub.mute')}
                               onClick={() => toggleMutePlayer(msg.playerId)}
-                              className="p-1.5 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                              className="p-1.5 rounded text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
                             >
                               <VolumeX className="w-3.5 h-3.5" />
                             </button>
@@ -2307,14 +2348,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                                   reason: 'User reported chat message',
                                 })
                               }
-                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              className="p-1.5 rounded text-slate-400 dark:text-[var(--text-subtle)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/55"
                             >
                               <Flag className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         )}
                       </div>
-                      <p className="text-xs text-slate-800 leading-relaxed break-words">
+                      <p className="text-xs text-slate-800 dark:text-[var(--text-primary)] leading-relaxed break-words">
                         <InteractiveText
                           text={msg.text}
                           track={progress.track}
@@ -2334,12 +2375,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </div>
 
               {(rateLimitNotice || reportNotice) && (
-                <div className="px-3.5 py-2 bg-amber-50 border-t border-amber-200 text-[11px] font-semibold text-amber-900">
+                <div className="px-3.5 py-2 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-800/70 text-[11px] font-semibold text-amber-900 dark:text-amber-300">
                   {rateLimitNotice ?? reportNotice}
                 </div>
               )}
 
-              <div className="sticky bottom-0 z-10 border-t border-slate-200 bg-slate-50">
+              <div className="sticky bottom-0 z-10 border-t border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)]">
                 <div className="lg:hidden px-3 pt-2 flex items-center gap-1.5 overflow-x-auto">
                   <button
                     type="button"
@@ -2347,7 +2388,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       setChatInput(activeQ.question.starter.replace(/\.\.\.$/, ' '));
                       chatInputRef.current?.focus();
                     }}
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0"
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap shrink-0"
                   >
                     {t('meowhub.useStarter')}
                   </button>
@@ -2373,13 +2414,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder={t('meowhub.chatPlaceholder')}
-                    className="flex-1 min-w-0 min-h-[44px] lg:min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="flex-1 min-w-0 min-h-[44px] lg:min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                   />
                   <button
                     type="submit"
                     data-testid="multiplayer-chat-send-btn"
                     aria-label={t('meowhub.send')}
-                    className="min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="min-h-[44px] lg:min-h-[40px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <Send className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('meowhub.send')}</span>
@@ -2398,19 +2439,19 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 return (
                   <div
                     key={host.id}
-                    className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex items-start justify-between gap-2"
+                    className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/40 p-3 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900">{host.name}</span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-950">
+                        <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{host.name}</span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 dark:text-amber-300">
                           {t('meowhub.aiCoHostBadge')}
                         </span>
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-900">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-[var(--surface-card)] border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300">
                           {hostCopy?.roleLabel ?? host.roleLabel}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600">
+                      <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)]">
                         {hostCopy?.stanceLabel ?? host.stanceLabel}
                       </p>
                     </div>
@@ -2430,13 +2471,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 return (
                   <div
                     key={p.playerId}
-                    className="rounded-xl border border-slate-200 p-3 flex items-start justify-between gap-2"
+                    className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] p-3 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900">{pName}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{pName}</span>
                         {isSelf && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
                             {t('meowhub.youBadge')}
                           </span>
                         )}
@@ -2444,7 +2485,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                             p.catPersona === 'pink-teacher'
                               ? 'bg-pink-100 text-pink-800'
-                              : 'bg-slate-100 text-slate-700'
+                              : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]'
                           }`}
                         >
                           {p.catPersona === 'pink-teacher'
@@ -2452,7 +2493,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                             : t('meowhub.personaClassic')}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                         {pOutfits.length > 0
                           ? pOutfits.join(' · ')
                           : t('meowhub.defaultLook')}
@@ -2460,7 +2501,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-xs font-bold text-amber-700 inline-flex items-center gap-1 tabular-nums">
+                      <span className="text-xs font-bold text-amber-700 dark:text-amber-400 inline-flex items-center gap-1 tabular-nums">
                         <Trophy className="w-3.5 h-3.5" />
                         {p.score}
                       </span>
@@ -2470,8 +2511,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           onClick={() => toggleMutePlayer(p.playerId)}
                           className={`min-h-[28px] px-2 rounded-lg text-[11px] font-semibold border ${
                             isMuted
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                              ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-500'
+                              : 'bg-white dark:bg-[var(--surface-card)] text-slate-600 dark:text-[var(--text-muted)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                           }`}
                         >
                           {isMuted ? t('meowhub.unmute') : t('meowhub.mute')}

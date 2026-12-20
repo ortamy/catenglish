@@ -197,11 +197,11 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
   return (
     <section
       aria-label="Grammar proficiency radar chart"
-      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 h-full flex flex-col justify-between gap-4"
+      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 h-full flex flex-col justify-between gap-4"
     >
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+          <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
             Grammar Proficiency Radar
           </h2>
 
@@ -211,15 +211,15 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
             aria-pressed={showTargetRing}
             className={`min-h-[34px] px-3 py-1 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               showTargetRing
-                ? 'bg-slate-900 text-white border-slate-900'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-500'
+                : 'bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
             }`}
           >
             75% Target Ring
           </button>
         </div>
 
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] leading-relaxed">
           Select any axis to inspect accuracy, completed modules, and next practice.
         </p>
       </div>
@@ -235,7 +235,7 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
           className="w-full max-w-[440px] h-auto select-none"
         />
         {!hasAnyProgress && (
-          <p className="text-xs text-slate-500 text-center mt-1 max-w-sm leading-relaxed">
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] text-center mt-1 max-w-sm leading-relaxed">
             Complete any lesson to plot your live proficiency polygon inside the 75% guide.
           </p>
         )}
@@ -254,14 +254,14 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
                 aria-pressed={active}
                 className={`px-3 py-2.5 rounded-xl border text-left transition-colors ${
                   active
-                    ? 'bg-emerald-50 border-emerald-500 text-slate-900'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-slate-900 dark:text-[var(--text-primary)]'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <span className="block text-[11px] font-semibold leading-snug">
                   {axis.shortLabel}
                 </span>
-                <span className="block font-display text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                <span className="block font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5">
                   {axis.score}%
                 </span>
               </button>
@@ -270,22 +270,22 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
         </div>
 
         {selectedAxis && (
-          <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3.5 space-y-2.5">
+          <div className="rounded-xl bg-slate-50/80 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] p-3.5 space-y-2.5">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {selectedAxis.label}
               </h3>
-              <span className="font-display text-sm font-bold text-emerald-700 tabular-nums shrink-0">
+              <span className="font-display text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                 {selectedAxis.score}%
               </span>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
               {selectedAxis.description}
             </p>
 
             <div className="pt-2.5 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                 <span>
                   {selectedAxis.completedLessons}/{selectedAxis.totalLessons} modules
                 </span>
@@ -304,7 +304,7 @@ export const GrammarRadarChart: React.FC<GrammarRadarChartProps> = ({
                 <button
                   type="button"
                   onClick={() => onPracticeLesson(nextLesson)}
-                  className="sm:shrink-0 min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center sm:justify-between gap-2 transition-colors whitespace-nowrap"
+                  className="sm:shrink-0 min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center sm:justify-between gap-2 transition-colors whitespace-nowrap"
                 >
                   <span>Practice: {nextLesson.title}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />

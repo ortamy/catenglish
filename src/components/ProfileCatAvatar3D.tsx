@@ -281,8 +281,8 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       aria-label="Interactive 3D cat avatar — click to pet"
       className={`group relative w-full h-[196px] sm:h-[240px] rounded-2xl border overflow-hidden flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
         persona === 'pink-teacher'
-          ? 'bg-gradient-to-b from-rose-50 via-[#fff7fa] to-emerald-50/40 border-rose-200 hover:border-rose-300'
-          : 'bg-gradient-to-b from-[#eef7f2] via-[#f6fbf8] to-slate-50 border-slate-200 hover:border-emerald-300'
+          ? 'bg-gradient-to-b from-rose-50 via-[#fff7fa] to-emerald-50/40 border-rose-200 dark:border-rose-800/70 hover:border-rose-300'
+          : 'bg-gradient-to-b from-[#eef7f2] via-[#f6fbf8] to-slate-50 border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-300'
       }`}
     >
       {useStaticFallback || contextLost ? (
@@ -294,7 +294,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
             reducedMotion={reducedMotion}
             className="!w-28 !h-28"
           />
-          <span className="text-[11px] font-medium text-slate-500">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
             Click to pet
           </span>
         </div>

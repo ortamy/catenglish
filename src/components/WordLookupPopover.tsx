@@ -42,12 +42,12 @@ interface WordLookupPopoverProps {
 
 function getCefrBadgeClasses(level: CefrLevel): string {
   if (level === 'A1' || level === 'A2') {
-    return 'bg-emerald-100 text-emerald-900 border-emerald-300';
+    return 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/80';
   }
   if (level === 'B1' || level === 'B2') {
-    return 'bg-sky-100 text-sky-900 border-sky-300';
+    return 'bg-sky-100 dark:bg-sky-900/45 text-sky-900 dark:text-sky-300 border-sky-300';
   }
-  return 'bg-violet-100 text-violet-900 border-violet-300';
+  return 'bg-violet-100 dark:bg-violet-900/45 text-violet-900 dark:text-violet-300 border-violet-300';
 }
 
 function escapeRegExp(text: string): string {
@@ -178,18 +178,18 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   const cardBody = (
     <>
       {/* Header: Word, Base Lemma, IPA, CEFR & Part of Speech */}
-      <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+      <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-display text-lg font-bold text-slate-900 leading-tight">
+            <span className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-tight">
               {surfaceClean || entry.word}
             </span>
             {showBaseLemma && (
               <span
                 data-testid="lookup-lemma"
-                className="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-md px-1.5 py-0.5"
+                className="text-[11px] font-semibold text-slate-600 dark:text-[var(--text-muted)] bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-1.5 py-0.5"
               >
-                lemma: <strong className="text-slate-900">{entry.lemma}</strong>
+                lemma: <strong className="text-slate-900 dark:text-[var(--text-primary)]">{entry.lemma}</strong>
               </span>
             )}
             <span
@@ -203,17 +203,17 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span data-testid="lookup-phonetic" className="font-mono text-slate-500">
+            <span data-testid="lookup-phonetic" className="font-mono text-slate-500 dark:text-[var(--text-muted)]">
               {entry.phonetic}
             </span>
             <span
               data-testid="lookup-pos"
-              className="font-semibold text-emerald-700"
+              className="font-semibold text-emerald-700 dark:text-emerald-400"
             >
               {entry.partOfSpeech}
             </span>
             {entry.isPhrase && (
-              <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+              <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded px-1.5 py-0.5">
                 phrase
               </span>
             )}
@@ -225,7 +225,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           data-testid="lookup-close-btn"
           onClick={onClose}
           aria-label={t('common.close')}
-          className="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center shrink-0 transition-colors"
+          className="min-w-[40px] min-h-[40px] rounded-xl text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] flex items-center justify-center shrink-0 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -234,33 +234,33 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
       {/* Section A: Context Sentence */}
       <div
         data-testid="lookup-context-section"
-        className="mt-3 rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-1.5"
+        className="mt-3 rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/90 dark:border-[var(--border-hairline)] p-3 space-y-1.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
             Context
           </span>
           {!scaffolding.englishImmersionOnly && (
-            <span className="text-[10px] font-medium text-emerald-700">
+            <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
               {result.isSynthesizedRu ? 'Контекст' : 'Перевод предложения'}
             </span>
           )}
         </div>
 
-        <p className="text-xs font-semibold text-slate-900 leading-relaxed">
+        <p className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
           {renderHighlightedSentence(
             result.sentenceEn,
             [surfaceClean || entry.word],
-            'bg-emerald-100 text-emerald-950 font-bold px-1 rounded'
+            'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-950 dark:text-emerald-300 font-bold px-1 rounded'
           )}
         </p>
 
         {!scaffolding.englishImmersionOnly && (
-          <p className="text-xs text-slate-700 leading-relaxed pt-1 border-t border-slate-200/70">
+          <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed pt-1 border-t border-slate-200/70">
             {renderHighlightedSentence(
               result.sentenceRu,
               result.matchedRuHighlights,
-              'bg-amber-100 text-slate-950 font-semibold px-1 rounded'
+              'bg-amber-100 dark:bg-amber-900/45 text-slate-950 dark:text-[var(--text-primary)] font-semibold px-1 rounded'
             )}
           </p>
         )}
@@ -272,11 +272,11 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         className="mt-3 space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
             Word Breakdown
           </span>
           {track === 'kids' && (
-            <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5 inline-flex items-center gap-1">
+            <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 rounded-md px-1.5 py-0.5 inline-flex items-center gap-1">
               <Sparkles className="w-2.5 h-2.5" />
               {t('settings.track.kids.label')}
             </span>
@@ -284,47 +284,47 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         </div>
 
         {!scaffolding.englishImmersionOnly && (
-          <p className="text-sm font-bold text-emerald-900">
+          <p className="text-sm font-bold text-emerald-900 dark:text-emerald-300">
             {entry.ruTranslation}
           </p>
         )}
 
-        <p className="text-xs text-slate-700 leading-relaxed">
+        <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
           {result.explanation}
         </p>
 
         {entry.physicsTip && (
-          <p className="text-[11px] text-emerald-900 bg-emerald-50/75 border border-emerald-200 rounded-lg px-2.5 py-1.5 leading-snug">
-            <BookOpen className="w-3 h-3 inline mr-1 -mt-0.5 text-emerald-700" />
+          <p className="text-[11px] text-emerald-900 dark:text-emerald-300 bg-emerald-50/75 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5 leading-snug">
+            <BookOpen className="w-3 h-3 inline mr-1 -mt-0.5 text-emerald-700 dark:text-emerald-400" />
             {entry.physicsTip}
           </p>
         )}
 
-        <p className="text-[11px] text-slate-500 italic">
+        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic">
           “{entry.example}”
         </p>
 
         {sourceContext && (
           <div
             data-testid="lookup-memory-anchor-preview"
-            className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 flex items-center gap-2 text-[11px] text-slate-700"
+            className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-2.5 py-2 flex items-center gap-2 text-[11px] text-slate-700 dark:text-[var(--text-secondary)]"
           >
             {sourceContext.originMode === 'cinema' ? (
-              <Clapperboard className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Clapperboard className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             ) : sourceContext.originMode === 'town' ? (
-              <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             ) : sourceContext.originMode === 'detective' ? (
-              <Search className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Search className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             ) : (
-              <Compass className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Compass className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             )}
             <div className="min-w-0">
-              <p className="font-semibold text-slate-800 truncate">
+              <p className="font-semibold text-slate-800 dark:text-[var(--text-primary)] truncate">
                 Anchor: {sourceContext.originLabel}
                 {sourceContext.originDetail ? ` · ${sourceContext.originDetail}` : ''}
               </p>
               {(sourceContext.visualTag || sourceContext.sceneOverride?.caption) && (
-                <p className="text-[10px] text-slate-500 truncate">
+                <p className="text-[10px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                   Scene: {sourceContext.visualTag ?? sourceContext.sceneOverride?.caption}
                 </p>
               )}
@@ -334,7 +334,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
       </div>
 
       {/* Footer Actions: Pronounce + Save to Flashcards + Meow */}
-      <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-2">
+      <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {onSpeak && (
             <button
@@ -359,13 +359,13 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
             }}
             className={`min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
               isSaved
-                ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
-                : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
+                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
             }`}
           >
             {isSaved ? (
               <>
-                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 Saved in Deck ✓
               </>
             ) : (
@@ -384,9 +384,9 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
                 onClose();
                 onOpenDictionary(entry.lemma || entry.word);
               }}
-              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <BookOpenText className="w-3.5 h-3.5 text-emerald-700" />
+              <BookOpenText className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               {t('dictionary.quickOpenBtn')}
             </button>
           )}
@@ -396,9 +396,9 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
               type="button"
               onClick={onMeow}
               aria-label="Cat meow"
-              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ml-auto"
+              className="min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors ml-auto"
             >
-              <Cat className="w-3.5 h-3.5 text-emerald-700" />
+              <Cat className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               Meow
             </button>
           )}
@@ -407,7 +407,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         {justSavedToast && isSaved && (
           <p
             data-testid="lookup-saved-feedback"
-            className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5"
+            className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5"
           >
             <BookmarkCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             {sourceContext
@@ -436,7 +436,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           aria-label={`Dictionary entry for ${entry.word}`}
           data-testid="word-lookup-popover"
           data-layout="mobile-sheet"
-          className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl border border-emerald-300 bg-white shadow-2xl p-4 text-left"
+          className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 text-left"
         >
           {cardBody}
         </div>
@@ -453,7 +453,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
       data-testid="word-lookup-popover"
       data-layout="desktop-anchored"
       style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-      className="fixed z-[70] w-[390px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl border border-emerald-300 bg-white shadow-2xl p-4 text-left"
+      className="fixed z-[70] w-[390px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 text-left"
     >
       {cardBody}
     </div>,

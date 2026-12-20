@@ -16,14 +16,14 @@ export const StaticSceneFallback: React.FC<StaticSceneFallbackProps> = ({
   const count = scene.characterCount ?? 1;
   const themeBg =
     scene.sceneId === 'cozy-lounge' || scene.stageTheme === 'cafe' || scene.stageTheme === 'kitchen'
-      ? 'bg-[#f6efe4]'
+      ? 'bg-[#f6efe4] dark:bg-[#191512]'
       : scene.stageTheme === 'rainy'
-        ? 'bg-[#eef3f8]'
+        ? 'bg-[#eef3f8] dark:bg-[#11171f]'
         : scene.stageTheme === 'space'
-          ? 'bg-[#eef0fb]'
+          ? 'bg-[#eef0fb] dark:bg-[#141422]'
           : scene.stageTheme === 'garden'
-            ? 'bg-[#eef7ef]'
-            : 'bg-[#f4f7f5]';
+            ? 'bg-[#eef7ef] dark:bg-[#101813]'
+            : 'bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)]';
 
   return (
     <div
@@ -443,7 +443,7 @@ export const StaticSceneFallback: React.FC<StaticSceneFallbackProps> = ({
       </svg>
 
       {!hideCaption && (
-        <p className="text-xs font-medium text-slate-700 mt-1 max-w-xs leading-snug">
+        <p className="text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)] mt-1 max-w-xs leading-snug">
           {scene.accessibleText}
         </p>
       )}
@@ -452,7 +452,7 @@ export const StaticSceneFallback: React.FC<StaticSceneFallbackProps> = ({
         <button
           type="button"
           onClick={onReplay}
-          className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-3 py-1 rounded-lg bg-white border border-slate-200"
+          className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 px-3 py-1 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)]"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Replay state

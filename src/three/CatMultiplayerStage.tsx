@@ -1082,14 +1082,14 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       className={`${
         isFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
-          : `relative w-full h-full rounded-2xl border border-slate-200 ${className}`
-      } overflow-hidden bg-slate-100 select-none`}
+          : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
+      } overflow-hidden bg-slate-100 dark:bg-[var(--stage-backdrop)] select-none`}
     >
       {webglFallback ? (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-emerald-50 to-slate-100">
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-emerald-50 dark:from-emerald-950/50 to-slate-100 dark:to-[var(--surface-muted)]">
           <Cat className="w-10 h-10 text-emerald-600 mb-2" />
-          <p className="text-sm font-bold text-slate-900">{roomTitle}</p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{roomTitle}</p>
+          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1">
             {players.length} learners + {clubSpec ? clubSpec.coHosts.length : 0} AI co-hosts in this room.
           </p>
         </div>
@@ -1119,7 +1119,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
               className="absolute will-change-transform flex flex-col items-center gap-1"
             >
               {showBubble && (
-                <div className="max-w-[190px] rounded-xl bg-white/95 border border-emerald-200 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 leading-snug text-center break-words">
+                <div className="max-w-[190px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-emerald-200 dark:border-emerald-800/70 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug text-center break-words">
                   {bubble.text}
                 </div>
               )}
@@ -1129,7 +1129,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
                     ? 'bg-emerald-600 text-white border-emerald-700'
                     : p.catPersona === 'pink-teacher'
                       ? 'bg-pink-50 text-pink-900 border-pink-300'
-                      : 'bg-white/95 text-slate-900 border-slate-200'
+                      : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                 }`}
               >
                 <span>{displayName}</span>
@@ -1156,11 +1156,11 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
               className="absolute will-change-transform flex flex-col items-center gap-1"
             >
               {showBubble && (
-                <div className="max-w-[205px] rounded-xl bg-amber-50/95 border border-amber-300 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 leading-snug text-center break-words">
+                <div className="max-w-[205px] rounded-xl bg-amber-50/95 border border-amber-300 dark:border-amber-700/70 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug text-center break-words">
                   {bubble.text}
                 </div>
               )}
-              <div className="px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs border whitespace-nowrap flex items-center gap-1 bg-amber-100/95 text-amber-950 border-amber-300">
+              <div className="px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs border whitespace-nowrap flex items-center gap-1 bg-amber-100/95 text-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-700/70">
                 <span>{host.name}</span>
                 <span className="opacity-80">· {host.roleLabel}</span>
               </div>
@@ -1179,9 +1179,9 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
             }}
             aria-label="Center Cat"
             title="Center Cat"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 hover:text-slate-900 transition-colors"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-xs flex items-center justify-center text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] transition-colors"
           >
-            <Crosshair className="w-4 h-4 text-emerald-700" />
+            <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </button>
         )}
         <button
@@ -1193,8 +1193,8 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
           title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
           className={`min-w-[40px] min-h-[40px] rounded-xl border shadow-xs flex items-center justify-center transition-colors ${
             isFullscreen
-              ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
-              : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+              ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-[#6ED3A7] hover:bg-slate-800 dark:hover:bg-emerald-500'
+              : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
           }`}
         >
           {isFullscreen ? (

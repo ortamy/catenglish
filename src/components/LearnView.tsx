@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -11,6 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
 import { peekCurriculumBundle } from '../data/lazyDatasets';
 import {
   filterReadyLessons,
@@ -206,20 +208,24 @@ export const LearnView: React.FC<LearnViewProps> = ({
         : 'Continue';
 
   return (
-    <div data-testid="lessons-directory-view" className="space-y-3">
+    <motion.div
+      data-testid="lessons-directory-view"
+      {...QUIET_VIEW_PRESET}
+      className="space-y-3"
+    >
       {/* Slim Single-Row / Compact Responsive Continue Learning Strip */}
       <section
         data-testid="lessons-continue-banner"
-        className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5 sm:px-4 sm:py-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
                 Continue Learning
               </h1>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-slate-600 tabular-nums">
-                <span className="font-semibold text-slate-900 whitespace-nowrap">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
+                <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
                   {completedCount}/{lessons.length} ({completedPercent}%)
                 </span>
                 <span className="text-slate-300" aria-hidden="true">·</span>
@@ -227,14 +233,14 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   Rank {levelInfo.level}
                 </span>
                 <span className="text-slate-300" aria-hidden="true">·</span>
-                <span className="text-emerald-700 font-semibold whitespace-nowrap">
+                <span className="text-emerald-700 dark:text-emerald-400 font-semibold whitespace-nowrap">
                   {progress.todayXp}/{progress.dailyGoalXp} XP
                 </span>
               </div>
             </div>
 
             <div className="max-w-[260px] sm:max-w-xs">
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[var(--surface-muted)] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#6ED3A7] transition-all duration-300"
                   style={{ width: `${dailyPercent}%` }}
@@ -260,7 +266,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {/* Search & Compact Funnel Filter Bar */}
       <section
         aria-label="Search and filter lessons"
-        className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-2.5 sm:p-3"
       >
         <form
           onSubmit={handleSearchSubmit}
@@ -272,7 +278,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               Search lessons, grammar topics, tags, or vocabulary words
             </label>
             <Search
-              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -290,7 +296,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }
               }}
               placeholder="Search titles, grammar topics, tags, or words inside lessons..."
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
             />
             {hasSearch && (
               <button
@@ -301,7 +307,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search query"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-200/60"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -319,8 +325,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
                   filtersOpen || activeFilterCount > 0
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/70'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <Filter className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -341,16 +347,16 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   data-testid="lessons-filters-panel"
                   role="region"
                   aria-label="Lesson filters"
-                  className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[460px] md:w-[520px] max-h-[72dvh] overflow-y-auto z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
+                  className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[460px] md:w-[520px] max-h-[72dvh] overflow-y-auto z-50 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
                     <div className="flex items-center gap-2">
-                      <Filter className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                      <h2 className="font-display text-sm font-bold text-slate-900">
+                      <Filter className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                         Filter Lessons
                       </h2>
                       {activeFilterCount > 0 && (
-                        <span className="text-xs font-medium text-emerald-700 tabular-nums">
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
                           · {activeFilterCount} active
                         </span>
                       )}
@@ -362,7 +368,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                           type="button"
                           data-testid="popover-clear-filters-btn"
                           onClick={clearFacetFilters}
-                          className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1 whitespace-nowrap"
+                          className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           Clear
@@ -372,7 +378,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         type="button"
                         onClick={() => setFiltersOpen(false)}
                         aria-label="Close filters"
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -381,13 +387,13 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
                   {/* CEFR Level */}
                   <div className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-slate-700">
+                    <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                       CEFR Level
                     </span>
                     <div
                       role="tablist"
                       aria-label="Filter lessons by estimated level"
-                      className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl"
+                      className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-[var(--surface-muted)] p-1 rounded-xl"
                     >
                       {(
                         [
@@ -412,8 +418,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             onClick={() => setFilter(tab.id)}
                             className={`min-h-[40px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                               active
-                                ? 'bg-white text-slate-900 shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
+                                ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                                : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                             }`}
                           >
                             {tab.label}
@@ -425,7 +431,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
                   {/* Lesson Type */}
                   <div className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-slate-700">
+                    <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                       Lesson Type
                     </span>
                     <div
@@ -449,8 +455,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             }}
                             className={`min-h-[40px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                               active
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300 hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                             }`}
                           >
                             {opt.label}
@@ -463,7 +469,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   {/* Completion Status */}
                   {filter !== 'roadmap' && (
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-slate-700">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         Completion Status
                       </span>
                       <div
@@ -483,7 +489,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                               className={`min-h-[40px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
                                 active
                                   ? 'bg-emerald-700 border-emerald-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300 hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                               }`}
                             >
                               {opt.label}
@@ -494,17 +500,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     </div>
                   )}
 
-                  <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span
                       data-testid="lessons-result-count"
-                      className="text-xs font-medium text-slate-500 tabular-nums"
+                      className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums"
                     >
                       {resultCountLabel}
                     </span>
                     <button
                       type="button"
                       onClick={() => setFiltersOpen(false)}
-                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap transition-colors"
                     >
                       Done
                     </button>
@@ -516,7 +522,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <button
               type="submit"
               data-testid="lessons-search-submit-btn"
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Search</span>
@@ -529,18 +535,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
       {filter !== 'roadmap' ? (
         <section aria-label="Lessons directory grid" className="space-y-4">
           {filteredLessons.length === 0 && matchingComingSoonFromSearch.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 px-6 py-12 text-center space-y-3">
-              <p className="font-display text-lg font-bold text-slate-900">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-6 py-12 text-center space-y-3">
+              <p className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 No lessons match your current search or filters
               </p>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
+              <p className="text-sm text-slate-500 dark:text-[var(--text-muted)] max-w-md mx-auto">
                 Try another keyword, switch completion status, or reset filters to browse all {lessons.length} interactive lessons.
               </p>
               <button
                 type="button"
                 data-testid="empty-reset-filters-btn"
                 onClick={resetLessonFilters}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-emerald-500 transition-colors"
               >
                 Reset filters
               </button>
@@ -561,61 +567,61 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     type="button"
                     data-testid={`lesson-card-${lesson.id}`}
                     onClick={() => onStartLesson(lesson)}
-                    className={`group text-left bg-white rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors hover:border-emerald-400 hover:bg-emerald-50/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    className={`group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors hover:border-emerald-400 hover:bg-emerald-50/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                       needsRev
-                        ? 'border-amber-300'
+                        ? 'border-amber-300 dark:border-amber-700/70'
                         : isDone
-                          ? 'border-emerald-200'
-                          : 'border-slate-200'
+                          ? 'border-emerald-200 dark:border-emerald-800/70'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)]'
                     }`}
                   >
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500">
-                        <span className="truncate text-emerald-800">
+                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)]">
+                        <span className="truncate text-emerald-800 dark:text-emerald-300">
                           {lesson.levelLabel ?? lesson.estimatedLevel} ·{' '}
                           {getCategoryGroupLabel(lesson.category)}
                         </span>
-                        <span className="tabular-nums whitespace-nowrap shrink-0 text-slate-500">
+                        <span className="tabular-nums whitespace-nowrap shrink-0 text-slate-500 dark:text-[var(--text-muted)]">
                           {lesson.estimatedMinutes} min
                         </span>
                       </div>
 
                       <div className="space-y-1">
-                        <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-emerald-950">
+                        <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-emerald-950">
                           {lesson.title}
                         </h2>
-                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed line-clamp-2">
+                        <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed line-clamp-2">
                           {lesson.subtitle}
                         </p>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0 text-xs font-semibold tabular-nums">
                         {isDone ? (
                           needsRev ? (
                             <>
                               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                              <span className="text-amber-800 truncate">
+                              <span className="text-amber-800 dark:text-amber-300 truncate">
                                 Needs review · Best {record.bestAccuracy}%
                               </span>
                             </>
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                              <span className="text-emerald-800 truncate">
+                              <span className="text-emerald-800 dark:text-emerald-300 truncate">
                                 Completed · Best {record.bestAccuracy}%
                               </span>
                             </>
                           )
                         ) : (
-                          <span className="text-slate-500 truncate">
+                          <span className="text-slate-500 dark:text-[var(--text-muted)] truncate">
                             Lesson {String(lesson.order).padStart(2, '0')}
                           </span>
                         )}
                       </div>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 group-hover:text-emerald-800 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800 whitespace-nowrap shrink-0">
                         {isDone ? 'Practice' : 'Start'}
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </span>
@@ -627,9 +633,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
           )}
 
           {matchingComingSoonFromSearch.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-slate-700">
+                <p className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                   Matching Roadmap Topics · Coming soon ({matchingComingSoonFromSearch.length})
                 </p>
                 <button
@@ -638,7 +644,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     setRoadmapLevel('all');
                     setFilter('roadmap');
                   }}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap"
+                  className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 whitespace-nowrap"
                 >
                   Open in Roadmap
                 </button>
@@ -650,18 +656,18 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     key={topic.id}
                     type="button"
                     onClick={() => setSelectedTopic(topic)}
-                    className="text-left bg-slate-50/70 rounded-xl border border-slate-200 hover:border-emerald-400 p-3.5 transition-colors"
+                    className="text-left bg-slate-50/70 dark:bg-[var(--surface-subtle)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 p-3.5 transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-slate-500">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-[var(--text-muted)]">
                         {topic.estimatedLevel} · {getCategoryGroupLabel(topic.category)} · Coming soon
                       </span>
-                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" />
                     </div>
-                    <p className="text-sm font-bold text-slate-900 mt-1 truncate">
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1 truncate">
                       {topic.title}
                     </p>
-                    <p className="text-xs text-slate-600 truncate mt-0.5">{topic.subtitle}</p>
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] truncate mt-0.5">{topic.subtitle}</p>
                   </button>
                 ))}
               </div>
@@ -670,9 +676,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </section>
       ) : (
         /* Full-Width A1–C2 Roadmap Directory */
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-slate-900">
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
               Full A1–C2 Syllabus ({roadmapByLevel.length} of {roadmap.length} topics)
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -681,8 +687,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 onClick={() => setRoadmapLevel('all')}
                 className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
                   roadmapLevel === 'all'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                    ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
                 All ({filteredRoadmapAllLevels.length})
@@ -699,8 +705,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     onClick={() => setRoadmapLevel(lvl)}
                     className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
                       active
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                        ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {lvl} ({count})
@@ -712,7 +718,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
           {roadmapByLevel.length === 0 ? (
             <div className="py-8 text-center space-y-2.5">
-              <p className="text-sm font-semibold text-slate-700">
+              <p className="text-sm font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                 No roadmap topics match this search or category.
               </p>
               <button
@@ -721,7 +727,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   resetLessonFilters();
                   setRoadmapLevel('all');
                 }}
-                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold"
               >
                 Reset roadmap filters
               </button>
@@ -744,25 +750,25 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         setSelectedTopic(topic);
                       }
                     }}
-                    className="p-3.5 text-left rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-slate-50 transition-colors flex flex-col justify-between gap-2"
+                    className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] transition-colors flex flex-col justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-                        <span className="text-slate-500">
+                        <span className="text-slate-500 dark:text-[var(--text-muted)]">
                           {topic.estimatedLevel} · {getCategoryGroupLabel(topic.category)}
                         </span>
                         <span
                           className={
-                            topic.status === 'ready' ? 'text-emerald-700' : 'text-slate-400'
+                            topic.status === 'ready' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-[var(--text-subtle)]'
                           }
                         >
                           {topic.status === 'ready' ? 'Ready' : 'Coming soon'}
                         </span>
                       </div>
-                      <p className="text-sm font-bold text-slate-900 truncate">
+                      <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {String(topic.order).padStart(3, '0')} · {topic.title}
                       </p>
-                      <p className="text-xs text-slate-500 line-clamp-2">{topic.subtitle}</p>
+                      <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] line-clamp-2">{topic.subtitle}</p>
                     </div>
                   </button>
                 );
@@ -786,56 +792,56 @@ export const LearnView: React.FC<LearnViewProps> = ({
             aria-labelledby="roadmap-topic-title"
             className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/50"
           >
-            <div className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto">
+            <div className="relative w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto">
               <button
                 type="button"
                 onClick={() => setSelectedTopic(null)}
                 aria-label="Close topic preview"
-                className="absolute top-3.5 right-3.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                className="absolute top-3.5 right-3.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
               >
                 <X className="w-4 h-4" />
               </button>
 
               <div>
-                <p className="text-xs font-bold text-emerald-700">
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                   {selectedTopic.estimatedLevel} Roadmap · Coming soon
                 </p>
                 <h3
                   id="roadmap-topic-title"
-                  className="font-display text-xl font-bold text-slate-900 mt-0.5 pr-8"
+                  className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 pr-8"
                 >
                   {selectedTopic.title}
                 </h3>
-                <p className="text-xs text-slate-600 mt-0.5">{selectedTopic.subtitle}</p>
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">{selectedTopic.subtitle}</p>
               </div>
 
               {previewSceneSpec && (
-                <div className="rounded-xl overflow-hidden border border-slate-200 h-44">
+                <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-[var(--border-hairline)] h-44">
                   <StaticSceneFallback scene={previewSceneSpec} />
                 </div>
               )}
 
               {selectedTopic.explanations[0] && (
-                <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-3 border border-slate-200">
+                <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed bg-slate-50 dark:bg-[var(--surface-subtle)] rounded-xl p-3 border border-slate-200 dark:border-[var(--border-hairline)]">
                   {selectedTopic.explanations[0]}
                 </p>
               )}
 
               {structure && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
-                    <p className="text-[11px] font-bold text-slate-700">
+                  <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-2.5">
+                    <p className="text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)]">
                       {structure.understand.contrastA.label}
                     </p>
-                    <p className="text-xs font-medium text-slate-900 mt-0.5">
+                    <p className="text-xs font-medium text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                       “{structure.understand.contrastA.example}”
                     </p>
                   </div>
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5">
-                    <p className="text-[11px] font-bold text-emerald-800">
+                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/35 p-2.5">
+                    <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
                       {structure.understand.contrastB.label}
                     </p>
-                    <p className="text-xs font-medium text-slate-900 mt-0.5">
+                    <p className="text-xs font-medium text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                       “{structure.understand.contrastB.example}”
                     </p>
                   </div>
@@ -843,8 +849,8 @@ export const LearnView: React.FC<LearnViewProps> = ({
               )}
 
               <div className="space-y-1.5">
-                <p className="text-xs font-bold text-slate-800">Learning objectives</p>
-                <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
+                <p className="text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">Learning objectives</p>
+                <ul className="text-xs text-slate-600 dark:text-[var(--text-muted)] space-y-1 list-disc pl-4">
                   {selectedTopic.objectives.map((obj, idx) => (
                     <li key={idx}>{obj}</li>
                   ))}
@@ -853,16 +859,16 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
               {selectedTopic.examples.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-slate-800">Target examples</p>
+                  <p className="text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">Target examples</p>
                   {selectedTopic.examples.map((ex, i) => (
-                    <p key={i} className="text-xs font-medium text-slate-700">
+                    <p key={i} className="text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)]">
                       “{ex}”
                     </p>
                   ))}
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)] text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                 <span className="inline-flex items-center gap-1 min-w-0">
                   <BookOpen className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
@@ -872,7 +878,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedTopic(null)}
-                  className="w-full sm:w-auto sm:ml-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center"
+                  className="w-full sm:w-auto sm:ml-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold inline-flex items-center justify-center"
                 >
                   Close
                 </button>
@@ -881,6 +887,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
         );
       })()}
-    </div>
+    </motion.div>
   );
 };

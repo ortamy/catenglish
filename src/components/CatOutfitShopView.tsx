@@ -583,20 +583,20 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   return (
     <div data-testid="cat-outfit-shop-view" className="w-full space-y-5">
       {/* Decluttered Full-Width Page Header (Buttons inline with title/subtitle on sm+, stacked below on <sm) */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+      <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
               {t('shop.title')}
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
             {t('shop.subtitle')}
           </p>
         </div>
 
-        <div className="pt-2.5 border-t border-slate-100 sm:pt-0 sm:border-t-0 flex items-center justify-end gap-2 shrink-0 flex-nowrap">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] sm:pt-0 sm:border-t-0 flex items-center justify-end gap-2 shrink-0 flex-nowrap">
           {onOpenAccountSync && (
             <button
               type="button"
@@ -604,8 +604,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               onClick={() => onOpenAccountSync()}
               className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 linkedAccount
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
+                  ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)]'
               }`}
             >
               <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -616,7 +616,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>{t('common.back')}</span>
@@ -632,8 +632,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               role="status"
               className={`rounded-xl border px-4 py-2.5 text-xs sm:text-sm font-semibold ${
                 feedback.tone === 'warning'
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
+                  : 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-300'
               }`}
             >
               {feedback.message}
@@ -641,14 +641,14 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           )}
 
           {/* Search & Filter Toolbar (Mirrors Lessons UX Pattern) */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3">
+          <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-4 space-y-3">
             <div className="relative flex flex-col sm:flex-row sm:items-center gap-2.5">
               <div className="relative flex-1 min-w-0">
                 <label htmlFor="shop-search-input" className="sr-only">
                   {t('shop.searchPlaceholder')}
                 </label>
                 <Search
-                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -660,7 +660,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('shop.searchPlaceholder')}
-                  className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+                  className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
                 />
                 {searchQuery.trim().length > 0 && (
                   <button
@@ -671,7 +671,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       searchInputRef.current?.focus();
                     }}
                     aria-label={t('common.clear')}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-200/60"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -688,8 +688,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   onClick={() => setFiltersOpen((prev) => !prev)}
                   className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
                     filtersOpen || activeFilterCount > 0
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/70'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
+                      : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <Filter className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -710,12 +710,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                     data-testid="shop-filters-panel"
                     role="region"
                     aria-label={t('shop.filter.title')}
-                    className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[480px] max-h-[72dvh] overflow-y-auto z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
+                    className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[480px] max-h-[72dvh] overflow-y-auto z-50 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl sm:shadow-xl p-4 sm:p-5 space-y-4"
                   >
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
                       <div className="flex items-center gap-2">
-                        <Filter className="w-4 h-4 text-emerald-700 shrink-0" />
-                        <h2 className="font-display text-sm font-bold text-slate-900">
+                        <Filter className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                        <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                           {t('shop.filter.title')}
                         </h2>
                       </div>
@@ -725,7 +725,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             type="button"
                             data-testid="shop-popover-clear-btn"
                             onClick={clearAllFilters}
-                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                            className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                           >
                             <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                             <span>{t('shop.filter.clear')}</span>
@@ -735,7 +735,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           type="button"
                           onClick={() => setFiltersOpen(false)}
                           aria-label="Close filters"
-                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -744,7 +744,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                     {/* Currency / Source Filter */}
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-slate-700">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         {t('shop.filter.sourceLabel')}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -770,7 +770,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
                               sourceFilter === src.id
                                 ? 'bg-emerald-700 border-emerald-700 text-white'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300'
                             }`}
                           >
                             {src.label}
@@ -781,7 +781,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                     {/* Catalog Type */}
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-slate-700">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         {t('shop.filter.catalogType')}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -814,8 +814,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
                               catalogCategory === opt.id
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300'
                             }`}
                           >
                             {opt.label}
@@ -826,7 +826,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                     {/* Garment Type */}
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-slate-700">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         {t('shop.filter.garmentSlot')}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -850,7 +850,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
                                 active
                                   ? 'bg-emerald-700 border-emerald-700 text-white'
-                                  : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                  : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300'
                               }`}
                             >
                               {t(f.labelKey)}
@@ -862,7 +862,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                     {/* Availability Status */}
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-slate-700">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         {t('shop.filter.statusLabel')}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -883,7 +883,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
                               statusFilter === st.id
                                 ? 'bg-emerald-700 border-emerald-700 text-white'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300'
                             }`}
                           >
                             {st.label}
@@ -892,11 +892,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex justify-end">
+                    <div className="pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)] flex justify-end">
                       <button
                         type="button"
                         onClick={() => setFiltersOpen(false)}
-                        className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                        className="min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                       >
                         Done
                       </button>
@@ -910,7 +910,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <div
               role="tablist"
               aria-label={t('shop.filter.catalogType')}
-              className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar"
+              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-x-auto no-scrollbar"
             >
               {(
                 [
@@ -944,8 +944,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                     }}
                     className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                       active
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                        : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {tab.label}
@@ -957,12 +957,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
           {/* Sets Grid (shown only when Sets category is selected; duplicate top strip removed) */}
           {catalogCategory === 'sets' && filteredSetQuotes.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-4">
               <div className="min-w-0">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.curatedSets', { count: filteredSetQuotes.length })}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">{t('shop.curatedSetsDesc')}</p>
+                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">{t('shop.curatedSetsDesc')}</p>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
@@ -985,12 +985,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-outfit-set-${set.id}`}
                       className={`rounded-xl border p-3.5 transition-colors ${
                         isFullyEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row gap-3.5">
-                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] shrink-0 overflow-hidden relative">
+                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] shrink-0 overflow-hidden relative">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'set', id: set.id }}
                             persona={activePersona}
@@ -1005,15 +1005,15 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
                           <div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                                 {set.name}
                               </h3>
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 tabular-nums whitespace-nowrap shrink-0">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap shrink-0">
                                 <Tag className="w-3.5 h-3.5 shrink-0" />
                                 {items.length} · -{set.discountPercent}%
                               </span>
                             </div>
-                            <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5 leading-relaxed">
                               {useRussianDescriptions ? set.ruSubtitle : set.subtitle}
                             </p>
 
@@ -1027,10 +1027,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                     data-testid={`shop-set-piece-chip-${set.id}-${piece.id}`}
                                     className={`inline-flex items-center gap-1 font-medium ${
                                       pieceEquipped
-                                        ? 'text-emerald-700 font-semibold'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                                         : pieceOwned
-                                          ? 'text-slate-800'
-                                          : 'text-slate-500'
+                                          ? 'text-slate-800 dark:text-[var(--text-primary)]'
+                                          : 'text-slate-500 dark:text-[var(--text-muted)]'
                                     }`}
                                   >
                                     <span>{pieceOwned ? '✓' : '·'}</span>
@@ -1041,25 +1041,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             </div>
                           </div>
 
-                          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2.5">
+                          <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2.5">
                             <div className="flex items-center gap-2 min-w-0 flex-wrap tabular-nums">
                               {isFullyOwned ? (
-                                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
                                   <Check className="w-3.5 h-3.5 shrink-0" />
                                   {t('shop.unlocked')} ({items.length})
                                 </span>
                               ) : (
                                 <>
-                                  <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-800 whitespace-nowrap shrink-0">
+                                  <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
                                     <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                     {missingBundlePrice} Coins
                                   </span>
                                   {savings > 0 && (
-                                    <span className="text-xs text-slate-400 line-through whitespace-nowrap shrink-0">
+                                    <span className="text-xs text-slate-400 dark:text-[var(--text-subtle)] line-through whitespace-nowrap shrink-0">
                                       {missingRetailPrice}
                                     </span>
                                   )}
-                                  <span className="text-xs text-slate-500 whitespace-nowrap shrink-0">
+                                  <span className="text-xs text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap shrink-0">
                                     ({missingIds.length} left)
                                   </span>
                                 </>
@@ -1095,12 +1095,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 }}
                                 className={`min-h-[40px] sm:min-h-[36px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                                   isFullyEquipped
-                                    ? 'bg-slate-900 text-white hover:bg-slate-800'
+                                    ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                     : isFullyOwned
-                                      ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                      ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                       : canAffordSet
                                         ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                        : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                                 }`}
                               >
                                 {isFullyEquipped
@@ -1122,14 +1122,14 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
           {/* Empty Search / Filter State */}
           {totalMatchingItems === 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-              <p className="text-sm font-semibold text-slate-700">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-8 text-center space-y-3">
+              <p className="text-sm font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                 {t('shop.emptyResults')}
               </p>
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>{t('shop.resetFilters')}</span>
@@ -1139,12 +1139,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
           {/* Modular Wardrobe Pieces Full-Width Grid */}
           {filteredOutfits.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-4">
+            <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-4">
               <div className="min-w-0">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
                   {t('shop.modularPieces', { count: filteredOutfits.length })}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                   {t('shop.modularPiecesDesc')}
                 </p>
               </div>
@@ -1162,12 +1162,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-outfit-${item.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-44 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-44 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'outfit', id: item.id }}
                             accentHex={item.accentHex}
@@ -1180,38 +1180,38 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-[11px] font-semibold text-slate-500">
+                          <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                             {SLOT_LABELS[item.slot]}
                             {parentSetName ? ` · ${parentSetName}` : ''}
                           </p>
                           <div className="flex items-start justify-between gap-2 mt-0.5">
-                            <p className="text-sm font-bold text-slate-900 leading-snug">
+                            <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                               {item.name}
                             </p>
                             <span
-                              className="w-3 h-3 rounded-full shrink-0 mt-1 border border-slate-300"
+                              className="w-3 h-3 rounded-full shrink-0 mt-1 border border-slate-300 dark:border-[var(--border-strong)]"
                               style={{ backgroundColor: item.accentHex }}
                             />
                           </div>
                           {activePersona === 'pink-teacher' && item.keepsPinkBowVisible && (
-                            <p className="text-[11px] font-medium text-emerald-700 mt-0.5">
+                            <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 mt-0.5">
                               Keeps Pink Cat’s ear bow visible
                             </p>
                           )}
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {useRussianDescriptions ? item.ruDescription : item.description}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {item.price} Coins
                           </span>
@@ -1242,12 +1242,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           }}
                           className={`min-h-[40px] sm:min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                             isEquipped
-                              ? 'bg-slate-900 text-white hover:bg-slate-800'
+                              ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                               : isOwned
-                                ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                 : canAfford
                                   ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                  : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                  : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                           }`}
                         >
                           {isEquipped ? t('shop.equipped') : isOwned ? t('shop.equip') : t('shop.buy')}
@@ -1264,11 +1264,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredToys.length > 0 && (
             <div
               data-testid="shop-toys-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-1.5">
                 <ToyBrick className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.toys', { count: filteredToys.length })}
                 </h2>
               </div>
@@ -1284,12 +1284,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-toy-${toy.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'toy', id: toy.id }}
                             accentHex={toy.accentHex}
@@ -1302,26 +1302,26 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 truncate">{toy.name}</p>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{toy.name}</p>
                           {toy.meowlandItemId && (
-                            <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                            <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                               {t('shop.toy.syncedMeowland')}
                             </p>
                           )}
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(toy)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {toy.price} Coins
                           </span>
@@ -1353,12 +1353,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                               isActive
-                                ? 'bg-slate-900 text-white hover:bg-slate-800'
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
-                                  ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                  ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                   : canAfford
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
                           >
                             {isActive
@@ -1380,11 +1380,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredEmotes.length > 0 && (
             <div
               data-testid="shop-emotes-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-1.5">
                 <Smile className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.emotes', { count: filteredEmotes.length })}
                 </h2>
               </div>
@@ -1398,11 +1398,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       key={emote.id}
                       data-testid={`shop-emote-${emote.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
-                        isOwned ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200 bg-white'
+                        isOwned ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/20' : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'emote', id: emote.id }}
                             persona={activePersona}
@@ -1416,21 +1416,21 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{emote.name}</p>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{emote.name}</p>
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(emote)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {emote.starter || isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {emote.price} Coins
                           </span>
@@ -1463,10 +1463,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           }}
                           className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                             isOwned
-                              ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                              ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                               : canAfford
                                 ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                           }`}
                         >
                           {isOwned ? t('shop.emote.play') : t('shop.buy')}
@@ -1483,11 +1483,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredWishes.length > 0 && (
             <div
               data-testid="shop-wishes-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-1.5">
                 <Heart className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.wishes', { count: filteredWishes.length })}
                 </h2>
               </div>
@@ -1503,12 +1503,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-wish-${wish.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'wish', id: wish.id }}
                             accentHex={wish.accentHex}
@@ -1521,21 +1521,21 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{wish.name}</p>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{wish.name}</p>
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(wish)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {wish.price} Coins
                           </span>
@@ -1574,12 +1574,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                               isActive
-                                ? 'bg-slate-900 text-white hover:bg-slate-800'
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
-                                  ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                  ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                   : canAfford
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
                           >
                             {wish.opensLostToyStory && isOwned
@@ -1603,11 +1603,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredStates.length > 0 && (
             <div
               data-testid="shop-states-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-1.5">
                 <Sun className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.states', { count: filteredStates.length })}
                 </h2>
               </div>
@@ -1623,12 +1623,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-state-${st.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'state', id: st.id }}
                             persona={activePersona}
@@ -1642,21 +1642,21 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{st.name}</p>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{st.name}</p>
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(st)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {st.starter || isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {st.price} Coins
                           </span>
@@ -1683,12 +1683,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                               isActive
-                                ? 'bg-slate-900 text-white hover:bg-slate-800'
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
-                                  ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                  ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                   : canAfford
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
                           >
                             {isActive
@@ -1710,11 +1710,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredDecor.length > 0 && (
             <div
               data-testid="shop-decor-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-1.5">
                 <Home className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.decor', { count: filteredDecor.length })}
                 </h2>
               </div>
@@ -1730,12 +1730,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-decor-${decor.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'decor', id: decor.id }}
                             accentHex={decor.accentHex}
@@ -1748,25 +1748,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 truncate">{decor.name}</p>
-                          <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{decor.name}</p>
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                             {t('shop.decor.comfortPlus', { bonus: decor.comfortBonus })}
                             {decor.meowlandPlaceableId ? ` · ${t('shop.toy.syncedMeowland')}` : ''}
                           </p>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(decor)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                             <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             {decor.price} Coins
                           </span>
@@ -1798,12 +1798,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                               isEquipped
-                                ? 'bg-slate-900 text-white hover:bg-slate-800'
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
-                                  ? 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                  ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                                   : canAfford
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
-                                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
                           >
                             {isEquipped
@@ -1825,16 +1825,16 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {filteredCryptoItems.length > 0 && (
             <div
               data-testid="shop-crypto-section"
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                     {t('shop.crypto.sectionTitle', { count: filteredCryptoItems.length })}
                   </h2>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                   {t('shop.crypto.sectionNote')}
                 </span>
               </div>
@@ -1851,12 +1851,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`crypto-drop-card-${item.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30'
-                          : 'border-slate-200 bg-white'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'crypto', id: item.id }}
                             accentHex={item.accentHex}
@@ -1869,46 +1869,46 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                         <div>
                           <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="font-semibold text-slate-500 truncate">
+                            <span className="font-semibold text-slate-500 dark:text-[var(--text-muted)] truncate">
                               {item.dropCode} · {item.slotLabel}
                             </span>
-                            <span className="inline-flex items-center gap-1 font-bold text-emerald-700 whitespace-nowrap shrink-0">
+                            <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
                               <Coins className="w-3 h-3 shrink-0" />
                               USDT / TRX
                             </span>
                           </div>
                           <div className="flex items-start justify-between gap-2 mt-0.5">
-                            <p className="text-sm font-bold text-slate-900 leading-snug">
+                            <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                               {item.name}
                             </p>
                             <span
-                              className="w-3 h-3 rounded-full shrink-0 mt-1 border border-slate-300"
+                              className="w-3 h-3 rounded-full shrink-0 mt-1 border border-slate-300 dark:border-[var(--border-strong)]"
                               style={{ backgroundColor: item.accentHex }}
                             />
                           </div>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {item.tagline}
                           </p>
                         </div>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                         <div className="tabular-nums min-w-0">
                           {isOwned ? (
-                            <span className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                               <Check className="w-3.5 h-3.5 shrink-0" />
                               {t('shop.unlocked')}
                             </span>
                           ) : (
                             <>
-                              <p className="text-xs font-bold text-slate-900 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                              <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                 <Coins className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                 <span>
                                   {item.priceUsdt.toFixed(2)}{' '}
-                                  <span className="text-emerald-700">USDT</span>
+                                  <span className="text-emerald-700 dark:text-emerald-400">USDT</span>
                                 </span>
                               </p>
-                              <p className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
+                              <p className="text-[10px] font-mono text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
                                 ~{trxEst} TRX
                               </p>
                             </>
@@ -1931,8 +1931,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             }}
                             className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                               isEquipped
-                                ? 'bg-slate-900 text-white hover:bg-slate-800'
-                                : 'border border-emerald-500 text-emerald-800 bg-emerald-50 hover:bg-emerald-100'
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
+                                : 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                             }`}
                           >
                             {isEquipped ? t('shop.equipped') : t('shop.equip')}
@@ -1964,7 +1964,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             <div data-testid="shop-packs-section" className="space-y-3">
               <div className="flex items-center gap-1.5 px-1">
                 <Package className="w-4 h-4 text-amber-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
                   {t('shop.category.packs', { count: filteredPacks.length })}
                 </h2>
               </div>
@@ -1984,15 +1984,15 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {onOpenInviteEarn && (
             <div
               data-testid="shop-invite-link-plaque"
-              className="rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5 min-w-0">
-                <Gift className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-slate-900">
+                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {t('shop.inviteLinkTitle')}
                   </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
                     {t('shop.inviteLinkDesc')}
                   </p>
                 </div>
@@ -2001,7 +2001,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 type="button"
                 data-testid="shop-open-invite-btn"
                 onClick={onOpenInviteEarn}
-                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 <span>{t('shop.inviteLinkCta')}</span>
                 <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
@@ -2014,41 +2014,41 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       <section
         data-testid="shop-free-vs-paid-card"
         aria-label={t('shop.freeVsPaid.title')}
-        className="rounded-2xl border border-emerald-200/90 bg-white p-4 sm:p-5 space-y-3"
+        className="rounded-2xl border border-emerald-200/90 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-5 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-          <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
+          <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
             {t('shop.freeVsPaid.title')}
           </h2>
-          <p className="text-xs text-slate-600">{t('shop.freeVsPaid.subtitle')}</p>
+          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t('shop.freeVsPaid.subtitle')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/35 p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
               {t('shop.freeVsPaid.freeHeading')}
             </p>
-            <ul className="space-y-1 text-xs text-slate-800">
+            <ul className="space-y-1 text-xs text-slate-800 dark:text-[var(--text-primary)]">
               <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <span>{t('shop.freeVsPaid.free1')}</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <span>{t('shop.freeVsPaid.free2')}</span>
               </li>
               <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <span>{t('shop.freeVsPaid.free3')}</span>
               </li>
             </ul>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+          <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[var(--text-secondary)]">
               {t('shop.freeVsPaid.paidHeading')}
             </p>
-            <ul className="space-y-1 text-xs text-slate-700">
+            <ul className="space-y-1 text-xs text-slate-700 dark:text-[var(--text-secondary)]">
               <li className="flex items-start gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                 <span>{t('shop.freeVsPaid.paid1')}</span>
@@ -2119,23 +2119,23 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
         >
           <div
             data-testid="shop-lost-toy-story-modal"
-            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl p-5 space-y-4"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p
                   id="shop-lost-toy-story-title"
-                  className="text-sm font-bold text-slate-900"
+                  className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]"
                 >
                   {t('shop.care.lostToyTitle')}
                 </p>
-                <p className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-amber-800 tabular-nums">
+                <p className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums">
                   <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                     <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     +{LOST_TOY_STORY_REWARD_XP} XP · +{LOST_TOY_STORY_REWARD_COINS}
                   </span>
-                  <span className="whitespace-nowrap shrink-0 text-slate-500">
+                  <span className="whitespace-nowrap shrink-0 text-slate-500 dark:text-[var(--text-muted)]">
                     ({careStatus.care.storiesSolvedToday}/{careStatus.care.storiesSolvedToday + careStatus.storiesRemainingToday})
                   </span>
                 </p>
@@ -2144,17 +2144,17 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 type="button"
                 onClick={() => setStoryModalOpen(false)}
                 aria-label="Close story"
-                className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100"
+                className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-xl bg-amber-50/60 border border-amber-200 p-3.5 space-y-2">
-              <p className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+            <div className="rounded-xl bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-3.5 space-y-2">
+              <p className="text-xs sm:text-sm text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
                 “{activeStory.storyText}”
               </p>
-              <p className="text-xs sm:text-sm font-bold text-slate-900">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {activeStory.question}
               </p>
             </div>
@@ -2182,7 +2182,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       });
                     }
                   }}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-left text-xs sm:text-sm font-semibold text-slate-800 transition-colors"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300 text-left text-xs sm:text-sm font-semibold text-slate-800 dark:text-[var(--text-primary)] transition-colors"
                 >
                   {opt}
                 </button>
@@ -2194,8 +2194,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 role="status"
                 className={`text-xs font-semibold rounded-lg px-3 py-2 ${
                   storyFeedback.tone === 'warning'
-                    ? 'bg-amber-50 text-amber-900'
-                    : 'bg-emerald-50 text-emerald-900'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300'
+                    : 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
                 }`}
               >
                 {storyFeedback.message}

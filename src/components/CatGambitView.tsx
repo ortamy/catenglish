@@ -353,13 +353,13 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
   return (
     <div data-testid="cat-gambit-view" className="space-y-4 sm:space-y-5">
       {/* Compact Header Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] tracking-tight">
               Meowclawy
             </h1>
-            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+            <span className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
               {run.phase === 'title'
                 ? `Best Score ${progress.gambitBestScore ?? 0}`
                 : `Round ${run.round}/${GAMBIT_MAX_ROUNDS} · Turn ${Math.min(
@@ -383,13 +383,13 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
             data-testid="gambit-sound-toggle"
             onClick={() => setLocalSoundEnabled((v) => !v)}
             aria-label={localSoundEnabled ? 'Mute Gambit sound effects' : 'Enable Gambit sound effects'}
-            className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center transition-colors"
+            className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center transition-colors"
             title="Toggle Sound (M)"
           >
             {localSoundEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-700" />
+              <Volume2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
+              <VolumeX className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)]" />
             )}
           </button>
 
@@ -398,7 +398,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
               type="button"
               data-testid="gambit-pause-btn"
               onClick={handleTogglePause}
-              className="min-h-[40px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
               {run.phase === 'paused' ? (
                 <>
@@ -447,17 +447,17 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
 
           {/* Crisp Numeric Run Telemetry (compact single strip on <lg during playing) */}
           <div
-            className={`bg-white rounded-2xl border border-slate-200 ${
+            className={`bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${
               run.phase === 'playing' ? 'p-2.5 lg:p-3 space-y-2 lg:space-y-2.5' : 'p-3 space-y-2.5'
             }`}
           >
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
               <div
-                className={`rounded-xl bg-amber-50 border border-amber-200 ${
+                className={`rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 ${
                   run.phase === 'playing' ? 'px-1.5 py-1 lg:px-2 lg:py-2' : 'px-2 py-2'
                 }`}
               >
-                <p className="text-[10px] sm:text-[11px] font-medium text-amber-800 truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-amber-800 dark:text-amber-300 truncate">
                   {run.phase === 'gameover'
                     ? run.endReason === 'busted'
                       ? 'Pot Lost'
@@ -479,11 +479,11 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                 </p>
               </div>
               <div
-                className={`rounded-xl bg-emerald-50 border border-emerald-200 ${
+                className={`rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 ${
                   run.phase === 'playing' ? 'px-1.5 py-1 lg:px-2 lg:py-2' : 'px-2 py-2'
                 }`}
               >
-                <p className="text-[10px] sm:text-[11px] font-medium text-emerald-800 truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-emerald-800 dark:text-emerald-300 truncate">
                   Multiplier
                 </p>
                 <p
@@ -496,11 +496,11 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                 </p>
               </div>
               <div
-                className={`rounded-xl bg-slate-50 border border-slate-200 ${
+                className={`rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] ${
                   run.phase === 'playing' ? 'px-1.5 py-1 lg:px-2 lg:py-2' : 'px-2 py-2'
                 }`}
               >
-                <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 truncate">
+                <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)] truncate">
                   Combo · XP
                 </p>
                 <p
@@ -519,7 +519,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
             {/* Hazard Meter Bar */}
             <div>
               <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold mb-1 tabular-nums">
-                <span className="text-slate-700 inline-flex items-center gap-1">
+                <span className="text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1">
                   <AlertTriangle
                     className={`w-3.5 h-3.5 ${
                       run.hazardMeter >= 65
@@ -535,17 +535,17 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   data-testid="gambit-hazard-value"
                   className={
                     run.hazardMeter >= 65
-                      ? 'text-rose-700'
+                      ? 'text-rose-700 dark:text-rose-300'
                       : run.hazardMeter >= 35
-                        ? 'text-amber-700'
-                        : 'text-emerald-700'
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
                   }
                 >
                   {run.hazardMeter}% / 100%
                   {run.hazardFloor > 0 ? ` (Floor ${run.hazardFloor}%)` : ''}
                 </span>
               </div>
-              <div className="h-2 sm:h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div className="h-2 sm:h-2.5 w-full rounded-full bg-slate-100 dark:bg-[var(--surface-muted)] overflow-hidden">
                 <div
                   className={`h-full transition-all duration-200 ${
                     run.hazardMeter >= 65
@@ -566,16 +566,16 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'title' && (
             <section
               data-testid="gambit-title-screen"
-              className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 space-y-5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-7 space-y-5"
             >
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   Risk-Reward Language Arena
                 </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-balance">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-[var(--text-primary)] tracking-tight text-balance">
                   Push your streak, trigger synergies, or bank before the hazard busts.
                 </h2>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                   Beat fast 14-second English turns across Scene Context, Grammar Vectors, and
                   Lexicon Roots. Pause cleanly inside Calm Windows to look up words, then decide
                   whether to bank your Coins safely or risk deeper rounds with permanent Pact Scars.
@@ -583,33 +583,33 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="font-bold text-slate-900">14s Active Pressure</p>
-                  <p className="text-slate-600 mt-1 leading-snug">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3">
+                  <p className="font-bold text-slate-900 dark:text-[var(--text-primary)]">14s Active Pressure</p>
+                  <p className="text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-snug">
                     Fast answers build combo multipliers & coins; misses spike Hazard Risk.
                   </p>
                 </div>
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                  <p className="font-bold text-emerald-950">Calm Windows</p>
-                  <p className="text-emerald-800 mt-1 leading-snug">
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 p-3">
+                  <p className="font-bold text-emerald-950 dark:text-emerald-300">Calm Windows</p>
+                  <p className="text-emerald-800 dark:text-emerald-300 mt-1 leading-snug">
                     Timer freezes between rounds so you can tap words & study grammar tips.
                   </p>
                 </div>
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3">
+                <div className="rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 p-3">
                   <p className="font-bold text-rose-950">Scars & Synergies</p>
-                  <p className="text-rose-800 mt-1 leading-snug">
+                  <p className="text-rose-800 dark:text-rose-300 mt-1 leading-snug">
                     Chain domains for surges and take irreversible Pacts that reshape the run.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                <div className="text-xs text-slate-600 tabular-nums">
-                  <span className="font-semibold text-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+                <div className="text-xs text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                     {progress.gambitRunsWon ?? 0}
                   </span>{' '}
                   cashed-out runs · Best Score{' '}
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                     {progress.gambitBestScore ?? 0}
                   </span>
                 </div>
@@ -618,7 +618,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenOutfitShop}
-                    className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <ShoppingBag className="w-4 h-4 text-amber-600" />
                     <span>Cat Outfits</span>
@@ -628,7 +628,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     data-start="true"
                     data-testid="gambit-start-btn"
                     onClick={handleStartNewRun}
-                    className="min-h-[44px] px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
+                    className="min-h-[44px] px-6 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
                   >
                     <Zap className="w-4 h-4 text-amber-300" />
                     <span>Start Meowclawy</span>
@@ -641,24 +641,24 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'playing' && (
             <section
               data-testid="gambit-playing-panel"
-              className={`bg-white rounded-2xl border p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 transition-colors ${
-                isUrgent ? 'border-rose-300' : 'border-slate-200'
+              className={`bg-white dark:bg-[var(--surface-card)] rounded-2xl border p-3.5 sm:p-6 space-y-2.5 sm:space-y-4 transition-colors ${
+                isUrgent ? 'border-rose-300' : 'border-slate-200 dark:border-[var(--border-hairline)]'
               }`}
             >
               {/* Pressure Timer Bar */}
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs font-semibold mb-1">
-                  <span className="text-slate-700 truncate">
+                  <span className="text-slate-700 dark:text-[var(--text-secondary)] truncate">
                     {run.currentChallenge.domainLabel} · {run.currentChallenge.level}
                   </span>
                   <span
                     data-testid="gambit-turn-timer"
                     className={`tabular-nums font-bold shrink-0 ${
                       isLookupPopoverOpen
-                        ? 'text-emerald-700'
+                        ? 'text-emerald-700 dark:text-emerald-400'
                         : isUrgent
                           ? 'text-rose-600'
-                          : 'text-slate-900'
+                          : 'text-slate-900 dark:text-[var(--text-primary)]'
                     }`}
                   >
                     {isLookupPopoverOpen
@@ -666,7 +666,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                       : `${run.turnRemainingSec.toFixed(1)}s left`}
                   </span>
                 </div>
-                <div className="h-2 sm:h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-2 sm:h-2.5 w-full rounded-full bg-slate-100 dark:bg-[var(--surface-muted)] overflow-hidden">
                   <div
                     className={`h-full transition-all duration-100 ${
                       isLookupPopoverOpen
@@ -686,8 +686,8 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   data-testid="gambit-turn-feedback"
                   className={`rounded-xl px-3 py-2 border text-xs flex flex-wrap items-center justify-between gap-2 ${
                     run.lastTurnFeedback.isCorrect
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                      : 'bg-rose-50 border-rose-200 text-rose-950'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'
+                      : 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70 text-rose-950'
                   }`}
                 >
                   <div className="font-semibold">
@@ -706,7 +706,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     )}
                   </div>
                   {run.lastTurnFeedback.triggeredSynergies.length > 0 && (
-                    <span className="font-bold text-emerald-800 inline-flex items-center gap-1">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>
                         {run.lastTurnFeedback.triggeredSynergies
@@ -720,13 +720,13 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
 
               {/* Challenge Question & Click-to-Lookup Sentence */}
               <div className="space-y-2 sm:space-y-3">
-                <h2 className="font-display text-base sm:text-xl font-bold text-slate-900 leading-snug">
+                <h2 className="font-display text-base sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                   {run.currentChallenge.prompt}
                 </h2>
 
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 sm:px-3.5 sm:py-3 flex items-start justify-between gap-2.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-2 sm:px-3.5 sm:py-3 flex items-start justify-between gap-2.5">
                   <div className="min-w-0">
-                    <p className="hidden sm:block text-[11px] font-semibold text-slate-500 mb-1">
+                    <p className="hidden sm:block text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] mb-1">
                       Scene Sentence (click any word to pause & look up)
                     </p>
                     <InteractiveText
@@ -738,10 +738,10 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                       track={progress.track}
                       onSpeak={onSpeak}
                       onMeow={() => onMeow('curious')}
-                      className="text-sm sm:text-base font-medium text-slate-900 leading-snug sm:leading-relaxed"
+                      className="text-sm sm:text-base font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug sm:leading-relaxed"
                     />
                     {progress.showRussian && (
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">
                         {run.currentChallenge.sentenceRu}
                       </p>
                     )}
@@ -750,7 +750,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     type="button"
                     onClick={() => onSpeak(run.currentChallenge.sentenceEn)}
                     aria-label="Hear sentence aloud"
-                    className="min-h-[40px] min-w-[40px] sm:min-h-[38px] sm:min-w-[38px] rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center shrink-0"
+                    className="min-h-[40px] min-w-[40px] sm:min-h-[38px] sm:min-w-[38px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0"
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
@@ -760,13 +760,13 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                 {run.hintsDisabled ? (
                   <p
                     data-testid="gambit-hints-sealed"
-                    className="text-xs font-medium text-rose-700"
+                    className="text-xs font-medium text-rose-700 dark:text-rose-300"
                   >
                     Silent Scholar Scar active: Pre-answer hints are permanently sealed.
                   </p>
                 ) : (
-                  <p className="text-xs text-slate-500 leading-snug">
-                    <span className="font-semibold text-slate-700">Clue:</span>{' '}
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] leading-snug">
+                    <span className="font-semibold text-slate-700 dark:text-[var(--text-secondary)]">Clue:</span>{' '}
                     {run.currentChallenge.hint}
                   </p>
                 )}
@@ -780,12 +780,12 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     type="button"
                     data-testid={`gambit-option-${idx}`}
                     onClick={() => handleSelectOption(opt)}
-                    className="min-h-[44px] sm:min-h-[48px] px-3 py-2 sm:px-3.5 sm:py-3 rounded-xl border border-slate-200 bg-white hover:border-slate-900 hover:bg-slate-50 text-left flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                    className="min-h-[44px] sm:min-h-[48px] px-3 py-2 sm:px-3.5 sm:py-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-slate-900 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-left flex items-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                   >
-                    <span className="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                    <span className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
                       {idx + 1}
                     </span>
-                    <span className="text-sm font-semibold text-slate-900 leading-snug">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                       {opt}
                     </span>
                   </button>
@@ -798,34 +798,34 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {isCalm && (
             <section
               data-testid="gambit-calm-window"
-              className="bg-emerald-50 rounded-2xl border border-emerald-200 p-5 sm:p-6 space-y-4"
+              className="bg-emerald-50 dark:bg-emerald-950/45 rounded-2xl border border-emerald-200 dark:border-emerald-800/70 p-5 sm:p-6 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                     Calm Window · Timer Stopped
                   </p>
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-emerald-950 mt-0.5">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-emerald-950 dark:text-emerald-300 mt-0.5">
                     Round {run.round} Cleared — Catch Your Breath
                   </h2>
                 </div>
                 {run.calmBonusClaimedThisRound && (
-                  <span className="text-xs font-bold text-emerald-900 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 tabular-nums">
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 rounded-xl px-3 py-1.5 tabular-nums">
                     Silent Scholar +15 XP
                   </span>
                 )}
               </div>
 
-              <div className="rounded-xl bg-white border border-emerald-200 p-4 space-y-2">
+              <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-slate-600">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)]">
                     Tap any underlined word below to inspect definitions with zero timer pressure
                   </p>
                   <button
                     type="button"
                     onClick={() => onSpeak(run.calmSentenceEn)}
                     aria-label="Speak Calm Window sentence"
-                    className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center shrink-0"
+                    className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center shrink-0"
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
@@ -839,18 +839,18 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   track={progress.track}
                   onSpeak={onSpeak}
                   onMeow={() => onMeow('happy')}
-                  className="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed"
+                  className="text-base sm:text-lg font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed"
                 />
                 {progress.showRussian && (
-                  <p className="text-xs text-slate-500">{run.calmSentenceRu}</p>
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">{run.calmSentenceRu}</p>
                 )}
-                <p className="text-xs sm:text-sm text-emerald-900 pt-2 border-t border-slate-100 leading-relaxed">
+                <p className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-300 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)] leading-relaxed">
                   <span className="font-bold">Grammar & Lexicon Takeaway:</span> {run.calmTip}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-emerald-900 tabular-nums">
+                <p className="text-xs text-emerald-900 dark:text-emerald-300 tabular-nums">
                   Current Pot at Stake:{' '}
                   <span className="font-bold">
                     {run.unbankedCoins} Coins · {run.unbankedXp} XP
@@ -873,16 +873,16 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'decision' && (
             <section
               data-testid="gambit-decision-panel"
-              className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-6 space-y-5"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   Honest Risk Point · End of Round {run.round}
                 </p>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 text-balance">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 text-balance">
                   Lock your pot now, or push into Round {run.round + 1} for bigger multipliers?
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
                   If you bust later at 100% Hazard, you lose this run's unbanked pot — your prior
                   account Coins and XP stay completely safe.
                 </p>
@@ -893,22 +893,22 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   type="button"
                   data-testid="gambit-bank-btn"
                   onClick={handleCashOut}
-                  className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 hover:bg-emerald-100 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
+                  className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                       <ShieldCheck className="w-4 h-4" />
                       <span>Safe Lock-In</span>
                     </div>
-                    <p className="font-display text-lg font-bold text-emerald-950">
+                    <p className="font-display text-lg font-bold text-emerald-950 dark:text-emerald-300">
                       Bank & Cash Out
                     </p>
-                    <p className="text-xs text-emerald-900 leading-relaxed">
+                    <p className="text-xs text-emerald-900 dark:text-emerald-300 leading-relaxed">
                       Secure +{run.unbankedCoins} Coins and +{run.unbankedXp} XP into your account
                       right now and finish the run safely.
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-emerald-900 inline-flex items-center gap-1">
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 inline-flex items-center gap-1">
                     <span>Claim Safe Payout</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
@@ -918,22 +918,22 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   type="button"
                   data-testid="gambit-push-btn"
                   onClick={handlePushLuck}
-                  className="rounded-2xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
+                  className="rounded-2xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
                 >
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                       <Flame className="w-4 h-4" />
                       <span>Escalate Stakes</span>
                     </div>
-                    <p className="font-display text-lg font-bold text-amber-950">
+                    <p className="font-display text-lg font-bold text-amber-950 dark:text-amber-300">
                       Push Your Luck
                     </p>
-                    <p className="text-xs text-amber-900 leading-relaxed">
+                    <p className="text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
                       Advance to Round {run.round + 1} with +0.35x Multiplier boost and accept an
                       irreversible Pact Scar. Current pot stays at risk!
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-amber-950 inline-flex items-center gap-1">
+                  <span className="text-xs font-bold text-amber-950 dark:text-amber-300 inline-flex items-center gap-1">
                     <span>Risk Pot & Continue</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
@@ -946,16 +946,16 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'scar-offer' && run.offeredScarChoices && (
             <section
               data-testid="gambit-scar-offer-panel"
-              className="bg-white rounded-2xl border border-rose-200 p-5 sm:p-6 space-y-4"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-rose-200 dark:border-rose-800/70 p-5 sm:p-6 space-y-4"
             >
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                <p className="text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
                   Irreversible Build Shift · Trade-Off with a Scar
                 </p>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 text-balance">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 text-balance">
                   Choose 1 Pact Scar to unlock Round {run.round + 1}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
                   Every pact grants major payout power but permanently alters the rules, audio, and
                   3D arena for the rest of this run.
                 </p>
@@ -970,25 +970,25 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                       type="button"
                       data-testid={`gambit-scar-choice-${scarId}`}
                       onClick={() => handleAcceptScar(scarId)}
-                      className="rounded-2xl border border-slate-200 hover:border-rose-500 bg-slate-50 hover:bg-rose-50 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
+                      className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-rose-500 bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-rose-50 dark:hover:bg-rose-950/55 p-4 text-left flex flex-col justify-between gap-3 transition-colors"
                     >
                       <div className="space-y-2">
-                        <p className="font-display text-lg font-bold text-slate-900">
+                        <p className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                           {scar.title}
                         </p>
                         <div className="space-y-1 text-xs">
-                          <p className="text-emerald-800 font-semibold">
+                          <p className="text-emerald-800 dark:text-emerald-300 font-semibold">
                             Gift: {scar.gainLabel}
                           </p>
-                          <p className="text-rose-800 font-semibold">
+                          <p className="text-rose-800 dark:text-rose-300 font-semibold">
                             Scar: {scar.scarLabel}
                           </p>
-                          <p className="text-slate-600">
+                          <p className="text-slate-600 dark:text-[var(--text-muted)]">
                             Arena: {scar.worldEffectLabel}
                           </p>
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-rose-700 inline-flex items-center gap-1">
+                      <span className="text-xs font-bold text-rose-700 dark:text-rose-300 inline-flex items-center gap-1">
                         <span>Seal Pact Forever</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </span>
@@ -1003,12 +1003,12 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'paused' && (
             <section
               data-testid="gambit-paused-panel"
-              className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-center"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-6 space-y-4 text-center"
             >
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
                 Run Paused
               </p>
-              <h2 className="font-display text-2xl font-bold text-slate-900">
+              <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 Take a moment — your streak & pot are waiting.
               </h2>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -1016,7 +1016,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   type="button"
                   data-testid="gambit-resume-btn"
                   onClick={handleTogglePause}
-                  className="min-h-[44px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center gap-2"
+                  className="min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-bold inline-flex items-center gap-2"
                 >
                   <Play className="w-4 h-4" />
                   <span>Resume Run</span>
@@ -1024,7 +1024,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                 <button
                   type="button"
                   onClick={handleStartNewRun}
-                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold inline-flex items-center gap-2"
+                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-sm font-semibold inline-flex items-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Restart Run</span>
@@ -1037,14 +1037,14 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
           {run.phase === 'gameover' && (
             <section
               data-testid="gambit-gameover-panel"
-              className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 space-y-5"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-7 space-y-5"
             >
               <div className="flex items-start gap-3">
                 <div
                   className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                     run.endReason === 'busted'
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-emerald-100 text-emerald-700'
+                      ? 'bg-rose-100 dark:bg-rose-900/45 text-rose-700 dark:text-rose-300'
+                      : 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
                   {run.endReason === 'busted' ? (
@@ -1056,7 +1056,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                 <div>
                   <p
                     className={`text-xs font-bold uppercase tracking-wider ${
-                      run.endReason === 'busted' ? 'text-rose-700' : 'text-emerald-700'
+                      run.endReason === 'busted' ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'
                     }`}
                   >
                     {run.endReason === 'grand-victory'
@@ -1065,7 +1065,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                         ? 'Banked & Secured'
                         : 'Hazard Bust (100%)'}
                   </p>
-                  <h2 className="font-display text-2xl font-bold text-slate-900 mt-0.5">
+                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                     {run.endReason === 'busted'
                       ? 'Unbanked pot lost — prior account balance safe!'
                       : `Banked +${payoutReceipt?.awardedCoins ?? run.finalBankedCoins} Coins & +${
@@ -1073,7 +1073,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                         } XP!`}
                   </h2>
                   {payoutReceipt && payoutReceipt.dailyGoalCoinsAwarded > 0 && (
-                    <p className="text-xs font-semibold text-amber-700 mt-1">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-1">
                       Includes +{payoutReceipt.dailyGoalCoinsAwarded} Daily Goal Coin Bonus!
                     </p>
                   )}
@@ -1081,37 +1081,37 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] font-medium text-slate-500">Turns Won</p>
-                  <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">Turns Won</p>
+                  <p className="text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5">
                     {run.correctCount}/{run.totalTurnsAnswered}
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] font-medium text-slate-500">Best Combo</p>
-                  <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">Best Combo</p>
+                  <p className="text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5">
                     {run.bestCombo}x
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] font-medium text-slate-500">Synergies</p>
-                  <p className="text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">Synergies</p>
+                  <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
                     {run.synergyTriggerCount}
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <p className="text-[11px] font-medium text-slate-500">Pact Scars</p>
-                  <p className="text-lg font-bold text-rose-700 tabular-nums mt-0.5">
+                <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">Pact Scars</p>
+                  <p className="text-lg font-bold text-rose-700 dark:text-rose-300 tabular-nums mt-0.5">
                     {run.appliedScars.length}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
                 <button
                   type="button"
                   onClick={onOpenOutfitShop}
-                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <ShoppingBag className="w-4 h-4 text-amber-600" />
                   <span>Spend Coins in Shop</span>
@@ -1120,7 +1120,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                   type="button"
                   data-testid="gambit-play-again-btn"
                   onClick={handleStartNewRun}
-                  className="min-h-[44px] px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center gap-2"
+                  className="min-h-[44px] px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-sm font-bold inline-flex items-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Play Another Run</span>
@@ -1131,7 +1131,7 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
         </div>
 
         {/* Block C: Active Synergies & Scars Reference (Collapsible on <lg, visible on lg+) */}
-        <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2 bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+        <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-2.5">
           <button
             type="button"
             data-testid="gambit-synergies-toggle"
@@ -1140,17 +1140,17 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
             className="w-full lg:pointer-events-none min-h-[40px] lg:min-h-0 flex items-center justify-between gap-2 text-left"
           >
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
                 Tactic Synergies ({run.activeSynergies.length}/4 triggered)
               </span>
               {run.appliedScars.length > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+                <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 text-[11px] font-bold text-rose-700 dark:text-rose-300">
                   {run.appliedScars.length} Scar{run.appliedScars.length === 1 ? '' : 's'}
                 </span>
               )}
             </div>
             <ChevronDown
-              className={`w-4 h-4 text-slate-500 shrink-0 lg:hidden transition-transform ${
+              className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] shrink-0 lg:hidden transition-transform ${
                 synergiesExpanded ? 'rotate-180' : ''
               }`}
             />
@@ -1166,8 +1166,8 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                     key={synId}
                     className={`rounded-xl px-2.5 py-2 border text-left transition-colors ${
                       hit
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-950 dark:text-emerald-300'
+                        : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -1183,8 +1183,8 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
             </div>
 
             {run.appliedScars.length > 0 && (
-              <div className="pt-1.5 border-t border-slate-100">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-1.5">
+              <div className="pt-1.5 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300 mb-1.5">
                   Permanent Pact Scars ({run.appliedScars.length})
                 </p>
                 <div className="space-y-1.5">
@@ -1194,10 +1194,10 @@ export const CatGambitView: React.FC<CatGambitViewProps> = ({
                       <div
                         key={scarId}
                         data-testid={`active-scar-${scarId}`}
-                        className="rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs text-rose-950"
+                        className="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 px-2.5 py-2 text-xs text-rose-950"
                       >
                         <p className="font-bold">{scar.title}</p>
-                        <p className="text-[11px] text-rose-800 mt-0.5">
+                        <p className="text-[11px] text-rose-800 dark:text-rose-300 mt-0.5">
                           {scar.gainLabel} · Scar: {scar.scarLabel}
                         </p>
                       </div>

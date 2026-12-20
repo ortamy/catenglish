@@ -250,9 +250,9 @@ export const Interactive3DItemPreview: React.FC<Interactive3DItemPreviewProps> =
           {!hasInteracted && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute bottom-1.5 left-2 px-1.5 py-0.5 rounded-md bg-white/85 border border-slate-200/80 text-[10px] font-semibold text-slate-600 inline-flex items-center gap-1"
+              className="pointer-events-none absolute bottom-1.5 left-2 px-1.5 py-0.5 rounded-md bg-white/85 dark:bg-[var(--surface-card-alpha)] border border-slate-200/80 dark:border-[var(--border-hairline)] text-[10px] font-semibold text-slate-600 dark:text-[var(--text-muted)] inline-flex items-center gap-1"
             >
-              <MoveHorizontal className="w-3 h-3 text-emerald-700" />
+              <MoveHorizontal className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
               360°
             </span>
           )}
@@ -268,7 +268,7 @@ export const Interactive3DItemPreview: React.FC<Interactive3DItemPreviewProps> =
           >
             {fallbackEmoji ?? ''}
           </span>
-          <span className="text-[11px] font-semibold text-slate-500">3D Model</span>
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">3D Model</span>
         </div>
       )}
     </div>

@@ -157,10 +157,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <div className="space-y-6" data-testid="profile-view">
       {/* Page Header */}
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
           {t('profile.title')}
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 mt-1">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
           {t('profile.subtitle')}
         </p>
       </div>
@@ -171,20 +171,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           data-testid="profile-account-card"
           className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
             linkedAccount
-              ? 'bg-emerald-50/60 border-emerald-200'
-              : 'bg-white border-slate-200'
+              ? 'bg-emerald-50/60 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70'
+              : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)]'
           }`}
         >
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                 {linkedAccount
                   ? t('dashboard.cloudSynced', { email: linkedAccount.email })
                   : t('profile.guestTitle')}
               </h2>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed tabular-nums">
+            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed tabular-nums">
               {linkedAccount
                 ? `${linkedAccount.nickname} · ${new Date(
                     linkedAccount.lastSyncedAt
@@ -198,7 +198,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   })}
             </p>
             {syncFeedback && (
-              <p className="text-xs font-semibold text-emerald-800">{syncFeedback}</p>
+              <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">{syncFeedback}</p>
             )}
           </div>
 
@@ -219,7 +219,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           : 'Could not reach sync server right now.'
                       );
                     }}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${authSyncBusy ? 'animate-spin' : ''}`}
@@ -235,7 +235,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       setSyncFeedback(null);
                       onSignOut();
                     }}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     {t('common.logOut')}
@@ -249,7 +249,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     data-testid="profile-create-account-btn"
                     onClick={() => onOpenAccountSync('link')}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
                     {t('common.createAccount')}
@@ -258,7 +258,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     type="button"
                     data-testid="profile-login-btn"
                     onClick={() => onOpenAccountSync('login')}
-                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <LogIn className="w-3.5 h-3.5 text-emerald-600" />
                     {t('common.logIn')}
@@ -273,7 +273,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       {/* PILLAR 1: Interactive 3D Cat Avatar & Player Identity Card */}
       <section
         data-testid="profile-identity-card"
-        className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6"
+        className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-6"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Interactive 3D Cat Avatar Preview */}
@@ -288,7 +288,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             />
 
             <div className="flex items-center justify-between gap-2 px-0.5">
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
                 Move cursor to look · Click cat to pet
               </span>
               {onOpenOutfitShop && (
@@ -296,7 +296,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="button"
                   data-testid="profile-open-outfit-shop"
                   onClick={onOpenOutfitShop}
-                  className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
                   {t('nav.outfitShop')} ({equippedOutfits.length})
@@ -310,12 +310,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <form onSubmit={handleSaveIdentity} className="space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold text-emerald-700 tabular-nums">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     Level {levelInfo.level} · {activeTitle}
                   </p>
                   <h2
                     data-testid="profile-display-name"
-                    className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5"
+                    className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5"
                   >
                     {guestNickname}
                   </h2>
@@ -324,7 +324,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {identitySavedNotice && (
                   <span
                     data-testid="profile-identity-saved"
-                    className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1"
+                    className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1"
                   >
                     <Check className="w-3.5 h-3.5" />
                     {t('profile.syncedAcrossWorlds')}
@@ -336,7 +336,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div>
                   <label
                     htmlFor="profile-nickname-input"
-                    className="text-xs font-semibold text-slate-700 block mb-1"
+                    className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                   >
                     Cat Nickname (Meowland &amp; Meowhub)
                   </label>
@@ -348,14 +348,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={nicknameInput}
                     onChange={(e) => setNicknameInput(e.target.value)}
                     placeholder="Choose your cat name"
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-sm font-medium text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="profile-title-select"
-                    className="text-xs font-semibold text-slate-700 block mb-1"
+                    className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                   >
                     Title / Badge Flair
                   </label>
@@ -364,7 +364,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     data-testid="profile-title-select"
                     value={activeTitle}
                     onChange={(e) => onUpdateProfileTitle(e.target.value)}
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-sm font-medium text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                   >
                     {titleOptions.map((opt) => (
                       <option key={opt.id} value={opt.label}>
@@ -379,7 +379,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <div className="flex-1 min-w-0">
                   <label
                     htmlFor="profile-bio-input"
-                    className="text-xs font-semibold text-slate-700 block mb-1"
+                    className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block mb-1"
                   >
                     Study Goal / Bio
                   </label>
@@ -391,14 +391,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     value={bioInput}
                     onChange={(e) => setBioInput(e.target.value)}
                     placeholder="e.g. Practicing B1 speaking & real estate vocabulary"
-                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    className="w-full min-h-[44px] sm:h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <button
                   type="submit"
                   data-testid="profile-save-identity-btn"
-                  className="w-full sm:w-auto min-h-[44px] sm:h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                  className="w-full sm:w-auto min-h-[44px] sm:h-10 px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                 >
                   {t('profile.saveProfile')}
                 </button>
@@ -406,54 +406,54 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </form>
 
             {/* Quick Summary Strip of Core Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>{t('profile.totalXp')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-xp"
-                  className="font-display text-lg font-bold text-slate-900 tabular-nums mt-0.5"
+                  className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5"
                 >
                   {progress.xp}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                   <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>{t('profile.currentStreak')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-streak"
-                  className="font-display text-lg font-bold text-slate-900 tabular-nums mt-0.5"
+                  className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5"
                 >
                   {progress.streakDays}d
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                   <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   <span>{t('profile.coins')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-coins"
-                  className="font-display text-lg font-bold text-slate-900 tabular-nums mt-0.5"
+                  className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5"
                 >
                   {coins}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/60 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                   <Award className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>{t('profile.badgesUnlocked')}</span>
                 </div>
                 <p
                   data-testid="profile-stat-badges"
-                  className="font-display text-lg font-bold text-slate-900 tabular-nums mt-0.5"
+                  className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-0.5"
                 >
                   {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length}
                 </p>
@@ -468,7 +468,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         role="tablist"
         aria-label="Profile sections"
         data-testid="profile-mobile-tabs"
-        className="md:hidden grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200"
+        className="md:hidden grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)]"
       >
         <button
           type="button"
@@ -478,8 +478,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onClick={() => setMobileSectionTab('analytics')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
             mobileSectionTab === 'analytics'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+              : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
           }`}
         >
           {t('profile.tab.analytics')}
@@ -492,8 +492,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onClick={() => setMobileSectionTab('mistakes')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
             mobileSectionTab === 'mistakes'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+              : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
           }`}
         >
           {t('profile.tab.mistakes')}
@@ -507,8 +507,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           onClick={() => setMobileSectionTab('badges')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
             mobileSectionTab === 'badges'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+              : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
           }`}
         >
           {t('profile.tab.badges')} ({progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length})
@@ -528,21 +528,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           } lg:col-span-6 flex-col gap-5`}
         >
           {/* CEFR Learning Path (A1-C2) */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   CEFR Learning Path (A1–C2)
                 </h2>
                 <button
                   type="button"
                   onClick={() => onOpenLessonsAtLevel('roadmap')}
-                  className="min-h-[40px] px-1 inline-flex items-center text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline whitespace-nowrap shrink-0"
+                  className="min-h-[40px] px-1 inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:underline whitespace-nowrap shrink-0"
                 >
                   Full roadmap
                 </button>
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] leading-relaxed">
                 Select a level to filter interactive lessons and roadmap topics.
               </p>
             </div>
@@ -554,25 +554,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   type="button"
                   data-testid={`cefr-tile-${entry.level}`}
                   onClick={() => onOpenLessonsAtLevel(entry.level)}
-                  className="text-left rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 p-3.5 transition-colors flex flex-col justify-between gap-2.5"
+                  className="text-left rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-500 hover:bg-emerald-50/40 p-3.5 transition-colors flex flex-col justify-between gap-2.5"
                 >
                   <div className="flex items-baseline justify-between gap-1.5">
-                    <span className="font-display text-lg font-bold text-slate-900">
+                    <span className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {entry.level}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-500 text-right leading-tight">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] text-right leading-tight">
                       {entry.label}
                     </span>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-xs text-slate-700 tabular-nums mb-1.5">
+                    <div className="flex items-center justify-between text-xs text-slate-700 dark:text-[var(--text-secondary)] tabular-nums mb-1.5">
                       <span className="font-semibold">
                         {entry.readyCompleted}/{entry.readyTotal} ready
                       </span>
-                      <span className="text-slate-500">{entry.percent}%</span>
+                      <span className="text-slate-500 dark:text-[var(--text-muted)]">{entry.percent}%</span>
                     </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-1.5 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
                       <div
                         className="h-full bg-[#6ED3A7] transition-all duration-300"
                         style={{ width: `${entry.percent}%` }}
@@ -580,7 +580,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 tabular-nums leading-snug">
+                  <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums leading-snug">
                     {entry.roadmapTotal} roadmap topics
                     {entry.avgAccuracy !== null ? ` · ${entry.avgAccuracy}% avg` : ''}
                   </p>
@@ -590,18 +590,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </section>
 
           {/* 7-Day Study Activity */}
-          <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 flex items-center gap-1.5">
+                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-emerald-600 shrink-0" />
                   7-Day Study Activity
                 </h2>
-                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                   Goal: {progress.dailyGoalXp} XP/day ({weekly.goalDaysMet}/7 met)
                 </span>
               </div>
-              <p className="text-xs text-slate-500 tabular-nums leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] tabular-nums leading-relaxed">
                 {weekly.totalXp} XP earned · {weekly.totalLessons} lessons · {weekly.activeDays}/7 active days
               </p>
             </div>
@@ -617,24 +617,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     key={day.dateIso}
                     className="flex flex-col items-center gap-1.5 h-full justify-end"
                   >
-                    <span className="text-[11px] font-medium text-slate-500 tabular-nums min-h-[16px]">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums min-h-[16px]">
                       {day.xp > 0 ? day.xp : ''}
                     </span>
-                    <div className="w-full max-w-[38px] flex-1 min-h-[100px] bg-slate-50 border border-slate-100 rounded-lg flex items-end overflow-hidden">
+                    <div className="w-full max-w-[38px] flex-1 min-h-[100px] bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-100 dark:border-[var(--border-subtle)] rounded-lg flex items-end overflow-hidden">
                       <div
                         className={`w-full rounded-md transition-all duration-300 ${
                           day.metGoal
                             ? 'bg-emerald-500'
                             : day.xp > 0
                               ? 'bg-[#6ED3A7]'
-                              : 'bg-slate-200'
+                              : 'bg-slate-200 dark:bg-[var(--surface-hover)]'
                         }`}
                         style={{ height: day.xp > 0 ? `${heightPct}%` : '4px' }}
                       />
                     </div>
                     <span
                       className={`text-xs font-semibold ${
-                        day.isToday ? 'text-emerald-700' : 'text-slate-600'
+                        day.isToday ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-[var(--text-muted)]'
                       }`}
                     >
                       {day.isToday ? 'Today' : day.dayShort}
@@ -660,17 +660,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <section
             className={`${
               mobileSectionTab === 'mistakes' ? 'flex' : 'hidden md:flex'
-            } bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex-1 flex-col justify-between gap-4`}
+            } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex-1 flex-col justify-between gap-4`}
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   Mistakes &amp; Milestones
                 </h2>
                 <button
                   type="button"
                   onClick={() => onSelectTab('progress')}
-                  className="min-h-[40px] px-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                  className="min-h-[40px] px-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   Full history
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -679,7 +679,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               {progress.reviewQueue.length > 0 ? (
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-amber-800">
+                  <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                     {progress.reviewQueue.length} item
                     {progress.reviewQueue.length === 1 ? '' : 's'} due for review
                   </p>
@@ -690,13 +690,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 leading-snug">
+                          <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                             {item.prompt}
                           </p>
-                          <p className="text-xs text-slate-600 mt-0.5">
+                          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
                             Target: {item.correctAnswer}
                           </p>
                         </div>
@@ -705,7 +705,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onStartLesson(targetLesson)}
-                              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center"
+                              className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold inline-flex items-center justify-center"
                             >
                               Practice
                             </button>
@@ -713,7 +713,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onResolveReviewItem(item.id)}
-                            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold inline-flex items-center justify-center"
+                            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center justify-center"
                           >
                             Clear
                           </button>
@@ -723,18 +723,18 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="flex items-center gap-2.5 text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200 leading-relaxed">
+                <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-[var(--text-muted)] bg-slate-50 dark:bg-[var(--surface-subtle)] rounded-xl p-3 border border-slate-200 dark:border-[var(--border-hairline)] leading-relaxed">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>Review queue is clear. Missed exercise items appear here.</span>
                 </div>
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 space-y-2">
+            <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] space-y-2">
               <div className="flex items-center justify-between text-xs gap-2">
-                <span className="font-semibold text-slate-900 flex items-center gap-1.5 min-w-0">
+                <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5 min-w-0">
                   {nextMilestone ? (
-                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" />
                   ) : (
                     <Award className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   )}
@@ -744,20 +744,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                       : 'All Badges Unlocked'}
                   </span>
                 </span>
-                <span className="text-slate-500 tabular-nums shrink-0">
+                <span className="text-slate-500 dark:text-[var(--text-muted)] tabular-nums shrink-0">
                   {progress.unlockedBadgeIds.length}/{BADGE_DEFINITIONS.length}
                 </span>
               </div>
 
               {nextMilestone && (
                 <>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-2 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
                     <div
                       className="h-full bg-[#6ED3A7] transition-all duration-300"
                       style={{ width: `${nextMilestone.percent}%` }}
                     />
                   </div>
-                  <p className="text-xs text-slate-500 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] leading-relaxed">
                     {nextMilestone.badge.description} · {nextMilestone.remainingLabel}
                   </p>
                 </>

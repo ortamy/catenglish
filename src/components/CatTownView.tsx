@@ -35,6 +35,12 @@ import {
 } from '../audio/soundEffects';
 import { useI18n } from '../context/I18nContext';
 import type { SpeakOptions } from '../audio/ttsVoices';
+import {
+  exitFullscreenSync,
+  getFullscreenElement,
+  requestFullscreenSync,
+  subscribeFullscreenChange,
+} from '../engine/fullscreenHelper';
 import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
 import {
@@ -191,18 +197,19 @@ interface CatTownViewProps {
   onStartLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
   onBackToGames?: () => void;
+  onFullscreenChange?: (active: boolean) => void;
 }
 
 const LEVEL_BADGE_STYLES: Record<string, string> = {
-  A1: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  A1: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/80',
   'A1–A2': 'bg-teal-100 text-teal-900 border-teal-300',
-  A2: 'bg-sky-100 text-sky-900 border-sky-300',
-  'A2–B1': 'bg-amber-100 text-amber-900 border-amber-300',
-  B1: 'bg-indigo-100 text-indigo-900 border-indigo-300',
-  'B1–B2': 'bg-violet-100 text-violet-900 border-violet-300',
+  A2: 'bg-sky-100 dark:bg-sky-900/45 text-sky-900 dark:text-sky-300 border-sky-300',
+  'A2–B1': 'bg-amber-100 dark:bg-amber-900/45 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700/70',
+  B1: 'bg-indigo-100 dark:bg-indigo-900/45 text-indigo-900 dark:text-indigo-300 border-indigo-300',
+  'B1–B2': 'bg-violet-100 dark:bg-violet-900/45 text-violet-900 dark:text-violet-300 border-violet-300',
   'A1–B2': 'bg-emerald-900 text-[#6ED3A7] border-emerald-700',
   'A1–C2': 'bg-emerald-900 text-[#6ED3A7] border-emerald-700',
-  B2: 'bg-slate-900 text-amber-300 border-slate-700',
+  B2: 'bg-slate-900 dark:bg-emerald-600 text-amber-300 border-slate-700',
 };
 
 export const CatTownView: React.FC<CatTownViewProps> = ({
@@ -223,6 +230,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onStartLessonById,
   onOpenVocabDeck,
   onBackToGames,
+  onFullscreenChange,
 }) => {
   const { t } = useI18n();
   const [selectedLocationId, setSelectedLocationId] = useState<TownLocationId | null>(() => {
@@ -576,39 +584,30 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, []);
 
   const tryRequestNativeFullscreen = useCallback((el: HTMLElement | null) => {
-    if (!el || typeof el.requestFullscreen !== 'function') return;
-    try {
-      const res = el.requestFullscreen();
-      if (res && typeof (res as Promise<void>).then === 'function') {
-        (res as Promise<void>)
-          .then(() => {
-            nativeFullscreenActiveRef.current = true;
-          })
-          .catch(() => {
-            nativeFullscreenActiveRef.current = false;
-          });
-      }
-    } catch {
-      nativeFullscreenActiveRef.current = false;
-    }
+    requestFullscreenSync(el, {
+      onNativeEntered: () => {
+        nativeFullscreenActiveRef.current = true;
+      },
+      onNativeRejected: () => {
+        nativeFullscreenActiveRef.current = false;
+      },
+    });
   }, []);
 
   const tryExitNativeFullscreen = useCallback(() => {
-    if (typeof document === 'undefined') return;
-    if (
-      document.fullscreenElement === worldContainerRef.current &&
-      typeof document.exitFullscreen === 'function'
-    ) {
-      document.exitFullscreen().catch(() => {});
-    }
+    exitFullscreenSync(
+      typeof document !== 'undefined' ? document : null,
+      worldContainerRef.current
+    );
     nativeFullscreenActiveRef.current = false;
   }, []);
 
-  // Sync browser native fullscreen exit (e.g. Esc or OS gesture) with component state
+  // Sync browser native fullscreen exit (e.g. Esc or OS gesture) across standard & webkit events
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const onFullscreenChange = () => {
-      const active = document.fullscreenElement === worldContainerRef.current;
+    return subscribeFullscreenChange(() => {
+      const active =
+        Boolean(worldContainerRef.current) &&
+        getFullscreenElement() === worldContainerRef.current;
       if (!active && nativeFullscreenActiveRef.current) {
         nativeFullscreenActiveRef.current = false;
         setIsFullscreen(false);
@@ -616,10 +615,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         nativeFullscreenActiveRef.current = true;
         setIsFullscreen(true);
       }
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+    });
   }, []);
+
+  // Notify App shell when Meowland enters/exits fullscreen so TopNav/SiteFooter stay hidden
+  useEffect(() => {
+    onFullscreenChange?.(Boolean(isFullscreen && activeLocationSpec));
+    return () => {
+      onFullscreenChange?.(false);
+    };
+  }, [activeLocationSpec, isFullscreen, onFullscreenChange]);
 
   // Lock page scroll while immersed in full-screen Meowland view
   useEffect(() => {
@@ -639,7 +644,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       if (e.key === 'Escape') {
         const popoverOpen = Boolean(document.querySelector('[data-testid="word-lookup-popover"]'));
         if (popoverOpen) {
-          if (document.fullscreenElement === worldContainerRef.current) {
+          if (getFullscreenElement() === worldContainerRef.current) {
             e.preventDefault();
           }
           return;
@@ -1592,7 +1597,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-300 dark:border-[var(--border-strong)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] active:bg-emerald-100 text-slate-800 dark:text-[var(--text-primary)] flex items-center justify-center shadow-xs"
       >
         <ArrowUp className="w-4 h-4" />
       </button>
@@ -1604,7 +1609,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-300 dark:border-[var(--border-strong)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] active:bg-emerald-100 text-slate-800 dark:text-[var(--text-primary)] flex items-center justify-center shadow-xs"
       >
         <ArrowLeft className="w-4 h-4" />
       </button>
@@ -1615,7 +1620,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-300 dark:border-[var(--border-strong)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] active:bg-emerald-100 text-slate-800 dark:text-[var(--text-primary)] flex items-center justify-center shadow-xs"
       >
         <ArrowDown className="w-4 h-4" />
       </button>
@@ -1626,7 +1631,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         onPointerUp={() => setTouchMove(0, 0)}
         onPointerLeave={() => setTouchMove(0, 0)}
         onPointerCancel={() => setTouchMove(0, 0)}
-        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white border border-slate-300 hover:bg-slate-50 active:bg-emerald-100 text-slate-800 flex items-center justify-center shadow-xs"
+        className="min-w-[42px] min-h-[42px] h-[42px] rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-300 dark:border-[var(--border-strong)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] active:bg-emerald-100 text-slate-800 dark:text-[var(--text-primary)] flex items-center justify-center shadow-xs"
       >
         <ArrowRight className="w-4 h-4" />
       </button>
@@ -1913,7 +1918,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         >
           {/* Slim Windowed Header Bar (only shown when user exits fullscreen into windowed view) */}
           {!isFullscreen && (
-            <header className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <header className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
                 {isOnIsland ? (
                   <button
@@ -1932,7 +1937,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     type="button"
                     data-testid="town-back-to-locations"
                     onClick={exitToHub}
-                    className="min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                    className="min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Launcher</span>
@@ -1941,20 +1946,20 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
+                    <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                       {isOnIsland ? activeArchipelagoSpec.name : activeLocationSpec.title}
                     </h1>
                     <span
                       className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${
                         LEVEL_BADGE_STYLES[
                           isOnIsland ? activeArchipelagoSpec.tierLabel : activeLocationSpec.level
-                        ] ?? 'bg-slate-100 text-slate-800 border-slate-200'
+                        ] ?? 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                       }`}
                     >
                       {isOnIsland ? activeArchipelagoSpec.tierLabel : activeLocationSpec.level}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 tabular-nums truncate">
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] tabular-nums truncate">
                     {isOnIsland
                       ? t('archipelago.onIslandNotice')
                       : `${currentDistrict ? currentDistrict.title : activeLocationSpec.focusLabel} · ${solvedInActive}/${totalInActive} tasks solved`}
@@ -1962,7 +1967,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 </div>
               </div>
 
-              <span className="hidden sm:inline text-xs font-medium text-slate-500 tabular-nums shrink-0">
+              <span className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums shrink-0">
                 {solvedInActive}/{totalInActive}
               </span>
             </header>
@@ -2065,9 +2070,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 {/* Fullscreen Top-Left Minimal Status Badge (strictly avoids top-right 4-icon cluster) */}
                 {isFullscreen && (
-                  <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 max-w-[calc(100%-205px)]">
-                    <div className="pointer-events-auto rounded-xl bg-white/95 border border-slate-200 px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs min-w-0">
-                      <span className="font-bold text-slate-900 truncate">
+                  <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 max-w-[calc(100%-240px)]">
+                    <div className="pointer-events-auto rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs min-w-0">
+                      <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {isVoyaging && voyageRequest
                           ? t('archipelago.sailingStatus', {
                               zone: getArchipelagoIslandSpec(voyageRequest.toId).name,
@@ -2078,21 +2083,21 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               ? currentDistrict.shortName
                               : activeLocationSpec.shortName}
                       </span>
-                      <span className="text-emerald-700 font-bold tabular-nums shrink-0">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums shrink-0">
                         {solvedInActive}/{totalInActive}
                       </span>
                       {isGrandWorld && (
                         <span
                           data-testid="town-archipelago-beacons-badge"
-                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 tabular-nums shrink-0 pl-1 border-l border-slate-200"
+                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 dark:text-sky-300 tabular-nums shrink-0 pl-1 border-l border-slate-200 dark:border-[var(--border-hairline)]"
                         >
-                          <Anchor className="w-3 h-3 text-sky-700" />
+                          <Anchor className="w-3 h-3 text-sky-700 dark:text-sky-400" />
                           {litBeaconIslandIds.length}/4
                         </span>
                       )}
                       <span
                         data-testid="town-coin-balance"
-                        className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 tabular-nums shrink-0 pl-1 border-l border-slate-200"
+                        className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 tabular-nums shrink-0 pl-1 border-l border-slate-200 dark:border-[var(--border-hairline)]"
                       >
                         <Coins className="w-3 h-3 text-amber-600" />
                         {coins}
@@ -2105,9 +2110,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onClick={() => onMeow('friendly')}
                       aria-label="Meow"
                       title="Meow"
-                      className="pointer-events-auto min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-white/95 border border-slate-200 hover:bg-white text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-sm shrink-0"
+                      className="pointer-events-auto min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-900 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-sm shrink-0"
                     >
-                      <Cat className="w-4 h-4 text-emerald-700" />
+                      <Cat className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                     </button>
                   </div>
                 )}
@@ -2128,12 +2133,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 {isGrandWorld && mp.activeMiniGame && (
                   <div
                     data-testid="town-minigame-card"
-                    className={`pointer-events-auto absolute left-3 z-20 w-[min(320px,calc(100%-24px))] rounded-2xl bg-white/95 border border-slate-200 shadow-lg p-3 space-y-2 ${
+                    className={`pointer-events-auto absolute left-3 z-20 w-[min(320px,calc(100%-24px))] rounded-2xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-lg p-3 space-y-2 ${
                       isFullscreen ? 'top-14' : 'top-12'
                     } ${activeToolSheet ? 'hidden sm:block' : ''}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">
+                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">
                         {mp.activeMiniGame.mode === 'quiz-relay'
                           ? `Word Relay · ${mp.activeMiniGame.quiz?.question.level ?? 'A2'}`
                           : mp.activeMiniGame.mode === 'clue-tag'
@@ -2156,7 +2161,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               mp.startMiniGame(m);
                             }
                           }}
-                          className="min-h-[26px] px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-700"
+                          className="min-h-[26px] px-2 rounded-lg bg-slate-100 dark:bg-[var(--surface-muted)] hover:bg-slate-200 dark:hover:bg-[#2b3340] text-[10px] font-bold text-slate-700 dark:text-[var(--text-secondary)]"
                         >
                           Next
                         </button>
@@ -2164,7 +2169,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           type="button"
                           onClick={mp.stopMiniGame}
                           aria-label="Close mini-game"
-                          className="min-w-[26px] min-h-[26px] rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 inline-flex items-center justify-center"
+                          className="min-w-[26px] min-h-[26px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] inline-flex items-center justify-center"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2173,7 +2178,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                     {mp.activeMiniGame.mode === 'quiz-relay' && mp.activeMiniGame.quiz && (
                       <div className="space-y-1.5">
-                        <p className="text-xs font-bold text-slate-900 leading-snug">
+                        <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                           {mp.activeMiniGame.quiz.question.prompt}
                         </p>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -2191,8 +2196,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                   revealed && isCorrect
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
                                     : revealed
-                                      ? 'bg-slate-50 border-slate-200 text-slate-400'
-                                      : 'bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 text-slate-800'
+                                      ? 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]'
+                                      : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-800 dark:text-[var(--text-primary)]'
                                 }`}
                               >
                                 {opt}
@@ -2201,7 +2206,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           })}
                         </div>
                         {mp.activeMiniGame.quiz.revealed && (
-                          <p className="text-[11px] text-emerald-900 bg-emerald-50 rounded-lg px-2 py-1">
+                          <p className="text-[11px] text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 rounded-lg px-2 py-1">
                             {mp.activeMiniGame.quiz.question.explanation}
                           </p>
                         )}
@@ -2212,7 +2217,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       mp.activeMiniGame.mode === 'clue-tag') &&
                       mp.activeGatherSpot && (
                         <div className="space-y-1">
-                          <div className="text-xs font-semibold text-slate-900 leading-snug">
+                          <div className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                             <InteractiveText
                               text={mp.activeGatherSpot.prompt}
                               showRussian={progress.showRussian}
@@ -2226,12 +2231,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             />
                           </div>
                           <div className="flex items-center justify-between text-[11px] font-semibold">
-                            <span className="text-violet-700">
+                            <span className="text-violet-700 dark:text-violet-300">
                               {getCompassBearingHint(catPos, mp.activeGatherSpot.targetPos)}
                             </span>
                             <span
                               className={
-                                mp.gatherArrived ? 'text-emerald-700' : 'text-amber-700'
+                                mp.gatherArrived ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'
                               }
                             >
                               {mp.gatherArrived ? 'Found! ✓' : 'Follow clues!'}
@@ -2243,7 +2248,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {mp.activeMiniGame.mode === 'scavenger-hunt' &&
                       mp.activeMiniGame.scavenger && (
                         <div className="space-y-1">
-                          <div className="text-xs font-semibold text-slate-900 leading-snug">
+                          <div className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                             <InteractiveText
                               text={mp.activeMiniGame.scavenger.clue}
                               showRussian={progress.showRussian}
@@ -2258,15 +2263,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             />
                           </div>
                           <div className="flex items-center justify-between text-[11px] font-semibold">
-                            <span className="text-amber-800">
+                            <span className="text-amber-800 dark:text-amber-300">
                               {mp.activeMiniGame.scavenger.icon}{' '}
                               {getCompassBearingHint(catPos, mp.activeMiniGame.scavenger.targetPos)}
                             </span>
                             <span
                               className={
                                 mp.activeMiniGame.scavenger.completed
-                                  ? 'text-emerald-700'
-                                  : 'text-slate-600'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-slate-600 dark:text-[var(--text-muted)]'
                               }
                             >
                               {mp.activeMiniGame.scavenger.completed ? 'Collected! ✓' : 'Walk & tap!'}
@@ -2287,14 +2292,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {activeNpcDialogue && (
                       <div
                         data-testid="town-npc-dialogue-card"
-                        className="pointer-events-auto bg-white/95 rounded-2xl border border-emerald-300 shadow-lg p-3 space-y-2"
+                        className="pointer-events-auto bg-white/95 dark:bg-[var(--stage-control-bg)] rounded-2xl border border-emerald-300 dark:border-emerald-700/80 shadow-lg p-3 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-emerald-700">
+                            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                               {activeNpcDialogue.profile.npcName} · {activeNpcDialogue.profile.roleTitle} ({activeNpcDialogue.profile.cefr})
                             </p>
-                            <div className="text-xs font-semibold text-slate-900 mt-0.5 leading-snug">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 leading-snug">
                               <InteractiveText
                                 text={
                                   activeNpcDialogue.selectedChoice
@@ -2317,14 +2322,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             type="button"
                             onClick={() => setActiveNpcDialogue(null)}
                             aria-label="Close NPC conversation"
-                            className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0"
+                            className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] flex items-center justify-center shrink-0"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
 
                         {activeNpcDialogue.selectedChoice ? (
-                          <p className="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5">
+                          <p className="text-[11px] text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 rounded-xl px-2.5 py-1.5">
                             <span className="font-bold">Tip: </span>
                             {activeNpcDialogue.selectedChoice.vocabTip}
                           </p>
@@ -2336,7 +2341,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 type="button"
                                 data-testid={`town-npc-choice-${idx}`}
                                 onClick={() => handleSelectNpcRoleplayChoice(ch)}
-                                className="min-h-[34px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-left text-[11px] font-semibold text-slate-800 transition-colors"
+                                className="min-h-[34px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 hover:border-emerald-300 text-left text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] transition-colors"
                               >
                                 &ldquo;{ch.label}&rdquo;
                               </button>
@@ -2345,8 +2350,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         )}
 
                         {!activeNpcDialogue.favorFulfilled && (
-                          <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                            <span className="text-amber-950 leading-snug">
+                          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-amber-950 dark:text-amber-300 leading-snug">
                               <span className="font-bold">Favor: </span>
                               {activeNpcDialogue.profile.favorPrompt}
                             </span>
@@ -2375,13 +2380,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {nearInteractTarget && (
                       <div
                         data-testid="town-cat-interact-bar"
-                        className="pointer-events-auto bg-emerald-50 border border-emerald-300 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-md"
+                        className="pointer-events-auto bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-300 dark:border-emerald-700/80 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-md"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-emerald-950 truncate">
+                          <p className="text-xs font-bold text-emerald-950 dark:text-emerald-300 truncate">
                             Near {nearInteractTarget.name}
                           </p>
-                          <p className="text-[11px] text-emerald-800 truncate">
+                          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 truncate">
                             {
                               resolveCatInteractionPrompt(
                                 inventoryState.equippedItemId,
@@ -2409,13 +2414,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {activeInteractCard && (
                       <div
                         data-testid="town-interact-learning-card"
-                        className="pointer-events-auto bg-white/95 rounded-2xl border border-emerald-200 px-3 py-2 shadow-md flex items-center justify-between gap-2"
+                        className="pointer-events-auto bg-white/95 dark:bg-[var(--stage-control-bg)] rounded-2xl border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 shadow-md flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0 flex-1 space-y-0.5">
-                          <p className="text-[11px] font-bold text-emerald-700">
+                          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                             {activeInteractCard.actionLabel} · {activeInteractCard.cefr}
                           </p>
-                          <div className="text-xs font-semibold text-slate-900">
+                          <div className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                             <InteractiveText
                               text={activeInteractCard.sentence}
                               showRussian={progress.showRussian}
@@ -2437,7 +2442,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             type="button"
                             onClick={() => onSpeak(activeInteractCard.sentence)}
                             aria-label="Speak interaction sentence"
-                            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center justify-center"
+                            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] flex items-center justify-center"
                           >
                             <Volume2 className="w-4 h-4" />
                           </button>
@@ -2445,7 +2450,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onStartLessonById(activeInteractCard.lessonId)}
-                              className="min-h-[36px] px-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+                              className="min-h-[36px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <BookOpen className="w-3 h-3 text-[#6ED3A7]" />
                               {activeInteractCard.cefr}
@@ -2455,7 +2460,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             type="button"
                             onClick={() => setActiveInteractCard(null)}
                             aria-label="Dismiss card"
-                            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-white text-slate-500 flex items-center justify-center"
+                            className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-center"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -2466,11 +2471,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {voiceCorrection && (
                       <div
                         data-testid="town-voice-correction"
-                        className="pointer-events-auto rounded-2xl bg-amber-50 border border-amber-300 px-3 py-2 shadow-md flex items-start justify-between gap-2 text-xs"
+                        className="pointer-events-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 px-3 py-2 shadow-md flex items-start justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{voiceCorrection.message}</p>
-                          <p className="text-amber-900 font-medium mt-0.5">
+                          <p className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">{voiceCorrection.message}</p>
+                          <p className="text-amber-900 dark:text-amber-300 font-medium mt-0.5">
                             {voiceCorrection.hint}
                           </p>
                         </div>
@@ -2478,7 +2483,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           type="button"
                           onClick={() => setVoiceCorrection(null)}
                           aria-label="Dismiss tip"
-                          className="min-w-[32px] min-h-[32px] rounded-lg bg-white border border-amber-200 text-amber-800 flex items-center justify-center shrink-0"
+                          className="min-w-[32px] min-h-[32px] rounded-lg bg-white dark:bg-[var(--surface-card)] border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2488,7 +2493,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     {voiceSuccessBanner && !voiceCorrection && (
                       <div
                         data-testid="town-voice-status"
-                        className="pointer-events-auto rounded-2xl bg-emerald-50 border border-emerald-300 px-3 py-2 shadow-md text-xs font-semibold text-emerald-950 flex items-center justify-between gap-2"
+                        className="pointer-events-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-300 dark:border-emerald-700/80 px-3 py-2 shadow-md text-xs font-semibold text-emerald-950 dark:text-emerald-300 flex items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -2498,7 +2503,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           type="button"
                           onClick={() => setVoiceSuccessBanner(null)}
                           aria-label="Dismiss status"
-                          className="min-w-[30px] min-h-[30px] rounded-lg bg-white border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0"
+                          className="min-w-[30px] min-h-[30px] rounded-lg bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2506,13 +2511,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     )}
 
                     {micFallbackNote && (
-                      <div className="pointer-events-auto rounded-2xl bg-amber-50 border border-amber-200 px-3 py-2 shadow-md text-xs text-amber-900 flex items-center justify-between gap-2">
+                      <div className="pointer-events-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3 py-2 shadow-md text-xs text-amber-900 dark:text-amber-300 flex items-center justify-between gap-2">
                         <span>{micFallbackNote}</span>
                         <button
                           type="button"
                           onClick={() => setMicFallbackNote(null)}
                           aria-label="Dismiss mic note"
-                          className="min-w-[30px] min-h-[30px] rounded-lg bg-white border border-amber-200 text-amber-800 flex items-center justify-center shrink-0"
+                          className="min-w-[30px] min-h-[30px] rounded-lg bg-white dark:bg-[var(--surface-card)] border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2523,7 +2528,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 {/* Fullscreen On-Demand Floating D-Pad (Bottom Left when toggled) */}
                 {isFullscreen && dpadOpen && (
-                  <div className="pointer-events-auto absolute bottom-[126px] left-3 z-20 bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-lg">
+                  <div className="pointer-events-auto absolute bottom-[126px] left-3 z-20 bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg">
                     {touchDpadPad}
                   </div>
                 )}
@@ -2595,7 +2600,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 {/* Fullscreen Compact Collapsible Bottom Dock */}
                 {isFullscreen && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5 sm:p-3 flex justify-center">
-                    <div className="pointer-events-auto w-full max-w-2xl bg-white/95 border border-slate-200 rounded-2xl p-2 shadow-lg space-y-1.5">
+                    <div className="pointer-events-auto w-full max-w-2xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg space-y-1.5">
                       {/* Tool Tabs Strip + Dock Collapse */}
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pb-0.5">
@@ -2634,7 +2639,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
                                     ? 'bg-sky-700 border-sky-700 text-white'
-                                    : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                    : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-300 hover:bg-sky-100'
                                 }`}
                               >
                                 <Ship className="w-3.5 h-3.5" />
@@ -2649,7 +2654,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   activeToolSheet === 'districts'
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                                 }`}
                               >
                                 <Compass className="w-3.5 h-3.5" />
@@ -2664,7 +2669,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   activeToolSheet === 'bag'
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                                 }`}
                               >
                                 <Backpack className="w-3.5 h-3.5" />
@@ -2679,7 +2684,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   activeToolSheet === 'quests'
                                     ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                                 }`}
                               >
                                 <Award className="w-3.5 h-3.5" />
@@ -2695,8 +2700,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 aria-expanded={activeToolSheet === 'friends'}
                                 className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   activeToolSheet === 'friends'
-                                    ? 'bg-slate-900 border-slate-900 text-white'
-                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                                 }`}
                               >
                                 <Users className="w-3.5 h-3.5" />
@@ -2717,7 +2722,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'hotspots'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <MapPin className="w-3.5 h-3.5 text-amber-500" />
@@ -2731,8 +2736,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             aria-expanded={activeToolSheet === 'coach'}
                             className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'coach'
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
@@ -2746,8 +2751,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             aria-expanded={dpadOpen}
                             className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               dpadOpen
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <Gamepad2 className="w-3.5 h-3.5" />
@@ -2761,7 +2766,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           onClick={() => setDockCollapsed((v) => !v)}
                           aria-label={dockCollapsed ? 'Expand command bar' : 'Minimize command bar'}
                           title={dockCollapsed ? 'Expand command bar' : 'Minimize command bar'}
-                          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
+                          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
                         >
                           {dockCollapsed ? (
                             <ChevronUp className="w-4 h-4" />
@@ -2775,7 +2780,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       {!dockCollapsed && (
                         <>
                           {statusLine && (
-                            <p className="text-[11px] font-medium text-emerald-800 truncate px-1">
+                            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 truncate px-1">
                               {statusLine}
                             </p>
                           )}
@@ -2795,7 +2800,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
                                 isListeningMic
                                   ? 'bg-rose-600 text-white'
-                                  : 'bg-slate-900 hover:bg-slate-800 text-[#6ED3A7]'
+                                  : 'bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-[#6ED3A7]'
                               }`}
                             >
                               {isListeningMic ? (
@@ -2811,7 +2816,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 data-testid="town-voice-stop-btn"
                                 onClick={handleStopVoiceMotion}
                                 aria-label="Stop cat"
-                                className="min-w-[40px] min-h-[40px] px-2 rounded-xl border border-slate-300 bg-white text-rose-600 inline-flex items-center justify-center shrink-0"
+                                className="min-w-[40px] min-h-[40px] px-2 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-rose-600 inline-flex items-center justify-center shrink-0"
                               >
                                 <Square className="w-3.5 h-3.5 fill-current" />
                               </button>
@@ -2830,7 +2835,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               }}
                               placeholder={`Command cat, e.g. "${activeLocationSpec.suggestedCommands[0]}"`}
                               aria-label="Enter an English cat command"
-                              className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-base sm:text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                              className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                             />
 
                             <button
@@ -2838,7 +2843,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               data-testid="town-chat-submit"
                               disabled={isInterpreting || !chatInput.trim()}
                               aria-label="Send command"
-                              className="min-w-[40px] min-h-[40px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
+                              className="min-w-[40px] min-h-[40px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
                             >
                               <Send className="w-4 h-4" />
                             </button>
@@ -2865,7 +2870,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <section
                     data-testid="town-voice-hud"
                     aria-label="Speak to Move voice and text command controls"
-                    className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2.5"
+                    className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3 space-y-2.5"
                   >
                     <form
                       onSubmit={(e) => {
@@ -2883,7 +2888,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         className={`min-h-[42px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                           isListeningMic
                             ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                            : 'bg-slate-900 hover:bg-slate-800 text-white'
+                            : 'bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white'
                         }`}
                       >
                         {isListeningMic ? (
@@ -2901,7 +2906,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           type="button"
                           data-testid="town-voice-stop-btn"
                           onClick={handleStopVoiceMotion}
-                          className="min-h-[42px] px-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+                          className="min-h-[42px] px-2.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1 shrink-0"
                         >
                           <Square className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
                           <span className="hidden sm:inline">Stop</span>
@@ -2915,7 +2920,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         onChange={(e) => setChatInput(e.target.value)}
                         placeholder={`Command cat, e.g. "${activeLocationSpec.suggestedCommands[0]}"`}
                         aria-label="Enter an English cat command"
-                        className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-300 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                        className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                       />
 
                       <button
@@ -2923,7 +2928,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         data-testid="town-chat-submit"
                         disabled={isInterpreting || !chatInput.trim()}
                         aria-label="Send command"
-                        className="min-w-[42px] min-h-[42px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
+                        className="min-w-[42px] min-h-[42px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
                       >
                         <Send className="w-4 h-4" />
                       </button>
@@ -2975,7 +2980,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                               archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
                                 ? 'bg-sky-700 border-sky-700 text-white'
-                                : 'bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100'
+                                : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-300 hover:bg-sky-100'
                             }`}
                           >
                             <Ship className="w-3.5 h-3.5" />
@@ -2990,7 +2995,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'districts'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <Compass className="w-3.5 h-3.5" />
@@ -3005,7 +3010,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'bag'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <Backpack className="w-3.5 h-3.5" />
@@ -3020,7 +3025,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'quests'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <Award className="w-3.5 h-3.5" />
@@ -3036,8 +3041,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             aria-expanded={activeToolSheet === 'friends'}
                             className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'friends'
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
                             <Users className="w-3.5 h-3.5" />
@@ -3058,7 +3063,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                           activeToolSheet === 'hotspots'
                             ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <MapPin className="w-3.5 h-3.5 text-amber-500" />
@@ -3074,8 +3079,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         aria-expanded={activeToolSheet === 'coach'}
                         className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                           activeToolSheet === 'coach'
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
@@ -3089,8 +3094,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         aria-expanded={dpadOpen}
                         className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                           dpadOpen
-                            ? 'bg-slate-900 border-slate-900 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <Gamepad2 className="w-3.5 h-3.5" />
@@ -3104,23 +3109,23 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         title="Toggle Slow-Mo physics playback speed"
                         className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                           playbackRate < 1
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]'
                         }`}
                       >
-                        <Gauge className="w-3.5 h-3.5 text-emerald-700" />
+                        <Gauge className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         {formatPlaybackRateLabel(playbackRate)}
                       </button>
                     </div>
                   </section>
 
                   {dpadOpen && (
-                    <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                       {touchDpadPad}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5">
                           <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span className="font-semibold text-slate-900 truncate">
+                          <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                             {lastVoicePlan?.recognized
                               ? lastVoicePlan.normalizedSentence
                               : lastExecutedCommand
@@ -3129,7 +3134,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           </span>
                         </div>
                         {(lastVoicePlan?.recognized || lastExecutedCommand) && (
-                          <code className="inline-block font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-emerald-800">
+                          <code className="inline-block font-mono text-[11px] bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-0.5 text-emerald-800 dark:text-emerald-300">
                             {lastVoicePlan?.recognized
                               ? lastVoicePlan.vectorFormula
                               : lastExecutedCommand?.vectorFormula}

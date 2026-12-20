@@ -42,10 +42,10 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
     <div
       role="status"
       data-testid="mystery-drop-banner"
-      className="rounded-2xl border border-emerald-300 bg-white p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+      className="rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
     >
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-16 h-16 rounded-xl border border-slate-200 bg-[#eef4f0] shrink-0 flex items-center justify-center overflow-hidden">
+        <div className="w-16 h-16 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#eef4f0] dark:bg-[var(--stage-backdrop)] shrink-0 flex items-center justify-center overflow-hidden">
           {thumb ? (
             <img
               src={thumb}
@@ -58,7 +58,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
         </div>
 
         <div className="min-w-0 space-y-0.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>
               {drop.source === 'referral-gift'
@@ -66,14 +66,14 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
                 : t('mystery.crateTitle')}
             </span>
             <span className="text-slate-300">·</span>
-            <span className="text-slate-600">
+            <span className="text-slate-600 dark:text-[var(--text-muted)]">
               {useRussianRarity ? rarityMeta.ruLabel : rarityMeta.label}
             </span>
           </p>
-          <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
+          <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
             {item.name}
           </p>
-          <p className="text-xs text-slate-600 tabular-nums">
+          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
             {t('mystery.equippedCoins', { coins: drop.bonusCoins })}
             {incomingRefCode ? ` · ${incomingRefCode}` : ''}
           </p>
@@ -86,7 +86,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
             type="button"
             data-testid="mystery-drop-link-account-btn"
             onClick={onOpenAccountSync}
-            className="min-h-[38px] px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[38px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             <span>
@@ -101,7 +101,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
             type="button"
             data-testid="mystery-drop-shop-btn"
             onClick={onOpenOutfitShop}
-            className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 whitespace-nowrap shrink-0"
+            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] whitespace-nowrap shrink-0"
           >
             {t('mystery.openWardrobe')}
           </button>
@@ -111,7 +111,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
           data-testid="mystery-drop-dismiss-btn"
           onClick={onDismiss}
           aria-label={t('common.close')}
-          className="w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 inline-flex items-center justify-center shrink-0"
+          className="w-9 h-9 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-500 dark:text-[var(--text-muted)] inline-flex items-center justify-center shrink-0"
         >
           <X className="w-4 h-4" />
         </button>

@@ -64,7 +64,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Meowhub',
     level: 'A1–C2',
     subtitleKey: 'footer.sub.multiplayer',
-    accent: 'text-amber-700 bg-amber-50 border-amber-200',
+    accent: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70',
     icon: Users,
   },
   {
@@ -72,7 +72,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Meowland',
     level: 'A1–B2',
     subtitleKey: 'footer.sub.town',
-    accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
     icon: Compass,
   },
   {
@@ -80,7 +80,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'PurrChat',
     level: 'A1–C2',
     subtitleKey: 'footer.sub.talk',
-    accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
     icon: MessageCircle,
   },
   {
@@ -88,7 +88,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Tinkerdeny',
     level: 'A1–B2',
     subtitleKey: 'footer.sub.lab',
-    accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
     icon: Box,
   },
   {
@@ -96,7 +96,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Sleuthpawy',
     level: 'A2–C1',
     subtitleKey: 'footer.sub.detective',
-    accent: 'text-sky-700 bg-sky-50 border-sky-200',
+    accent: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70',
     icon: Search,
   },
   {
@@ -104,7 +104,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Meowbloxy',
     level: 'Pre-A1–A1',
     subtitleKey: 'footer.sub.alphabet',
-    accent: 'text-amber-700 bg-amber-50 border-amber-200',
+    accent: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70',
     icon: Sparkles,
   },
   {
@@ -112,7 +112,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Meowscreeny',
     level: 'A2–B2',
     subtitleKey: 'footer.sub.cinema',
-    accent: 'text-sky-700 bg-sky-50 border-sky-200',
+    accent: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70',
     icon: Clapperboard,
   },
   {
@@ -120,7 +120,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Meowclawy',
     level: 'B1–C2',
     subtitleKey: 'footer.sub.gambit',
-    accent: 'text-rose-700 bg-rose-50 border-rose-200',
+    accent: 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70',
     icon: Zap,
   },
   {
@@ -128,7 +128,7 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     name: 'Physics Puzzles',
     level: 'A1–B2',
     subtitleKey: 'footer.sub.puzzles',
-    accent: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
     icon: Layers,
   },
 ];
@@ -208,10 +208,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
   return (
     <div
       data-testid="landing-view"
-      className="min-h-screen bg-[#f8faf9] text-slate-900 overflow-x-clip flex flex-col"
+      className="min-h-screen bg-[#f8faf9] dark:bg-[var(--surface-canvas)] text-slate-900 dark:text-[var(--text-primary)] overflow-x-clip flex flex-col"
     >
       {/* Minimal First-Screen Header */}
-      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 border-b border-slate-200/90">
+      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 dark:bg-[var(--stage-control-bg)] border-b border-slate-200/90 dark:border-[var(--border-hairline)]">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -219,7 +219,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
           >
             <CatBrandMark className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
-            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
               {t('brand.name')}
             </span>
           </button>
@@ -271,16 +271,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
           className="space-y-5"
         >
           <div className="max-w-2xl space-y-1.5">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
               {t('landing.modesEyebrow')}
             </p>
             <h2
               id="landing-modes-heading"
-              className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
+              className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]"
             >
               {t('landing.modesTitle')}
             </h2>
-            <p className="text-sm text-slate-600">{t('landing.modesSubtitle')}</p>
+            <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('landing.modesSubtitle')}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -292,7 +292,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   type="button"
                   data-testid={`landing-mode-${mode.id}`}
                   onClick={() => handleModeSelect(mode.id)}
-                  className="group rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/20 p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="group rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div
@@ -300,19 +300,19 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     >
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-slate-500">
+                    <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                       {mode.level}
                     </span>
                   </div>
 
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                      <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-700 transition-colors">
                         {mode.name}
                       </h3>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 group-hover:translate-x-0.5 transition-all shrink-0" />
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-snug">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-snug">
                       {t(mode.subtitleKey)}
                     </p>
                   </div>
@@ -330,18 +330,18 @@ export const LandingView: React.FC<LandingViewProps> = ({
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div className="space-y-1">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                 {t('landing.recommendedEyebrow', {
                   level: selectedLevel === 'A1' ? 'A1' : 'B1–B2',
                 })}
               </p>
               <h2
                 id="landing-recommended-heading"
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900"
+                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]"
               >
                 {t('landing.recommendedTitle')}
               </h2>
-              <p className="text-sm text-slate-600">{t('landing.recommendedSubtitle')}</p>
+              <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('landing.recommendedSubtitle')}</p>
             </div>
           </div>
 
@@ -350,11 +350,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <article
                 key={lesson.id}
                 data-testid={`landing-recommended-lesson-${idx}`}
-                className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors"
+                className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-5 flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-[var(--text-muted)]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                       <BookOpen className="w-3.5 h-3.5" />
                       {lesson.levelLabel ?? lesson.estimatedLevel}
                     </span>
@@ -364,16 +364,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     </span>
                   </div>
 
-                  <h3 className="font-display text-lg font-bold text-slate-900 leading-snug">
+                  <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                     {String(lesson.order).padStart(2, '0')}. {lesson.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                     {lesson.subtitle}
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-slate-500">
+                <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
                     {lesson.estimatedLevel} · 3D Lesson
                   </span>
                   <button
@@ -386,7 +386,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                         onOpenHome('learn');
                       }
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     Start Lesson

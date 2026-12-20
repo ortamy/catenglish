@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowLeft,
   Compass,
@@ -12,6 +13,7 @@ import {
   GameModeSpec,
   getGameModeProgressSummary,
 } from '../engine/gamesCatalog';
+import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
 import type { UserProgress } from '../types/learning';
 import { GameModePortrait3D } from './GameModePortrait3D';
 
@@ -37,29 +39,30 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
   const progressSummary = getGameModeProgressSummary(mode.id, progress);
 
   return (
-    <div
+    <motion.div
       data-testid={`mode-detail-view-${mode.id}`}
+      {...QUIET_VIEW_PRESET}
       className="max-w-4xl mx-auto space-y-3 sm:space-y-5"
     >
       {/* App Store-Style Mode Overview Hero */}
       <section
         onMouseEnter={() => setPortraitHovered(true)}
         onMouseLeave={() => setPortraitHovered(false)}
-        className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 lg:p-7 shadow-xs space-y-4 sm:space-y-5"
+        className="rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 sm:p-6 lg:p-7 shadow-xs space-y-4 sm:space-y-5"
       >
         {/* Integrated Card Header Strip */}
-        <div className="pb-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="pb-3 border-b border-slate-100 dark:border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2.5">
           <button
             type="button"
             data-testid="mode-detail-back-games"
             onClick={onBackToGames}
-            className="min-h-[38px] px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            className="min-h-[38px] px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>{t('games.allGames')}</span>
           </button>
 
-          <span className="text-xs font-medium text-slate-500 tabular-nums">
+          <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
             {mode.categoryLabel} · {mode.formatLabel}
           </span>
         </div>
@@ -73,18 +76,18 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
               hovered={portraitHovered}
               reducedMotion={progress.reducedMotion}
             />
-            <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
               {mode.categoryLabel}
             </span>
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
                 {mode.title.split('·')[0].trim()}
               </h1>
 
-              <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-900 tabular-nums whitespace-nowrap shrink-0">
+              <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
                 <span>{mode.rating}</span>
                 <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
               </span>
@@ -96,16 +99,16 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600 leading-snug line-clamp-2">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-snug line-clamp-2">
               {mode.overview}
             </p>
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-slate-600 tabular-nums">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
                 <Compass className="w-3 h-3 text-emerald-600 shrink-0" />
                 <span>{mode.formatLabel}</span>
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
                 <Sparkles className="w-3 h-3 text-amber-600 shrink-0" />
                 <span>{progressSummary}</span>
               </span>
@@ -118,17 +121,11 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           <button
             type="button"
             data-testid="mode-detail-play-btn"
-            onClick={() => onPlay(activeSubMode)}
+            onClick={() => onPlay()}
             className="w-full sm:w-auto min-h-[46px] sm:min-h-[50px] px-8 py-2.5 sm:py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />
-            <span>
-              {activeSubMode === 'arcade'
-                ? 'Play Arcade Mode'
-                : activeSubMode === 'puzzles'
-                  ? 'Play Physics Puzzles'
-                  : mode.primaryPlayLabel}
-            </span>
+            <span>{mode.primaryPlayLabel}</span>
           </button>
 
           {mode.subLaunchers &&
@@ -142,8 +139,8 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                   onClick={() => onPlay(sub.id)}
                   className={`w-full sm:w-auto min-h-[50px] px-4 py-2.5 rounded-2xl border text-left sm:text-center transition-colors ${
                     selected
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
+                      ? 'border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-600 text-white'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-800 dark:text-[var(--text-primary)]'
                   }`}
                 >
                   <p className="text-xs font-bold leading-tight whitespace-nowrap">
@@ -151,7 +148,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                   </p>
                   <p
                     className={`text-[11px] leading-tight mt-0.5 ${
-                      selected ? 'text-slate-300' : 'text-slate-500'
+                      selected ? 'text-slate-300' : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   >
                     {sub.description}
@@ -172,15 +169,15 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           return (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5"
+              className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-2.5"
             >
-              <div className="w-10 h-10 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
                 <Icon className="w-5 h-5" />
               </div>
-              <h2 className="font-display text-base font-bold text-slate-900">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {item.title}
               </h2>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                 {item.description}
               </p>
             </div>
@@ -191,15 +188,15 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
       {/* Quick Tips */}
       <section
         aria-label={`${mode.title} quick tips`}
-        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-2.5"
+        className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 sm:p-5 space-y-2.5"
       >
-        <h2 className="font-display text-sm font-bold text-slate-900">
+        <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
           {t('games.quickTipsHeading')}
         </h2>
-        <ol className="space-y-1.5 text-xs text-slate-600">
+        <ol className="space-y-1.5 text-xs text-slate-600 dark:text-[var(--text-muted)]">
           {mode.tips.map((tip, idx) => (
             <li key={tip} className="flex items-start gap-2">
-              <span className="font-mono font-semibold text-emerald-700 tabular-nums shrink-0">
+              <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                 0{idx + 1}.
               </span>
               <span>{tip}</span>
@@ -207,6 +204,6 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           ))}
         </ol>
       </section>
-    </div>
+    </motion.div>
   );
 };

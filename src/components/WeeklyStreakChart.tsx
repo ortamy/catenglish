@@ -428,15 +428,15 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
     <section
       aria-label="Weekly activity and streak history"
       data-testid="weekly-streak-chart-section"
-      className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 space-y-4"
     >
       {/* Header + Segmented View Mode Switcher */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-bold text-slate-900">
+          <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
             Weekly Activity &amp; Streak History
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5 tabular-nums flex flex-wrap items-center gap-x-1.5">
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 tabular-nums flex flex-wrap items-center gap-x-1.5">
             <span>5-week consistency</span>
             <span aria-hidden="true">·</span>
             <span>
@@ -449,7 +449,7 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
         <div
           role="group"
           aria-label="Streak chart view mode"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg shrink-0"
+          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-lg shrink-0"
         >
           <button
             type="button"
@@ -458,8 +458,8 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
             onClick={() => setViewMode('calendar')}
             className={`min-h-[30px] px-2.5 py-1 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
               viewMode === 'calendar'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
+                : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
             }`}
           >
             Streak Calendar
@@ -471,8 +471,8 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
             onClick={() => setViewMode('weekly')}
             className={`min-h-[30px] px-2.5 py-1 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
               viewMode === 'weekly'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
+                : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
             }`}
           >
             Weekly Trend
@@ -481,31 +481,31 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
       </div>
 
       {/* Key Streak & Consistency Strip (clean unboxed columns) */}
-      <div className="grid grid-cols-3 gap-3 py-3 border-y border-slate-100 tabular-nums">
+      <div className="grid grid-cols-3 gap-3 py-3 border-y border-slate-100 dark:border-[var(--border-subtle)] tabular-nums">
         <div>
-          <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center gap-1">
             <Flame className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>Current</span>
           </p>
           <p
             data-testid="streak-current-value"
-            className="font-display text-lg font-bold text-slate-900 mt-0.5"
+            className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5"
           >
             {summary.currentStreak}d
           </p>
         </div>
         <div>
-          <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>Best Streak</span>
           </p>
-          <p className="font-display text-lg font-bold text-slate-900 mt-0.5">
+          <p className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
             {summary.longestWindowStreak}d
           </p>
         </div>
         <div>
-          <p className="text-[11px] font-medium text-slate-500">Goal Days</p>
-          <p className="font-display text-lg font-bold text-slate-900 mt-0.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">Goal Days</p>
+          <p className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
             {summary.goalDaysInWindow}/{summary.totalElapsedDaysInWindow}
           </p>
         </div>
@@ -529,15 +529,15 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
         {/* Selected Day or Week Inspector + Legend */}
         <div
           data-testid="streak-selected-detail"
-          className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs tabular-nums"
+          className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)] text-xs tabular-nums"
         >
           {viewMode === 'calendar' ? (
             <>
-              <span className="font-semibold text-slate-800">
+              <span className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">
                 {selectedDay.dayLabel}, {selectedDay.shortDate}
                 {selectedDay.isToday ? ' (Today)' : ''}
               </span>
-              <span className="text-slate-600">
+              <span className="text-slate-600 dark:text-[var(--text-muted)]">
                 {selectedDay.inferredFromStreak
                   ? 'Active streak day logged'
                   : `${selectedDay.xp} XP · ${selectedDay.lessonsCompleted} ${
@@ -547,11 +547,11 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
             </>
           ) : (
             <>
-              <span className="font-semibold text-slate-800">
+              <span className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">
                 {selectedWeek.rangeLabel}
                 {selectedWeek.isCurrentWeek ? ' (This week)' : ''}
               </span>
-              <span className="text-slate-600">
+              <span className="text-slate-600 dark:text-[var(--text-muted)]">
                 {selectedWeek.totalXp} XP · {selectedWeek.activeDays}/7 active ·{' '}
                 {selectedWeek.lessonsCompleted}{' '}
                 {selectedWeek.lessonsCompleted === 1 ? 'lesson' : 'lessons'}
@@ -562,14 +562,14 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
 
         {/* Visual Intensity / Dual-Axis Key */}
         {viewMode === 'calendar' ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-slate-100 border border-slate-200" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)]" aria-hidden="true" />
                 Rest
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-[#6ED3A7]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-100 dark:bg-emerald-900/50 border border-[#6ED3A7]" aria-hidden="true" />
                 Active
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -584,14 +584,14 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
             <span>Chain links show unbroken streaks</span>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-[#6ED3A7]" aria-hidden="true" />
                 Weekly XP bars
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-slate-900 rounded-full" aria-hidden="true" />
+                <span className="w-3 h-0.5 bg-slate-900 dark:bg-emerald-600 rounded-full" aria-hidden="true" />
                 Active days (0d–7d)
               </span>
             </div>
@@ -601,17 +601,17 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
       </div>
 
       {/* Consistency Motivation & Next Streak Milestone Bar */}
-      <div className="pt-3 border-t border-slate-100 space-y-2.5">
+      <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] space-y-2.5">
         <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
             {summary.encouragementHeadline}
           </span>
-          <span className="text-slate-500 whitespace-nowrap">
+          <span className="text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
             Next target: {summary.nextStreakTarget}d
           </span>
         </div>
 
-        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+        <div className="h-2 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
           <div
             className="h-full bg-emerald-500 transition-all duration-300"
             style={{ width: `${summary.milestoneProgressPercent}%` }}
@@ -619,7 +619,7 @@ export const WeeklyStreakChart: React.FC<WeeklyStreakChartProps> = ({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <p className="text-[11px] text-slate-600 leading-snug flex-1">
+          <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] leading-snug flex-1">
             {summary.encouragementSubtext}
           </p>
           {!summary.studiedToday && suggestedLesson && (

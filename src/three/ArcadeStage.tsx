@@ -844,8 +844,8 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
         isFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0 flex flex-col'
           : `relative w-full sm:h-full rounded-2xl border flex flex-col sm:block ${className}`
-      } overflow-hidden transition-colors bg-[#f4f7f5] select-none ${
-        isDraggingOver ? 'border-emerald-500 ring-2 ring-emerald-400/50' : 'border-slate-200'
+      } overflow-hidden transition-colors bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)] select-none ${
+        isDraggingOver ? 'border-emerald-500 ring-2 ring-emerald-400/50' : 'border-slate-200 dark:border-[var(--border-hairline)]'
       }`}
     >
       {/* Screen-reader live spatial state */}
@@ -866,11 +866,11 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
             }`}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50">
-            <p className="text-sm font-bold text-slate-900">
+          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[var(--surface-subtle)]">
+            <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
               3D WebGL context unavailable — coordinate HUD still tracks every object
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">
               Use the object palette and position controls to test spatial prepositions.
             </p>
           </div>
@@ -879,7 +879,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
         {/* Drop Target Prompt Overlay when dragging from palette */}
         {isDraggingOver && (
           <div className="pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-500/10 flex items-center justify-center">
-            <span className="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">
+            <span className="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold">
               Drop object into 3D CatStage
             </span>
           </div>
@@ -895,14 +895,14 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
             title="Switch between Floor XZ drag and Vertical Y lift"
             className={`min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
               verticalDragMode
-                ? 'bg-slate-900 border-slate-900 text-white'
-                : 'bg-white/95 border-slate-200 text-slate-700 hover:bg-white'
+                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
             }`}
           >
             {verticalDragMode ? (
               <ArrowUpDown className="w-3.5 h-3.5 text-[#6ED3A7]" />
             ) : (
-              <Move className="w-3.5 h-3.5 text-emerald-700" />
+              <Move className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             )}
             <span>{verticalDragMode ? 'Lift Y' : 'Floor XZ'}</span>
           </button>
@@ -915,7 +915,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 onClick={() => onMoveCat({ x: 0, y: 0, z: 0 })}
                 aria-label="Reset cat to origin"
                 title="Reset cat to (0, 0, 0)"
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] shadow-xs transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -927,9 +927,9 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               onClick={handleResetView}
               aria-label="Center Cat"
               title="Center Cat"
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white shadow-xs transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] shadow-xs transition-colors"
             >
-              <Crosshair className="w-4 h-4 text-emerald-700" />
+              <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             </button>
           )}
 
@@ -942,8 +942,8 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
             title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
             className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border shadow-xs transition-colors ${
               isFullscreen
-                ? 'bg-slate-900 border-slate-900 text-[#6ED3A7] hover:bg-slate-800'
-                : 'bg-white/95 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white'
+                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-[#6ED3A7] hover:bg-slate-800 dark:hover:bg-emerald-500'
+                : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
             }`}
           >
             {isFullscreen ? (
@@ -956,7 +956,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
 
         {/* Bottom Subtle Interaction Helper */}
         <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex justify-center">
-          <div className="rounded-lg bg-white/95 border border-slate-200 px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] font-medium text-slate-700 text-center">
+          <div className="rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] font-medium text-slate-700 dark:text-[var(--text-secondary)] text-center">
             <span className="sm:hidden">
               Drag objects · Toggle <span className="font-semibold">Lift Y</span> for height · Orbit view
             </span>
@@ -972,17 +972,17 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       <aside
         data-testid="arcade-floating-hud"
         aria-label="Real-time spatial HUD"
-        className="w-full border-t border-slate-200 bg-white text-slate-900 sm:border sm:rounded-xl sm:bg-white/95 sm:shadow-sm sm:absolute sm:top-3 sm:left-3 sm:z-10 sm:w-[316px] sm:max-w-[calc(100%-6.5rem)]"
+        className="w-full border-t border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] sm:border sm:rounded-xl sm:bg-white/95 sm:shadow-sm sm:absolute sm:top-3 sm:left-3 sm:z-10 sm:w-[316px] sm:max-w-[calc(100%-6.5rem)]"
       >
         {/* HUD Header */}
-        <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-slate-200/80">
+        <div className="px-3 py-2 flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-[var(--border-hairline)]">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               Spatial HUD
             </p>
             <p
               data-testid="arcade-hud-object-name"
-              className="text-xs font-bold text-slate-900 truncate"
+              className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate"
             >
               {spatialAnalysis
                 ? hudCollapsed
@@ -1012,7 +1012,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 onClick={() => onDeleteObject(selectedObject.uid)}
                 aria-label={`Remove ${selectedObject.label}`}
                 title="Remove selected object"
-                className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-700 flex items-center justify-center transition-colors"
+                className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-rose-50 dark:hover:bg-rose-950/55 hover:border-rose-300 text-slate-600 dark:text-[var(--text-muted)] hover:text-rose-700 flex items-center justify-center transition-colors"
               >
                 <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
@@ -1023,7 +1023,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               onClick={() => setHudCollapsed((c) => !c)}
               aria-expanded={!hudCollapsed}
               aria-label={hudCollapsed ? 'Expand spatial HUD' : 'Collapse spatial HUD'}
-              className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center transition-colors"
+              className="min-w-[40px] min-h-[40px] lg:min-w-[32px] lg:min-h-[32px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center transition-colors"
             >
               {hudCollapsed ? (
                 <ChevronDown className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
@@ -1041,13 +1041,13 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
               <>
                 {/* Real-time Coordinates + Distance from Cat */}
                 <div className="grid grid-cols-2 sm:grid-cols-[1.25fr_1fr] gap-1.5">
-                  <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap">
+                  <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-2.5 py-1.5 min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
                       Coords (X, Y, Z)
                     </p>
                     <p
                       data-testid="arcade-hud-coords"
-                      className="font-mono text-[11px] font-bold text-slate-900 tabular-nums break-words mt-0.5"
+                      className="font-mono text-[11px] font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums break-words mt-0.5"
                     >
                       {spatialAnalysis.coordinates.x.toFixed(2)},{' '}
                       {spatialAnalysis.coordinates.y.toFixed(2)},{' '}
@@ -1055,16 +1055,16 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap">
+                  <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-2.5 py-1.5 min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
                       Cat Distance
                     </p>
                     <p
                       data-testid="arcade-hud-distance"
-                      className="font-mono text-[11px] font-bold text-emerald-800 tabular-nums mt-0.5"
+                      className="font-mono text-[11px] font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-0.5"
                     >
                       {spatialAnalysis.distanceFromCat.toFixed(2)} u{' '}
-                      <span className="text-[10px] font-normal text-slate-500 whitespace-nowrap">
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap">
                         (XZ {spatialAnalysis.horizontalDistanceFromCat.toFixed(2)})
                       </span>
                     </p>
@@ -1073,7 +1073,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
 
                 {/* Live Prepositional Labels */}
                 <div className="space-y-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)]">
                     Prepositional Labels
                   </p>
                   <div
@@ -1085,8 +1085,8 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                         key={`${rel.preposition}-${rel.targetUid ?? rel.targetKind}-${idx}`}
                         className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold tracking-tight border ${
                           idx === 0
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)]'
                         }`}
                       >
                         {rel.badgeText}
@@ -1098,13 +1098,13 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
                 {/* Live Grammatical English Sentence */}
                 <p
                   data-testid="arcade-hud-sentence"
-                  className="text-xs font-medium text-slate-800 leading-snug pt-1 border-t border-slate-100"
+                  className="text-xs font-medium text-slate-800 dark:text-[var(--text-primary)] leading-snug pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)]"
                 >
                   {spatialAnalysis.summarySentence}
                 </p>
               </>
             ) : (
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                 Drag any 3D object from the palette onto the studio floor to inspect live coordinates, distance from the cat, and prepositional labels.
               </p>
             )}

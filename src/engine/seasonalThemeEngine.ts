@@ -41,7 +41,7 @@ export const SEASON_IDS: readonly SeasonId[] = [
 export const SEASON_SPECS: Record<SeasonId, SeasonSpec> = {
   winter: {
     id: 'winter',
-    pageBgClass: 'bg-[#f4f9fc]',
+    pageBgClass: 'bg-[#f4f9fc] dark:bg-[#0b1016]',
     accentTextClass: 'text-sky-700',
     particleShape: 'snowflake',
     particleCount: 22,
@@ -60,7 +60,7 @@ export const SEASON_SPECS: Record<SeasonId, SeasonSpec> = {
   },
   spring: {
     id: 'spring',
-    pageBgClass: 'bg-[#f6fbf8]',
+    pageBgClass: 'bg-[#f6fbf8] dark:bg-[#0b100e]',
     accentTextClass: 'text-rose-600',
     particleShape: 'petal',
     particleCount: 18,
@@ -79,7 +79,7 @@ export const SEASON_SPECS: Record<SeasonId, SeasonSpec> = {
   },
   summer: {
     id: 'summer',
-    pageBgClass: 'bg-[#fbfbf5]',
+    pageBgClass: 'bg-[#fbfbf5] dark:bg-[#0e100b]',
     accentTextClass: 'text-amber-700',
     particleShape: 'firefly',
     particleCount: 16,
@@ -98,7 +98,7 @@ export const SEASON_SPECS: Record<SeasonId, SeasonSpec> = {
   },
   autumn: {
     id: 'autumn',
-    pageBgClass: 'bg-[#fbf8f3]',
+    pageBgClass: 'bg-[#fbf8f3] dark:bg-[#100e0b]',
     accentTextClass: 'text-orange-700',
     particleShape: 'leaf',
     particleCount: 18,

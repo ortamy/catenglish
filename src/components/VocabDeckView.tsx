@@ -298,12 +298,12 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   return (
     <div className="space-y-4" data-testid="vocab-deck-view">
       {/* Header & Deck Stats */}
-      <section className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 space-y-3">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBackToLessons}
-            className="min-h-[36px] px-2.5 -ml-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-[36px] px-2.5 -ml-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Lessons
@@ -315,8 +315,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
             aria-pressed={progress.showRussian}
             className={`min-h-[36px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
               progress.showRussian
-                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-900 dark:text-emerald-300'
+                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
             }`}
           >
             RU {progress.showRussian ? 'On' : 'Off'}
@@ -325,30 +325,30 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
 
         <div className="flex flex-wrap items-end justify-between gap-2.5">
           <div>
-            <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 shrink-0" />
               3D Flashcards · Spaced Repetition
             </p>
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
               Vocabulary Deck
             </h1>
           </div>
 
-          <p className="text-xs font-medium text-slate-600 tabular-nums">
-            <span className="font-bold text-slate-900">{stats.dueCount}</span> due
+          <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
+            <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{stats.dueCount}</span> due
             <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-            <span className="font-bold text-slate-900">{stats.unlockedCount}</span> in deck
+            <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{stats.unlockedCount}</span> in deck
             <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-            <span className="font-bold text-emerald-700">{stats.masteredCount}</span> mastered
+            <span className="font-bold text-emerald-700 dark:text-emerald-400">{stats.masteredCount}</span> mastered
           </p>
         </div>
 
         {/* Mode & Level Filters */}
-        <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Vocabulary deck scope"
-            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl"
           >
             {(
               [
@@ -373,8 +373,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   }}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap tabular-nums transition-colors ${
                     active
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {tab.label}
@@ -386,7 +386,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           <div
             role="group"
             aria-label="Filter cards by level"
-            className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl"
+            className="inline-flex items-center gap-1 bg-slate-100 dark:bg-[var(--surface-muted)] p-1 rounded-xl"
           >
             {(['all', 'A1-A2', 'B1-B2', 'C1-C2'] as CefrBucket[]).map((bucket) => {
               const active = cefrBucket === bucket;
@@ -402,8 +402,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   aria-pressed={active}
                   className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {bucket === 'all' ? 'All Levels' : bucket}
@@ -414,11 +414,11 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
         </div>
 
         {/* Practice Format Switcher */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Practice format"
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl w-full sm:w-auto"
           >
             {PRACTICE_MODE_OPTIONS.map((opt) => {
               const active = practiceMode === opt.id;
@@ -436,7 +436,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   className={`flex-1 sm:flex-initial min-h-[34px] px-2.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-emerald-700 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {opt.label}
@@ -445,7 +445,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
             })}
           </div>
 
-          <span className="text-[11px] text-slate-500 hidden sm:inline">
+          <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] hidden sm:inline">
             {practiceMode === 'flashcards'
               ? 'Flip & grade spaced recall'
               : practiceMode === 'context-check'
@@ -460,10 +460,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
       {feedbackBanner && (
         <div
           role="status"
-          className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2"
+          className="rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 px-4 py-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-300 flex items-center justify-between gap-2"
         >
           <span>{feedbackBanner}</span>
-          <span className="text-[11px] text-emerald-700 shrink-0 tabular-nums">
+          <span className="text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0 tabular-nums">
             {stats.dueCount} left due
           </span>
         </div>
@@ -471,19 +471,19 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
 
       {/* Interactive 3D Flashcard Stage OR Honest Empty / Caught-up State */}
       {activeCard ? (
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
           {/* Card Header Controls (outside flip button for clean HTML accessibility) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-700 truncate">
-                <span className="font-bold text-slate-900">{activeCard.entry.level}</span>
+              <p className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] truncate">
+                <span className="font-bold text-slate-900 dark:text-[var(--text-primary)]">{activeCard.entry.level}</span>
                 <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
                 <span>{activeCard.entry.partOfSpeech}</span>
                 <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-                <span className="text-slate-500">From: {activeCard.entry.sourceLessonTitle}</span>
+                <span className="text-slate-500 dark:text-[var(--text-muted)]">From: {activeCard.entry.sourceLessonTitle}</span>
               </p>
               {activeCard.isChallenging && (
-                <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 mt-0.5">
                   Challenging word · Prioritized from mistakes or lapses
                 </p>
               )}
@@ -497,8 +497,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 onClick={() => setShowPhysicsHint((v) => !v)}
                 className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
                   showPhysicsHint
-                    ? 'bg-amber-50 border-amber-300 text-amber-950'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-300'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
@@ -511,9 +511,9 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   onSpeak(`${activeCard.entry.word}. ${activeCard.entry.example}`)
                 }
                 aria-label={`Hear pronunciation and example for ${activeCard.entry.word}`}
-                className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 Hear
               </button>
 
@@ -528,13 +528,13 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 }
                 className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
                   activeCard.srs?.savedManually
-                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 {activeCard.srs?.savedManually ? (
                   <>
-                    <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+                    <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Saved
                   </>
                 ) : (
@@ -551,24 +551,24 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   data-testid="vocab-open-dictionary-btn"
                   onClick={() => onOpenDictionary(activeCard.entry.word)}
                   aria-label={`${t('dictionary.quickOpenBtn')}: ${activeCard.entry.word}`}
-                  className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                  className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-700 dark:text-[var(--text-secondary)] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                 >
-                  <BookOpenText className="w-3.5 h-3.5 text-emerald-700" />
+                  <BookOpenText className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span className="hidden sm:inline">{t('nav.dictionary')}</span>
                 </button>
               )}
 
-              <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden">
+              <div className="flex items-center border border-slate-200 dark:border-[var(--border-hairline)] rounded-xl overflow-hidden">
                 <button
                   type="button"
                   onClick={() => handleStep(-1)}
                   aria-label="Previous flashcard"
                   disabled={visibleCards.length <= 1}
-                  className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                  className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] disabled:opacity-40"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="px-2 text-xs font-semibold text-slate-600 tabular-nums border-x border-slate-200">
+                <span className="px-2 text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] tabular-nums border-x border-slate-200 dark:border-[var(--border-hairline)]">
                   {activeIndex + 1}/{visibleCards.length}
                 </span>
                 <button
@@ -576,7 +576,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   onClick={() => handleStep(1)}
                   aria-label="Next flashcard"
                   disabled={visibleCards.length <= 1}
-                  className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                  className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] disabled:opacity-40"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -588,28 +588,28 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {activeCard.memoryAnchor && (
             <div
               data-testid="vocab-memory-anchor-strip"
-              className="rounded-xl bg-slate-50 border border-slate-200/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/90 dark:border-[var(--border-hairline)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
             >
               <div className="flex items-center gap-2 min-w-0">
                 {activeCard.memoryAnchor.originMode === 'cinema' ? (
-                  <Clapperboard className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Clapperboard className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 ) : activeCard.memoryAnchor.originMode === 'town' ? (
-                  <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 ) : activeCard.memoryAnchor.originMode === 'detective' ? (
-                  <Search className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Search className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 ) : activeCard.memoryAnchor.originMode === 'talk' ? (
-                  <MessageSquare className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <MessageSquare className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 ) : (
-                  <Compass className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <Compass className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 )}
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 truncate">
+                  <p className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                     {activeCard.memoryAnchor.originLabel}
                     {activeCard.memoryAnchor.originDetail
                       ? ` · ${activeCard.memoryAnchor.originDetail}`
                       : ''}
                   </p>
-                  <p className="text-[11px] text-slate-600 truncate">
+                  <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] truncate">
                     Visual anchor: {activeCard.memoryAnchor.visualTag}
                     {progress.showRussian && activeCard.memoryAnchor.ruContext
                       ? ` · ${activeCard.memoryAnchor.ruContext}`
@@ -623,10 +623,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   type="button"
                   data-testid="vocab-anchor-origin-btn"
                   onClick={() => onOpenWorldBridge(activeAnchorBridge)}
-                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 text-[11px] font-semibold text-slate-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                 >
                   {activeAnchorBridge.label}
-                  <ArrowUpRight className="w-3 h-3 text-emerald-700" />
+                  <ArrowUpRight className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                 </button>
               )}
             </div>
@@ -635,16 +635,16 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {showPhysicsHint && (
             <div
               data-testid="vocab-physics-hint-panel"
-              className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950 space-y-1.5"
+              className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-300 space-y-1.5"
             >
               {activeCard.entry.physicsCue ? (
                 <div>
                   <p className="font-semibold">
-                    <span className="text-amber-800 mr-1.5">3D Physics Cue:</span>
+                    <span className="text-amber-800 dark:text-amber-300 mr-1.5">3D Physics Cue:</span>
                     {activeCard.entry.physicsCue}
                   </p>
                   {progress.showRussian && activeCard.entry.ruPhysicsCue && (
-                    <p className="text-[11px] text-amber-900 italic mt-0.5">
+                    <p className="text-[11px] text-amber-900 dark:text-amber-300 italic mt-0.5">
                       {activeCard.entry.ruPhysicsCue}
                     </p>
                   )}
@@ -653,12 +653,12 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 <p className="font-medium">{activeCard.entry.memoryNote}</p>
               )}
               {activeCard.entry.vectorFormula && (
-                <p className="font-mono text-[11px] font-semibold bg-white/90 border border-amber-200 rounded-md px-2 py-1 inline-block text-slate-900">
+                <p className="font-mono text-[11px] font-semibold bg-white/90 dark:bg-[var(--surface-card-alpha)] border border-amber-200 dark:border-amber-800/70 rounded-md px-2 py-1 inline-block text-slate-900 dark:text-[var(--text-primary)]">
                   {activeCard.entry.vectorFormula}
                 </p>
               )}
               {activeCard.entry.contrastPair && (
-                <p className="text-[11px] text-amber-900">
+                <p className="text-[11px] text-amber-900 dark:text-amber-300">
                   <span className="font-bold">Contrast: </span>
                   {activeCard.entry.contrastPair}
                 </p>
@@ -688,40 +688,40 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 {/* FRONT FACE */}
                 <div
                   aria-hidden={isFlipped}
-                  className={`flashcard-face absolute inset-0 rounded-2xl border border-slate-200 border-b-4 border-b-slate-300 bg-white p-4 sm:p-6 flex flex-col justify-between overflow-y-auto ${
+                  className={`flashcard-face absolute inset-0 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] border-b-4 border-b-slate-300 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-6 flex flex-col justify-between overflow-y-auto ${
                     isFlipped ? 'pointer-events-none' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-500">
+                    <span className="font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                       Front · Recall meaning
                     </span>
-                    <span className="font-semibold text-emerald-700 tabular-nums">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                       {activeCard.nextDueLabel}
                     </span>
                   </div>
 
                   <div className="my-auto py-3 text-center space-y-2">
-                    <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
                       {activeCard.entry.word}
                     </h2>
-                    <p className="font-mono text-xs sm:text-sm text-slate-500">
+                    <p className="font-mono text-xs sm:text-sm text-slate-500 dark:text-[var(--text-muted)]">
                       {activeCard.entry.phonetic}
                     </p>
                     {activeCard.entry.contrastPair && (
-                      <p className="text-xs font-medium text-slate-600 pt-1">
+                      <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] pt-1">
                         {activeCard.entry.contrastPair}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] text-xs text-slate-500 dark:text-[var(--text-muted)]">
                     <span>
                       {activeCard.sources.length > 0
                         ? SOURCE_LABELS[activeCard.sources[0]]
                         : 'Curriculum word'}
                     </span>
-                    <span className="font-semibold text-slate-900 inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap">
                       <RotateCw className="w-3.5 h-3.5 text-emerald-600" />
                       Tap card to flip
                     </span>
@@ -731,15 +731,15 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 {/* BACK FACE */}
                 <div
                   aria-hidden={!isFlipped}
-                  className={`flashcard-face flashcard-face-back absolute inset-0 rounded-2xl border border-emerald-300 border-b-4 border-b-emerald-400 bg-[#f3fbf7] p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 overflow-y-auto ${
+                  className={`flashcard-face flashcard-face-back absolute inset-0 rounded-2xl border border-emerald-300 dark:border-emerald-700/80 border-b-4 border-b-emerald-400 bg-[#f3fbf7] dark:bg-emerald-950/40 p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 overflow-y-auto ${
                     !isFlipped ? 'pointer-events-none' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs shrink-0">
-                    <span className="font-bold text-emerald-800">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300">
                       {activeCard.entry.word}
                     </span>
-                    <span className="font-semibold text-slate-500 inline-flex items-center gap-1 whitespace-nowrap">
+                    <span className="font-semibold text-slate-500 dark:text-[var(--text-muted)] inline-flex items-center gap-1 whitespace-nowrap">
                       <RotateCw className="w-3.5 h-3.5" />
                       Tap to flip back
                     </span>
@@ -747,59 +747,59 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
 
                   <div className="space-y-2">
                     <div>
-                      <p className="text-sm sm:text-base font-semibold text-slate-900 leading-snug">
+                      <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                         {activeCard.entry.meaning}
                       </p>
                       {progress.showRussian && (
-                        <p className="text-xs font-medium text-emerald-900 mt-0.5">
+                        <p className="text-xs font-medium text-emerald-900 dark:text-emerald-300 mt-0.5">
                           RU: {activeCard.entry.ruMeaning}
                         </p>
                       )}
                     </div>
 
                     {(activeCard.entry.physicsCue || activeCard.entry.vectorFormula) && (
-                      <div className="rounded-xl bg-white border border-emerald-200 px-3 py-2 space-y-1">
+                      <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 space-y-1">
                         {activeCard.entry.physicsCue && (
                           <div>
-                            <p className="text-xs text-slate-800 leading-snug">
-                              <span className="font-bold text-emerald-800 mr-1">
+                            <p className="text-xs text-slate-800 dark:text-[var(--text-primary)] leading-snug">
+                              <span className="font-bold text-emerald-800 dark:text-emerald-300 mr-1">
                                 3D Physics Cue:
                               </span>
                               {activeCard.entry.physicsCue}
                             </p>
                             {progress.showRussian && activeCard.entry.ruPhysicsCue && (
-                              <p className="text-[11px] text-slate-500 italic mt-0.5">
+                              <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] italic mt-0.5">
                                 {activeCard.entry.ruPhysicsCue}
                               </p>
                             )}
                           </div>
                         )}
                         {activeCard.entry.vectorFormula && (
-                          <p className="font-mono text-[11px] font-semibold text-slate-900 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5 inline-block">
+                          <p className="font-mono text-[11px] font-semibold text-slate-900 dark:text-[var(--text-primary)] bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-0.5 inline-block">
                             {activeCard.entry.vectorFormula}
                           </p>
                         )}
                       </div>
                     )}
 
-                    <div className="rounded-xl bg-white border border-emerald-200 px-3 py-2 space-y-1">
-                      <p className="text-[11px] font-semibold text-slate-500">
+                    <div className="rounded-xl bg-white dark:bg-[var(--surface-card)] border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 space-y-1">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                         Example in scene
                       </p>
-                      <p className="text-xs sm:text-sm font-medium text-slate-800 leading-snug">
+                      <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-[var(--text-primary)] leading-snug">
                         “{activeCard.entry.example}”
                       </p>
                       {activeCard.entry.contrastPair && (
-                        <p className="text-[11px] text-slate-600 pt-1 border-t border-slate-100">
-                          <span className="font-semibold text-slate-800">Contrast: </span>
+                        <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] pt-1 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+                          <span className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">Contrast: </span>
                           {activeCard.entry.contrastPair}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-slate-600 pt-2 border-t border-emerald-200/70 leading-snug shrink-0">
-                    <span className="font-semibold text-slate-800">Memory cue: </span>
+                  <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] pt-2 border-t border-emerald-200/70 leading-snug shrink-0">
+                    <span className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">Memory cue: </span>
                     {activeCard.entry.memoryNote}
                   </p>
                 </div>
@@ -810,13 +810,13 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {/* Spaced Repetition Grading Controls */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700">
+              <span className="font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                 Rate recall to schedule next review
               </span>
               <button
                 type="button"
                 onClick={() => onSyncScene(activeCard.entry.scene)}
-                className="font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 whitespace-nowrap"
+                className="font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap"
               >
                 <Play className="w-3 h-3 fill-current" />
                 Replay 3D Cat
@@ -828,10 +828,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 type="button"
                 data-testid="srs-rate-again"
                 onClick={() => handleRate('again')}
-                className="min-h-[46px] px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-900 text-xs font-semibold flex flex-col items-center justify-center transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/35 hover:bg-rose-100 text-rose-900 dark:text-rose-300 text-xs font-semibold flex flex-col items-center justify-center transition-colors"
               >
                 <span>Again</span>
-                <span className="text-[11px] font-medium text-rose-700 tabular-nums">
+                <span className="text-[11px] font-medium text-rose-700 dark:text-rose-300 tabular-nums">
                   {intervalPreviews?.again ?? 'Today'}
                 </span>
               </button>
@@ -840,10 +840,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 type="button"
                 data-testid="srs-rate-hard"
                 onClick={() => handleRate('hard')}
-                className="min-h-[46px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-900 text-xs font-semibold flex flex-col items-center justify-center transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-900 dark:text-[var(--text-primary)] text-xs font-semibold flex flex-col items-center justify-center transition-colors"
               >
                 <span>Hard</span>
-                <span className="text-[11px] font-medium text-slate-600 tabular-nums">
+                <span className="text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
                   {intervalPreviews?.hard ?? '1d'}
                 </span>
               </button>
@@ -855,7 +855,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 className="min-h-[46px] px-3 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold flex flex-col items-center justify-center transition-colors"
               >
                 <span>Good</span>
-                <span className="text-[11px] font-semibold text-slate-800 tabular-nums">
+                <span className="text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] tabular-nums">
                   {intervalPreviews?.good ?? '1d'}
                 </span>
               </button>
@@ -864,10 +864,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 type="button"
                 data-testid="srs-rate-easy"
                 onClick={() => handleRate('easy')}
-                className="min-h-[46px] px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 text-xs font-semibold flex flex-col items-center justify-center transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-950 dark:text-emerald-300 text-xs font-semibold flex flex-col items-center justify-center transition-colors"
               >
                 <span>Easy</span>
-                <span className="text-[11px] font-medium text-emerald-800 tabular-nums">
+                <span className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 tabular-nums">
                   {intervalPreviews?.easy ?? '4d'}
                 </span>
               </button>
@@ -879,29 +879,29 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {/* MODE 2: Contextual Nuance & Meaning Check */}
           {practiceMode === 'context-check' && contextPrompt && (
             <div data-testid="vocab-practice-context" className="space-y-3.5">
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+              <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                     Context Check · {activeCard.entry.level}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSpeak(contextPrompt.speakText)}
-                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1"
                   >
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Listen
                   </button>
                 </div>
-                <p className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
                   “{contextPrompt.sentenceDisplay}”
                 </p>
                 {progress.showRussian && (
-                  <p className="text-xs text-emerald-800">{contextPrompt.ruPrompt}</p>
+                  <p className="text-xs text-emerald-800 dark:text-emerald-300">{contextPrompt.ruPrompt}</p>
                 )}
               </div>
 
-              <p className="text-xs sm:text-sm font-bold text-slate-900">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {contextPrompt.questionPrompt}
               </p>
 
@@ -911,14 +911,14 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   const isCorrectOpt = opt === contextPrompt.correctAnswer;
                   const isPicked = quizSelection === opt;
                   let btnClass =
-                    'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/40';
+                    'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:border-emerald-400 hover:bg-emerald-50/40';
                   if (answered) {
                     if (isCorrectOpt) {
-                      btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                      btnClass = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
                     } else if (isPicked) {
-                      btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                      btnClass = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
                     } else {
-                      btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                      btnClass = 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]';
                     }
                   }
                   return (
@@ -942,9 +942,9 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               </div>
 
               {quizOutcome && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
                       {quizOutcome === 'correct' ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       ) : (
@@ -952,11 +952,11 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                       )}
                       {quizOutcome === 'correct' ? 'Spot on!' : 'Review again soon'}
                     </p>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                       {contextPrompt.explanation}
                     </p>
                     {progress.showRussian && (
-                      <p className="text-xs font-medium text-emerald-800">
+                      <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
                         RU: {contextPrompt.ruExplanation}
                       </p>
                     )}
@@ -977,18 +977,18 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {/* MODE 3: Sleuthpawy Word-Block & Clue Decoder */}
           {practiceMode === 'clue-decode' && cluePrompt && (
             <div data-testid="vocab-practice-clue" className="space-y-3.5">
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+              <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 inline-flex items-center gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1">
                     <Puzzle className="w-3.5 h-3.5" />
                     {cluePrompt.strategyLabel}
                   </span>
                   <button
                     type="button"
                     onClick={() => onSpeak(cluePrompt.speakText)}
-                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                    className="min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1"
                   >
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                     Hear
                   </button>
                 </div>
@@ -1000,10 +1000,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                       key={`${blk.text}-${i}`}
                       className={`rounded-xl border px-3 py-2 text-left ${
                         blk.kind === 'prefix'
-                          ? 'bg-amber-50 border-amber-300 text-amber-950'
+                          ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-300'
                           : blk.kind === 'suffix' || blk.kind === 'particle'
-                            ? 'bg-sky-50 border-sky-300 text-sky-950'
-                            : 'bg-white border-emerald-300 text-slate-900'
+                            ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300 text-sky-950'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-emerald-300 dark:border-emerald-700/80 text-slate-900 dark:text-[var(--text-primary)]'
                       }`}
                     >
                       <p className="font-mono text-sm font-bold">{blk.text}</p>
@@ -1012,12 +1012,12 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   ))}
                 </div>
 
-                <p className="text-xs text-slate-700 leading-relaxed">
+                <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
                   {cluePrompt.physicsHint}
                 </p>
               </div>
 
-              <p className="text-xs sm:text-sm font-bold text-slate-900">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {cluePrompt.questionPrompt}
               </p>
 
@@ -1027,14 +1027,14 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   const isCorrectOpt = opt === cluePrompt.correctAnswer;
                   const isPicked = quizSelection === opt;
                   let btnClass =
-                    'bg-white border-slate-200 text-slate-800 hover:border-emerald-400 hover:bg-emerald-50/40';
+                    'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:border-emerald-400 hover:bg-emerald-50/40';
                   if (answered) {
                     if (isCorrectOpt) {
-                      btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                      btnClass = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
                     } else if (isPicked) {
-                      btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                      btnClass = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
                     } else {
-                      btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                      btnClass = 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]';
                     }
                   }
                   return (
@@ -1058,13 +1058,13 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               </div>
 
               {quizOutcome && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                       {cluePrompt.clueFormula}
                     </p>
-                    <p className="text-xs text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                       {cluePrompt.explanation}
                     </p>
                   </div>
@@ -1084,7 +1084,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           {/* MODE 4: Active Usage & Neural TTS Completion */}
           {practiceMode === 'active-usage' && usagePrompt && (
             <div data-testid="vocab-practice-usage" className="space-y-3.5">
-              <div className="rounded-xl bg-slate-900 text-white p-4 space-y-2.5">
+              <div className="rounded-xl bg-slate-900 dark:bg-emerald-600 text-white p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#6ED3A7]">
                     Active Usage · {usagePrompt.contextLabel}
@@ -1112,7 +1112,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-bold text-slate-800">
+                <p className="text-xs font-bold text-slate-800 dark:text-[var(--text-primary)]">
                   Tap the word/phrase that completes this scene naturally, or type it:
                 </p>
 
@@ -1126,14 +1126,14 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     );
                     const isPicked = quizSelection === choice;
                     let btnClass =
-                      'bg-white border-slate-200 text-slate-900 hover:border-emerald-400 hover:bg-emerald-50/40';
+                      'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-900 dark:text-[var(--text-primary)] hover:border-emerald-400 hover:bg-emerald-50/40';
                     if (answered) {
                       if (isCorrectChoice) {
-                        btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-950';
+                        btnClass = 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-500 text-emerald-950 dark:text-emerald-300';
                       } else if (isPicked) {
-                        btnClass = 'bg-rose-50 border-rose-400 text-rose-950';
+                        btnClass = 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 text-rose-950';
                       } else {
-                        btnClass = 'bg-slate-50 border-slate-200 text-slate-400';
+                        btnClass = 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]';
                       }
                     }
                     return (
@@ -1180,12 +1180,12 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                       onChange={(e) => setTypedUsageInput(e.target.value)}
                       placeholder="Or type the word / phrase..."
                       aria-label="Type target word or phrase"
-                      className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:outline-none focus:border-emerald-500"
+                      className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] focus:bg-white text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     />
                     <button
                       type="submit"
                       disabled={!typedUsageInput.trim()}
-                      className="min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold whitespace-nowrap"
+                      className="min-h-[42px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold whitespace-nowrap"
                     >
                       Check
                     </button>
@@ -1194,14 +1194,14 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               </div>
 
               {quizOutcome && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {quizOutcome === 'correct'
                         ? `Nice! “${usagePrompt.correctChoice}” locks right into the scene.`
                         : `Target fit: “${usagePrompt.correctChoice}”`}
                     </p>
-                    <p className="text-xs text-slate-600">{usagePrompt.hintText}</p>
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{usagePrompt.hintText}</p>
                   </div>
                   <button
                     type="button"
@@ -1217,18 +1217,18 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           )}
         </section>
       ) : (
-        <section className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#e8f8f0] border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-6 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#e8f8f0] dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
             <BookOpen className="w-6 h-6" />
           </div>
 
           {stats.unlockedCount === 0 ? (
             <>
               <div className="space-y-1 max-w-md mx-auto">
-                <h2 className="font-display text-lg font-bold text-slate-900">
+                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   Your Vocabulary Deck grows as you learn
                 </h2>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                   Complete lessons, solve Sleuthpawy cases, or miss tricky questions to extract challenging words automatically. Want to start practicing right away?
                 </p>
               </div>
@@ -1252,7 +1252,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     setCefrBucket('all');
                     setSelectedCardId(null);
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-semibold whitespace-nowrap transition-colors"
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap transition-colors"
                 >
                   Browse All {stats.totalCatalogCount} Words
                 </button>
@@ -1261,12 +1261,12 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
           ) : (
             <>
               <div className="space-y-1 max-w-md mx-auto">
-                <h2 className="font-display text-lg font-bold text-slate-900">
+                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   {mode === 'due'
                     ? 'All due words reviewed for today'
                     : 'No cards match this level filter'}
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
                   {mode === 'due'
                     ? 'Great recall session. Check My Deck to drill unlocked cards early or explore all levels.'
                     : 'Switch level filter back to All Levels or open the full curriculum word list.'}
@@ -1280,7 +1280,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     setCefrBucket('all');
                     setSelectedCardId(null);
                   }}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold whitespace-nowrap"
+                  className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap"
                 >
                   Practice My Deck ({stats.unlockedCount})
                 </button>
@@ -1291,7 +1291,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     setCefrBucket('all');
                     setSelectedCardId(null);
                   }}
-                  className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-semibold whitespace-nowrap"
+                  className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap"
                 >
                   Browse All {stats.totalCatalogCount}
                 </button>
@@ -1302,29 +1302,29 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
       )}
 
       {/* Deck Queue List */}
-      <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-bold text-slate-900">
+      <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
             Deck Queue ({visibleCards.length})
           </h2>
-          <span className="text-[11px] font-medium text-slate-500">
+          <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
             Tap any word to load its 3D scene
           </span>
         </div>
 
         {visibleCards.length === 0 ? (
-          <p className="px-4 sm:px-5 py-4 text-xs text-slate-500">
+          <p className="px-4 sm:px-5 py-4 text-xs text-slate-500 dark:text-[var(--text-muted)]">
             No cards in this view yet.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100 max-h-[320px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 dark:divide-[var(--border-subtle)] max-h-[320px] overflow-y-auto">
             {visibleCards.map((card) => {
               const isSelected = activeCard?.entry.id === card.entry.id;
               return (
                 <div
                   key={card.entry.id}
                   className={`px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
-                    isSelected ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
+                    isSelected ? 'bg-emerald-50/70 dark:bg-emerald-950/40' : 'hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <button
@@ -1332,13 +1332,13 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     onClick={() => handleSelectCard(card)}
                     className="min-w-0 flex-1 text-left py-1"
                   >
-                    <p className="text-xs font-bold text-slate-900 truncate">
+                    <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                       {card.entry.word}
-                      <span className="ml-2 font-medium text-slate-500">
+                      <span className="ml-2 font-medium text-slate-500 dark:text-[var(--text-muted)]">
                         {card.entry.level} · {card.entry.partOfSpeech}
                       </span>
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5 tabular-nums">
+                    <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate mt-0.5 tabular-nums">
                       {card.isChallenging ? 'Challenging · ' : ''}
                       {card.nextDueLabel} · {card.entry.sourceLessonTitle}
                     </p>
@@ -1355,8 +1355,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                     }
                     className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0 ${
                       card.srs?.savedManually
-                        ? 'bg-white border-emerald-400 text-emerald-800'
-                        : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-[var(--surface-card)] border-emerald-400 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {card.srs?.savedManually ? 'Saved' : '+ Add'}

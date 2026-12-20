@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
@@ -7,7 +8,6 @@ import {
   Coins,
   Compass,
   Gamepad2,
-  Gift,
   Home,
   Layers,
   Menu,
@@ -19,10 +19,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { isGameModeTab } from '../engine/gamesCatalog';
+import { QUIET_BACKDROP_PRESET, QUIET_MENU_PRESET } from '../engine/quietMotion';
 import { useI18n } from '../context/I18nContext';
 import type { UiTranslationKey } from '../i18n';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatBrandMark } from './CatBrandMark';
+import { GiftIcon3D } from './GiftIcon3D';
 
 const CatProfileIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg
@@ -93,6 +95,8 @@ interface TopNavProps {
   isLandingActive?: boolean;
   settingsOpen?: boolean;
   hasFirstAction?: boolean;
+  reducedMotion?: boolean;
+  staticSceneMode?: boolean;
 }
 
 type BurgerNavItem = {
@@ -153,10 +157,14 @@ export const TopNav: React.FC<TopNavProps> = ({
   isLandingActive = false,
   settingsOpen = false,
   hasFirstAction,
+  reducedMotion = false,
+  staticSceneMode = false,
 }) => {
   const { t } = useI18n();
   const showNumericStats = hasFirstAction ?? (xp > 0 || streakDays > 0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [earnPillHovered, setEarnPillHovered] = useState(false);
+  const [earnMenuHovered, setEarnMenuHovered] = useState(false);
   const burgerBtnRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -206,7 +214,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <>
       {/* Clean Unified Sticky Top Header (Brand + Compact Status Indicators + Burger Menu Trigger) */}
-      <header className="sticky top-0 z-30 h-14 md:h-16 bg-white border-b border-slate-200">
+      <header className="sticky top-0 z-30 h-14 md:h-16 bg-white dark:bg-[var(--surface-card)] border-b border-slate-200 dark:border-[var(--border-hairline)]">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4">
           {/* Brand */}
           <button
@@ -215,7 +223,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             className="flex items-center gap-2 sm:gap-2.5 text-left whitespace-nowrap shrink-0 min-h-[40px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
           >
             <CatBrandMark className="w-6 h-6 sm:w-8 sm:h-8 shrink-0" />
-            <span className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900">
+            <span className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
               Catenglish
             </span>
           </button>
@@ -234,7 +242,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               }}
               aria-label={t('nav.streakTooltip')}
               title={t('nav.streakTooltip')}
-              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{showNumericStats ? `${streakDays}d` : t('nav.dayOneStart')}</span>
@@ -252,7 +260,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               }}
               aria-label={t('nav.xpTooltip')}
               title={t('nav.xpTooltip')}
-              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               {showNumericStats ? (
@@ -271,7 +279,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               onClick={() => closeAndRun(onOpenOutfitShop)}
               aria-label={t('nav.coinsTooltip')}
               title={t('nav.coinsTooltip')}
-              className="hidden sm:inline-flex h-11 px-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="hidden sm:inline-flex h-11 px-2.5 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 text-xs font-bold items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               <span>{coins}</span>
@@ -281,16 +289,24 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               data-testid="topnav-earn-coins-btn"
               onClick={() => handleNavClick('invite')}
+              onMouseEnter={() => setEarnPillHovered(true)}
+              onMouseLeave={() => setEarnPillHovered(false)}
               aria-current={activeTab === 'invite' ? 'page' : undefined}
               aria-label={`${t('nav.earnCoinsTooltip')} (${coins})`}
               title={t('nav.earnCoinsTooltip')}
               className={`min-h-[44px] px-2.5 sm:px-3.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 activeTab === 'invite'
-                  ? 'border-amber-400 bg-gradient-to-r from-amber-200 to-emerald-200 text-slate-950'
-                  : 'border-amber-300 bg-gradient-to-r from-amber-50 to-emerald-50 hover:from-amber-100 hover:to-emerald-100 text-slate-900'
+                  ? 'border-emerald-900 bg-emerald-800 text-white dark:border-emerald-400 dark:bg-emerald-700'
+                  : 'border-emerald-800 bg-emerald-700 hover:bg-emerald-800 text-white dark:border-emerald-700 dark:bg-emerald-800 dark:hover:bg-emerald-700'
               }`}
             >
-              <Gift className="w-4 h-4 text-amber-700 shrink-0" />
+              <GiftIcon3D
+                size="xs"
+                hovered={earnPillHovered}
+                reducedMotion={reducedMotion}
+                staticSceneMode={staticSceneMode}
+                testId="topnav-earn-gift-3d"
+              />
               <span className="hidden sm:inline">{t('nav.earnCoinsShort')}</span>
               <span>{coins}</span>
             </button>
@@ -307,8 +323,8 @@ export const TopNav: React.FC<TopNavProps> = ({
               title={t('nav.menu')}
               className={`min-h-[44px] min-w-[44px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 menuOpen
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -318,29 +334,32 @@ export const TopNav: React.FC<TopNavProps> = ({
       </header>
 
       {/* Burger Navigation Menu Overlay & Panel (Desktop + Mobile) */}
-      {menuOpen && (
-        <div className="fixed inset-0 z-50">
-          <div
-            aria-hidden="true"
-            data-testid="topnav-burger-backdrop"
-            onClick={() => setMenuOpen(false)}
-            className="fixed inset-0 bg-slate-900/20"
-          />
+      <AnimatePresence>
+        {menuOpen && (
+          <div className="fixed inset-0 z-50" key="topnav-burger-overlay">
+            <motion.div
+              aria-hidden="true"
+              data-testid="topnav-burger-backdrop"
+              onClick={() => setMenuOpen(false)}
+              {...QUIET_BACKDROP_PRESET}
+              className="fixed inset-0 bg-slate-900/20"
+            />
 
-          <div
-            ref={menuPanelRef}
-            id="catenglish-burger-menu"
-            data-testid="topnav-burger-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Catenglish navigation menu"
-            className="fixed top-2.5 right-2.5 sm:top-3.5 sm:right-6 z-50 w-[min(21.5rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl p-3 flex flex-col gap-2"
-          >
+            <motion.div
+              ref={menuPanelRef}
+              id="catenglish-burger-menu"
+              data-testid="topnav-burger-menu"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Catenglish navigation menu"
+              {...QUIET_MENU_PRESET}
+              className="fixed top-2.5 right-2.5 sm:top-3.5 sm:right-6 z-50 w-[min(21.5rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-xl p-3 flex flex-col gap-2"
+            >
             {/* Menu Header */}
-            <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-slate-100">
+            <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
               <div className="flex items-center gap-2 min-w-0">
                 <CatBrandMark className="w-6 h-6 shrink-0" />
-                <span className="font-display text-sm font-bold text-slate-900 truncate">
+                <span className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                   {t('nav.navigation')}
                 </span>
               </div>
@@ -352,7 +371,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   burgerBtnRef.current?.focus();
                 }}
                 aria-label={t('nav.closeMenu')}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -384,20 +403,20 @@ export const TopNav: React.FC<TopNavProps> = ({
                     aria-current={isActive ? 'page' : undefined}
                     className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                       isActive
-                        ? 'bg-emerald-50 text-emerald-900'
-                        : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                        : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 ${
-                          isActive ? 'text-emerald-600' : 'text-slate-500'
+                          isActive ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
                         }`}
                       />
                       <span className="truncate">{t(item.labelKey)}</span>
                     </span>
                     {isActive && (
-                      <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                         {t('nav.active')}
                       </span>
                     )}
@@ -408,25 +427,32 @@ export const TopNav: React.FC<TopNavProps> = ({
                 type="button"
                 data-testid="nav-tab-invite"
                 onClick={() => handleNavClick('invite')}
+                onMouseEnter={() => setEarnMenuHovered(true)}
+                onMouseLeave={() => setEarnMenuHovered(false)}
                 aria-current={activeTab === 'invite' ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-bold flex items-center justify-between gap-3 text-left border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                   activeTab === 'invite'
-                    ? 'border-amber-400 bg-gradient-to-r from-amber-100 to-emerald-100 text-slate-950'
-                    : 'border-amber-300/80 bg-gradient-to-r from-amber-50 via-amber-50/70 to-emerald-50 hover:from-amber-100 hover:to-emerald-100 text-slate-900'
+                    ? 'border-emerald-900 bg-emerald-800 text-white dark:border-emerald-400 dark:bg-emerald-700'
+                    : 'border-emerald-800 bg-emerald-700 hover:bg-emerald-800 text-white dark:border-emerald-700 dark:bg-emerald-900 dark:hover:bg-emerald-800'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <Gift className="w-4 h-4 text-amber-700 shrink-0" />
+                  <GiftIcon3D
+                    size="xs"
+                    hovered={earnMenuHovered}
+                    reducedMotion={reducedMotion}
+                    staticSceneMode={staticSceneMode}
+                  />
                   <span className="truncate">{t('nav.earnGifts')}</span>
                 </span>
-                <span className="text-[11px] font-bold text-emerald-800 tabular-nums shrink-0">
+                <span className="text-[11px] font-bold text-emerald-50 tabular-nums shrink-0">
                   {showNumericStats ? t('nav.coinsCount', { coins }) : t('nav.inviteEarnSub')}
                 </span>
               </button>
             </nav>
 
             {/* Quick Study & Wardrobe */}
-            <div className="border-t border-slate-100 pt-2 flex flex-col gap-1">
+            <div className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
               <button
                 type="button"
                 data-testid="topnav-daily-lesson-btn"
@@ -449,19 +475,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                 aria-current={activeTab === 'shop' ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                   activeTab === 'shop'
-                    ? 'bg-emerald-50 text-emerald-900'
-                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <ShoppingBag
                     className={`w-4 h-4 shrink-0 ${
-                      activeTab === 'shop' ? 'text-emerald-600' : 'text-slate-500'
+                      activeTab === 'shop' ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   />
                   <span className="truncate">{t('nav.outfitShop')}</span>
                 </span>
-                <span className="text-[11px] font-semibold text-amber-700 tabular-nums shrink-0">
+                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 tabular-nums shrink-0">
                   {t('nav.coinsCount', { coins })}
                 </span>
               </button>
@@ -471,7 +497,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             </div>
 
             {/* Profile, Settings & Auth (Save / Sign In) */}
-            <div className="border-t border-slate-100 pt-2 flex flex-col gap-1">
+            <div className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
               <button
                 type="button"
                 data-testid="topnav-profile-btn"
@@ -479,19 +505,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                 aria-current={activeTab === 'profile' ? 'page' : undefined}
                 className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                   activeTab === 'profile'
-                    ? 'bg-emerald-50 text-emerald-900'
-                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <CatProfileIcon
                     className={`w-[18px] h-[18px] shrink-0 ${
-                      activeTab === 'profile' ? 'text-emerald-600' : 'text-slate-500'
+                      activeTab === 'profile' ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   />
                   <span className="truncate">{t('nav.catProfile')}</span>
                 </span>
-                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
                   {t('nav.statsAndBadges')}
                 </span>
               </button>
@@ -503,19 +529,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                 aria-expanded={settingsOpen}
                 className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                   settingsOpen
-                    ? 'bg-emerald-50 text-emerald-900'
-                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Settings
                     className={`w-4 h-4 shrink-0 ${
-                      settingsOpen ? 'text-emerald-600' : 'text-slate-500'
+                      settingsOpen ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
                     }`}
                   />
                   <span className="truncate">{t('nav.settings')}</span>
                 </span>
-                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
                   {t('nav.voiceAndMotion')}
                 </span>
               </button>
@@ -529,8 +555,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                   }
                   className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     linkedAccount
-                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70'
-                      : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                      ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -539,21 +565,22 @@ export const TopNav: React.FC<TopNavProps> = ({
                       {linkedAccount ? linkedAccount.nickname : t('nav.saveSignIn')}
                     </span>
                   </span>
-                  <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
                     {linkedAccount ? t('nav.synced') : t('nav.cloudSave')}
                   </span>
                 </button>
               )}
             </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Progress, Games) */}
       <div className="md:hidden">
         <nav
           aria-label="Mobile bottom navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 pb-safe"
+          className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[var(--surface-card)] border-t border-slate-200 dark:border-[var(--border-hairline)] pb-safe"
         >
           <div className="grid grid-cols-5 h-14">
             {MOBILE_NAV_ITEMS.map((item) => {
@@ -582,7 +609,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   }}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex flex-col items-center justify-center min-h-[44px] px-0.5 transition-colors ${
-                    isActive ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-800'
+                    isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-800 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />

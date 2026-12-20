@@ -399,37 +399,37 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
     return (
       <div data-testid="cat-cinema-catalog" className="space-y-5">
         {/* Header Banner */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 text-emerald-700">
+              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                 <Clapperboard className="w-5 h-5 shrink-0" />
                 <span className="text-xs font-bold uppercase tracking-wider">
                   Interactive 3D Language Cinema
                 </span>
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
                 Meowscreeny · Mini-Series &amp; Short Films
               </h1>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-2xl">
                 Watch animated 3D cat stories by level. Tap any word inside live subtitles to pause, check its Russian context meaning, and save it to flashcards.
               </p>
             </div>
 
-            <div className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+            <div className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums shrink-0">
               {CAT_CINEMA_SHOWS.length} shows ·{' '}
               {CAT_CINEMA_SHOWS.reduce((acc, s) => acc + s.episodes.length, 0)} episodes
             </div>
           </div>
 
           {/* Search & Filters */}
-          <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1 min-w-0 max-w-md">
               <label htmlFor="cinema-search" className="sr-only">
                 Search Meowscreeny titles or vocabulary
               </label>
               <Search
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -440,14 +440,14 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search shows, genres, or featured words..."
-                className="w-full min-h-[44px] sm:min-h-[40px] pl-10 pr-10 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                className="w-full min-h-[44px] sm:min-h-[40px] pl-10 pr-10 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear cinema search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -458,7 +458,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               <div
                 role="tablist"
                 aria-label="Filter shows by level"
-                className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl"
+                className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl"
               >
                 {CINEMA_LEVEL_OPTIONS.map((opt) => {
                   const active = levelFilter === opt.id;
@@ -472,8 +472,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       onClick={() => setLevelFilter(opt.id)}
                       className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                         active
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                          : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {opt.label}
@@ -487,7 +487,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 data-testid="cinema-genre-select"
                 value={genreFilter}
                 onChange={(e) => setGenreFilter(e.target.value)}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-500"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] focus:outline-none focus:border-emerald-500"
               >
                 <option value="all">All Genres</option>
                 {genres.map((g) => (
@@ -505,7 +505,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     setGenreFilter('all');
                     setSearchQuery('');
                   }}
-                  className="min-h-[40px] text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-2.5 whitespace-nowrap"
+                  className="min-h-[40px] text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 px-2.5 whitespace-nowrap"
                 >
                   Reset
                 </button>
@@ -516,8 +516,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
 
         {/* Show Cards Grid */}
         {filteredShows.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
-            <p className="font-display text-base font-bold text-slate-900">
+          <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-10 text-center space-y-3">
+            <p className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
               No Meowscreeny shows match your filters
             </p>
             <button
@@ -527,7 +527,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 setGenreFilter('all');
                 setSearchQuery('');
               }}
-              className="min-h-[38px] px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+              className="min-h-[38px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-semibold"
             >
               Show all films
             </button>
@@ -542,11 +542,11 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   type="button"
                   data-testid={`cinema-card-${show.id}`}
                   onClick={() => handleOpenShowDetails(show)}
-                  className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-400 overflow-hidden flex flex-col justify-between transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 overflow-hidden flex flex-col justify-between transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   <div>
                     {/* 3D Scene Thumbnail */}
-                    <div className="relative aspect-[16/10] w-full bg-[#edf3ef] border-b border-slate-100 overflow-hidden">
+                    <div className="relative aspect-[16/10] w-full bg-[#edf3ef] dark:bg-[var(--stage-backdrop)] border-b border-slate-100 dark:border-[var(--border-subtle)] overflow-hidden">
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
@@ -562,28 +562,28 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-slate-900/90 text-white text-[11px] font-bold tracking-wide">
                         {show.level}
                       </span>
-                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-white/95 border border-slate-200 text-slate-700 text-[11px] font-semibold tabular-nums">
+                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] text-[11px] font-semibold tabular-nums">
                         {show.durationLabel}
                       </span>
                     </div>
 
                     <div className="p-4 space-y-1.5">
-                      <p className="text-xs font-semibold text-emerald-700">
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {show.genre} · {show.episodes.length} episodes
                         {show.episodes.some((ep) => completedEpisodeIds.includes(ep.id))
                           ? ` · ${show.episodes.filter((ep) => completedEpisodeIds.includes(ep.id)).length}/${show.episodes.length} watched`
                           : ''}
                       </p>
-                      <h2 className="font-display text-lg font-bold text-slate-900 leading-snug group-hover:text-emerald-950">
+                      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug group-hover:text-emerald-950">
                         {show.title}
                       </h2>
-                      <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] line-clamp-2 leading-relaxed">
                         {show.tagline}
                       </p>
                     </div>
                   </div>
 
-                  <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:text-emerald-800">
+                  <div className="px-4 py-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800">
                     <span>Open Synopsis &amp; Episodes</span>
                     <Film className="w-4 h-4 shrink-0" />
                   </div>
@@ -609,7 +609,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             type="button"
             data-testid="cinema-back-catalog-btn"
             onClick={() => setScreenMode('catalog')}
-            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Meowscreeny
@@ -617,8 +617,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         </div>
 
         {/* Hero Title Card */}
-        <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-          <div className="lg:col-span-5 bg-[#edf3ef] border-b lg:border-b-0 lg:border-r border-slate-200 relative aspect-[16/10] lg:aspect-auto lg:min-h-[300px]">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div className="lg:col-span-5 bg-[#edf3ef] dark:bg-[var(--stage-backdrop)] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-[var(--border-hairline)] relative aspect-[16/10] lg:aspect-auto lg:min-h-[300px]">
             {thumbUrl ? (
               <img
                 src={thumbUrl}
@@ -632,8 +632,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
 
           <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-bold">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)]">
+                <span className="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-emerald-600 text-white font-bold">
                   {selectedShow.level}
                 </span>
                 <span>{selectedShow.genre}</span>
@@ -643,24 +643,24 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 <span>{selectedShow.episodes.length} episodes</span>
               </div>
 
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 {selectedShow.title}
               </h1>
 
-              <p className="text-sm text-slate-700 leading-relaxed">
+              <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
                 {selectedShow.synopsis}
               </p>
 
               {/* Key Vocabulary Preview (clickable Lookupper tokens!) */}
               <div className="pt-2 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
                   Key Vocabulary Preview (tap any word)
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {selectedShow.featuredWords.map((word) => (
                     <span
                       key={word}
-                      className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900"
+                      className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]"
                     >
                       <InteractiveText
                         text={word}
@@ -683,16 +683,16 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               </div>
 
               {showDeckMatches.length > 0 && (
-                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-[var(--text-muted)]">
                   <span>
-                    <strong className="text-emerald-800">In your Vocab Deck:</strong>{' '}
+                    <strong className="text-emerald-800 dark:text-emerald-300">In your Vocab Deck:</strong>{' '}
                     {showDeckMatches.map((m) => m.card.entry.word).join(' · ')}
                   </span>
                   {onOpenVocabDeck && (
                     <button
                       type="button"
                       onClick={onOpenVocabDeck}
-                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 whitespace-nowrap"
+                      className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 inline-flex items-center gap-1 whitespace-nowrap"
                     >
                       <Layers className="w-3.5 h-3.5" />
                       Review Deck
@@ -702,7 +702,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+            <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 data-testid="cinema-watch-btn"
@@ -718,16 +718,16 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   type="button"
                   data-testid="cinema-matching-lesson-btn"
                   onClick={() => onOpenLessonById(lessonBridge.id)}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span>
                     Lesson: {lessonBridge.title} ({lessonBridge.estimatedLevel})
                   </span>
                 </button>
               )}
 
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
                 Plays live 3D scenes with clickable interactive subtitles
               </span>
             </div>
@@ -735,8 +735,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         </section>
 
         {/* Episode Selector */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
-          <h2 className="font-display text-base font-bold text-slate-900">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3">
+          <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
             Episodes ({selectedShow.episodes.length})
           </h2>
 
@@ -750,13 +750,13 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   data-testid={`cinema-episode-card-${ep.id}`}
                   className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-50/40'
-                      : 'border-slate-200 bg-white'
+                      ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30'
+                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
                   }`}
                 >
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
-                      <span className="text-emerald-800 inline-flex items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)]">
+                      <span className="text-emerald-800 dark:text-emerald-300 inline-flex items-center gap-1">
                         {completedEpisodeIds.includes(ep.id) && (
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         )}
@@ -767,23 +767,23 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                         {ep.durationLabel} · {epScenes.length} scenes · {ep.lines.length} lines
                       </span>
                     </div>
-                    <h3 className="font-display text-base font-bold text-slate-900">
+                    <h3 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                       {ep.title}
                     </h3>
-                    <p className="text-xs text-slate-600 leading-relaxed">{ep.summary}</p>
+                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">{ep.summary}</p>
                     {ep.cliffhangerTeaser && (
-                      <p className="text-[11px] text-emerald-900 bg-emerald-50/80 border border-emerald-200/80 rounded-lg px-2.5 py-1.5 leading-snug">
+                      <p className="text-[11px] text-emerald-900 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/45 border border-emerald-200/80 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5 leading-snug">
                         <span className="font-bold">Hook:</span> {ep.cliffhangerTeaser}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-[var(--border-subtle)]">
                     <button
                       type="button"
                       onClick={() => setSelectedEpisodeId(ep.id)}
                       className={`min-h-[40px] px-2 text-xs font-semibold ${
-                        isSelected ? 'text-emerald-800' : 'text-slate-600 hover:text-slate-900'
+                        isSelected ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {isSelected ? 'Selected' : 'Select'}
@@ -792,7 +792,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       type="button"
                       data-testid={`cinema-play-ep-${ep.id}`}
                       onClick={() => handleStartWatching(ep, 0)}
-                      className="min-h-[42px] sm:min-h-[38px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-[42px] sm:min-h-[38px] px-4 rounded-lg bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       Watch
@@ -824,8 +824,8 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
       <div
         className={
           isTheaterMode
-            ? 'px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0'
-            : 'bg-white rounded-2xl border border-slate-200 px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2'
+            ? 'px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-900 dark:bg-emerald-600 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0'
+            : 'bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2'
         }
       >
         <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
@@ -844,7 +844,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               className={`min-h-[40px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 isTheaterMode
                   ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -857,14 +857,14 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             <div className="min-w-0">
               <p
                 className={`text-[11px] font-semibold truncate ${
-                  isTheaterMode ? 'text-emerald-300' : 'text-emerald-700'
+                  isTheaterMode ? 'text-emerald-300' : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 {selectedShow.title} · {selectedShow.level}
               </p>
               <h1
                 className={`font-display text-xs sm:text-base font-bold truncate ${
-                  isTheaterMode ? 'text-white' : 'text-slate-900'
+                  isTheaterMode ? 'text-white' : 'text-slate-900 dark:text-[var(--text-primary)]'
                 }`}
               >
                 {selectedEpisode.title}
@@ -885,7 +885,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
                   : isTheaterMode
                     ? 'border-slate-700 bg-slate-800 text-slate-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-700'
+                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-700 dark:text-[var(--text-secondary)]'
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -898,7 +898,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
           className={`${
             playerControlsOpen ? 'flex' : 'hidden md:flex'
           } w-full md:w-auto flex-wrap items-center justify-between md:justify-end gap-1.5 pt-2 md:pt-0 border-t md:border-t-0 ${
-            isTheaterMode ? 'border-slate-800' : 'border-slate-100'
+            isTheaterMode ? 'border-slate-800' : 'border-slate-100 dark:border-[var(--border-subtle)]'
           }`}
         >
           {/* Episode quick switcher */}
@@ -915,7 +915,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                       ? 'bg-[#6ED3A7] text-slate-950'
                       : isTheaterMode
                         ? 'bg-slate-800 text-slate-300 hover:text-white'
-                        : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                        : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                   }`}
                 >
                   Ep {ep.episodeNumber}
@@ -935,7 +935,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
                   : isTheaterMode
                     ? 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
-                    : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900'
+                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
               } ${!isTheaterMode && progress.showRussian ? '!text-emerald-800 !bg-emerald-50' : ''}`}
               title="Toggle Russian subtitles"
             >
@@ -952,7 +952,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               className={`min-w-[38px] min-h-[38px] md:min-w-[34px] md:min-h-[34px] px-2 rounded-lg border inline-flex items-center justify-center ${
                 isTheaterMode
                   ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
             >
               {localVoiceOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -964,7 +964,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               className={`min-h-[38px] md:min-h-[34px] px-2.5 rounded-lg border text-xs font-bold tabular-nums whitespace-nowrap ${
                 isTheaterMode
                   ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
               }`}
               title="Toggle subtitle pacing"
             >
@@ -979,15 +979,15 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         className={
           isTheaterMode
             ? 'flex-1 min-h-0 flex flex-col justify-between'
-            : 'bg-slate-950 rounded-2xl border border-slate-200 overflow-hidden shadow-sm'
+            : 'bg-slate-950 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-hidden shadow-sm'
         }
       >
         {/* 3D Animated Stage */}
         <div
           className={
             isTheaterMode
-              ? 'flex-1 min-h-[200px] w-full bg-[#eef4f0]'
-              : 'h-[235px] sm:h-[360px] lg:h-[430px] w-full bg-[#eef4f0]'
+              ? 'flex-1 min-h-[200px] w-full bg-[#eef4f0] dark:bg-[var(--stage-backdrop)]'
+              : 'h-[235px] sm:h-[360px] lg:h-[430px] w-full bg-[#eef4f0] dark:bg-[var(--stage-backdrop)]'
           }
         >
           <CatStage
@@ -1019,7 +1019,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
         {/* Bottom Synchronized Clickable Subtitles & Transport Bar */}
         <div
           data-testid="cinema-subtitle-bar"
-          className="bg-slate-900 text-white px-3.5 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3 border-t border-slate-800 shrink-0"
+          className="bg-slate-900 dark:bg-emerald-600 text-white px-3.5 sm:px-6 py-3 sm:py-4 space-y-2.5 sm:space-y-3 border-t border-slate-800 shrink-0"
         >
           {/* Speaker + Active Scene + Line Progress Indicator */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1027,15 +1027,15 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
               <span className="font-bold text-[#6ED3A7] uppercase tracking-wide shrink-0">
                 {currentLine.characterName ?? currentLine.speaker}
               </span>
-              <span className="text-slate-500 shrink-0" aria-hidden="true">·</span>
+              <span className="text-slate-500 dark:text-[var(--text-muted)] shrink-0" aria-hidden="true">·</span>
               <span
                 data-testid="cinema-scene-badge"
                 className="text-slate-200 font-semibold truncate max-w-[200px] sm:max-w-xs"
               >
                 {playbackState.sceneTitle} ({playbackState.sceneNumber}/{playbackState.sceneCount})
               </span>
-              <span className="hidden lg:inline text-slate-500" aria-hidden="true">·</span>
-              <span className="hidden lg:inline text-slate-400 text-[11px] truncate">
+              <span className="hidden lg:inline text-slate-500 dark:text-[var(--text-muted)]" aria-hidden="true">·</span>
+              <span className="hidden lg:inline text-slate-400 dark:text-[var(--text-subtle)] text-[11px] truncate">
                 Tap any word to pause &amp; translate
               </span>
             </div>
@@ -1212,7 +1212,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     type="button"
                     onClick={() => setCliffhangerDismissed(true)}
                     aria-label="Dismiss episode ending card"
-                    className="sm:hidden min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                    className="sm:hidden min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-white"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1276,7 +1276,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     setIsTheaterMode(false);
                     setScreenMode('details');
                   }}
-                  className="w-full sm:w-auto min-h-[40px] px-3 rounded-xl border border-slate-600 bg-slate-900 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[40px] px-3 rounded-xl border border-slate-600 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap"
                 >
                   All Episodes
                 </button>
@@ -1288,7 +1288,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
 
       {/* Standard View Scene-Grouped Transcript Accordion below player */}
       {!isTheaterMode && (
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
+        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5">
           <button
             type="button"
             data-testid="cinema-script-accordion-toggle"
@@ -1297,22 +1297,22 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
             className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left"
           >
             <div className="min-w-0">
-              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900">
+              <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 Episode Script ({playbackState.sceneCount} scenes · {selectedEpisode.lines.length} lines)
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
                 Tap any line to jump scenes or inspect clickable dialogue
               </p>
             </div>
             <ChevronDown
-              className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${
+              className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] shrink-0 transition-transform ${
                 scriptOpen ? 'rotate-180' : ''
               }`}
             />
           </button>
 
           {scriptOpen && (
-            <div className="space-y-4 pt-3 mt-3 border-t border-slate-100">
+            <div className="space-y-4 pt-3 mt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
               {playbackState.scenes.map((sceneBeat) => {
                 const sceneLines = selectedEpisode.lines.slice(
                   sceneBeat.startLineIndex,
@@ -1321,13 +1321,13 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 return (
                   <div key={`${sceneBeat.sceneNumber}-${sceneBeat.sceneTitle}`} className="space-y-2">
                     <div className="flex items-center justify-between gap-2 px-1">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         {sceneBeat.sceneTitle}
                       </h3>
                       <button
                         type="button"
                         onClick={() => handleStartWatching(selectedEpisode, sceneBeat.startLineIndex)}
-                        className="min-h-[32px] px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+                        className="min-h-[32px] px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
                       >
                         <Play className="w-3 h-3 fill-current" />
                         Play scene
@@ -1344,17 +1344,17 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                             onClick={() => handleStepLine(idx)}
                             className={`rounded-xl border p-3 cursor-pointer transition-colors ${
                               active
-                                ? 'border-emerald-500 bg-emerald-50/50'
-                                : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
+                                ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/35'
+                                : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/50 dark:bg-[var(--surface-subtle)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                              <span className="text-emerald-800">
+                              <span className="text-emerald-800 dark:text-emerald-300">
                                 {line.characterName ?? line.speaker}
                               </span>
-                              <span className="text-slate-400 tabular-nums">Line {idx + 1}</span>
+                              <span className="text-slate-400 dark:text-[var(--text-subtle)] tabular-nums">Line {idx + 1}</span>
                             </div>
-                            <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed">
+                            <p className="text-sm font-medium text-slate-900 dark:text-[var(--text-primary)] mt-1 leading-relaxed">
                               <InteractiveText
                                 text={line.textEn}
                                 sentenceEn={line.textEn}
@@ -1376,7 +1376,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                               />
                             </p>
                             {progress.showRussian && (
-                              <p className="text-xs text-slate-500 mt-1">{line.textRu}</p>
+                              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">{line.textRu}</p>
                             )}
                           </div>
                         );

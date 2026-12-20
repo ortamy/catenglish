@@ -170,27 +170,27 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
     <div data-testid="platega-tariffs-section" className="space-y-4">
       {/* Transparent Storefront Summary */}
       <div
-        className={`bg-white rounded-2xl border border-slate-200 ${
+        className={`bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${
           compactBanner ? 'p-4' : 'p-4 sm:p-5'
         } flex flex-col lg:flex-row lg:items-center justify-between gap-4`}
       >
         <div className="space-y-1.5 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>{t('platega.badge')}</span>
             {PLATEGA_MODERATION_CODE && (
               <>
                 <span className="text-slate-300">·</span>
-                <span className="font-mono text-slate-700">
+                <span className="font-mono text-slate-700 dark:text-[var(--text-secondary)]">
                   {t('platega.moderationBadge', { code: PLATEGA_MODERATION_CODE })}
                 </span>
               </>
             )}
           </div>
-          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
             {t('platega.title')}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
             {t('platega.subtitle')}
           </p>
         </div>
@@ -202,16 +202,16 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 type="button"
                 data-testid="tariffs-open-terms-btn"
                 onClick={() => onOpenLegalDoc('terms')}
-                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
-                <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--text-muted)] shrink-0" />
                 <span>Terms</span>
               </button>
               <button
                 type="button"
                 data-testid="tariffs-open-privacy-btn"
                 onClick={() => onOpenLegalDoc('privacy')}
-                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>Privacy</span>
@@ -220,9 +220,9 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 type="button"
                 data-testid="tariffs-open-support-btn"
                 onClick={() => onOpenLegalDoc('support')}
-                className="min-h-[38px] px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
-                <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                <Mail className="w-3.5 h-3.5 text-slate-500 dark:text-[var(--text-muted)] shrink-0" />
                 <span>Support</span>
               </button>
             </>
@@ -253,13 +253,13 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 aria-pressed={isSelected}
                 className={`rounded-2xl border p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-colors text-left ${
                   isSelected
-                    ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500/30'
-                    : 'border-slate-200 bg-white hover:bg-slate-50/70'
+                    ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30 ring-1 ring-emerald-500/30'
+                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50/70'
                 }`}
               >
                 <div className="space-y-3">
                   {/* Interactive 3D Open Treasure Chest Stage */}
-                  <div className="relative h-40 rounded-xl border border-slate-200 bg-gradient-to-b from-[#f3efe4] via-[#faf6ec] to-[#ece4d0] overflow-hidden">
+                  <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#f3efe4] via-[#faf6ec] to-[#ece4d0] overflow-hidden">
                     <Interactive3DItemPreview
                       descriptor={{ kind: 'pack', id: tariff.id }}
                       accentHex="#F59E0B"
@@ -272,11 +272,11 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
 
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] uppercase tracking-wider">
                         {tariff.badgeText}
                         {tariff.popular ? ' · Popular' : ''}
                       </p>
-                      <h3 className="text-base font-bold text-slate-900 mt-0.5 leading-snug">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5 leading-snug">
                         {showRu ? tariff.ruName : tariff.name}
                       </h3>
                     </div>
@@ -284,17 +284,17 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                     <div className="text-right shrink-0">
                       <p
                         data-testid={`platega-tariff-price-${tariff.id}`}
-                        className="text-lg font-extrabold text-slate-900 tabular-nums"
+                        className="text-lg font-extrabold text-slate-900 dark:text-[var(--text-primary)] tabular-nums"
                       >
                         {formatRubAmount(tariff.priceRub)}
                       </p>
-                      <p className="text-[11px] font-medium text-slate-500 tabular-nums">
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
                         {tariff.priceRub} RUB
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                     {showRu ? tariff.ruDescription : tariff.description}
                   </p>
 
@@ -302,7 +302,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                     {deliverables.map((line) => (
                       <li
                         key={line}
-                        className="text-xs text-slate-700 flex items-start gap-2"
+                        className="text-xs text-slate-700 dark:text-[var(--text-secondary)] flex items-start gap-2"
                       >
                         <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                         <span>{line}</span>
@@ -311,16 +311,16 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                   </ul>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-amber-800 tabular-nums inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                     <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     +{tariff.coinsGranted.toLocaleString('en-US')} Coins
                   </span>
                   <span
                     className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors ${
                       isSelected
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                        : 'border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)]'
                     }`}
                   >
                     {isSelected
@@ -342,25 +342,25 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
           onSubmit={handleSubmitPurchase}
           noValidate
           data-testid="platega-checkout-panel"
-          className="lg:col-span-5 lg:sticky lg:top-20 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
+          className="lg:col-span-5 lg:sticky lg:top-20 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4"
         >
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[var(--border-subtle)]">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
                 {showRu ? 'Оформление заказа · Platega RUB' : 'Checkout · Platega RUB'}
               </p>
-              <h3 className="text-base font-bold text-slate-900 mt-0.5">
+              <h3 className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                 {showRu ? selectedTariff.ruName : selectedTariff.name}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                 +{selectedTariff.coinsGranted.toLocaleString('en-US')} Wardrobe Coins · Single payment cap ≤ 10,000 RUB
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-xl font-extrabold text-slate-900 tabular-nums">
+              <p className="text-xl font-extrabold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
                 {formatRubAmount(selectedTariff.priceRub)}
               </p>
-              <p className="text-[11px] text-slate-500 font-medium tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] font-medium tabular-nums">
                 {selectedTariff.priceRub} RUB
               </p>
             </div>
@@ -371,7 +371,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="platega-receipt-email"
-                className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+                className="text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span>{t('platega.emailLabel')}</span>
@@ -381,7 +381,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAccountSync}
-                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                 >
                   {showRu ? 'Войти в аккаунт' : 'Sign in to pre-fill'}
                 </button>
@@ -401,10 +401,10 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 if (emailError) setEmailError(null);
               }}
               placeholder="learner@example.com"
-              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border bg-slate-50 text-sm text-slate-900 focus:outline-none focus:bg-white transition-colors ${
+              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:bg-white transition-colors ${
                 emailError
                   ? 'border-rose-400 focus:border-rose-500'
-                  : 'border-slate-200 focus:border-emerald-500'
+                  : 'border-slate-200 dark:border-[var(--border-hairline)] focus:border-emerald-500'
               }`}
             />
 
@@ -412,7 +412,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
               normalizePayerEmail(emailInput) === normalizePayerEmail(linkedAccount.email) && (
                 <p
                   data-testid="platega-email-prefill-note"
-                  className="text-[11px] text-emerald-700 font-medium"
+                  className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium"
                 >
                   {showRu
                     ? `Подставлен email вашего аккаунта (${linkedAccount.email}).`
@@ -424,7 +424,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
               <p
                 role="alert"
                 data-testid="platega-email-error"
-                className="text-xs font-semibold text-rose-700 flex items-start gap-1.5 pt-0.5"
+                className="text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-start gap-1.5 pt-0.5"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{emailError}</span>
@@ -456,14 +456,14 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             )}
           </button>
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] leading-relaxed">
             {showRu ? (
               <>
                 Нажимая «Оплатить», вы подтверждаете{' '}
                 <button
                   type="button"
                   onClick={() => onOpenLegalDoc?.('terms')}
-                  className="font-semibold text-slate-700 underline underline-offset-2"
+                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
                 >
                   Пользовательское соглашение
                 </button>{' '}
@@ -471,14 +471,14 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLegalDoc?.('privacy')}
-                  className="font-semibold text-slate-700 underline underline-offset-2"
+                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
                 >
                   Политику конфиденциальности
                 </button>
                 . Поддержка:{' '}
                 <a
                   href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
-                  className="font-semibold text-emerald-700 hover:underline"
+                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                 >
                   {LEGAL_SUPPORT_CONFIG.supportEmail}
                 </a>
@@ -490,7 +490,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLegalDoc?.('terms')}
-                  className="font-semibold text-slate-700 underline underline-offset-2"
+                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
                 >
                   Terms of Use
                 </button>{' '}
@@ -498,14 +498,14 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenLegalDoc?.('privacy')}
-                  className="font-semibold text-slate-700 underline underline-offset-2"
+                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
                 >
                   Privacy Policy
                 </button>
                 . Support:{' '}
                 <a
                   href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
-                  className="font-semibold text-emerald-700 hover:underline"
+                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
                 >
                   {LEGAL_SUPPORT_CONFIG.supportEmail}
                 </a>
@@ -519,51 +519,51 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             <div
               role="status"
               data-testid="platega-moderation-notice"
-              className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5 text-xs text-amber-950"
+              className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 p-3.5 space-y-2.5 text-xs text-amber-950 dark:text-amber-300"
             >
               <div className="flex items-start gap-2">
-                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-bold text-amber-950">
+                  <p className="font-bold text-amber-950 dark:text-amber-300">
                     {showRu
                       ? 'Оплата временно недоступна (модерация Platega)'
                       : 'Live payment temporarily unavailable (Platega moderation)'}
                   </p>
-                  <p className="leading-relaxed text-amber-900">
+                  <p className="leading-relaxed text-amber-900 dark:text-amber-300">
                     {showRu ? stubResult.messageRu : stubResult.message}
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-lg bg-white/80 border border-amber-200 p-2.5 space-y-1 font-mono text-[11px] text-slate-700 tabular-nums">
+              <div className="rounded-lg bg-white/80 dark:bg-[var(--surface-card-alpha)] border border-amber-200 dark:border-amber-800/70 p-2.5 space-y-1 font-mono text-[11px] text-slate-700 dark:text-[var(--text-secondary)] tabular-nums">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Order ID:</span>
-                  <span className="font-semibold text-slate-900 truncate">
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Order ID:</span>
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                     {stubResult.transactionPayload.orderId}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Amount:</span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Amount:</span>
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                     {stubResult.transactionPayload.amountRub} {stubResult.transactionPayload.currency}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Email:</span>
-                  <span className="font-semibold text-slate-900 truncate">
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Email:</span>
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                     {stubResult.transactionPayload.customerEmail}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500">Coins granted:</span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Coins granted:</span>
+                  <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                     0 (pending live gateway)
                   </span>
                 </div>
                 {stubResult.moderationCode && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Moderation code:</span>
-                    <span className="font-bold text-emerald-700">
+                    <span className="text-slate-500 dark:text-[var(--text-muted)]">Moderation code:</span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
                       {stubResult.moderationCode}
                     </span>
                   </div>

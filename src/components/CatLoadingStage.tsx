@@ -928,7 +928,7 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
 
       {/* Minimal Charming Bottom Status Copy */}
       <div className="pointer-events-none fixed inset-x-0 bottom-8 sm:bottom-12 px-6 flex flex-col items-center gap-1.5 text-center">
-        <p className="text-base sm:text-lg font-display font-semibold tracking-tight text-slate-800">
+        <p className="text-base sm:text-lg font-display font-semibold tracking-tight text-slate-800 dark:text-[var(--text-primary)]">
           {contextLost
             ? t('common.restoring3d')
             : label
@@ -938,11 +938,11 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
                 : t('common.loading3d')}
         </p>
         {displayPercent !== null ? (
-          <p className="text-xs font-semibold tabular-nums text-emerald-700">
+          <p className="text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
             {displayPercent}%
           </p>
         ) : showInteractiveTapHint ? (
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)]">
             {tapHintActive ? t('common.tapCatPurr') : t('common.tapCatHi')}
           </p>
         ) : null}

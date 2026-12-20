@@ -189,7 +189,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         {/* Optional Non-Restrictive Practice Prompt Bar */}
         <section
           data-testid="arcade-prompt-card"
-          className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
         >
           {showChallengeBar ? (
             <>
@@ -197,42 +197,42 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 {challengeStatus.satisfied ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 ) : (
-                  <Layers className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
+                  <Layers className="w-5 h-5 text-slate-400 dark:text-[var(--text-subtle)] shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-emerald-700 leading-snug">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 leading-snug">
                     Optional Spatial Prompt · Free Play Never Restricted
                   </p>
-                  <p className="text-sm font-bold text-slate-900 mt-1 leading-snug">
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1 leading-snug">
                     <span>{activeChallenge.prompt}</span>
                     {challengeStatus.satisfied && challengeStatus.matchedObjectLabel && (
-                      <span className="inline-block sm:ml-2 mt-1 sm:mt-0 text-xs font-semibold text-emerald-700">
+                      <span className="inline-block sm:ml-2 mt-1 sm:mt-0 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         ({challengeStatus.matchedObjectLabel} matched!)
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                     {activeChallenge.hint}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-100 sm:border-t-0">
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-slate-100 dark:border-[var(--border-subtle)] sm:border-t-0">
                 <button
                   type="button"
                   data-testid="arcade-next-prompt"
                   onClick={() =>
                     setChallengeIdx((i) => (i + 1) % ARCADE_CHALLENGES.length)
                   }
-                  className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <Shuffle className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <Shuffle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   Next Prompt
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowChallengeBar(false)}
-                  className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 whitespace-nowrap"
+                  className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] whitespace-nowrap"
                 >
                   Hide
                 </button>
@@ -240,13 +240,13 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
             </>
           ) : (
             <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
                 Free-form 3D sandbox active. Drag and drop any props to test prepositions.
               </p>
               <button
                 type="button"
                 onClick={() => setShowChallengeBar(true)}
-                className="self-start sm:self-auto min-h-[40px] sm:min-h-0 inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+                className="self-start sm:self-auto min-h-[40px] sm:min-h-0 inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap"
               >
                 Show optional prompts
               </button>
@@ -260,7 +260,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         <div
           role="tablist"
           aria-label="Arcade controls sections"
-          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 lg:hidden"
+          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] lg:hidden"
         >
           {(
             [
@@ -280,8 +280,8 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 onClick={() => setMobilePanelTab(tab.id)}
                 className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap truncate ${
                   active
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+                    : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -294,14 +294,14 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         <section
           className={`${
             mobilePanelTab === 'tray' ? 'block' : 'hidden lg:block'
-          } bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3`}
+          } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-4 space-y-3`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="font-display text-base font-bold text-slate-900">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                 3D Object Tray
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
                 Drag into 3D or tap Drop in 3D
               </p>
             </div>
@@ -309,7 +309,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               type="button"
               data-testid="arcade-reset-scene"
               onClick={handleResetStarter}
-              className="min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset
@@ -327,7 +327,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   e.dataTransfer.effectAllowed = 'copy';
                 }}
                 data-testid={`arcade-palette-item-${prop.kind}`}
-                className="group rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-emerald-400 p-2.5 transition-colors flex flex-col justify-between gap-2 cursor-grab active:cursor-grabbing min-w-0"
+                className="group rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] hover:border-emerald-400 p-2.5 transition-colors flex flex-col justify-between gap-2 cursor-grab active:cursor-grabbing min-w-0"
               >
                 <div className="flex items-start justify-between gap-1.5">
                   <div className="min-w-0">
@@ -337,26 +337,26 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                         style={{ backgroundColor: prop.accentColor }}
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-bold text-slate-900 truncate">
+                      <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {prop.label}
                       </span>
                     </div>
                     {showRussian && (
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate mt-0.5">
                         {prop.ruLabel}
                       </p>
                     )}
                   </div>
-                  <GripVertical className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                  <GripVertical className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] shrink-0" aria-hidden="true" />
                 </div>
 
                 <button
                   type="button"
                   data-testid={`arcade-spawn-${prop.kind}`}
                   onClick={() => handleQuickSpawn(prop.kind)}
-                  className="w-full min-h-[40px] sm:min-h-[36px] px-2 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
+                  className="w-full min-h-[40px] sm:min-h-[36px] px-2 py-1.5 rounded-lg bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs sm:text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors"
                 >
-                  <Plus className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <Plus className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   Drop in 3D
                 </button>
               </div>
@@ -368,10 +368,10 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         <section
           className={`${
             mobilePanelTab === 'controls' ? 'block' : 'hidden lg:block'
-          } bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3`}
+          } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 sm:p-4 space-y-3`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold text-slate-900">
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
               Position &amp; Height Controls
             </h2>
             <button
@@ -381,8 +381,8 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               aria-pressed={tuckUnderMode}
               className={`min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-lg border text-xs sm:text-[11px] font-semibold transition-colors whitespace-nowrap ${
                 tuckUnderMode
-                  ? 'bg-slate-900 border-slate-900 text-white'
-                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                  : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
               }`}
             >
               {tuckUnderMode ? 'Under Mode: On' : 'Under Mode: Off'}
@@ -395,11 +395,11 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                 <div className="flex items-center justify-between gap-2 text-xs mb-1">
                   <label
                     htmlFor="arcade-elevation-slider"
-                    className="font-semibold text-slate-700 min-w-0 truncate"
+                    className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] min-w-0 truncate"
                   >
                     Elevation (Y) · {selectedObject.label}
                   </label>
-                  <span className="font-mono font-bold text-slate-900 tabular-nums shrink-0">
+                  <span className="font-mono font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums shrink-0">
                     {selectedObject.position.y.toFixed(2)} u
                   </span>
                 </div>
@@ -421,7 +421,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   type="button"
                   data-testid="arcade-snap-floor"
                   onClick={() => handleSetElevation(0)}
-                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs sm:text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <ArrowDownToLine className="w-3.5 h-3.5 shrink-0" />
                   Floor
@@ -436,16 +436,16 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                       z: catState.position.z,
                     })
                   }
-                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs sm:text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
-                  <ArrowUp className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <ArrowUp className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   Above Cat
                 </button>
                 <button
                   type="button"
                   data-testid="arcade-rotate-btn"
                   onClick={handleRotateSelected}
-                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-[11px] font-semibold text-slate-800 inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs sm:text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <RotateCw className="w-3.5 h-3.5 shrink-0" />
                   Rotate
@@ -455,13 +455,13 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
               <button
                 type="button"
                 onClick={handleSnapSelectedToSurface}
-                className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]"
               >
                 Auto-Snap to Underlying Surface / Floor
               </button>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
               Select or drop an object in the 3D scene to adjust its elevation and rotation.
             </p>
           )}
@@ -471,10 +471,10 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
         <section
           className={`${
             mobilePanelTab === 'scene' ? 'block' : 'hidden lg:block'
-          } bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5`}
+          } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2.5`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-bold text-slate-900 tabular-nums">
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
               In Scene ({objects.length})
             </h2>
             {objects.length > 0 && (
@@ -485,7 +485,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                   setObjects([]);
                   setSelectedUid(null);
                 }}
-                className="min-h-[40px] sm:min-h-0 px-2 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 inline-flex items-center"
+                className="min-h-[40px] sm:min-h-0 px-2 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/55 inline-flex items-center"
               >
                 Clear all
               </button>
@@ -493,7 +493,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
           </div>
 
           {objects.length === 0 ? (
-            <p className="text-xs text-slate-500 py-2">
+            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] py-2">
               The 3D studio floor is clear. Drop an object from the tray above.
             </p>
           ) : (
@@ -505,8 +505,8 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                     key={obj.uid}
                     className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
                       active
-                        ? 'bg-emerald-50/70 border-emerald-400'
-                        : 'bg-slate-50/60 border-slate-200 hover:bg-white'
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-400'
+                        : 'bg-slate-50/60 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)]'
                     }`}
                   >
                     <button
@@ -514,10 +514,10 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                       onClick={() => setSelectedUid(obj.uid)}
                       className="min-w-0 flex-1 min-h-[40px] text-left"
                     >
-                      <p className="text-xs font-bold text-slate-900 truncate">
+                      <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {obj.label}
                       </p>
-                      <p className="font-mono text-[11px] text-slate-500 tabular-nums truncate">
+                      <p className="font-mono text-[11px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums truncate">
                         ({obj.position.x.toFixed(2)}, {obj.position.y.toFixed(2)},{' '}
                         {obj.position.z.toFixed(2)})
                       </p>
@@ -527,7 +527,7 @@ export const ArcadeView: React.FC<ArcadeViewProps> = ({
                       type="button"
                       onClick={() => handleDeleteObject(obj.uid)}
                       aria-label={`Remove ${obj.label}`}
-                      className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center shrink-0"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/55 flex items-center justify-center shrink-0"
                     >
                       <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
