@@ -11,6 +11,7 @@ import {
   Play,
   Search,
   Sparkles,
+  Trophy,
   Users,
   Zap,
 } from 'lucide-react';
@@ -122,6 +123,14 @@ const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
     subtitleKey: 'footer.sub.gambit',
     accent: 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70',
     icon: Zap,
+  },
+  {
+    id: 'meowthon',
+    name: 'Meowthon',
+    level: 'A1–C2',
+    subtitleKey: 'footer.sub.meowthon',
+    accent: 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800/70',
+    icon: Trophy,
   },
   {
     id: 'puzzles',

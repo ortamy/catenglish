@@ -6,6 +6,7 @@ import {
   MessageCircle,
   Search,
   Sparkles,
+  Trophy,
   Users,
   Zap,
 } from 'lucide-react';
@@ -37,5 +38,7 @@ export const GameModeIcon: React.FC<GameModeIconProps> = ({
       return <Clapperboard className={className} />;
     case 'gambit':
       return <Zap className={className} />;
+    case 'meowthon':
+      return <Trophy className={className} />;
   }
 };

@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Film,
   Languages,
   Lightbulb,
   Play,
@@ -40,11 +41,18 @@ import { OriginLoreAccordion } from './OriginLoreAccordion';
 import { PossessionRoleExplorer } from './PossessionRoleExplorer';
 import { useI18n } from '../context/I18nContext';
 
+const LazySightCinemaExperience = React.lazy(() =>
+  import('./SightCinemaExperience').then((m) => ({
+    default: m.SightCinemaExperience,
+  }))
+);
+
 interface LessonPlayerProps {
   lesson: Lesson;
   track: AgeTrack;
   soundEnabled: boolean;
   showRussian: boolean;
+  reducedMotion?: boolean;
   slowMoEnabled?: boolean;
   onToggleSlowMo?: () => void;
   onToggleRussian: () => void;
@@ -148,6 +156,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   track,
   soundEnabled,
   showRussian,
+  reducedMotion = false,
   slowMoEnabled = false,
   onToggleSlowMo,
   onToggleRussian,
@@ -181,6 +190,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [reactionNonce, setReactionNonce] = useState(0);
   const [reactionType, setReactionType] = useState<StageReactionType>('happy');
   const [replayNonce, setReplayNonce] = useState(0);
+  const [sightCinemaOpen, setSightCinemaOpen] = useState(false);
+  const isSightCinemaLesson =
+    lesson.id === 'see-watch' || lesson.id === 'see-watch-notice-stare';
   const exerciseShownAtRef = useRef<number>(Date.now());
 
   // Scoring & mistake tracking
@@ -765,6 +777,33 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </h2>
           </div>
 
+          {isSightCinemaLesson && (
+            <div className="rounded-xl border border-slate-800/80 bg-[#0c1322] text-slate-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Film className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white leading-snug">
+                    Screening Room POV · see / look at / watch
+                  </p>
+                  <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                    Curved 2.39:1 cinema screen with low-muzzle whiskers &amp; live eye-reflection plane.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="lesson-open-sight-cinema"
+                onClick={() => setSightCinemaOpen(true)}
+                className="min-h-[38px] px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>Open</span>
+              </button>
+            </div>
+          )}
+
           {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue)) ? (
             <PossessionRoleExplorer
               options={lesson.exploreOptions}
@@ -885,6 +924,26 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {lesson.understand.title}
             </h2>
           </div>
+
+          {isSightCinemaLesson && (
+            <div className="rounded-xl border border-slate-800/80 bg-[#0c1322] text-slate-100 p-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Film className="w-4 h-4 text-emerald-300 shrink-0" />
+                <p className="text-xs font-semibold text-white truncate">
+                  Cinema POV: see · look at · watch
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="lesson-open-sight-cinema"
+                onClick={() => setSightCinemaOpen(true)}
+                className="min-h-[34px] px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Play className="w-3 h-3 fill-current shrink-0" />
+                <span>Open</span>
+              </button>
+            </div>
+          )}
 
           <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-3.5 space-y-1.5">
             <p className="text-sm text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
@@ -1352,6 +1411,17 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             {t('lesson.backToLessons')}
           </button>
         </div>
+      )}
+
+      {isSightCinemaLesson && sightCinemaOpen && (
+        <React.Suspense fallback={null}>
+          <LazySightCinemaExperience
+            initialBeat="see"
+            reducedMotion={reducedMotion}
+            soundEnabled={soundEnabled}
+            onClose={() => setSightCinemaOpen(false)}
+          />
+        </React.Suspense>
       )}
     </div>
   );

@@ -9,7 +9,8 @@ export type GameModePortraitPropKind =
   | 'magnifying-glass'
   | 'letter-cubes'
   | 'clapperboard-spotlight'
-  | 'lightning-crest';
+  | 'lightning-crest'
+  | 'quiz-board';
 
 export interface GameModePortraitSpec {
   modeId: GameModeId;
@@ -202,6 +203,25 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     cameraY: 1.33,
     lookAtY: 1.05,
     cameraZ: 2.32,
+  },
+  meowthon: {
+    modeId: 'meowthon',
+    persona: 'classic',
+    outfits: ['mint-scarf', 'navy-beret'],
+    propKind: 'quiz-board',
+    frameClassName:
+      'bg-gradient-to-br from-emerald-50 via-teal-50/85 to-cyan-50/85 border border-emerald-200/85 shadow-xs',
+    fallbackIconClassName: 'text-emerald-700',
+    keyLightHex: 0xf8fafc,
+    fillLightHex: 0x99f6e4,
+    rimLightHex: 0x67e8f9,
+    accentHex: 0x059669,
+    secondaryAccentHex: 0x0891b2,
+    baseYaw: -0.15,
+    basePitch: 0.03,
+    cameraY: 1.34,
+    lookAtY: 1.06,
+    cameraZ: 2.34,
   },
 };
 
@@ -416,6 +436,30 @@ export function evaluateGameModePortraitPose(
         propSpin: t * (1.8 + boost * 1.6),
         propRock: pulse * 0.14 * motionScale,
         propPulse: 1 + (0.08 + boost * 0.1) * Math.abs(pulse),
+      };
+    }
+    case 'meowthon': {
+      // Meowthon: upbeat quiz host with attentive lean & cheering paw pulse
+      const cheer = Math.abs(Math.sin(t * 2.8));
+      const sway = Math.sin(t * 1.9);
+      return {
+        rootYaw: spec.baseYaw + sway * 0.09 * motionScale,
+        rootY: cheer * 0.028 * motionScale,
+        rootPitch: 0.02,
+        headYaw: sway * 0.11 * motionScale,
+        headPitch: -0.02 + Math.sin(t * 3.1) * 0.04 * motionScale,
+        headRoll: 0.04 + Math.cos(t * 2.1) * 0.05 * motionScale,
+        leftEarRoll: 0.27 + cheer * 0.06 * motionScale,
+        rightEarRoll: -0.27 - cheer * 0.06 * motionScale,
+        leftArmX: -0.34 - cheer * 0.12 * motionScale,
+        leftArmZ: 0.3,
+        rightArmX: -0.52 - cheer * 0.16 * motionScale,
+        rightArmZ: -0.44 - boost * 0.14,
+        eyeScaleY,
+        propBob: Math.sin(t * 2.4) * 0.028 * motionScale,
+        propSpin: t * (0.7 + boost * 1.0),
+        propRock: sway * 0.12 * motionScale,
+        propPulse: 1 + cheer * 0.08 * motionScale,
       };
     }
   }

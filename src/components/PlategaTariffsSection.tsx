@@ -401,7 +401,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 if (emailError) setEmailError(null);
               }}
               placeholder="learner@example.com"
-              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:bg-white transition-colors ${
+              className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:bg-white dark:focus:bg-[var(--surface-card)] transition-colors ${
                 emailError
                   ? 'border-rose-400 focus:border-rose-500'
                   : 'border-slate-200 dark:border-[var(--border-hairline)] focus:border-emerald-500'

@@ -440,7 +440,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search shows, genres, or featured words..."
-                className="w-full min-h-[44px] sm:min-h-[40px] pl-10 pr-10 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                className="w-full min-h-[44px] sm:min-h-[40px] pl-10 pr-10 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
               />
               {searchQuery && (
                 <button
@@ -574,7 +574,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                           ? ` · ${show.episodes.filter((ep) => completedEpisodeIds.includes(ep.id)).length}/${show.episodes.length} watched`
                           : ''}
                       </p>
-                      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug group-hover:text-emerald-950">
+                      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug group-hover:text-emerald-950 dark:group-hover:text-emerald-200">
                         {show.title}
                       </h2>
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] line-clamp-2 leading-relaxed">
@@ -583,7 +583,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="px-4 py-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800">
+                  <div className="px-4 py-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800 dark:group-hover:text-emerald-300">
                     <span>Open Synopsis &amp; Episodes</span>
                     <Film className="w-4 h-4 shrink-0" />
                   </div>

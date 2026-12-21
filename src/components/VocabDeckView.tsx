@@ -1180,7 +1180,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                       onChange={(e) => setTypedUsageInput(e.target.value)}
                       placeholder="Or type the word / phrase..."
                       aria-label="Type target word or phrase"
-                      className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] focus:bg-white text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                      className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
                     />
                     <button
                       type="submit"

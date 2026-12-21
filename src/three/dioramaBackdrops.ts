@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { SceneGagEffect, SceneSpec, SceneStageTheme } from '../types/learning';
 import { CatMaterialLibrary } from './catMaterials';
+import {
+  createLeafyPlanterProp,
+  createStudioBackdropRig,
+  type PropHandle,
+} from './sharedPropBuilders';
 
 export interface DioramaBackdropsHandle {
   root: THREE.Group;
@@ -128,6 +133,7 @@ export function buildDioramaBackdrops(
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T
 ): DioramaBackdropsHandle {
   const localMaterials: THREE.Material[] = [];
+  const propHandles: PropHandle[] = [];
   const trackMat = <T extends THREE.Material>(m: T): T => {
     localMaterials.push(m);
     return m;
@@ -230,27 +236,37 @@ export function buildDioramaBackdrops(
   studioRing.scale.set(1.12, 0.94, 1);
 
   const makeCornerPlant = (px: number, pz: number, scale = 1) => {
-    const pGroup = new THREE.Group();
-    pGroup.position.set(px, 0, pz);
-    pGroup.scale.setScalar(scale);
-    const pot = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.16, 0.12, 0.24, 14)),
-      matTerracotta
-    );
-    pot.position.y = 0.12;
-    pot.castShadow = true;
-    pGroup.add(pot);
-    const leafGeo = trackGeo(new THREE.SphereGeometry(0.12, 10, 8));
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + 0.35;
-      const leaf = new THREE.Mesh(leafGeo, mats.loungeLeafMat);
-      leaf.scale.set(0.65, 1.35, 0.25);
-      leaf.position.set(Math.cos(a) * 0.1, 0.35 + (i % 2) * 0.05, Math.sin(a) * 0.1);
-      leaf.rotation.y = -a + Math.PI / 2;
-      leaf.rotation.x = 0.45;
-      pGroup.add(leaf);
-    }
-    return pGroup;
+    const handle = createLeafyPlanterProp({
+      scale: scale * 0.85,
+      potColor: '#d97d63',
+      rimColor: '#e7957c',
+      leafColor: '#3f8f63',
+      leafCount: 10,
+      includeStand: false,
+      castShadow: true,
+    });
+    handle.group.position.set(px, 0, pz);
+    propHandles.push(handle);
+    return handle.group;
+  };
+
+  const addIndoorBackdrop = (
+    targetGroup: THREE.Group,
+    wallColor: string,
+    wainscotColor: string,
+    trimColor = '#b48a62'
+  ) => {
+    const rig = createStudioBackdropRig({
+      width: 4.3,
+      height: 1.98,
+      curved: true,
+      wallColor,
+      wainscotColor,
+      trimColor,
+    });
+    rig.group.position.set(0, 0, 1.2);
+    propHandles.push(rig);
+    targetGroup.add(rig.group);
   };
   studioGroup.add(
     studioDisc,
@@ -265,6 +281,7 @@ export function buildDioramaBackdrops(
   const kitchenGroup = new THREE.Group();
   const kitchenFloor = makeFloorMat(1.9, matTileAqua, 1.18, 0.95);
   kitchenGroup.add(kitchenFloor);
+  addIndoorBackdrop(kitchenGroup, '#eef7f3', '#d4eee3', '#b8946d');
 
   const kitchenCounter = new THREE.Group();
   kitchenCounter.position.set(-1.32, 0, -1.78);
@@ -372,6 +389,7 @@ export function buildDioramaBackdrops(
   // ------------------------------------------------------------------
   const libraryGroup = new THREE.Group();
   libraryGroup.add(makeFloorMat(1.88, mats.loungeRugMat, 1.15, 0.94));
+  addIndoorBackdrop(libraryGroup, '#f4efe7', '#e5dac8', '#9e744e');
   const libShelf = new THREE.Group();
   libShelf.position.set(-1.45, 0, -1.78);
   const libFrame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.06, 1.65, 0.34)), mats.loungeOakMat);
@@ -416,6 +434,7 @@ export function buildDioramaBackdrops(
   // ------------------------------------------------------------------
   const cafeGroup = new THREE.Group();
   cafeGroup.add(makeFloorMat(1.88, mats.loungeRugMat, 1.15, 0.94));
+  addIndoorBackdrop(cafeGroup, '#f7f0ea', '#ead6cb', '#9f6b53');
   const cafeAwning = new THREE.Group();
   cafeAwning.position.set(-1.28, 0, -1.78);
   [-0.58, 0.58].forEach((px) => {
@@ -442,6 +461,7 @@ export function buildDioramaBackdrops(
   // ------------------------------------------------------------------
   const marketGroup = new THREE.Group();
   marketGroup.add(makeFloorMat(1.88, matStudioMat, 1.15, 0.94));
+  addIndoorBackdrop(marketGroup, '#ebf4ef', '#d4e7dd', '#ad835a');
   const marketCanopy = new THREE.Group();
   marketCanopy.position.set(1.28, 0, -1.78);
   [-0.56, 0.56].forEach((px) => {
@@ -511,6 +531,7 @@ export function buildDioramaBackdrops(
   // ------------------------------------------------------------------
   const classroomBackdrop = new THREE.Group();
   classroomBackdrop.add(makeFloorMat(1.9, matStudioMat, 1.16, 0.95));
+  addIndoorBackdrop(classroomBackdrop, '#edf3f0', '#d8e6df', '#b48a62');
 
   const themeGroups: Record<SceneStageTheme, THREE.Group> = {
     studio: studioGroup,
@@ -691,6 +712,7 @@ export function buildDioramaBackdrops(
     applySceneSpec,
     tickAnimation,
     dispose: () => {
+      propHandles.forEach((h) => h.dispose());
       localMaterials.forEach((m) => m.dispose());
     },
   };

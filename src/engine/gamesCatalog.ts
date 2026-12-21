@@ -15,7 +15,8 @@ export type GameModeId =
   | 'detective'
   | 'alphabet'
   | 'cinema'
-  | 'gambit';
+  | 'gambit'
+  | 'meowthon';
 
 export type GameModeCategory = 'worlds' | 'speaking' | 'labs' | 'challenges';
 
@@ -59,6 +60,7 @@ export const GAME_MODE_IDS: GameModeId[] = [
   'alphabet',
   'cinema',
   'gambit',
+  'meowthon',
 ];
 
 export const GAME_MODE_CATEGORIES: { id: 'all' | GameModeCategory; label: string }[] = [
@@ -407,6 +409,46 @@ export const GAME_MODES: GameModeSpec[] = [
       'Bank your coins early if you are protecting a high streak run.',
     ],
   },
+  {
+    id: 'meowthon',
+    title: 'Meowthon',
+    tagline: 'Co-op timed lesson marathon with blind answers and live reveal.',
+    overview:
+      'Pick one or more lessons from the curriculum, lock answers privately in turns against a shared timer, reveal everyone together, and climb the room leaderboard.',
+    category: 'speaking',
+    categoryLabel: 'Co-op Lesson Marathon',
+    levelRange: 'A1–C2',
+    formatLabel: '2–4 Players · Local',
+    rating: '4.9',
+    playsFullscreen: false,
+    iconGradient: 'from-emerald-600 to-cyan-700',
+    badgeAccent: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+    primaryPlayLabel: 'Play',
+    highlights: [
+      {
+        id: 'blind-turns',
+        title: 'Blind Turns & Live Reveal',
+        description:
+          'Answers stay hidden until every player locks in or time runs out, then all cards flip at once.',
+      },
+      {
+        id: 'lesson-blocks',
+        title: 'Pick Any Lessons',
+        description:
+          'Combine curriculum lessons by CEFR level into crisp 5, 8, or 12-question marathon blocks.',
+      },
+      {
+        id: 'coop-bonus',
+        title: 'Speed, Streak & Co-op Coins',
+        description:
+          'Earn accuracy, speed, and streak points plus extra company coins for playing together.',
+      },
+    ],
+    tips: [
+      'Press keys 1–4 to lock your answer quickly before the turn timer expires.',
+      'Hit Next Lesson on the summary card to roll straight into the next topic.',
+    ],
+  },
 ];
 
 export function isGameModeTab(tab: string): tab is GameModeId {
@@ -430,24 +472,27 @@ export function getOrderedGameModes(
     priorityMap.set('multiplayer', 5);
     priorityMap.set('detective', 6);
     priorityMap.set('gambit', 7);
+    priorityMap.set('meowthon', 8);
   } else if (progress.preferredCefrLevel === 'B1+') {
     priorityMap.set('talk', 0);
     priorityMap.set('detective', 1);
     priorityMap.set('gambit', 2);
-    priorityMap.set('town', 3);
-    priorityMap.set('multiplayer', 4);
-    priorityMap.set('cinema', 5);
-    priorityMap.set('lab', 6);
-    priorityMap.set('alphabet', 7);
+    priorityMap.set('meowthon', 3);
+    priorityMap.set('town', 4);
+    priorityMap.set('multiplayer', 5);
+    priorityMap.set('cinema', 6);
+    priorityMap.set('lab', 7);
+    priorityMap.set('alphabet', 8);
   } else if (progress.preferredCefrLevel === 'A2') {
     priorityMap.set('town', 0);
     priorityMap.set('talk', 1);
     priorityMap.set('cinema', 2);
-    priorityMap.set('detective', 3);
-    priorityMap.set('multiplayer', 4);
-    priorityMap.set('lab', 5);
-    priorityMap.set('gambit', 6);
-    priorityMap.set('alphabet', 7);
+    priorityMap.set('meowthon', 3);
+    priorityMap.set('detective', 4);
+    priorityMap.set('multiplayer', 5);
+    priorityMap.set('lab', 6);
+    priorityMap.set('gambit', 7);
+    priorityMap.set('alphabet', 8);
   } else {
     GAME_MODES.forEach((m, idx) => priorityMap.set(m.id, idx));
   }
@@ -518,5 +563,7 @@ export function getGameModeProgressSummary(
       const runs = progress.gambitRunsCompleted ?? 0;
       return runs > 0 ? `Best score ${best} · ${runs} runs` : '5-round streak runs';
     }
+    case 'meowthon':
+      return '2–4 player lesson marathon';
   }
 }

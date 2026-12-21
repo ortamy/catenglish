@@ -250,7 +250,7 @@ export const EN_TRANSLATIONS = {
   'dashboard.vocabDeck': 'Vocabulary Deck',
   'dashboard.quickLaunchTitle': 'Quick Launch · 3D Worlds & Modes',
   'dashboard.quickLaunchDesc':
-    '1-tap access to all 8 interactive modes, 3D puzzles, and your cat’s wardrobe.',
+    '1-tap access to all 9 interactive modes, 3D puzzles, and your cat’s wardrobe.',
 
   // Games Hub
   'games.title': 'Games',
@@ -481,7 +481,7 @@ export const EN_TRANSLATIONS = {
   'shop.freeVsPaid.freeHeading': 'Free Core Forever',
   'shop.freeVsPaid.free1': 'All 311 curriculum lessons (A1–C2) & grammar lab',
   'shop.freeVsPaid.free2': 'Smart Stumble Deck & 2–3 Min Quick Sessions',
-  'shop.freeVsPaid.free3': 'All 8 interactive 3D worlds, speaking club & TTS voices',
+  'shop.freeVsPaid.free3': 'All 9 interactive 3D worlds, speaking club & TTS voices',
   'shop.freeVsPaid.paidHeading': 'Optional Cosmetic Support',
   'shop.freeVsPaid.paid1': 'Extra coin bundles & exclusive collector wardrobe themes',
   'shop.freeVsPaid.paid2': 'Instant full-set wardrobe styling without waiting for coins',
@@ -763,9 +763,10 @@ export const EN_TRANSLATIONS = {
   'footer.sub.alphabet': 'Build first words with 3D letter blocks',
   'footer.sub.cinema': '3D mini-series with subtitles',
   'footer.sub.gambit': 'Beat timed grammar challenges',
+  'footer.sub.meowthon': 'Co-op timed lesson marathon with friends',
   'footer.sub.puzzles': 'Solve motion riddles with English hints',
   'landing.skipToDashboard': 'Skip to Dashboard',
-  'landing.modesEyebrow': '8 Playable Modes + Physics Puzzles',
+  'landing.modesEyebrow': '9 Playable Modes + Physics Puzzles',
   'landing.modesTitle': 'Explore every world & word lab',
   'landing.modesSubtitle':
     'Jump straight into any 3D speaking club, command city, root decoder, or physics puzzle.',

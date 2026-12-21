@@ -583,6 +583,63 @@ function buildPortraitProp(modeId: GameModeId): BuiltPortraitProp {
       hingeGroup.rotation.z = 0.08 + pose.propRock * 0.85;
       beamCone.scale.setScalar(pose.propPulse);
     };
+  } else if (spec.propKind === 'quiz-board') {
+    // 'quiz-board' (Meowthon)
+    const boardGroup = new THREE.Group();
+    boardGroup.position.set(0.5, 0.94, 0.24);
+
+    const frameMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xb47b4a, roughness: 0.55, metalness: 0.08 })
+    );
+    const slateMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x1e3a38, roughness: 0.85, metalness: 0.02 })
+    );
+    const starMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        emissive: 0x059669,
+        emissiveIntensity: 0.35,
+        roughness: 0.25,
+        metalness: 0.35,
+      })
+    );
+    const goldMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.28,
+        roughness: 0.22,
+        metalness: 0.6,
+      })
+    );
+
+    const boardFrame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.42, 0.3, 0.04)), frameMat);
+    const boardFace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.24, 0.046)), slateMat);
+    boardGroup.add(boardFrame, boardFace);
+
+    const chalkBarA = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.022, 0.052)), starMat);
+    chalkBarA.position.set(-0.04, 0.055, 0.002);
+    const chalkBarB = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.022, 0.052)), goldMat);
+    chalkBarB.position.set(-0.02, 0.0, 0.002);
+    const chalkBarC = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.022, 0.052)), starMat);
+    chalkBarC.position.set(-0.06, -0.055, 0.002);
+    boardGroup.add(chalkBarA, chalkBarB, chalkBarC);
+
+    const badgeStar = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.068, 0)), goldMat);
+    badgeStar.position.set(-0.5, 1.08, 0.24);
+    const gemB = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.046, 0)), starMat);
+    gemB.position.set(0.22, 0.19, 0.05);
+    boardGroup.add(gemB);
+    group.add(boardGroup, badgeStar);
+
+    update = (pose) => {
+      boardGroup.position.y = 0.94 + pose.propBob;
+      boardGroup.rotation.set(-0.06, -0.22 + pose.propRock * 0.45, 0.04);
+      badgeStar.position.y = 1.08 - pose.propBob * 0.8;
+      badgeStar.rotation.y = pose.propSpin * 1.1;
+      badgeStar.scale.setScalar(pose.propPulse);
+      gemB.rotation.y = -pose.propSpin * 1.3;
+    };
   } else {
     // 'lightning-crest' (Meowclawy)
     const speedGroup = new THREE.Group();

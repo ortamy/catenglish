@@ -45,6 +45,7 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
     'src/components/CatCinemaView.tsx',
     'src/components/WordDetectiveView.tsx',
     'src/components/SleuthpawyFullscreenShell.tsx',
+    'src/components/MeowthonFullscreenShell.tsx',
     'src/components/VocabDeckView.tsx',
     'src/components/ProgressView.tsx',
     'src/components/ProfileView.tsx',
@@ -53,6 +54,7 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
     'src/components/DictionaryView.tsx',
     'src/engine/doorHubEngine.ts',
     'src/engine/gamesCatalog.ts',
+    'src/engine/meowthonEngine.ts',
     'src/engine/progressEngine.ts',
     'src/engine/worldBridgeEngine.ts',
     'src/engine/wordLookupEngine.ts',
@@ -179,9 +181,9 @@ test('Game detail cards keep localized All Games inside the white card and avoid
   assert.ok(roomPreviewEngineSource.includes('devicePixelRatio || 1, 2'));
 });
 
-test('Games storefront catalog covers all 8 interactive modes with valid specs and progress summaries', () => {
-  assert.equal(GAME_MODE_IDS.length, 8);
-  assert.equal(GAME_MODES.length, 8);
+test('Games storefront catalog covers all 9 interactive modes with valid specs and progress summaries', () => {
+  assert.equal(GAME_MODE_IDS.length, 9);
+  assert.equal(GAME_MODES.length, 9);
   assert.ok(GAME_MODE_CATEGORIES.length >= 4);
 
   const initialProgress = createInitialProgress();
@@ -283,7 +285,7 @@ test('Dashboard lesson stubs and memory anchors bridge cleanly to Meowland, Meow
   assert.equal(townTarget?.districtId, 'sunny-cove');
 });
 
-test('All 8 interactive mode titles stay unified across catalog, DashboardView, LandingView, footer build badge, and main-only deploy config', () => {
+test('All 9 interactive mode titles stay unified across catalog, DashboardView, LandingView, footer build badge, and main-only deploy config', () => {
   const expectedTitles = [
     'Meowhub',
     'Meowland',
@@ -293,6 +295,7 @@ test('All 8 interactive mode titles stay unified across catalog, DashboardView, 
     'Meowbloxy',
     'Meowscreeny',
     'Meowclawy',
+    'Meowthon',
   ];
 
   const catalogTitles = GAME_MODES.map((m) => m.title);
@@ -311,7 +314,7 @@ test('All 8 interactive mode titles stay unified across catalog, DashboardView, 
   for (const expected of expectedTitles) {
     assert.ok(dashboardSource.includes(expected), `DashboardView missing mode name: ${expected}`);
   }
-  for (const expected of ['Meowland', 'Meowhub', 'Purrchat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy']) {
+  for (const expected of ['Meowland', 'Meowhub', 'Purrchat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy', 'Meowthon']) {
     assert.ok(landingSource.includes(expected), `LandingView missing mode name: ${expected}`);
   }
 
@@ -366,3 +369,62 @@ test('LearnView renders a slim Continue Learning strip without secondary mode/sh
   }
 });
 
+test('AnimatePresence overlays mount direct motion children and modals/popovers close reliably across pages', () => {
+  const componentsDir = path.join(WORKSPACE_ROOT, 'src/components');
+  const componentFiles = fs
+    .readdirSync(componentsDir)
+    .filter((file) => file.endsWith('.tsx'))
+    .sort();
+
+  const nonMotionDirectChildren: string[] = [];
+  for (const file of componentFiles) {
+    const src = fs.readFileSync(path.join(componentsDir, file), 'utf8');
+    const regex = /<AnimatePresence\b[^>]*>([\s\S]*?)<\/AnimatePresence>/g;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(src)) !== null) {
+      const inner = match[1];
+      // Find the first JSX opening tag inside the AnimatePresence block.
+      const firstTagMatch = inner.match(/<([A-Za-z][A-Za-z0-9.]*)\b/);
+      if (firstTagMatch && !firstTagMatch[1].startsWith('motion.')) {
+        nonMotionDirectChildren.push(`${file}: <${firstTagMatch[1]}>`);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    nonMotionDirectChildren,
+    [],
+    `AnimatePresence direct children must be motion.* elements to avoid stuck exit overlays: ${nonMotionDirectChildren.join(', ')}`
+  );
+
+  const topNavSource = fs.readFileSync(path.join(componentsDir, 'TopNav.tsx'), 'utf8');
+  assert.ok(topNavSource.includes('key="topnav-burger-backdrop"'));
+  assert.ok(topNavSource.includes('data-testid="topnav-burger-backdrop"'));
+  assert.ok(topNavSource.includes('if (settingsOpen)'));
+  assert.ok(topNavSource.includes("addEventListener('popstate'"));
+  assert.ok(topNavSource.includes("addEventListener('hashchange'"));
+
+  const accountSyncSource = fs.readFileSync(
+    path.join(componentsDir, 'AccountSyncModal.tsx'),
+    'utf8'
+  );
+  assert.ok(accountSyncSource.includes("event.key === 'Escape'"));
+
+  const learnSource = fs.readFileSync(path.join(componentsDir, 'LearnView.tsx'), 'utf8');
+  assert.ok(learnSource.includes("addEventListener('pointerdown'"));
+  assert.equal(learnSource.includes("addEventListener('mousedown'"), false);
+  assert.ok(learnSource.includes("event.key === 'Escape'"));
+
+  for (const file of ['DictionaryView.tsx', 'CatOutfitShopView.tsx']) {
+    const src = fs.readFileSync(path.join(componentsDir, file), 'utf8');
+    assert.ok(
+      src.includes("addEventListener('pointerdown'"),
+      `${file} should use pointerdown for touch-friendly outside click closing`
+    );
+    assert.equal(
+      src.includes("addEventListener('mousedown'"),
+      false,
+      `${file} should not rely on mousedown for outside click closing`
+    );
+  }
+});

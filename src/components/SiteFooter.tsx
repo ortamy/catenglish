@@ -69,6 +69,7 @@ const WORLD_MODE_LINKS: {
   { id: 'alphabet', name: 'Meowbloxy', subtitleKey: 'footer.sub.alphabet', testId: 'footer-mode-meowbloxy' },
   { id: 'cinema', name: 'Meowscreeny', subtitleKey: 'footer.sub.cinema', testId: 'footer-mode-meowscreeny' },
   { id: 'gambit', name: 'Meowclawy', subtitleKey: 'footer.sub.gambit', testId: 'footer-mode-meowclawy' },
+  { id: 'meowthon', name: 'Meowthon', subtitleKey: 'footer.sub.meowthon', testId: 'footer-mode-meowthon' },
   { id: 'puzzles', name: 'Physics Puzzles', subtitleKey: 'footer.sub.puzzles', testId: 'footer-mode-puzzles' },
 ];
 

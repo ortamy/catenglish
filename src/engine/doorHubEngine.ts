@@ -59,7 +59,6 @@ const DOOR_HUB_PIER_COORDS: readonly { id: string; x: number; z: number }[] = [
 const HUB_DOORS_MODES: ReadonlySet<GameModeId> = new Set<GameModeId>([
   'detective',
   'lab',
-  'alphabet',
   'talk',
   'multiplayer',
 ]);

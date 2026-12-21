@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+  scheduleWebGLFrame,
+} from './webglLifecycle';
 import {
   CatPhysicsBody,
   createCatPhysicsBody,
@@ -49,6 +53,7 @@ export interface SleuthpawyRoomStageProps {
   shuffleTelegraphActive?: boolean;
   slowMoActive?: boolean;
   reducedMotion?: boolean;
+  staticSceneMode?: boolean;
   touchVectorRef?: React.MutableRefObject<{ x: number; z: number }>;
   onSelectHubWing: (wingId: SleuthpawyWingId, openCinema?: boolean) => void;
   onPickBlock: (block: SleuthpawyRoomBlockSpec) => void;
@@ -64,21 +69,6 @@ const _rayNdc = new THREE.Vector2();
 const _hitPoint = new THREE.Vector3();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _moveVec = { x: 0, z: 0 };
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
 
 function shortestAngleDiff(current: number, target: number): number {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -373,6 +363,7 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
   shuffleTelegraphActive = false,
   slowMoActive = false,
   reducedMotion = false,
+  staticSceneMode = false,
   touchVectorRef,
   onSelectHubWing,
   onPickBlock,
@@ -409,6 +400,7 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     shuffleTelegraphActive,
     slowMoActive,
     reducedMotion,
+    staticSceneMode,
     touchVectorRef,
     onSelectHubWing,
     onPickBlock,
@@ -439,6 +431,7 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     shuffleTelegraphActive,
     slowMoActive,
     reducedMotion,
+    staticSceneMode,
     touchVectorRef,
     onSelectHubWing,
     onPickBlock,
@@ -490,10 +483,8 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     scene.background = new THREE.Color(bgColor);
     scene.fog = new THREE.Fog(bgColor, isDarkRoom ? 12 : 13, isDarkRoom ? 26 : 30);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = createRoomEnvironmentTexture(renderer);
     scene.environment = envTex;
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
       42,
@@ -1487,9 +1478,10 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     };
     window.addEventListener('resize', onResize);
 
-    let frameId = 0;
+    let cancelPending: (() => void) | null = null;
     let disposed = false;
     let contextLost = false;
+    let pausedForHidden = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
     let lastHubSignature = `${propsRef.current.solvedDetectiveIds.join(',')}|${propsRef.current.cinemaBonusWatched ? 1 : 0}`;
@@ -1498,8 +1490,8 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelPending?.();
+      cancelPending = null;
       setWebglFallback(true);
     };
     const onContextRestored = () => {
@@ -1519,28 +1511,20 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     }
     renderer.render(scene, camera);
 
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (st === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
+    const scheduleNext = () => {
+      if (disposed || contextLost || pausedForHidden || propsRef.current.staticSceneMode) return;
+      cancelPending?.();
+      cancelPending = scheduleWebGLFrame(
+        renderer,
+        isSoftwareGl,
+        () => disposed || contextLost || pausedForHidden || Boolean(propsRef.current.staticSceneMode),
+        tick,
+        80
+      );
+    };
 
     const tick = () => {
-      if (disposed || contextLost) return;
+      if (disposed || contextLost || pausedForHidden) return;
       const now = performance.now();
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
@@ -1872,24 +1856,37 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
 
       controls.update();
       renderer.render(scene, camera);
-
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
+      scheduleNext();
     };
 
-    if (isSoftwareGl) {
-      afterDraw(tick);
+    const onVisibilityChange = () => {
+      pausedForHidden = typeof document !== 'undefined' && document.hidden;
+      if (pausedForHidden) {
+        cancelPending?.();
+        cancelPending = null;
+        keys.clear();
+      } else if (!contextLost) {
+        lastTime = performance.now();
+        tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    if (propsRef.current.staticSceneMode) {
+      tick();
     } else {
-      frameId = requestAnimationFrame(tick);
+      scheduleNext();
     }
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelPending?.();
+      cancelPending = null;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);

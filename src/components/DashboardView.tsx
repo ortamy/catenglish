@@ -23,6 +23,7 @@ import {
   ShoppingBag,
   Shuffle,
   Sparkles,
+  Trophy,
   UserPlus,
   Users,
   Volume2,
@@ -831,7 +832,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 dark:text-emerald-400/80 group-hover:text-emerald-800 dark:group-hover:text-emerald-200 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowhub</p>
@@ -856,7 +857,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {solvedTownHotspots}/{ALL_TOWN_HOTSPOTS.length}
               </span>
             ) : (
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 dark:text-emerald-400/80 group-hover:text-emerald-800 dark:group-hover:text-emerald-200 shrink-0 transition-colors" />
             )}
           </div>
           <div className="min-w-0">
@@ -882,7 +883,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {talkCompletedCount}/6
               </span>
             ) : (
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 dark:text-emerald-400/80 group-hover:text-emerald-800 dark:group-hover:text-emerald-200 shrink-0 transition-colors" />
             )}
           </div>
           <div className="min-w-0">
@@ -897,13 +898,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           type="button"
           data-testid="dashboard-open-lab"
           onClick={() => onSelectTab('lab')}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Box className="w-4 h-4" />
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Tinkerdeny</p>
@@ -917,10 +918,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           type="button"
           data-testid="dashboard-open-detective"
           onClick={() => onSelectTab('detective')}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Search className="w-4 h-4" />
             </div>
             {solvedDetectiveCount > 0 ? (
@@ -928,7 +929,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {solvedDetectiveCount}/{WORD_DETECTIVE_CASES.length}
               </span>
             ) : (
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
             )}
           </div>
           <div className="min-w-0">
@@ -943,10 +944,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           type="button"
           data-testid="dashboard-open-alphabet"
           onClick={() => (onOpenAlphabet ? onOpenAlphabet() : onSelectTab('alphabet'))}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Sparkles className="w-4 h-4" />
             </div>
             {alphabetLettersCount > 0 ? (
@@ -954,7 +955,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {alphabetLettersCount}/26
               </span>
             ) : (
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
             )}
           </div>
           <div className="min-w-0">
@@ -969,13 +970,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           type="button"
           data-testid="dashboard-open-cinema"
           onClick={() => onSelectTab('cinema')}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Clapperboard className="w-4 h-4" />
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowscreeny</p>
@@ -989,13 +990,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           type="button"
           data-testid="dashboard-open-gambit"
           onClick={() => onSelectTab('gambit')}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Zap className="w-4 h-4" />
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowclawy</p>
@@ -1007,12 +1008,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <button
           type="button"
-          data-testid="dashboard-open-puzzles"
-          onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
-          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+          data-testid="dashboard-open-meowthon"
+          onClick={() => onSelectTab('meowthon')}
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 group-hover:text-emerald-800 flex items-center justify-center shrink-0 transition-colors">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
+              <Trophy className="w-4 h-4" />
+            </div>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowthon</p>
+            <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
+              {getGameModeSpec('meowthon').tagline}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-testid="dashboard-open-puzzles"
+          onClick={() => (onOpenPuzzles ? onOpenPuzzles() : onSelectTab('lab'))}
+          className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 dark:hover:bg-emerald-950/30 p-3 sm:p-3.5 min-h-[104px] flex flex-col justify-between gap-2 transition-colors"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] group-hover:bg-emerald-100 dark:group-hover:bg-emerald-950/60 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 flex items-center justify-center shrink-0 transition-colors">
               <Layers className="w-4 h-4" />
             </div>
             {solvedPuzzlesCount > 0 ? (
@@ -1020,7 +1041,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {solvedPuzzlesCount}/10
               </span>
             ) : (
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
             )}
           </div>
           <div className="min-w-0">
@@ -1066,7 +1087,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <BookOpenText className="w-4 h-4" />
             </div>
-            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 group-hover:text-emerald-800 shrink-0 transition-colors" />
+            <ArrowRight className="w-3.5 h-3.5 text-emerald-700/70 dark:text-emerald-400/80 group-hover:text-emerald-800 dark:group-hover:text-emerald-200 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
             <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">

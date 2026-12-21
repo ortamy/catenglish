@@ -252,7 +252,7 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'dashboard.vocabDeck': 'Mazo de vocabulario',
   'dashboard.quickLaunchTitle': 'Acceso rápido · Mundos 3D y modos',
   'dashboard.quickLaunchDesc':
-    'Acceso directo a los 8 modos interactivos, puzles 3D y el vestuario de tu gato.',
+    'Acceso directo a los 9 modos interactivos, puzles 3D y el vestuario de tu gato.',
 
   // Games Hub
   'games.title': 'Juegos',
@@ -483,7 +483,7 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'shop.freeVsPaid.freeHeading': 'Gratis para siempre',
   'shop.freeVsPaid.free1': 'Las 311 lecciones del currículo (A1–C2) y laboratorio',
   'shop.freeVsPaid.free2': 'Mazo inteligente de errores y sesiones rápidas de 2–3 min',
-  'shop.freeVsPaid.free3': 'Los 8 mundos 3D interactivos, club de habla y voces',
+  'shop.freeVsPaid.free3': 'Los 9 mundos 3D interactivos, club de habla y voces',
   'shop.freeVsPaid.paidHeading': 'Apoyo cosmético opcional',
   'shop.freeVsPaid.paid1': 'Paquetes de monedas extra y estilos de colección',
   'shop.freeVsPaid.paid2': 'Desbloqueo inmediato de conjuntos completos para tu gato',
@@ -765,9 +765,10 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'footer.sub.alphabet': 'Arma tus primeras palabras con cubos 3D',
   'footer.sub.cinema': 'Miniserie 3D con subtítulos',
   'footer.sub.gambit': 'Supera retos de gramática contrarreloj',
+  'footer.sub.meowthon': 'Maratón cooperativo de lecciones contrarreloj',
   'footer.sub.puzzles': 'Resuelve acertijos de movimiento en inglés',
   'landing.skipToDashboard': 'Ir al panel',
-  'landing.modesEyebrow': '8 modos interactivos + Acertijos de física',
+  'landing.modesEyebrow': '9 modos interactivos + Acertijos de física',
   'landing.modesTitle': 'Explora cada mundo y laboratorio',
   'landing.modesSubtitle':
     'Entra directo a cualquier club 3D, ciudad de comandos, detector de raíces o reto físico.',

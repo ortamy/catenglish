@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createRoomEnvironmentTexture } from './webglLifecycle';
 import { CAT_OUTFIT_SETS, type CatOutfitSetId } from '../engine/catOutfitShopEngine';
 import type {
   CatDecorId,
@@ -1087,7 +1087,6 @@ class ShopInteractive3DPool {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
-  private pmrem: THREE.PMREMGenerator | null = null;
   private envTex: THREE.Texture | null = null;
   private mats: CatMaterialLibrary | null = null;
   private modelCache = new Map<string, CachedPreviewModel>();
@@ -1143,12 +1142,12 @@ class ShopInteractive3DPool {
         e.preventDefault();
         this.disposeAll();
       });
+      renderer.domElement.addEventListener('webglcontextrestored', () => {
+        this.webglFailed = false;
+      });
 
       const scene = new THREE.Scene();
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
-      roomEnv.dispose();
+      const envTex = createRoomEnvironmentTexture(renderer);
       scene.environment = envTex;
 
       const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xf1f5f9, 1.08);
@@ -1171,7 +1170,6 @@ class ShopInteractive3DPool {
       this.renderer = renderer;
       this.scene = scene;
       this.camera = camera;
-      this.pmrem = pmrem;
       this.envTex = envTex;
       this.mats = mats;
       return true;
@@ -1332,8 +1330,6 @@ class ShopInteractive3DPool {
     this.mats = null;
     this.envTex?.dispose();
     this.envTex = null;
-    this.pmrem?.dispose();
-    this.pmrem = null;
     if (this.renderer) {
       try {
         const gl = this.renderer.getContext();
@@ -1355,24 +1351,38 @@ export const sharedShopInteractive3DPool = new ShopInteractive3DPool();
 type QueuedRenderJob = () => void;
 const initialRenderQueue: QueuedRenderJob[] = [];
 let queueRafId: number | null = null;
+let queueVisBound = false;
+
+function scheduleQueueFlush(): void {
+  if (queueRafId !== null || typeof window === 'undefined' || initialRenderQueue.length === 0) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  queueRafId = window.requestAnimationFrame(flushInitialQueue);
+}
 
 function flushInitialQueue(): void {
   queueRafId = null;
+  if (typeof document !== 'undefined' && document.hidden) return;
   const budget = 4;
   for (let i = 0; i < budget && initialRenderQueue.length > 0; i++) {
     const job = initialRenderQueue.shift();
     job?.();
   }
-  if (initialRenderQueue.length > 0 && typeof window !== 'undefined') {
-    queueRafId = window.requestAnimationFrame(flushInitialQueue);
+  if (initialRenderQueue.length > 0) {
+    scheduleQueueFlush();
   }
 }
 
 export function enqueueInitialShopPreviewRender(job: QueuedRenderJob): () => void {
-  initialRenderQueue.push(job);
-  if (queueRafId === null && typeof window !== 'undefined') {
-    queueRafId = window.requestAnimationFrame(flushInitialQueue);
+  if (!queueVisBound && typeof document !== 'undefined') {
+    queueVisBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && initialRenderQueue.length > 0) {
+        scheduleQueueFlush();
+      }
+    });
   }
+  initialRenderQueue.push(job);
+  scheduleQueueFlush();
   return () => {
     const idx = initialRenderQueue.indexOf(job);
     if (idx !== -1) {
@@ -1382,5 +1392,9 @@ export function enqueueInitialShopPreviewRender(job: QueuedRenderJob): () => voi
 }
 
 export function disposeShopInteractive3D(): void {
+  if (queueRafId !== null && typeof window !== 'undefined') {
+    window.cancelAnimationFrame(queueRafId);
+    queueRafId = null;
+  }
   sharedShopInteractive3DPool.disposeAll();
 }

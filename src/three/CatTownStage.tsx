@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+  scheduleWebGLFrame,
+} from './webglLifecycle';
 import {
   Cat,
   Crosshair,
@@ -106,6 +110,7 @@ interface CatTownStageProps {
   equippedOutfits: CatOutfitId[];
   professorAccessories?: boolean;
   reducedMotion?: boolean;
+  staticSceneMode?: boolean;
   playbackRate?: SlowMoPlaybackRate;
   activeHotspotId: string | null;
   commandRequest: { command: ParsedCatTownCommand; nonce: number } | null;
@@ -162,21 +167,6 @@ interface CatTownStageProps {
   onArchipelagoBeaconClick?: (islandId: ArchipelagoIslandId) => void;
   onArchipelagoFerryClick?: () => void;
   className?: string;
-}
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
 }
 
 const _rayNdc = new THREE.Vector2();
@@ -251,6 +241,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   equippedOutfits,
   professorAccessories = false,
   reducedMotion = false,
+  staticSceneMode = false,
   playbackRate = 1,
   activeHotspotId,
   commandRequest,
@@ -323,6 +314,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     equippedOutfits,
     professorAccessories,
     reducedMotion,
+    staticSceneMode,
     playbackRate,
     activeHotspotId,
     physicsBody: createCatPhysicsBody(
@@ -418,6 +410,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.equippedOutfits = equippedOutfits;
     s.professorAccessories = professorAccessories;
     s.reducedMotion = reducedMotion;
+    s.staticSceneMode = staticSceneMode;
     s.playbackRate = playbackRate;
     s.activeHotspotId = activeHotspotId;
     s.touchVectorRef = touchVectorRef;
@@ -729,11 +722,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     threeScene.background = new THREE.Color(mood.skyHex);
     threeScene.fog = new THREE.Fog(mood.fogHex, mood.fogNear, mood.fogFar);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = createRoomEnvironmentTexture(renderer);
     threeScene.environment = envTex;
     threeScene.environmentIntensity = mood.envIntensity;
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(
       42,
@@ -1365,31 +1356,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     });
     resizeObserver.observe(container);
 
-    let frameId = 0;
+    let cancelPending: (() => void) | null = null;
     let disposed = false;
+    let pausedForHidden = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
-
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (status === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
 
     function evaluateScriptedCommandPose(
       cmd: ParsedCatTownCommand,
@@ -1648,7 +1619,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let camAnchorY = spec.spawn.position.y;
 
     function tick() {
-      if (disposed) return;
+      if (disposed || pausedForHidden) return;
       const now = performance.now();
       const s = stateRef.current;
       const rawDt = Math.min(isSoftwareGl ? 0.1 : 0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -2465,11 +2436,30 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
+      if (!pausedForHidden && !stateRef.current.staticSceneMode) {
+        cancelPending = scheduleWebGLFrame(
+          renderer,
+          isSoftwareGl,
+          () => disposed || pausedForHidden || stateRef.current.staticSceneMode,
+          tick,
+          80
+        );
       }
+    }
+
+    const onVisibilityChange = () => {
+      pausedForHidden = typeof document !== 'undefined' && document.hidden;
+      if (pausedForHidden) {
+        cancelPending?.();
+        cancelPending = null;
+        stateRef.current.keys.clear();
+      } else {
+        lastTime = performance.now();
+        tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
     tick();
@@ -2479,10 +2469,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       stateRef.current.syncAppearanceNow = null;
       stateRef.current.syncRemotePlayersNow = null;
       stateRef.current.syncMeowlandDynamicNow = null;
-      if (isSoftwareGl) {
-        window.clearTimeout(frameId);
-      } else {
-        cancelAnimationFrame(frameId);
+      cancelPending?.();
+      cancelPending = null;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
       }
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

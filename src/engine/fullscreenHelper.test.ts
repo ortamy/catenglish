@@ -164,8 +164,10 @@ test('All Games-tab modes unify Play -> Fullscreen via shared helper, fixed inse
     'utf8'
   );
 
-  // Synchronous Play invocation before state flip
-  const modeOnPlayIdx = appSource.indexOf('onPlay={(subMode)');
+  // Synchronous requestGameHostFullscreenSync invocation before async chunk preload / state flip
+  const syncOnPlayIdx = appSource.indexOf('onPlay={(subMode)');
+  const asyncOnPlayIdx = appSource.indexOf('onPlay={async (subMode)');
+  const modeOnPlayIdx = syncOnPlayIdx !== -1 ? syncOnPlayIdx : asyncOnPlayIdx;
   const modeSyncCallIdx = appSource.indexOf('requestGameHostFullscreenSync()', modeOnPlayIdx);
   const modeStateFlipIdx = appSource.indexOf('setEnteredModePlay(true)', modeOnPlayIdx);
   assert.ok(modeOnPlayIdx !== -1 && modeSyncCallIdx > modeOnPlayIdx && modeSyncCallIdx < modeStateFlipIdx);

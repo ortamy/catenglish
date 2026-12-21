@@ -79,7 +79,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
 
   useEffect(() => {
     if (!filtersOpen) return;
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       if (
         filterPopoverRef.current &&
         !filterPopoverRef.current.contains(event.target as Node)
@@ -92,13 +92,26 @@ export const LearnView: React.FC<LearnViewProps> = ({
         setFiltersOpen(false);
       }
     };
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [filtersOpen]);
+
+  useEffect(() => {
+    if (!selectedTopic) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedTopic(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedTopic]);
 
   const levelInfo = computeLevelFromXp(progress.xp);
   const dailyPercent = Math.min(
@@ -296,7 +309,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }
               }}
               placeholder="Search titles, grammar topics, tags, or words inside lessons..."
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
             />
             {hasSearch && (
               <button
@@ -307,7 +320,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search query"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 dark:hover:bg-[var(--surface-hover)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -587,7 +600,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       </div>
 
                       <div className="space-y-1">
-                        <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-emerald-950">
+                        <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug line-clamp-2 group-hover:text-emerald-950 dark:group-hover:text-emerald-200">
                           {lesson.title}
                         </h2>
                         <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed line-clamp-2">
@@ -621,7 +634,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         )}
                       </div>
 
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800 whitespace-nowrap shrink-0">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] group-hover:text-emerald-800 dark:group-hover:text-emerald-300 whitespace-nowrap shrink-0">
                         {isDone ? 'Practice' : 'Start'}
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </span>
@@ -790,6 +803,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby="roadmap-topic-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setSelectedTopic(null);
+              }
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/50"
           >
             <div className="relative w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto">

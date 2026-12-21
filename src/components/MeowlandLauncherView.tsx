@@ -409,7 +409,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
 
                   <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
                     <div className="space-y-1">
-                      <h3 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-800 transition-colors">
+                      <h3 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                         {loc.title}
                       </h3>
                       <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{loc.focusLabel}</p>

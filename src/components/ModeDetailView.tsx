@@ -1,9 +1,10 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Compass,
   Layers,
+  Loader2,
   Play,
   Sparkles,
   Star,
@@ -13,7 +14,11 @@ import {
   GameModeSpec,
   getGameModeProgressSummary,
 } from '../engine/gamesCatalog';
-import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
+import {
+  QUIET_MICRO_TRANSITION,
+  QUIET_PANEL_PRESET,
+  QUIET_VIEW_PRESET,
+} from '../engine/quietMotion';
 import type { UserProgress } from '../types/learning';
 import { GameModePortrait3D } from './GameModePortrait3D';
 
@@ -21,11 +26,12 @@ interface ModeDetailViewProps {
   mode: GameModeSpec;
   progress: UserProgress;
   activeSubMode?: 'lab' | 'arcade' | 'puzzles';
-  onPlay: (subMode?: 'lab' | 'arcade' | 'puzzles') => void;
+  onPlay: (subMode?: 'lab' | 'arcade' | 'puzzles') => void | Promise<void>;
   onBackToGames: () => void;
 }
 
 const HIGHLIGHT_ICONS = [Compass, Layers, Sparkles] as const;
+const PRIMARY_LAUNCH_KEY = '__primary__';
 
 export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
   mode,
@@ -36,7 +42,44 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
 }) => {
   const { t } = useI18n();
   const [portraitHovered, setPortraitHovered] = React.useState(false);
+  const [pendingTarget, setPendingTarget] = React.useState<string | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
   const progressSummary = getGameModeProgressSummary(mode.id, progress);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleLaunch = React.useCallback(
+    async (subMode?: 'lab' | 'arcade' | 'puzzles') => {
+      if (pendingTarget !== null) return;
+      const targetKey = subMode ?? PRIMARY_LAUNCH_KEY;
+      setLoadError(null);
+      setPendingTarget(targetKey);
+      try {
+        await onPlay(subMode);
+        if (mountedRef.current) {
+          setPendingTarget(null);
+        }
+      } catch (err) {
+        if (!mountedRef.current) return;
+        setPendingTarget(null);
+        setLoadError(
+          err instanceof Error && err.message.trim().length > 0
+            ? err.message
+            : 'Could not open this 3D scene. Please try again.'
+        );
+      }
+    },
+    [onPlay, pendingTarget]
+  );
+
+  const isLaunching = pendingTarget !== null;
+  const isPrimaryPending = pendingTarget === PRIMARY_LAUNCH_KEY;
 
   return (
     <motion.div
@@ -63,7 +106,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           </button>
 
           <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
-            {mode.categoryLabel} · {mode.formatLabel}
+            {mode.categoryLabel}
           </span>
         </div>
 
@@ -111,46 +154,108 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           </div>
         </div>
 
-        {/* Primary Play CTA + Optional Sub-Mode Launchers (e.g. Tinkerdeny) */}
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
-          <button
-            type="button"
-            data-testid="mode-detail-play-btn"
-            onClick={() => onPlay()}
-            className="w-full sm:w-auto min-h-[46px] sm:min-h-[50px] px-8 py-2.5 sm:py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0"
-          >
-            <Play className="w-4 h-4 fill-current shrink-0" />
-            <span>{mode.primaryPlayLabel}</span>
-          </button>
+        {/* Primary Play CTA + Optional Sub-Mode Launchers (in-button loader, no fullscreen dimmer) */}
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              data-testid="mode-detail-play-btn"
+              disabled={isLaunching}
+              aria-busy={isPrimaryPending}
+              onClick={() => void handleLaunch()}
+              className="relative w-full sm:w-auto min-h-[46px] sm:min-h-[50px] px-8 py-2.5 sm:py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-85 disabled:cursor-wait text-white text-base font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0"
+            >
+              <span
+                className={`inline-flex items-center gap-2 transition-opacity ${
+                  isPrimaryPending ? 'invisible' : 'visible'
+                }`}
+              >
+                <Play className="w-4 h-4 fill-current shrink-0" />
+                <span>{mode.primaryPlayLabel}</span>
+              </span>
+              <AnimatePresence>
+                {isPrimaryPending && (
+                  <motion.span
+                    key="primary-loader"
+                    data-testid="mode-detail-play-loader"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={QUIET_MICRO_TRANSITION}
+                    className="absolute inset-0 inline-flex items-center justify-center"
+                  >
+                    <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                    <span className="sr-only">Opening {mode.primaryPlayLabel}</span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
 
-          {mode.subLaunchers &&
-            mode.subLaunchers.map((sub) => {
-              const selected = activeSubMode === sub.id;
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  data-testid={`mode-sublaunch-${sub.id}`}
-                  onClick={() => onPlay(sub.id)}
-                  className={`w-full sm:w-auto min-h-[50px] px-4 py-2.5 rounded-2xl border text-left sm:text-center transition-colors ${
-                    selected
-                      ? 'border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-600 text-white'
-                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-800 dark:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <p className="text-xs font-bold leading-tight whitespace-nowrap">
-                    {sub.label}
-                  </p>
-                  <p
-                    className={`text-[11px] leading-tight mt-0.5 ${
-                      selected ? 'text-slate-300' : 'text-slate-500 dark:text-[var(--text-muted)]'
+            {mode.subLaunchers &&
+              mode.subLaunchers.map((sub) => {
+                const selected = activeSubMode === sub.id;
+                const isSubPending = pendingTarget === sub.id;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    data-testid={`mode-sublaunch-${sub.id}`}
+                    disabled={isLaunching}
+                    aria-busy={isSubPending}
+                    onClick={() => void handleLaunch(sub.id)}
+                    className={`relative w-full sm:w-auto min-h-[50px] px-4 py-2.5 rounded-2xl border text-left sm:text-center disabled:opacity-80 disabled:cursor-wait transition-colors ${
+                      selected
+                        ? 'border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-600 text-white'
+                        : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-800 dark:text-[var(--text-primary)]'
                     }`}
                   >
-                    {sub.description}
-                  </p>
-                </button>
-              );
-            })}
+                    <div className={isSubPending ? 'invisible' : 'visible'}>
+                      <p className="text-xs font-bold leading-tight whitespace-nowrap">
+                        {sub.label}
+                      </p>
+                      <p
+                        className={`text-[11px] leading-tight mt-0.5 ${
+                          selected
+                            ? 'text-slate-300'
+                            : 'text-slate-500 dark:text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {sub.description}
+                      </p>
+                    </div>
+                    <AnimatePresence>
+                      {isSubPending && (
+                        <motion.span
+                          key={`sub-loader-${sub.id}`}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={QUIET_MICRO_TRANSITION}
+                          className="absolute inset-0 inline-flex items-center justify-center"
+                        >
+                          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          <span className="sr-only">Opening {sub.label}</span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                );
+              })}
+          </div>
+
+          <AnimatePresence>
+            {loadError && (
+              <motion.p
+                key="mode-detail-launch-error"
+                role="alert"
+                data-testid="mode-detail-launch-error"
+                {...QUIET_PANEL_PRESET}
+                className="text-xs font-medium text-rose-700 dark:text-rose-300"
+              >
+                {loadError}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 

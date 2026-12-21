@@ -70,6 +70,7 @@ export type AppTab =
   | 'talk'
   | 'cinema'
   | 'gambit'
+  | 'meowthon'
   | 'multiplayer'
   | 'shop'
   | 'invite'
@@ -175,6 +176,12 @@ export const TopNav: React.FC<TopNavProps> = ({
   }, [activeTab, showVocabDeck, isLandingActive]);
 
   useEffect(() => {
+    if (settingsOpen) {
+      setMenuOpen(false);
+    }
+  }, [settingsOpen]);
+
+  useEffect(() => {
     if (!menuOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -197,10 +204,18 @@ export const TopNav: React.FC<TopNavProps> = ({
       setMenuOpen(false);
     };
 
+    const handleRouteChange = () => {
+      setMenuOpen(false);
+    };
+
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handleRouteChange);
+    window.addEventListener('hashchange', handleRouteChange);
     document.addEventListener('pointerdown', handlePointerDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handleRouteChange);
+      window.removeEventListener('hashchange', handleRouteChange);
       document.removeEventListener('pointerdown', handlePointerDown);
     };
   }, [menuOpen]);
@@ -340,15 +355,18 @@ export const TopNav: React.FC<TopNavProps> = ({
       {/* Burger Navigation Menu Overlay & Panel (Desktop + Mobile) */}
       <AnimatePresence>
         {menuOpen && (
-          <div className="fixed inset-0 z-50" key="topnav-burger-overlay">
-            <motion.div
-              aria-hidden="true"
-              data-testid="topnav-burger-backdrop"
-              onClick={() => setMenuOpen(false)}
-              {...QUIET_BACKDROP_PRESET}
-              className="fixed inset-0 bg-slate-900/20"
-            />
-
+          <motion.div
+            key="topnav-burger-backdrop"
+            data-testid="topnav-burger-backdrop"
+            {...QUIET_BACKDROP_PRESET}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setMenuOpen(false);
+                burgerBtnRef.current?.focus();
+              }
+            }}
+            className="fixed inset-0 z-50 bg-slate-900/20"
+          >
             <motion.div
               ref={menuPanelRef}
               id="catenglish-burger-menu"
@@ -576,7 +594,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               )}
             </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

@@ -9,6 +9,18 @@ import {
   type BlockStickerId,
   resolveBlockSticker,
 } from '../engine/sleuthpawyRoomsEngine';
+import {
+  createBookshelfProp,
+  createLeafyPlanterProp,
+  createStudioBackdropRig,
+  type PropHandle,
+} from './sharedPropBuilders';
+import {
+  createPlaymatTexture,
+  createTextureRegistry,
+  createWainscotTexture,
+  createWoodPlankTexture,
+} from './proceduralTextures';
 import { drawBlockStickerIcon } from './sleuthpawyStickers';
 
 interface CubePalette {
@@ -328,9 +340,144 @@ export function createWordAssemblyStage(
     side: THREE.DoubleSide,
   });
 
+  const texRegistry = createTextureRegistry();
+  const playroomHandles: PropHandle[] = [];
+  const playroomGeos: THREE.BufferGeometry[] = [];
+  const playroomMats: THREE.Material[] = [];
+
+  const playroomGroup = new THREE.Group();
+  playroomGroup.name = 'MeowbloxyPlayroomDecor';
+
+  const wainscotTex = texRegistry.track(
+    createWainscotTexture({
+      upperHex: '#e9f2ee',
+      panelHex: '#d9eae2',
+      trimHex: '#b8d4c6',
+      maxAnisotropy,
+    })
+  );
+  const woodTex = texRegistry.track(
+    createWoodPlankTexture({
+      baseHex: '#c6996c',
+      repeat: [2, 2],
+      maxAnisotropy,
+    })
+  );
+  const playmatTex = texRegistry.track(
+    createPlaymatTexture({
+      baseHex: '#254a5a',
+      ringHex: '#35677a',
+      borderHex: '#6ed3a7',
+      accentHex: '#fbbf24',
+      maxAnisotropy,
+    })
+  );
+
+  // Contrasting woven playmat beneath blocks & cat (y = 0.006 below floorPad/shadows)
+  const playmatGeo = new THREE.PlaneGeometry(4.45, 3.65);
+  playroomGeos.push(playmatGeo);
+  const playmatMat = new THREE.MeshStandardMaterial({
+    map: playmatTex,
+    roughness: 0.94,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  playroomMats.push(playmatMat);
+  const playmatMesh = new THREE.Mesh(playmatGeo, playmatMat);
+  playmatMesh.rotation.x = -Math.PI / 2;
+  playmatMesh.position.set(0, 0.006, 0.08);
+  playmatMesh.receiveShadow = true;
+  playroomGroup.add(playmatMesh);
+
+  // Rear playroom half-wall & dado rig tucked safely behind the assembly rail
+  const backdropRig = createStudioBackdropRig({
+    width: 6.4,
+    height: 2.32,
+    curved: false,
+    wallColor: '#eef4f1',
+    wainscotColor: '#dcebe4',
+    trimColor: '#c09369',
+    windowGlowColor: '#dff3fe',
+    wainscotMap: wainscotTex,
+    castShadow: false,
+  });
+  backdropRig.group.position.set(0, 0, -2.42);
+  playroomHandles.push(backdropRig);
+  playroomGroup.add(backdropRig.group);
+
+  // Low left-corner playroom bookshelf + right-corner leafy planter outside scatter bounds
+  const lowShelf = createBookshelfProp({
+    width: 1.04,
+    height: 1.24,
+    depth: 0.34,
+    woodColor: '#c49263',
+    backColor: '#966840',
+    woodMap: woodTex,
+    includeGlobe: true,
+    castShadow: !isSoftwareGl,
+  });
+  lowShelf.group.position.set(-2.38, 0, -1.94);
+  lowShelf.group.rotation.y = 0.24;
+  playroomHandles.push(lowShelf);
+  playroomGroup.add(lowShelf.group);
+
+  const cornerPlanter = createLeafyPlanterProp({
+    scale: 0.92,
+    potColor: '#d98162',
+    rimColor: '#e79a7d',
+    leafColor: '#3f9164',
+    leafCount: 12,
+    includeStand: true,
+    castShadow: !isSoftwareGl,
+  });
+  cornerPlanter.group.position.set(2.36, 0, -1.86);
+  playroomHandles.push(cornerPlanter);
+  playroomGroup.add(cornerPlanter.group);
+
+  // Single-draw-call overhead bunting garland along upper backdrop
+  const buntingCount = 11;
+  const pennantGeo = new THREE.ConeGeometry(0.11, 0.22, 3);
+  pennantGeo.rotateX(Math.PI);
+  pennantGeo.scale(1, 1, 0.18);
+  playroomGeos.push(pennantGeo);
+  const pennantMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.64,
+    metalness: 0.02,
+  });
+  playroomMats.push(pennantMat);
+  const buntingMesh = new THREE.InstancedMesh(pennantGeo, pennantMat, buntingCount);
+  const buntingPalette = ['#34d399', '#fbbf24', '#fb7185', '#38bdf8', '#a78bfa'];
+  const buntingDummy = new THREE.Object3D();
+  const buntingColor = new THREE.Color();
+  for (let i = 0; i < buntingCount; i++) {
+    const t = i / (buntingCount - 1);
+    const bx = -2.45 + t * 4.9;
+    const sag = Math.sin(t * Math.PI) * 0.18;
+    buntingDummy.position.set(bx, 2.16 - sag, -2.26);
+    buntingDummy.rotation.set(0, 0, (t - 0.5) * -0.18);
+    buntingDummy.scale.set(1, 1, 1);
+    buntingDummy.updateMatrix();
+    buntingMesh.setMatrixAt(i, buntingDummy.matrix);
+    buntingColor.set(buntingPalette[i % buntingPalette.length]);
+    buntingMesh.setColorAt(i, buntingColor);
+  }
+  buntingMesh.instanceMatrix.needsUpdate = true;
+  if (buntingMesh.instanceColor) buntingMesh.instanceColor.needsUpdate = true;
+  buntingMesh.computeBoundingSphere();
+  playroomGroup.add(buntingMesh);
+
+  root.add(playroomGroup);
+
+  const dynamicGroup = new THREE.Group();
+  dynamicGroup.name = 'WordAssemblyDynamic';
+  root.add(dynamicGroup);
+
   const clearDynamic = () => {
-    while (root.children.length > 0) {
-      root.remove(root.children[0]);
+    while (dynamicGroup.children.length > 0) {
+      dynamicGroup.remove(dynamicGroup.children[0]);
     }
     dynamicDisposables.forEach((d) => d.dispose());
     dynamicDisposables = [];
@@ -398,7 +545,16 @@ export function createWordAssemblyStage(
       railCompleteBeam.position.set(0, plan.railTopY + 0.02, plan.railCenterZ - 0.23);
       railCompleteBeam.visible = false;
 
-      railGroup.add(baseMesh, deckMesh, railCompleteBeam);
+      // Chamfered wooden end caps & front trim molding on the rail
+      const capGeo = track(new THREE.BoxGeometry(0.08, 0.28, 0.68));
+      const leftCap = new THREE.Mesh(capGeo, sharedPedestalTrimMat);
+      leftCap.position.set(-plan.railWidth / 2 - 0.02, 0.14, plan.railCenterZ);
+      leftCap.castShadow = !isSoftwareGl;
+      const rightCap = new THREE.Mesh(capGeo, sharedPedestalTrimMat);
+      rightCap.position.set(plan.railWidth / 2 + 0.02, 0.14, plan.railCenterZ);
+      rightCap.castShadow = !isSoftwareGl;
+
+      railGroup.add(baseMesh, deckMesh, railCompleteBeam, leftCap, rightCap);
 
       plan.slots.forEach((slot) => {
         const padGeo = track(new THREE.BoxGeometry(slot.width, 0.026, 0.44));
@@ -452,7 +608,7 @@ export function createWordAssemblyStage(
         });
       });
 
-      root.add(railGroup);
+      dynamicGroup.add(railGroup);
     }
 
     // ------------------------------------------------------------------
@@ -472,6 +628,11 @@ export function createWordAssemblyStage(
         colMesh.castShadow = !isSoftwareGl;
         colMesh.receiveShadow = true;
 
+        const plinthGeo = track(new THREE.BoxGeometry(w * 0.96, 0.048, d * 0.96));
+        const plinthMesh = new THREE.Mesh(plinthGeo, sharedPedestalTrimMat);
+        plinthMesh.position.set(block.scatterPos.x, 0.024, block.scatterPos.z);
+        plinthMesh.receiveShadow = true;
+
         const capGeo = track(new THREE.BoxGeometry(w * 0.94, 0.045, d * 0.94));
         const capMesh = new THREE.Mesh(capGeo, sharedPedestalTrimMat);
         capMesh.position.set(
@@ -482,19 +643,19 @@ export function createWordAssemblyStage(
         capMesh.castShadow = !isSoftwareGl;
         capMesh.receiveShadow = true;
 
-        root.add(colMesh, capMesh);
+        dynamicGroup.add(colMesh, plinthMesh, capMesh);
       } else {
         const padRingGeo = track(new THREE.RingGeometry(0.24, 0.34, 24));
         const padRing = new THREE.Mesh(padRingGeo, sharedFloorPadMat);
         padRing.rotation.x = -Math.PI / 2;
         padRing.position.set(block.scatterPos.x, 0.016, block.scatterPos.z);
-        root.add(padRing);
+        dynamicGroup.add(padRing);
       }
 
       const floorShadow = new THREE.Mesh(shadowGeo, contactShadowMat);
       floorShadow.rotation.x = -Math.PI / 2;
       floorShadow.position.set(block.scatterPos.x, 0.014, block.scatterPos.z);
-      root.add(floorShadow);
+      dynamicGroup.add(floorShadow);
 
       // Composite 3D Word / Letter Cube Group
       const cubeGroup = new THREE.Group();
@@ -616,7 +777,7 @@ export function createWordAssemblyStage(
         hoverRing,
         hitMesh
       );
-      root.add(cubeGroup);
+      dynamicGroup.add(cubeGroup);
 
       hitMeshes.push(hitMesh);
       cubeEntries.set(block.id, {
@@ -707,6 +868,10 @@ export function createWordAssemblyStage(
     getHitMeshes: () => hitMeshes,
     dispose: () => {
       clearDynamic();
+      playroomHandles.forEach((h) => h.dispose());
+      playroomGeos.forEach((g) => g.dispose());
+      playroomMats.forEach((m) => m.dispose());
+      texRegistry.dispose();
       sharedHitMat.dispose();
       sharedPedestalMat.dispose();
       sharedPedestalTrimMat.dispose();

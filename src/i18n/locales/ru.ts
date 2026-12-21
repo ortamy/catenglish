@@ -252,7 +252,7 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'dashboard.vocabDeck': 'Колода слов',
   'dashboard.quickLaunchTitle': 'Быстрый запуск · 3D-миры и режимы',
   'dashboard.quickLaunchDesc':
-    'Быстрый доступ ко всем 8 интерактивным режимам, 3D-головоломкам и гардеробу котика.',
+    'Быстрый доступ ко всем 9 интерактивным режимам, 3D-головоломкам и гардеробу котика.',
 
   // Games Hub
   'games.title': 'Игры',
@@ -483,7 +483,7 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'shop.freeVsPaid.freeHeading': 'Бесплатно навсегда',
   'shop.freeVsPaid.free1': 'Все 311 уроков программы (A1–C2) и 3D-лаборатория',
   'shop.freeVsPaid.free2': 'Умный повтор ошибок и быстрые сессии на 2–3 минуты',
-  'shop.freeVsPaid.free3': 'Все 8 интерактивных 3D-миров, разговорный клуб и озвучка',
+  'shop.freeVsPaid.free3': 'Все 9 интерактивных 3D-миров, разговорный клуб и озвучка',
   'shop.freeVsPaid.paidHeading': 'Необязательная косметическая поддержка',
   'shop.freeVsPaid.paid1': 'Дополнительные пакеты монет и коллекционные образы котика',
   'shop.freeVsPaid.paid2': 'Быстрое открытие целых комплектов без долгого накопления',
@@ -765,9 +765,10 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'footer.sub.alphabet': 'Собирайте первые слова из 3D-кубиков',
   'footer.sub.cinema': '3D-мини-сериал с субтитрами',
   'footer.sub.gambit': 'Грамматические раунды на время',
+  'footer.sub.meowthon': 'Кооп-марафон уроков на время с друзьями',
   'footer.sub.puzzles': 'Задачи на движение с подсказками',
   'landing.skipToDashboard': 'Перейти на панель',
-  'landing.modesEyebrow': '8 игровых режимов + Физические головоломки',
+  'landing.modesEyebrow': '9 игровых режимов + Физические головоломки',
   'landing.modesTitle': 'Откройте миры и лаборатории слов',
   'landing.modesSubtitle':
     'Выберите любой 3D-разговорный клуб, город команд, разбор корней или физическую задачу.',

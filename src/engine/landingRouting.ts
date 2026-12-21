@@ -4,6 +4,7 @@ import type { UserProgress } from '../types/learning.ts';
 const DEEP_LINK_FLAGS = [
   'multiplayer',
   'gambit',
+  'meowthon',
   'autostart',
   'alphabet',
   'arcade',

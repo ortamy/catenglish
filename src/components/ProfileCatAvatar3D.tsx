@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCatMaterialLibrary } from '../three/catMaterials';
 import { buildCatRig, CatRig } from '../three/catModel';
+import {
+  createManagedRenderLoop,
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+} from '../three/webglLifecycle';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { CatHeadAvatar } from './CatHeadAvatar';
 
@@ -13,21 +17,6 @@ interface ProfileCatAvatar3DProps {
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
   onCatTap?: () => void;
-}
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
 }
 
 export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
@@ -67,6 +56,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    const isSoftwareGl = detectSoftwareWebGL();
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -93,21 +83,8 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
 
-    const handleContextLost = (e: Event) => {
-      e.preventDefault();
-      setContextLost(true);
-    };
-    const handleContextRestored = () => {
-      setContextLost(false);
-    };
-    renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
-
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
-    roomEnv.dispose();
+    const envTex = createRoomEnvironmentTexture(renderer);
     scene.environment = envTex;
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xf1f5f9, 1.05);
@@ -155,86 +132,83 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     resizeObserver?.observe(container);
 
-    let rafId = 0;
-    let prevTime = performance.now();
-    let elapsed = 0;
+    const loop = createManagedRenderLoop({
+      renderer,
+      isSoftwareGl,
+      reducedMotion: () => reducedMotionRef.current,
+      onContextLost: () => setContextLost(true),
+      onContextRestored: () => setContextLost(false),
+      onPaused: () => {
+        pointerTargetRef.current.active = false;
+      },
+      onTick: (dt, elapsed) => {
+        const isReduced = reducedMotionRef.current;
+        const pointer = pointerTargetRef.current;
 
-    const renderFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
-      prevTime = now;
-      elapsed += dt;
+        const targetYaw = pointer.active ? pointer.x * 0.34 : 0.14;
+        const targetPitch = pointer.active ? -pointer.y * 0.18 : -0.02;
 
-      const isReduced = reducedMotionRef.current;
-      const pointer = pointerTargetRef.current;
+        if (tapTimerRef.current > 0) {
+          tapTimerRef.current = Math.max(0, tapTimerRef.current - dt);
+        }
+        const tapPhase = tapTimerRef.current > 0 ? tapTimerRef.current / 0.65 : 0;
+        const tapWave = tapPhase > 0 ? Math.sin((1 - tapPhase) * Math.PI * 2) : 0;
 
-      const targetYaw = pointer.active ? pointer.x * 0.34 : 0.14;
-      const targetPitch = pointer.active ? -pointer.y * 0.18 : -0.02;
+        if (isReduced) {
+          rig.headGroup.rotation.y = targetYaw;
+          rig.headGroup.rotation.x = targetPitch;
+          rig.headGroup.rotation.z = 0;
+          rig.headGroup.position.y = 1.18;
+          rig.leftEar.rotation.z = 0.28;
+          rig.rightEar.rotation.z = -0.28;
+        } else {
+          const idleBreath = Math.sin(elapsed * 2.1) * 0.012;
+          const earTwitch = Math.max(0, Math.sin(elapsed * 1.45)) * 0.04;
+          rig.headGroup.rotation.y = THREE.MathUtils.damp(
+            rig.headGroup.rotation.y,
+            targetYaw + Math.sin(elapsed * 0.9) * 0.03,
+            6.5,
+            dt
+          );
+          rig.headGroup.rotation.x = THREE.MathUtils.damp(
+            rig.headGroup.rotation.x,
+            targetPitch + Math.sin(elapsed * 1.3) * 0.018,
+            6.5,
+            dt
+          );
+          rig.headGroup.rotation.z = THREE.MathUtils.damp(
+            rig.headGroup.rotation.z,
+            tapWave * 0.18,
+            10,
+            dt
+          );
+          rig.headGroup.position.y =
+            1.18 +
+            idleBreath +
+            (tapPhase > 0 ? Math.abs(Math.sin((1 - tapPhase) * Math.PI)) * 0.055 : 0);
+          rig.leftEar.rotation.z = 0.28 + earTwitch + tapPhase * 0.12;
+          rig.rightEar.rotation.z = -0.28 - earTwitch * 0.5 - tapPhase * 0.12;
+        }
 
-      if (tapTimerRef.current > 0) {
-        tapTimerRef.current = Math.max(0, tapTimerRef.current - dt);
-      }
-      const tapPhase = tapTimerRef.current > 0 ? (tapTimerRef.current / 0.65) : 0;
-      const tapWave = tapPhase > 0 ? Math.sin((1 - tapPhase) * Math.PI * 2) : 0;
+        if (rig.propellerBeanieGroup.visible && !isReduced) {
+          rig.propellerRotor.rotation.y += dt * 4.5;
+        }
 
-      if (isReduced) {
-        rig.headGroup.rotation.y = targetYaw;
-        rig.headGroup.rotation.x = targetPitch;
-        rig.headGroup.rotation.z = 0;
-        rig.headGroup.position.y = 1.18;
-        rig.leftEar.rotation.z = 0.28;
-        rig.rightEar.rotation.z = -0.28;
-      } else {
-        const idleBreath = Math.sin(elapsed * 2.1) * 0.012;
-        const earTwitch = Math.max(0, Math.sin(elapsed * 1.45)) * 0.04;
-        rig.headGroup.rotation.y = THREE.MathUtils.damp(
-          rig.headGroup.rotation.y,
-          targetYaw + Math.sin(elapsed * 0.9) * 0.03,
-          6.5,
-          dt
-        );
-        rig.headGroup.rotation.x = THREE.MathUtils.damp(
-          rig.headGroup.rotation.x,
-          targetPitch + Math.sin(elapsed * 1.3) * 0.018,
-          6.5,
-          dt
-        );
-        rig.headGroup.rotation.z = THREE.MathUtils.damp(
-          rig.headGroup.rotation.z,
-          tapWave * 0.18,
-          10,
-          dt
-        );
-        rig.headGroup.position.y =
-          1.18 + idleBreath + (tapPhase > 0 ? Math.abs(Math.sin((1 - tapPhase) * Math.PI)) * 0.055 : 0);
-        rig.leftEar.rotation.z = 0.28 + earTwitch + tapPhase * 0.12;
-        rig.rightEar.rotation.z = -0.28 - earTwitch * 0.5 - tapPhase * 0.12;
-      }
-
-      if (rig.propellerBeanieGroup.visible && !isReduced) {
-        rig.propellerRotor.rotation.y += dt * 4.5;
-      }
-
-      renderer?.render(scene, camera);
-      rafId = window.requestAnimationFrame(renderFrame);
-    };
-
-    rafId = window.requestAnimationFrame(renderFrame);
+        renderer?.render(scene, camera);
+      },
+    });
+    loop.start();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      loop.dispose();
       resizeObserver?.disconnect();
-      if (renderer) {
-        renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
-        renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
-        if (renderer.domElement.parentElement === container) {
-          container.removeChild(renderer.domElement);
-        }
+      if (renderer && renderer.domElement.parentElement === container) {
+        container.removeChild(renderer.domElement);
       }
       rigRef.current = null;
       rig.dispose();
       mats.dispose();
       envTex.dispose();
-      pmrem.dispose();
       renderer?.dispose();
     };
   }, [useStaticFallback, contextLost]);

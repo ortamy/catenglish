@@ -95,6 +95,18 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
     }
   }, [initialReferralCode, progress.socialGrowth?.incomingRefCode, referralCodeInput]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy && !accountSyncBusy) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, busy, accountSyncBusy, onClose]);
+
   const guestLessonsCount = Object.keys(progress.lessonRecords ?? {}).length;
   const guestOutfitsCount = (progress.ownedOutfitIds ?? []).length;
   const guestCoinsCount = progress.coins ?? 60;

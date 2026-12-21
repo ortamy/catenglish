@@ -1210,7 +1210,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 value={scanWord}
                 onChange={(e) => setScanWord(e.target.value)}
                 placeholder="e.g. unhappy, uncle, brush"
-                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white dark:focus:bg-[var(--surface-card)]"
               />
             </div>
             <div className="sm:col-span-3">
@@ -1223,7 +1223,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                 value={scanSentence}
                 onChange={(e) => setScanSentence(e.target.value)}
                 placeholder="e.g. This is a brush. / I brush my cat."
-                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white"
+                className="w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-sm text-slate-900 dark:text-[var(--text-primary)] focus:outline-2 focus:outline-emerald-600 focus:bg-white dark:focus:bg-[var(--surface-card)]"
               />
             </div>
           </div>

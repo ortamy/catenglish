@@ -22,10 +22,10 @@ const WORKSPACE_ROOT = process.cwd();
 test('8 Games-tab modes classify cleanly into doors vs direct hubMode without empty stubs', () => {
   assert.equal(getGameHubMode('detective'), 'doors');
   assert.equal(getGameHubMode('lab'), 'doors');
-  assert.equal(getGameHubMode('alphabet'), 'doors');
   assert.equal(getGameHubMode('talk'), 'doors');
   assert.equal(getGameHubMode('multiplayer'), 'doors');
 
+  assert.equal(getGameHubMode('alphabet'), 'direct');
   assert.equal(getGameHubMode('town'), 'direct');
   assert.equal(getGameHubMode('cinema'), 'direct');
   assert.equal(getGameHubMode('gambit'), 'direct');
@@ -181,8 +181,12 @@ test('App.tsx, ModeDetailView, and DoorHub3D maintain Play -> Hub -> Submode -> 
   assert.ok(appSource.includes('active-mode-hub-btn'));
   assert.ok(appSource.includes('getGameHubMode'));
 
-  // Primary Play button triggers onPlay() cleanly without skipping hub
-  assert.ok(modeDetailSource.includes('onClick={() => onPlay()}'));
+  // Primary Play button triggers onPlay() via in-button async launcher cleanly without skipping hub
+  assert.ok(
+    modeDetailSource.includes('onClick={() => void handleLaunch()}') ||
+      modeDetailSource.includes('onClick={() => onPlay()}')
+  );
+  assert.ok(modeDetailSource.includes('await onPlay(subMode)'));
 
   // DoorHub3D keeps single-word Exit, quick-jump chips, proximity prompt, and static fallback
   assert.ok(hubSource.includes('data-testid="door-hub-exit-btn"'));

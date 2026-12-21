@@ -52,17 +52,20 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 const AccountSyncModal = lazyWithRetry(() =>
   import('./components/AccountSyncModal').then((m) => ({ default: m.AccountSyncModal }))
 );
-const ArcadeView = lazyWithRetry(() =>
-  import('./components/ArcadeView').then((m) => ({ default: m.ArcadeView }))
+const MeowscreenyFullscreenShell = lazyWithRetry(() =>
+  import('./components/MeowscreenyFullscreenShell').then((m) => ({
+    default: m.MeowscreenyFullscreenShell,
+  }))
 );
-const CatCinemaView = lazyWithRetry(() =>
-  import('./components/CatCinemaView').then((m) => ({ default: m.CatCinemaView }))
+const MeowclawyFullscreenShell = lazyWithRetry(() =>
+  import('./components/MeowclawyFullscreenShell').then((m) => ({
+    default: m.MeowclawyFullscreenShell,
+  }))
 );
-const CatGambitView = lazyWithRetry(() =>
-  import('./components/CatGambitView').then((m) => ({ default: m.CatGambitView }))
-);
-const CatLabView = lazyWithRetry(() =>
-  import('./components/CatLabView').then((m) => ({ default: m.CatLabView }))
+const MeowthonFullscreenShell = lazyWithRetry(() =>
+  import('./components/MeowthonFullscreenShell').then((m) => ({
+    default: m.MeowthonFullscreenShell,
+  }))
 );
 const CatOutfitShopView = lazyWithRetry(() =>
   import('./components/CatOutfitShopView').then((m) => ({ default: m.CatOutfitShopView }))
@@ -81,8 +84,10 @@ const MeowhubCinemaHub = lazyWithRetry(() =>
 const InviteEarnView = lazyWithRetry(() =>
   import('./components/InviteEarnView').then((m) => ({ default: m.InviteEarnView }))
 );
-const KidsAlphabetView = lazyWithRetry(() =>
-  import('./components/KidsAlphabetView').then((m) => ({ default: m.KidsAlphabetView }))
+const MeowbloxyFullscreenShell = lazyWithRetry(() =>
+  import('./components/MeowbloxyFullscreenShell').then((m) => ({
+    default: m.MeowbloxyFullscreenShell,
+  }))
 );
 const LearnView = lazyWithRetry(() =>
   import('./components/LearnView').then((m) => ({ default: m.LearnView }))
@@ -98,9 +103,6 @@ const ModeDetailView = lazyWithRetry(() =>
 );
 const MultiplayerView = lazyWithRetry(() =>
   import('./components/MultiplayerView').then((m) => ({ default: m.MultiplayerView }))
-);
-const PhysicsPuzzlesView = lazyWithRetry(() =>
-  import('./components/PhysicsPuzzlesView').then((m) => ({ default: m.PhysicsPuzzlesView }))
 );
 const ProfileView = lazyWithRetry(() =>
   import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
@@ -127,6 +129,11 @@ const SleuthpawyIntroView = lazyWithRetry(() =>
 );
 const PurrchatExperience = lazyWithRetry(() =>
   import('./components/PurrchatExperience').then((m) => ({ default: m.PurrchatExperience }))
+);
+const TinkerdenyFullscreenShell = lazyWithRetry(() =>
+  import('./components/TinkerdenyFullscreenShell').then((m) => ({
+    default: m.TinkerdenyFullscreenShell,
+  }))
 );
 const VocabDeckView = lazyWithRetry(() =>
   import('./components/VocabDeckView').then((m) => ({ default: m.VocabDeckView }))
@@ -906,6 +913,9 @@ export default function App() {
       setEnteredModePlay(true);
     } else if (params.get('gambit') === '1') {
       setActiveTab('gambit');
+      setEnteredModePlay(true);
+    } else if (params.get('meowthon') === '1') {
+      setActiveTab('meowthon');
       setEnteredModePlay(true);
     } else if (params.get('autostart') === '1') {
       setIsLoadingCurriculum(true);
@@ -1883,7 +1893,8 @@ export default function App() {
       activeTab === 'lab' ||
       activeTab === 'alphabet' ||
       activeTab === 'cinema' ||
-      activeTab === 'gambit');
+      activeTab === 'gambit' ||
+      activeTab === 'meowthon');
   const isSleuthpawyFullscreen =
     !showLanding &&
     !activeLesson &&
@@ -2792,6 +2803,7 @@ export default function App() {
             activeTab === 'alphabet' ||
             activeTab === 'cinema' ||
             activeTab === 'gambit' ||
+            activeTab === 'meowthon' ||
             activeTab === 'detective') ? (
           <div
             ref={gameStageHostRef}
@@ -2894,17 +2906,32 @@ export default function App() {
                 progress={progress}
                 activeSubMode={activeTab === 'lab' ? labSubMode : undefined}
                 onBackToGames={() => handleTabSelect('games')}
-                onPlay={(subMode) => {
+                onPlay={async (subMode) => {
                   requestGameHostFullscreenSync();
-                  if (activeTab === 'lab' && subMode) {
-                    setLabSubMode(subMode);
+                  if (activeTab === 'alphabet') {
+                    await import('./components/MeowbloxyFullscreenShell');
                     setModeHubStage('submode');
-                  } else if (getGameHubMode(activeTab) === 'doors') {
-                    setModeHubStage('hub');
-                  } else {
+                  } else if (activeTab === 'cinema') {
+                    await import('./components/MeowscreenyFullscreenShell');
                     setModeHubStage('submode');
-                  }
-                  if (activeTab === 'talk') {
+                  } else if (activeTab === 'gambit') {
+                    await import('./components/MeowclawyFullscreenShell');
+                    setModeHubStage('submode');
+                  } else if (activeTab === 'meowthon') {
+                    await import('./components/MeowthonFullscreenShell');
+                    setModeHubStage('submode');
+                  } else if (activeTab === 'lab') {
+                    await import('./components/TinkerdenyFullscreenShell');
+                    if (subMode) {
+                      setLabSubMode(subMode);
+                      setModeHubStage('submode');
+                    } else if (getGameHubMode(activeTab) === 'doors') {
+                      setModeHubStage('hub');
+                    } else {
+                      setModeHubStage('submode');
+                    }
+                  } else if (activeTab === 'talk') {
+                    await import('./components/PurrchatExperience');
                     const loungeStarter = buildSceneForTalkAction(
                       'lounge-chat',
                       activeCatPersona,
@@ -2912,6 +2939,11 @@ export default function App() {
                     );
                     setStageScene(loungeStarter.scene);
                     setReplayNonce((n) => n + 1);
+                    setModeHubStage(getGameHubMode(activeTab) === 'doors' ? 'hub' : 'submode');
+                  } else if (getGameHubMode(activeTab) === 'doors') {
+                    setModeHubStage('hub');
+                  } else {
+                    setModeHubStage('submode');
                   }
                   setEnteredModePlay(true);
                   if (typeof window !== 'undefined') {
@@ -3028,229 +3060,119 @@ export default function App() {
                   onMeow={() => handleMeow('happy')}
                 />
               </Suspense>
-            ) : (
-              <>
-                <ActiveModeBreadcrumb
-                  isFullscreen
-                  modeId={activeTab}
-                  onBackToHub={
-                    getGameHubMode(activeTab) === 'doors'
-                      ? () => {
-                          stopSpeaking();
-                          setModeHubStage('hub');
-                        }
-                      : undefined
-                  }
+            ) : activeTab === 'lab' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <TinkerdenyFullscreenShell
+                  subMode={labSubMode}
+                  onChangeSubMode={setLabSubMode}
+                  activeScene={stageScene}
+                  track={progress.track}
+                  showRussian={progress.showRussian}
+                  professorAccessories={progress.professorAccessories}
+                  catPersona={activeCatPersona}
+                  equippedOutfits={equippedOutfits}
+                  reactionNonce={reactionNonce}
+                  reactionType={reactionType}
+                  replayNonce={replayNonce}
+                  slowMoEnabled={slowMoEnabled}
+                  playbackRate={effectivePlaybackRate}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  solvedPuzzleIds={progress.solvedPuzzleIds ?? []}
+                  puzzleOverride={puzzleOverride}
+                  puzzleTelemetry={puzzleTelemetry}
+                  onTelemetrySample={setPuzzleTelemetry}
+                  onSelectScene={handlePreviewScene}
+                  onReplayScene={handleReplayScene}
+                  onToggleProfessor={handleToggleProfessorSync}
+                  onToggleSlowMo={handleToggleSlowMo}
+                  onChangePlaybackRate={handleChangePlaybackRate}
+                  onToggleRussian={handleToggleRussianHints}
+                  onSyncPuzzleStage={handleSyncPuzzleStage}
+                  onSolvePuzzle={handleSolvePuzzle}
+                  onSpeak={handleSpeak}
+                  onCatTap={handleCatTap}
+                  onStartLesson={handleStartLesson}
                   onBackToOverview={exitGameHostFullscreen}
                   onBackToGames={() => handleTabSelect('games')}
                   onExitFullscreen={exitGameHostFullscreen}
                 />
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-                  <div className="max-w-6xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-5">
-                    {activeTab === 'cinema' ? (
-                      <CatCinemaView
-                        progress={progress}
-                        initialTarget={cinemaTarget}
-                        onSpeak={handleSpeak}
-                        onMeow={handleMeow}
-                        onToggleRussian={handleToggleRussianHints}
-                        onCompleteEpisode={handleCompleteCinemaEpisode}
-                        onOpenLessonById={handleOpenLessonById}
-                        onOpenVocabDeck={handleOpenVocabDeck}
-                      />
-                    ) : activeTab === 'gambit' ? (
-                      <CatGambitView
-                        progress={progress}
-                        onSpeak={handleSpeak}
-                        onMeow={handleMeow}
-                        onOpenOutfitShop={handleOpenOutfitShop}
-                        onRecordRunFinish={handleRecordGambitRunFinish}
-                      />
-                    ) : activeTab === 'lab' ? (
-                      <div className="space-y-4">
-                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 py-3">
-                          <div className="min-w-0 flex-1">
-                            <h1 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
-                              {labSubMode === 'arcade'
-                                ? 'Tinkerdeny · 3D Spatial Arcade Mode'
-                                : labSubMode === 'puzzles'
-                                  ? 'Tinkerdeny · 3D Spatial Physics Puzzles'
-                                  : 'Tinkerdeny · 3D Verb & Vector Lab'}
-                            </h1>
-                            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
-                              {labSubMode === 'arcade'
-                                ? 'Drag and drop 3D props freely to inspect live coordinates, distance from the cat, and prepositions.'
-                                : labSubMode === 'puzzles'
-                                  ? 'Tune trajectories, movement vectors, boundaries, and Slow-Mo timing so the cat hits the target.'
-                                  : 'Inspect cat verbs, contrast pairs, and spatial physics vectors.'}
-                            </p>
-                          </div>
-
-                          <div
-                            role="tablist"
-                            aria-label="Tinkerdeny workspace mode"
-                            className="flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] w-full lg:w-auto shrink-0"
-                          >
-                            <button
-                              type="button"
-                              role="tab"
-                              data-testid="lab-mode-explorer"
-                              aria-selected={labSubMode === 'lab'}
-                              onClick={() => setLabSubMode('lab')}
-                              className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
-                                labSubMode === 'lab'
-                                  ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
-                                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              Verb Lab
-                            </button>
-                            <button
-                              type="button"
-                              role="tab"
-                              data-testid="lab-mode-arcade"
-                              aria-selected={labSubMode === 'arcade'}
-                              onClick={() => setLabSubMode('arcade')}
-                              className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
-                                labSubMode === 'arcade'
-                                  ? 'bg-slate-900 dark:bg-emerald-600 text-white shadow-xs'
-                                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              Arcade Mode
-                            </button>
-                            <button
-                              type="button"
-                              role="tab"
-                              data-testid="lab-mode-puzzles"
-                              aria-selected={labSubMode === 'puzzles'}
-                              onClick={() => setLabSubMode('puzzles')}
-                              className={`flex-auto sm:flex-initial min-h-[36px] px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
-                                labSubMode === 'puzzles'
-                                  ? 'bg-emerald-600 text-white shadow-xs'
-                                  : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              Physics Puzzles
-                            </button>
-                          </div>
-                        </div>
-
-                        {labSubMode === 'arcade' ? (
-                          <ArcadeView
-                            showRussian={progress.showRussian}
-                            professorAccessories={progress.professorAccessories}
-                            catPersona={activeCatPersona}
-                            equippedOutfits={equippedOutfits}
-                            reducedMotion={progress.reducedMotion}
-                            onSpeak={handleSpeak}
-                            onCatTap={handleCatTap}
-                          />
-                        ) : (
-                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-                            <div className="lg:col-span-6 lg:sticky lg:top-4 min-w-0">
-                              {renderMobileStageBar()}
-                              <div className={mobileStageHeightClass}>
-                                <CatStage
-                                  scene={stageScene}
-                                  professorAccessories={progress.professorAccessories}
-                                  catPersona={activeCatPersona}
-                                  equippedOutfits={equippedOutfits}
-                                  reactionNonce={reactionNonce}
-                                  reactionType={reactionType}
-                                  replayNonce={replayNonce}
-                                  slowMoActive={slowMoEnabled}
-                                  playbackRate={effectivePlaybackRate}
-                                  physicsOverride={labSubMode === 'puzzles' ? puzzleOverride : undefined}
-                                  onTelemetrySample={
-                                    labSubMode === 'puzzles' ? setPuzzleTelemetry : undefined
-                                  }
-                                  onToggleSlowMo={handleToggleSlowMo}
-                                  onChangePlaybackRate={handleChangePlaybackRate}
-                                  reducedMotion={progress.reducedMotion}
-                                  staticSceneMode={progress.staticSceneMode}
-                                  onReplay={handleReplayScene}
-                                  onCatTap={handleCatTap}
-                                />
-                              </div>
-                            </div>
-
-                            <div className="lg:col-span-6 min-w-0">
-                              {labSubMode === 'puzzles' ? (
-                                <PhysicsPuzzlesView
-                                  solvedPuzzleIds={progress.solvedPuzzleIds ?? []}
-                                  showRussian={progress.showRussian}
-                                  slowMoEnabled={slowMoEnabled}
-                                  liveTelemetry={puzzleTelemetry}
-                                  onSyncPuzzleStage={handleSyncPuzzleStage}
-                                  onToggleSlowMo={handleToggleSlowMo}
-                                  onSpeak={handleSpeak}
-                                  onToggleRussian={handleToggleRussianHints}
-                                  onSolvePuzzle={handleSolvePuzzle}
-                                />
-                              ) : (
-                                <CatLabView
-                                  activeScene={stageScene}
-                                  track={progress.track}
-                                  showRussian={progress.showRussian}
-                                  professorAccessories={progress.professorAccessories}
-                                  playbackRate={effectivePlaybackRate}
-                                  onSelectScene={handlePreviewScene}
-                                  onReplayScene={handleReplayScene}
-                                  onToggleProfessor={handleToggleProfessorSync}
-                                  onTogglePlaybackRate={handleToggleSlowMo}
-                                  onChangePlaybackRate={handleChangePlaybackRate}
-                                  onSpeak={handleSpeak}
-                                  onStartLesson={handleStartLesson}
-                                />
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
-                        <div className="lg:col-span-6 lg:sticky lg:top-4 min-w-0">
-                          {renderMobileStageBar()}
-                          <div className={mobileStageHeightClass}>
-                            <CatStage
-                              scene={stageScene}
-                              professorAccessories={progress.professorAccessories}
-                              catPersona={activeCatPersona}
-                              equippedOutfits={equippedOutfits}
-                              reactionNonce={reactionNonce}
-                              reactionType={reactionType}
-                              replayNonce={replayNonce}
-                              slowMoActive={slowMoEnabled}
-                              playbackRate={effectivePlaybackRate}
-                              wordAssembly={activeWordAssembly}
-                              onToggleSlowMo={handleToggleSlowMo}
-                              onChangePlaybackRate={handleChangePlaybackRate}
-                              onMeow={() => handleMeow('happy')}
-                              reducedMotion={progress.reducedMotion}
-                              staticSceneMode={progress.staticSceneMode}
-                              onReplay={handleReplayScene}
-                              onCatTap={handleCatTap}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="lg:col-span-6 min-w-0">
-                          <KidsAlphabetView
-                            progress={progress}
-                            initialSubMode={alphabetSubMode}
-                            subModeNonce={alphabetSubModeNonce}
-                            onSyncScene={handleSyncDetectiveScene}
-                            onSyncWordAssembly={setKidsWordAssembly}
-                            onReplayStage={handleReplayScene}
-                            onRecordAlphabet={handleRecordKidsAlphabet}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </>
+              </Suspense>
+            ) : activeTab === 'alphabet' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MeowbloxyFullscreenShell
+                  progress={progress}
+                  subMode={alphabetSubMode}
+                  onChangeSubMode={(nextMode) => {
+                    setAlphabetSubMode(nextMode);
+                    setAlphabetSubModeNonce((n) => n + 1);
+                  }}
+                  activeScene={stageScene}
+                  professorAccessories={progress.professorAccessories}
+                  catPersona={activeCatPersona}
+                  equippedOutfits={equippedOutfits}
+                  reactionNonce={reactionNonce}
+                  reactionType={reactionType}
+                  replayNonce={replayNonce}
+                  slowMoEnabled={slowMoEnabled}
+                  playbackRate={effectivePlaybackRate}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  onSyncScene={handleSyncDetectiveScene}
+                  onReplayStage={handleReplayScene}
+                  onToggleSlowMo={handleToggleSlowMo}
+                  onChangePlaybackRate={handleChangePlaybackRate}
+                  onMeow={() => handleMeow('happy')}
+                  onCatTap={handleCatTap}
+                  onRecordAlphabet={handleRecordKidsAlphabet}
+                  onBackToOverview={exitGameHostFullscreen}
+                  onBackToGames={() => handleTabSelect('games')}
+                  onExitFullscreen={exitGameHostFullscreen}
+                />
+              </Suspense>
+            ) : activeTab === 'cinema' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MeowscreenyFullscreenShell
+                  progress={progress}
+                  initialTarget={cinemaTarget}
+                  catPersona={activeCatPersona}
+                  equippedOutfits={equippedOutfits}
+                  onSpeak={handleSpeak}
+                  onMeow={handleMeow}
+                  onToggleRussian={handleToggleRussianHints}
+                  onCompleteEpisode={handleCompleteCinemaEpisode}
+                  onOpenLessonById={handleOpenLessonById}
+                  onOpenVocabDeck={handleOpenVocabDeck}
+                  onBackToOverview={exitGameHostFullscreen}
+                  onBackToGames={() => handleTabSelect('games')}
+                  onExitFullscreen={exitGameHostFullscreen}
+                />
+              </Suspense>
+            ) : activeTab === 'gambit' ? (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MeowclawyFullscreenShell
+                  progress={progress}
+                  onSpeak={handleSpeak}
+                  onMeow={handleMeow}
+                  onOpenOutfitShop={handleOpenOutfitShop}
+                  onRecordRunFinish={handleRecordGambitRunFinish}
+                  onBackToGames={() => handleTabSelect('games')}
+                  onExitFullscreen={exitGameHostFullscreen}
+                />
+              </Suspense>
+            ) : (
+              <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
+                <MeowthonFullscreenShell
+                  progress={progress}
+                  onSpeak={handleSpeak}
+                  onMeow={handleMeow}
+                  onAwardBlockReward={({ xp, coins }) =>
+                    handleAwardMultiplayerReward(xp, coins)
+                  }
+                  onBackToGames={() => handleTabSelect('games')}
+                  onExitFullscreen={exitGameHostFullscreen}
+                />
+              </Suspense>
             )}
           </div>
         ) : (

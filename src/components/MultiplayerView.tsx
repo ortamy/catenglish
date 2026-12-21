@@ -1363,7 +1363,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
                     <div className="space-y-2">
                       <div>
-                        <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-800 transition-colors">
+                        <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                           {displayTitle}
                         </h3>
                         <p className="text-xs sm:text-[13px] text-slate-600 dark:text-[var(--text-muted)] leading-relaxed mt-0.5">

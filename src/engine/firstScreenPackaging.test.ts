@@ -74,7 +74,7 @@ test('hasCompletedFirstLearningAction distinguishes fresh guest state from first
   assert.equal(hasCompletedFirstLearningAction(withLesson), true);
 });
 
-test('all 8 game modes preserve fun names with plain-language taglines and zero-free fresh summaries', () => {
+test('all 9 game modes preserve fun names with plain-language taglines and zero-free fresh summaries', () => {
   const expectedTitles = [
     'Meowland',
     'Purrchat',
@@ -84,6 +84,7 @@ test('all 8 game modes preserve fun names with plain-language taglines and zero-
     'Meowbloxy',
     'Meowscreeny',
     'Meowclawy',
+    'Meowthon',
   ];
   assert.deepEqual(
     GAME_MODES.map((m) => m.title),

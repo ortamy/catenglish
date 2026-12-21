@@ -416,6 +416,35 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
   });
 
   sofaGroup.add(sofaBase, sofaBack);
+
+  // Plush seat seam & button-tufted back detailing (stays clear of underside y <= 0.58)
+  const seatPadGeo = trackGeo(new THREE.BoxGeometry(0.96, 0.04, 0.78));
+  [-0.5, 0.5].forEach((cx) => {
+    const seatPad = new THREE.Mesh(seatPadGeo, mats.mintBook);
+    seatPad.position.set(cx, 0.885, 0.08);
+    seatPad.receiveShadow = true;
+    sofaGroup.add(seatPad);
+  });
+  const backTuftGeo = trackGeo(new THREE.CylinderGeometry(0.026, 0.026, 0.03, 10));
+  [-0.58, 0, 0.58].forEach((tx) => {
+    const tuft = new THREE.Mesh(backTuftGeo, mats.brassGold);
+    tuft.rotation.x = Math.PI / 2;
+    tuft.position.set(tx, 1.15, -0.26);
+    sofaGroup.add(tuft);
+  });
+  // Corner throw pillows tucked safely at outer arms (leaving center seat clear)
+  const pillowGeo = trackGeo(new THREE.BoxGeometry(0.28, 0.28, 0.14));
+  [-0.82, 0.82].forEach((px, idx) => {
+    const pillow = new THREE.Mesh(
+      pillowGeo,
+      idx === 0 ? mats.loungePillowTerracottaMat : mats.loungePillowCreamMat
+    );
+    pillow.position.set(px, 1.02, -0.14);
+    pillow.rotation.set(-0.22, idx === 0 ? 0.32 : -0.32, idx === 0 ? 0.18 : -0.18);
+    pillow.castShadow = true;
+    sofaGroup.add(pillow);
+  });
+
   root.add(sofaGroup);
 
   // ------------------------------------------------------------------
@@ -787,6 +816,62 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
   registerScreen.position.set(0.65, 1.2, -0.06);
 
   shopCounterGroup.add(counterBody, counterTop, registerBase, registerScreen);
+
+  // Front wainscot trim panels & brass kickplate (facing +Z, keeping rear z <= -0.45 clear)
+  const panelTrimGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.52, 0.03));
+  [-0.66, 0, 0.66].forEach((px) => {
+    const panel = new THREE.Mesh(panelTrimGeo, mats.creamPorcelain);
+    panel.position.set(px, 0.42, 0.345);
+    panel.receiveShadow = true;
+    shopCounterGroup.add(panel);
+  });
+  const kickplate = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(2.16, 0.08, 0.7)),
+    mats.woodDark
+  );
+  kickplate.position.set(0, 0.04, 0.005);
+  shopCounterGroup.add(kickplate);
+
+  // Display glass jars & pastry tray on left counter surface
+  const trayMesh = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.22, 0.03, 18)),
+    mats.woodWarm
+  );
+  trayMesh.position.set(-0.62, 0.885, 0.04);
+  const jarBodyGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 0.18, 14));
+  const jarLidGeo = trackGeo(new THREE.CylinderGeometry(0.086, 0.086, 0.03, 14));
+  [
+    [-0.72, mats.coralToy],
+    [-0.5, mats.warmAmber],
+  ].forEach(([jx, jarMat]) => {
+    const jar = new THREE.Mesh(jarBodyGeo, jarMat as THREE.Material);
+    jar.position.set(jx as number, 0.99, 0.04);
+    jar.castShadow = true;
+    const lid = new THREE.Mesh(jarLidGeo, mats.creamPorcelain);
+    lid.position.set(jx as number, 1.09, 0.04);
+    shopCounterGroup.add(jar, lid);
+  });
+  shopCounterGroup.add(trayMesh);
+
+  // Striped market awning elevated cleanly above cat (poles at z = 0.28 in front of counter)
+  const awningPostGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.036, 1.15, 10));
+  [-1.04, 1.04].forEach((ax) => {
+    const post = new THREE.Mesh(awningPostGeo, mats.woodDark);
+    post.position.set(ax, 1.42, 0.28);
+    post.castShadow = true;
+    shopCounterGroup.add(post);
+  });
+  const awningStripeGeo = trackGeo(new THREE.BoxGeometry(0.36, 0.055, 0.62));
+  for (let i = 0; i < 6; i++) {
+    const stripe = new THREE.Mesh(
+      awningStripeGeo,
+      i % 2 === 0 ? mats.mintPrimary : mats.creamPorcelain
+    );
+    stripe.position.set(-0.9 + i * 0.36, 2.02, 0.24);
+    stripe.rotation.x = 0.22;
+    stripe.castShadow = true;
+    shopCounterGroup.add(stripe);
+  }
   root.add(shopCounterGroup);
 
   // ------------------------------------------------------------------
@@ -803,12 +888,40 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
   cushionMesh.castShadow = true;
   cushionMesh.receiveShadow = true;
 
+  const cushionPiping = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.83, 0.026, 8, 28)),
+    mats.creamPorcelain
+  );
+  cushionPiping.rotation.x = Math.PI / 2;
+  cushionPiping.scale.set(1.24, 1.04, 1);
+  cushionPiping.position.set(-0.28, 0.21, 0.08);
+
+  const cushionTuft = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 0.026, 12)),
+    mats.warmAmber
+  );
+  cushionTuft.position.set(-0.28, 0.4, 0.08);
+
   const stoolTop = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.48, 0.48, 0.12, 24)),
     mats.mintEdge
   );
   stoolTop.position.set(0.95, 0.68, -0.08);
   stoolTop.castShadow = true;
+
+  const stoolPiping = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.47, 0.02, 8, 24)),
+    mats.creamPorcelain
+  );
+  stoolPiping.rotation.x = Math.PI / 2;
+  stoolPiping.position.set(0.95, 0.74, -0.08);
+
+  const stoolRung = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.32, 0.022, 8, 24)),
+    mats.woodDark
+  );
+  stoolRung.rotation.x = Math.PI / 2;
+  stoolRung.position.set(0.95, 0.24, -0.08);
 
   const stoolLegGeo = trackGeo(new THREE.CylinderGeometry(0.05, 0.04, 0.68, 10));
   [
@@ -824,7 +937,14 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     cushionStoolGroup.add(leg);
   });
 
-  cushionStoolGroup.add(cushionMesh, stoolTop);
+  cushionStoolGroup.add(
+    cushionMesh,
+    cushionPiping,
+    cushionTuft,
+    stoolTop,
+    stoolPiping,
+    stoolRung
+  );
   root.add(cushionStoolGroup);
 
   // ------------------------------------------------------------------

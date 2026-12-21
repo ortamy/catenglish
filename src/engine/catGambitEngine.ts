@@ -2,6 +2,21 @@ import { SceneSpec } from '../types/learning';
 
 export type GambitDomain = 'context' | 'grammar' | 'vocab';
 
+export type GambitQuestionKind =
+  | 'scene-context'
+  | 'verb-vector'
+  | 'collocation-cloze'
+  | 'nuance-trap'
+  | 'sentence-repair';
+
+export const GAMBIT_QUESTION_KIND_LABELS: Record<GambitQuestionKind, string> = {
+  'scene-context': 'Scene Context',
+  'verb-vector': 'Verb Vector',
+  'collocation-cloze': 'Collocation / Cloze',
+  'nuance-trap': 'Nuance / Trap',
+  'sentence-repair': 'Sentence Repair',
+};
+
 export type GambitSynergyId =
   | 'spatial-echo'
   | 'lexicon-chain'
@@ -29,6 +44,7 @@ export interface GambitChallenge {
   id: string;
   domain: GambitDomain;
   domainLabel: string;
+  questionKind?: GambitQuestionKind;
   level: 'A1' | 'A2' | 'B1' | 'B2';
   prompt: string;
   sentenceEn: string;
@@ -102,6 +118,7 @@ export interface GambitRunState {
   nextTurnTimerBonusSec: number;
   challengeOrder: string[];
   challengeIndex: number;
+  seed: number;
   currentChallenge: GambitChallenge;
   lastTurnFeedback: GambitTurnFeedback | null;
   calmSentenceEn: string;
@@ -666,9 +683,531 @@ export const GAMBIT_CHALLENGE_POOL: GambitChallenge[] = [
       caption: 'Squeeze = tight friction vs. capacity',
     },
   },
+
+  // COLLOCATION / CLOZE
+  {
+    id: 'cg-col-make-mistake',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'A2',
+    prompt: 'Fill the natural English collocation: "Don’t worry if you ___ a mistake during training."',
+    sentenceEn: 'Calm detectives learn quickly even when they make a mistake.',
+    sentenceRu: 'Спокойные детективы быстро учатся, даже когда совершают ошибку.',
+    highlightTerms: ['make', 'mistake'],
+    options: ['make', 'do', 'put', 'carry'],
+    correctAnswer: 'make',
+    hint: 'English pairs creative or unintended outcomes with "make".',
+    calmTip: 'Always say "make a mistake / make a decision / make progress", NOT "do a mistake".',
+    baseCoins: 12,
+    baseXp: 14,
+    scene: {
+      sceneId: 'table-counter',
+      action: 'inspectClues',
+      mood: 'curious',
+      propItem: 'book',
+      accessibleText: 'Cat checking notes at a counter table.',
+      caption: 'MAKE + a mistake / a decision',
+    },
+  },
+  {
+    id: 'cg-col-take-nap',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'A2',
+    prompt: 'Complete the cozy afternoon phrase: "After chasing shadows, the cat decided to ___ a nap."',
+    sentenceEn: 'The tired tabby curls up to take a nap on the warm sofa.',
+    sentenceRu: 'Усталый кот сворачивается калачиком, чтобы вздремнуть на тёплом диване.',
+    highlightTerms: ['take', 'nap'],
+    options: ['take', 'build', 'drop', 'win'],
+    correctAnswer: 'take',
+    hint: 'Short breaks and rests commonly pair with "take".',
+    calmTip: 'Say "take a nap / take a break / take a walk" for compact pauses.',
+    baseCoins: 12,
+    baseXp: 14,
+    scene: {
+      sceneId: 'sofa',
+      action: 'calmDown',
+      mood: 'idle',
+      accessibleText: 'Cat relaxing peacefully on a sofa.',
+      caption: 'TAKE + a nap / a break',
+    },
+  },
+  {
+    id: 'cg-col-keep-promise',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'B1',
+    prompt: 'Pick the natural verb: "The loyal cat always ___ its promise to guard the bowl."',
+    sentenceEn: 'True champions keep their promise under intense pressure.',
+    sentenceRu: 'Настоящие чемпионы держат слово даже под сильным давлением.',
+    highlightTerms: ['keep', 'promise'],
+    options: ['keep', 'catch', 'save', 'spend'],
+    correctAnswer: 'keep',
+    hint: 'Think of holding onto something intact over time.',
+    calmTip: 'Pair "keep" with commitments: keep a promise, keep a secret, keep calm.',
+    baseCoins: 14,
+    baseXp: 16,
+    scene: {
+      sceneId: 'fish-meal',
+      action: 'waitBeside',
+      mood: 'happy',
+      accessibleText: 'Loyal cat waiting calmly beside a bowl.',
+      caption: 'KEEP + a promise / a secret',
+    },
+  },
+  {
+    id: 'cg-col-pay-attention',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'B1',
+    prompt: 'Fill the sharp focus collocation: "___ close attention to the hazard ring!"',
+    sentenceEn: 'Smart players pay attention to subtle clues before wagering.',
+    sentenceRu: 'Умные игроки обращают внимание на тонкие подсказки перед ставкой.',
+    highlightTerms: ['pay', 'attention'],
+    options: ['pay', 'buy', 'throw', 'break'],
+    correctAnswer: 'pay',
+    hint: 'Attention is metaphorically "paid" like coin currency.',
+    calmTip: 'Use "pay attention TO" when directing focus deliberately.',
+    baseCoins: 14,
+    baseXp: 16,
+    scene: {
+      sceneId: 'word-blocks',
+      action: 'inspectClues',
+      mood: 'teaching',
+      professorMode: true,
+      accessibleText: 'Professor cat focusing intently on clues.',
+      caption: 'PAY + attention to clues',
+    },
+  },
+
+  // NUANCE / TRAP
+  {
+    id: 'cg-nua-borrow-lend',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'A2',
+    prompt: 'The kitten has no umbrella and asks for one from Ginger. Which verb fits the kitten’s request?',
+    sentenceEn: 'Could I borrow your mint umbrella until the rain stops?',
+    sentenceRu: 'Можно мне одолжить твой мятный зонт, пока не кончится дождь?',
+    highlightTerms: ['borrow', 'until'],
+    options: ['borrow', 'lend', 'steal', 'send'],
+    correctAnswer: 'borrow',
+    hint: 'Inward flow (take temporarily TO yourself) vs. outward flow (give temporarily).',
+    calmTip: 'BORROW = take temporarily FROM someone; LEND = give temporarily TO someone.',
+    baseCoins: 12,
+    baseXp: 14,
+    scene: {
+      sceneId: 'two-cats-exchange',
+      action: 'giveObject',
+      mood: 'curious',
+      characterCount: 2,
+      propItem: 'gift',
+      accessibleText: 'Two cats exchanging a borrowed item.',
+      caption: 'BORROW (inward) vs. LEND (outward)',
+    },
+  },
+  {
+    id: 'cg-nua-bored-boring',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'A2',
+    prompt: 'The movie has zero action, so the cat starts yawning. Describe the CAT’s feeling:',
+    sentenceEn: 'The sleepy cat felt bored during the slow, boring lecture.',
+    sentenceRu: 'Сонному коту было скучно во время медленной, скучной лекции.',
+    highlightTerms: ['bored', 'boring'],
+    options: ['bored', 'boring', 'bore', 'boredom'],
+    correctAnswer: 'bored',
+    hint: '-ed describes the experiencer’s inner feeling; -ing describes the cause.',
+    calmTip: 'Feeling = -ED (bored, tired, amazed). Source/cause = -ING (boring, tiring, amazing).',
+    baseCoins: 12,
+    baseXp: 14,
+    scene: {
+      sceneId: 'fallen-bowl',
+      action: 'lookHungry',
+      mood: 'bored',
+      showFallenBowl: true,
+      accessibleText: 'Cat looking visibly bored.',
+      caption: '-ED = feeling · -ING = cause',
+    },
+  },
+  {
+    id: 'cg-nua-bring-take',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'B1',
+    prompt: 'Standing INSIDE the cozy bookshop, you ask a friend coming toward you to carry a book HERE:',
+    sentenceEn: 'Please bring the old map here to the shop counter.',
+    sentenceRu: 'Пожалуйста, принеси старую карту сюда к прилавку магазина.',
+    highlightTerms: ['bring', 'here'],
+    options: ['bring', 'take', 'push', 'hide'],
+    correctAnswer: 'bring',
+    hint: 'Motion moving TOWARD the speaker’s current location.',
+    calmTip: 'BRING moves toward "here"; TAKE carries away toward "there".',
+    baseCoins: 14,
+    baseXp: 16,
+    scene: {
+      sceneId: 'shop-counter',
+      action: 'runShop',
+      mood: 'happy',
+      propItem: 'book',
+      accessibleText: 'Cat beckoning from behind the shop counter.',
+      caption: 'BRING → here · TAKE → there',
+    },
+  },
+  {
+    id: 'cg-nua-few-afew',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'B2',
+    prompt: 'Choose the optimistic tone meaning "a small but sufficient number of coins":',
+    sentenceEn: 'We still have a few shiny coins left to stay in the game.',
+    sentenceRu: 'У нас всё ещё есть несколько блестящих монет, чтобы остаться в игре.',
+    highlightTerms: ['a few', 'shiny'],
+    options: ['a few', 'few', 'little', 'much'],
+    correctAnswer: 'a few',
+    hint: 'Adding the tiny article "a" shifts the tone from scarce/negative to enough/positive.',
+    calmTip: '"a few" = some, enough (optimistic). "few" = almost none (negative). Use with countable nouns.',
+    baseCoins: 16,
+    baseXp: 18,
+    scene: {
+      sceneId: 'cozy-lounge',
+      action: 'smileHappy',
+      mood: 'happy',
+      characterCount: 2,
+      accessibleText: 'Two relieved cats smiling in the lounge.',
+      caption: 'a few = enough · few = almost none',
+    },
+  },
+
+  // SENTENCE REPAIR
+  {
+    id: 'cg-rep-does-like',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'A2',
+    prompt: 'Repair the broken question: "Does the cat likes warm milk?"',
+    sentenceEn: 'Does the cat like warm milk beside the window?',
+    sentenceRu: 'Любит ли кот тёплое молоко у окна?',
+    highlightTerms: ['Does', 'like'],
+    options: [
+      'Does the cat like warm milk?',
+      'Does the cat likes warm milk?',
+      'Do the cat likes warm milk?',
+      'Does liking the cat warm milk?',
+    ],
+    correctAnswer: 'Does the cat like warm milk?',
+    hint: '"Does" already carries the third-person -s marker!',
+    calmTip: 'Never double-mark -s: once "does" enters, the main verb returns to base form ("like").',
+    baseCoins: 12,
+    baseXp: 14,
+    scene: {
+      sceneId: 'doorway',
+      action: 'waitBeside',
+      mood: 'curious',
+      accessibleText: 'Cat looking curiously near the doorway.',
+      caption: 'Does + subject + BASE verb',
+    },
+  },
+  {
+    id: 'cg-rep-depend-on',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'B1',
+    prompt: 'Fix the preposition error: "Our final payout depends from the combo meter."',
+    sentenceEn: 'Our final payout depends on the active combo meter.',
+    sentenceRu: 'Наша итоговая выплата зависит от активного счётчика комбо.',
+    highlightTerms: ['depends', 'on'],
+    options: [
+      'depends on the combo meter',
+      'depends from the combo meter',
+      'depends of the combo meter',
+      'depends at the combo meter',
+    ],
+    correctAnswer: 'depends on the combo meter',
+    hint: 'Think of resting weight directly atop a support surface.',
+    calmTip: 'Always pair "depend ON" (and "rely ON"), never "depend from" or "depend of".',
+    baseCoins: 14,
+    baseXp: 16,
+    scene: {
+      sceneId: 'rug-chair',
+      action: 'sitOn',
+      mood: 'happy',
+      accessibleText: 'Cat balancing steadily atop a support.',
+      caption: 'DEPEND + ON (resting support)',
+    },
+  },
+  {
+    id: 'cg-rep-look-forward',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'B2',
+    prompt: 'Spot and fix the B2 gerund trap: "I look forward to meet you in the hall."',
+    sentenceEn: 'I look forward to meeting you at the grand finale.',
+    sentenceRu: 'Я с нетерпением жду встречи с тобой в грандиозном финале.',
+    highlightTerms: ['look forward to', 'meeting'],
+    options: [
+      'look forward to meeting you',
+      'look forward to meet you',
+      'look forward meeting you',
+      'look forward for meet you',
+    ],
+    correctAnswer: 'look forward to meeting you',
+    hint: 'Here "to" is a real preposition, so it locks in a noun/gerund (-ing).',
+    calmTip: 'After "look forward to", "be used to", and "object to", use Verb-ING!',
+    baseCoins: 16,
+    baseXp: 18,
+    scene: {
+      sceneId: 'clause-bridge',
+      action: 'waveHello',
+      mood: 'happy',
+      professorMode: true,
+      accessibleText: 'Professor cat waving warmly across a bridge.',
+      caption: 'look forward TO + V-ing',
+    },
+  },
+  {
+    id: 'cg-rep-despite',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'B2',
+    prompt: 'Repair the excess word: "Despite of the high hazard, the cat cashed out."',
+    sentenceEn: 'Despite the high hazard, the brave cat cashed out cleanly.',
+    sentenceRu: 'Несмотря на высокий риск, смелый кот вовремя забрал выигрыш.',
+    highlightTerms: ['Despite', 'hazard'],
+    options: [
+      'Despite the high hazard',
+      'Despite of the high hazard',
+      'In despite of high hazard',
+      'Although the high hazard',
+    ],
+    correctAnswer: 'Despite the high hazard',
+    hint: '"Despite" works solo without "of" — contrast with "in spite OF".',
+    calmTip: 'Say either "Despite + noun" (NO "of") OR "In spite of + noun".',
+    baseCoins: 16,
+    baseXp: 18,
+    scene: {
+      sceneId: 'fence',
+      action: 'jumpOver',
+      mood: 'happy',
+      accessibleText: 'Brave cat clearing a high fence obstacle.',
+      caption: 'DESPITE [no of] vs. IN SPITE OF',
+    },
+  },
+
+  // BALANCED EXPANSION (A1 & B2 parity across all 5 question kinds -> 36 total)
+  {
+    id: 'cg-ctx-above-b2',
+    domain: 'context',
+    domainLabel: 'Scene Context',
+    questionKind: 'scene-context',
+    level: 'B2',
+    prompt: 'The lantern floats strictly higher than the archway without touching it. Pick the precise vertical vector:',
+    sentenceEn: 'A glowing brass lantern hangs suspended directly above the stone arch.',
+    sentenceRu: 'Светящийся латунный фонарь висит прямо над каменной аркой.',
+    highlightTerms: ['suspended', 'above'],
+    options: ['above', 'onto', 'along', 'through'],
+    correctAnswer: 'above',
+    hint: 'Higher vertical coordinate with an open air gap below.',
+    calmTip: 'Use "above" for higher vertical position with no contact; "over" often implies crossing motion or covering.',
+    baseCoins: 16,
+    baseXp: 18,
+    scene: {
+      sceneId: 'doorway',
+      action: 'waitBeside',
+      mood: 'curious',
+      accessibleText: 'Cat looking up beneath a high glowing lantern.',
+      caption: 'Vertical gap with no contact -> ABOVE',
+    },
+  },
+  {
+    id: 'cg-ctx-across-b2',
+    domain: 'context',
+    domainLabel: 'Scene Context',
+    questionKind: 'scene-context',
+    level: 'B2',
+    prompt: 'The tabby walks from the left border to the right border of an open flat rug. Pick the planar vector:',
+    sentenceEn: 'The poised tabby paced gracefully across the sunlit woven rug.',
+    sentenceRu: 'Статный полосатый кот грациозно прошёл по залитому солнцем ковру.',
+    highlightTerms: ['gracefully', 'across'],
+    options: ['across', 'into', 'within', 'beneath'],
+    correctAnswer: 'across',
+    hint: '2D surface crossing from one open edge to the opposite edge.',
+    calmTip: 'Contrast "across" (flat 2D surface) with "through" (enclosed 3D tunnel or room).',
+    baseCoins: 16,
+    baseXp: 18,
+    scene: {
+      sceneId: 'rug-chair',
+      action: 'movePast',
+      mood: 'happy',
+      accessibleText: 'Cat crossing smoothly over a sunlit flat rug.',
+      caption: 'Flat 2D edge-to-edge -> ACROSS',
+    },
+  },
+  {
+    id: 'cg-col-have-breakfast-a1',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'A1',
+    prompt: 'Pick the natural morning phrase: "At 8 AM, the happy cat likes to ___ breakfast."',
+    sentenceEn: 'Every morning the cheerful kitten loves to have breakfast near the window.',
+    sentenceRu: 'Каждое утро весёлый котёнок любит завтракать у окна.',
+    highlightTerms: ['have', 'breakfast'],
+    options: ['have', 'make', 'open', 'turn'],
+    correctAnswer: 'have',
+    hint: 'English pairs daily meals with "have" (eating the meal).',
+    calmTip: 'Say "have breakfast / have lunch / have dinner" to mean eating a meal.',
+    baseCoins: 10,
+    baseXp: 12,
+    scene: {
+      sceneId: 'fish-meal',
+      action: 'eatFish',
+      mood: 'happy',
+      accessibleText: 'Cheerful kitten eating breakfast from its bowl.',
+      caption: 'HAVE + breakfast / lunch / dinner',
+    },
+  },
+  {
+    id: 'cg-col-play-game-a1',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'A1',
+    prompt: 'Complete the playful line: "Let us ___ a quick game before nap time."',
+    sentenceEn: 'The energetic kitten wants to play a game on the warm rug.',
+    sentenceRu: 'Энергичный котёнок хочет поиграть в игру на тёплом ковре.',
+    highlightTerms: ['play', 'game'],
+    options: ['play', 'read', 'sleep', 'cook'],
+    correctAnswer: 'play',
+    hint: 'Matches sports, music, and fun challenges.',
+    calmTip: 'English uses "play" with games, sports, and musical instruments.',
+    baseCoins: 10,
+    baseXp: 12,
+    scene: {
+      sceneId: 'sofa',
+      action: 'waveHello',
+      mood: 'happy',
+      accessibleText: 'Playful kitten inviting you to play a game.',
+      caption: 'PLAY + a game / music',
+    },
+  },
+  {
+    id: 'cg-nua-hear-listen-a1',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'A1',
+    prompt: 'Suddenly a loud bell rings in the hall. Even without trying, the cat’s ears catch it. Which verb fits?',
+    sentenceEn: 'From the cozy sofa, the quiet cat can hear the golden bell.',
+    sentenceRu: 'С уютного дивана тихий кот слышит золотой колокольчик.',
+    highlightTerms: ['can', 'hear'],
+    options: ['hear', 'listen', 'watch', 'read'],
+    correctAnswer: 'hear',
+    hint: 'Passive sound hitting the ears without needing "to".',
+    calmTip: 'HEAR = sound reaches your ears naturally (no "to"). LISTEN TO = focus on purpose.',
+    baseCoins: 10,
+    baseXp: 12,
+    scene: {
+      sceneId: 'headphones-music',
+      action: 'listenTo',
+      mood: 'surprised',
+      showHeadphones: true,
+      accessibleText: 'Cat reacting as a bell sound reaches its ears.',
+      caption: 'HEAR (passive) vs. LISTEN TO (active)',
+    },
+  },
+  {
+    id: 'cg-rep-cat-are-a1',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'A1',
+    prompt: 'Fix the broken verb: "The sleepy cat are on the warm sofa."',
+    sentenceEn: 'The sleepy cat is on the warm sofa right now.',
+    sentenceRu: 'Сонный кот сейчас на тёплом диване.',
+    highlightTerms: ['cat', 'is'],
+    options: [
+      'The sleepy cat is on the sofa.',
+      'The sleepy cat are on the sofa.',
+      'The sleepy cat am on the sofa.',
+      'The sleepy cat be on the sofa.',
+    ],
+    correctAnswer: 'The sleepy cat is on the sofa.',
+    hint: 'One single cat pairs with singular "is".',
+    calmTip: 'Match subjects with "be": I am · one cat is · two cats are.',
+    baseCoins: 10,
+    baseXp: 12,
+    scene: {
+      sceneId: 'sofa',
+      action: 'calmDown',
+      mood: 'idle',
+      accessibleText: 'One sleepy cat resting calmly on a warm sofa.',
+      caption: 'One cat + IS (singular)',
+    },
+  },
 ];
 
 const CHALLENGE_BY_ID = new Map(GAMBIT_CHALLENGE_POOL.map((c) => [c.id, c]));
+
+export function inferQuestionKind(challenge: GambitChallenge): GambitQuestionKind {
+  if (challenge.questionKind) return challenge.questionKind;
+  if (challenge.domain === 'context') return 'scene-context';
+  if (challenge.domain === 'grammar') return 'verb-vector';
+  return 'collocation-cloze';
+}
+
+function hashGambitSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministically shuffles a challenge's 4 answer options using a seeded Fisher-Yates pass.
+ * Guarantees reproducible test results AND eliminates the always-index-0 bias.
+ */
+export function shuffleGambitOptions(
+  challenge: GambitChallenge,
+  seed: number,
+  turnSalt = 0
+): GambitChallenge {
+  const arr: [string, string, string, string] = [...challenge.options] as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  let state = hashGambitSeed(`${seed}:${turnSalt}:${challenge.id}`);
+  const nextRand = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return {
+    ...challenge,
+    options: arr,
+  };
+}
 
 export function getChallengeById(id: string): GambitChallenge {
   return CHALLENGE_BY_ID.get(id) ?? GAMBIT_CHALLENGE_POOL[0];
@@ -711,8 +1250,9 @@ export function computeTurnDurationSec(round: number, scars: GambitScarId[]): nu
 export function createInitialGambitRun(
   options: { startImmediately?: boolean; seed?: number } = {}
 ): GambitRunState {
-  const deck = buildChallengeDeckOrder(options.seed ?? 1);
-  const firstChallenge = getChallengeById(deck[0]);
+  const runSeed = options.seed ?? 1;
+  const deck = buildChallengeDeckOrder(runSeed);
+  const firstChallenge = shuffleGambitOptions(getChallengeById(deck[0]), runSeed, 0);
   const baseDuration = computeTurnDurationSec(1, []);
   return {
     phase: options.startImmediately ? 'playing' : 'title',
@@ -745,6 +1285,7 @@ export function createInitialGambitRun(
     nextTurnTimerBonusSec: 0,
     challengeOrder: deck,
     challengeIndex: 0,
+    seed: runSeed,
     currentChallenge: firstChallenge,
     lastTurnFeedback: null,
     calmSentenceEn: firstChallenge.sentenceEn,
@@ -1014,10 +1555,15 @@ export function submitGambitAnswer(
     };
   }
 
-  // Advance to next micro-turn in current round
-  const { challenge: nextChallenge, nextIndex } = getNextDeckChallenge(
+  // Advance to next micro-turn in current round with freshly shuffled answer tokens
+  const { challenge: rawNextChallenge, nextIndex } = getNextDeckChallenge(
     state,
     options.preferredNextDomain
+  );
+  const nextChallenge = shuffleGambitOptions(
+    rawNextChallenge,
+    state.seed,
+    state.totalTurnsAnswered + 1
   );
   const nextDur = computeTurnDurationSec(state.round, state.appliedScars) + nextTurnBonusSec;
 
@@ -1123,7 +1669,12 @@ export function acceptGambitScar(state: GambitRunState, scarId: GambitScarId): G
 
 export function advanceToNextRound(state: GambitRunState): GambitRunState {
   const nextRound = Math.min(GAMBIT_MAX_ROUNDS, state.round + 1);
-  const { challenge: nextChallenge, nextIndex } = getNextDeckChallenge(state);
+  const { challenge: rawNextChallenge, nextIndex } = getNextDeckChallenge(state);
+  const nextChallenge = shuffleGambitOptions(
+    rawNextChallenge,
+    state.seed,
+    state.totalTurnsAnswered + nextRound * 17
+  );
   const nextDur =
     computeTurnDurationSec(nextRound, state.appliedScars) + state.nextTurnTimerBonusSec;
   const escalationBonusMult = Number(Math.min(8.0, state.multiplier + 0.35).toFixed(2));
@@ -1178,4 +1729,30 @@ export function tickGambitTimer(state: GambitRunState, dtSec: number): GambitRun
     ...state,
     turnRemainingSec: nextRem,
   };
+}
+
+export type GambitHazardTier = 'calm' | 'elevated' | 'critical';
+
+export function getGambitHazardTier(hazardMeter: number): GambitHazardTier {
+  if (hazardMeter >= 65) return 'critical';
+  if (hazardMeter >= 35) return 'elevated';
+  return 'calm';
+}
+
+export function computeVaultFillRatio(unbankedCoins: number, round: number): number {
+  const target = Math.max(60, round * 65);
+  return Math.max(0, Math.min(1, unbankedCoins / target));
+}
+
+export type GambitEscapeAction = 'noop' | 'close-split' | 'resume-or-pause' | 'exit';
+
+export function resolveGambitEscapeAction(state: {
+  lookupOpen: boolean;
+  phase: GambitPhase;
+  isSplit: boolean;
+}): GambitEscapeAction {
+  if (state.lookupOpen) return 'noop';
+  if (state.isSplit) return 'close-split';
+  if (state.phase === 'playing') return 'resume-or-pause';
+  return 'exit';
 }

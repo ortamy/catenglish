@@ -208,28 +208,37 @@ function drawTimeCanvas(
   kind: 'month' | 'day' | 'clock',
   label: string
 ) {
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#F8FAFC';
   ctx.fillRect(0, 0, 256, 256);
 
   if (kind === 'clock') {
-    // Crisp clock face with 8:00 hands + digital label
+    // Crisp clock dial with outer bezel, 60 minute ticks, cardinal markers, and brass center pin
     ctx.beginPath();
-    ctx.arc(128, 116, 82, 0, Math.PI * 2);
+    ctx.arc(128, 112, 86, 0, Math.PI * 2);
     ctx.fillStyle = '#F0FDF7';
     ctx.fill();
     ctx.lineWidth = 10;
-    ctx.strokeStyle = '#6ED3A7';
+    ctx.strokeStyle = '#34D399';
     ctx.stroke();
 
-    // Hour marks
-    ctx.fillStyle = '#1E293B';
-    for (let i = 0; i < 12; i++) {
-      const angle = (i * Math.PI) / 6;
-      const x = 128 + Math.sin(angle) * 64;
-      const y = 116 - Math.cos(angle) * 64;
+    ctx.beginPath();
+    ctx.arc(128, 112, 91, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0F172A';
+    ctx.stroke();
+
+    // 60 subtle minute ticks
+    for (let m = 0; m < 60; m++) {
+      const a = (m * Math.PI) / 30;
+      const isHour = m % 5 === 0;
+      const rIn = isHour ? 64 : 71;
+      const rOut = 76;
+      ctx.strokeStyle = isHour ? '#0F172A' : '#94A3B8';
+      ctx.lineWidth = m % 15 === 0 ? 4 : isHour ? 2.8 : 1.4;
       ctx.beginPath();
-      ctx.arc(x, y, i % 3 === 0 ? 4.5 : 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(128 + Math.sin(a) * rIn, 112 - Math.cos(a) * rIn);
+      ctx.lineTo(128 + Math.sin(a) * rOut, 112 - Math.cos(a) * rOut);
+      ctx.stroke();
     }
 
     // Hour hand (8 o'clock)
@@ -237,46 +246,76 @@ function drawTimeCanvas(
     ctx.lineCap = 'round';
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(128, 116);
-    ctx.lineTo(128 - Math.sin(Math.PI / 3) * 38, 116 + Math.cos(Math.PI / 3) * 38);
+    ctx.moveTo(128, 112);
+    ctx.lineTo(128 - Math.sin(Math.PI / 3) * 38, 112 + Math.cos(Math.PI / 3) * 38);
     ctx.stroke();
 
     // Minute hand (12 o'clock)
     ctx.lineWidth = 5;
-    ctx.strokeStyle = '#10B981';
+    ctx.strokeStyle = '#059669';
     ctx.beginPath();
-    ctx.moveTo(128, 116);
-    ctx.lineTo(128, 56);
+    ctx.moveTo(128, 112);
+    ctx.lineTo(128, 52);
     ctx.stroke();
 
-    ctx.fillStyle = '#0F172A';
-    ctx.font = 'bold 34px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`at ${label}`, 128, 234);
-  } else {
-    // Calendar card (month or day)
-    ctx.fillStyle = kind === 'month' ? '#253248' : '#10B981';
-    ctx.fillRect(0, 0, 256, 72);
-
-    // Calendar binder rings
-    ctx.fillStyle = '#F8FAFC';
+    // Brass pivot cap
+    ctx.fillStyle = '#F59E0B';
     ctx.beginPath();
-    ctx.arc(72, 24, 9, 0, Math.PI * 2);
-    ctx.arc(184, 24, 9, 0, Math.PI * 2);
+    ctx.arc(128, 112, 6, 0, Math.PI * 2);
     ctx.fill();
 
+    // High-contrast time pill footer
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.roundRect(44, 206, 168, 38, 12);
+    ctx.fill();
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 26px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(kind === 'month' ? 'IN · MONTH' : 'ON · DAY', 128, 52);
+    ctx.fillText(`at ${label}`, 128, 234);
+  } else {
+    // Calendar card (month or day) with subtle ruled border & tab holes
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 250, 250);
+
+    ctx.fillStyle = kind === 'month' ? '#1E293B' : '#059669';
+    ctx.fillRect(0, 0, 256, 74);
+
+    // Calendar binder rings + inner metal grommets
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(72, 22, 9, 0, Math.PI * 2);
+    ctx.arc(184, 22, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(72, 22, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(184, 22, 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(kind === 'month' ? 'IN · MONTH' : 'ON · DAY', 128, 56);
+
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(28, 186);
+    ctx.lineTo(228, 186);
+    ctx.stroke();
 
     ctx.fillStyle = '#0F172A';
-    ctx.font = 'bold 54px system-ui, sans-serif';
-    ctx.fillText(label, 128, 165);
+    ctx.font = 'bold 52px system-ui, sans-serif';
+    ctx.fillText(label, 128, 160);
 
-    ctx.fillStyle = '#64748B';
+    ctx.fillStyle = '#475569';
     ctx.font = '600 24px system-ui, sans-serif';
-    ctx.fillText(kind === 'month' ? 'in June' : 'on Monday', 128, 218);
+    ctx.fillText(kind === 'month' ? 'in June' : 'on Monday', 128, 224);
   }
 }
 

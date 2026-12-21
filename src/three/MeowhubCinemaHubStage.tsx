@@ -1,6 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+  scheduleWebGLFrame,
+} from './webglLifecycle';
 import {
   CatPhysicsBody,
   createCatPhysicsBody,
@@ -44,21 +48,6 @@ const _moveVec = { x: 0, z: 0 };
 const _camGoal = new THREE.Vector3();
 const _lookGoal = new THREE.Vector3();
 const _currentLook = new THREE.Vector3();
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
 
 function shortestAngleDiff(current: number, target: number): number {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -237,12 +226,8 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
     scene.background = new THREE.Color('#090D16');
     scene.fog = new THREE.Fog('#090D16', 10.5, 22);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new RoomEnvironment();
-    const envTex = pmrem.fromScene(envScene, 0.04).texture;
+    const envTex = createRoomEnvironmentTexture(renderer);
     scene.environment = envTex;
-    envScene.dispose();
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(44, initW / initH, 0.1, 45);
     const initCam = evaluateCinemaHubCameraPose(MEOWHUB_CINEMA_SPAWN.x, MEOWHUB_CINEMA_SPAWN.z);
@@ -667,7 +652,7 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
 
     let disposed = false;
     let contextLost = false;
-    let frameId = 0;
+    let cancelPending: (() => void) | null = null;
     let lastTime = performance.now();
     let elapsed = 0;
 
@@ -687,8 +672,8 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
-      cancelAnimationFrame(frameId);
-      window.clearTimeout(frameId);
+      cancelPending?.();
+      cancelPending = null;
     };
     const onContextRestored = () => {
       contextLost = false;
@@ -700,11 +685,14 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
 
     const scheduleNextFrame = () => {
       if (disposed || contextLost || document.hidden) return;
-      if (isSoftwareGl) {
-        frameId = window.setTimeout(tick, 48);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
+      cancelPending?.();
+      cancelPending = scheduleWebGLFrame(
+        renderer,
+        isSoftwareGl,
+        () => disposed || contextLost || document.hidden,
+        tick,
+        48
+      );
     };
 
     const tick = () => {
@@ -821,8 +809,8 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
     const onVisibilityChange = () => {
       if (disposed) return;
       if (document.hidden) {
-        cancelAnimationFrame(frameId);
-        window.clearTimeout(frameId);
+        cancelPending?.();
+        cancelPending = null;
         keys.clear();
       } else {
         lastTime = performance.now();
@@ -835,8 +823,8 @@ export const MeowhubCinemaHubStage: React.FC<MeowhubCinemaHubStageProps> = ({
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(frameId);
-      window.clearTimeout(frameId);
+      cancelPending?.();
+      cancelPending = null;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

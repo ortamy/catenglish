@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+  scheduleWebGLFrame,
+} from './webglLifecycle';
 import {
   ArrowUpDown,
   ChevronDown,
@@ -29,6 +33,19 @@ import {
 import { buildArcadePropInstance, ArcadePropInstance } from './arcadeProps';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
+import {
+  createBookshelfProp,
+  createLeafyPlanterProp,
+  createSlatCrateProp,
+  createStudioBackdropRig,
+  type PropHandle,
+} from './sharedPropBuilders';
+import {
+  createCorkBoardTexture,
+  createTextureRegistry,
+  createWainscotTexture,
+  createWoodPlankTexture,
+} from './proceduralTextures';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 
 interface ArcadeStageProps {
@@ -39,6 +56,7 @@ interface ArcadeStageProps {
   catPersona?: CatPersonaId;
   equippedOutfits?: CatOutfitId[];
   reducedMotion?: boolean;
+  staticSceneMode?: boolean;
   tuckUnderMode?: boolean;
   onSelectObject: (uid: string | null) => void;
   onMoveObject: (uid: string, nextPos: Vec3) => void;
@@ -53,21 +71,6 @@ interface ArcadeStageProps {
 const DEFAULT_ARCADE_CAM_POS = new THREE.Vector3(3.35, 3.2, 5.35);
 const DEFAULT_ARCADE_CAM_TARGET = new THREE.Vector3(-0.38, 0.72, 0);
 
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
-
 const _rayNdc = new THREE.Vector2();
 const _hitPoint = new THREE.Vector3();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -80,6 +83,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
   catPersona = 'classic',
   equippedOutfits = [],
   reducedMotion = false,
+  staticSceneMode = false,
   tuckUnderMode = false,
   onSelectObject,
   onMoveObject,
@@ -134,6 +138,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     catPersona,
     equippedOutfits,
     reducedMotion,
+    staticSceneMode,
     tuckUnderMode,
     verticalDragMode,
     onSelectObject,
@@ -161,6 +166,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     stateRef.current.catPersona = catPersona;
     stateRef.current.equippedOutfits = equippedOutfits;
     stateRef.current.reducedMotion = reducedMotion;
+    stateRef.current.staticSceneMode = staticSceneMode;
     stateRef.current.tuckUnderMode = tuckUnderMode;
     stateRef.current.verticalDragMode = verticalDragMode;
     stateRef.current.onSelectObject = onSelectObject;
@@ -177,6 +183,7 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     catPersona,
     equippedOutfits,
     reducedMotion,
+    staticSceneMode,
     tuckUnderMode,
     verticalDragMode,
     onSelectObject,
@@ -225,10 +232,8 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     threeScene.background = new THREE.Color(bgHex);
     threeScene.fog = new THREE.Fog(bgHex, 11, 24);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = createRoomEnvironmentTexture(renderer);
     threeScene.environment = envTex;
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 50);
     camera.position.copy(DEFAULT_ARCADE_CAM_POS);
@@ -267,6 +272,51 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     rimLight.position.set(-4.0, 3.6, -3.8);
     threeScene.add(rimLight);
 
+    const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
+    const texRegistry = createTextureRegistry();
+    const studioPropHandles: PropHandle[] = [];
+    const studioGeos: THREE.BufferGeometry[] = [];
+    const studioMats: THREE.Material[] = [];
+
+    const trackStudioGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+      studioGeos.push(g);
+      return g;
+    };
+    const trackStudioMat = <T extends THREE.Material>(m: T): T => {
+      studioMats.push(m);
+      return m;
+    };
+
+    const arenaFloorTex = texRegistry.track(
+      createWoodPlankTexture({
+        baseHex: '#ebe4d6',
+        grainHex: 'rgba(110, 82, 54, 0.08)',
+        repeat: [4, 4],
+        maxAnisotropy: maxAniso,
+      })
+    );
+    const frameWoodTex = texRegistry.track(
+      createWoodPlankTexture({
+        baseHex: '#ba895c',
+        repeat: [3, 1],
+        maxAnisotropy: maxAniso,
+      })
+    );
+    const corkTex = texRegistry.track(
+      createCorkBoardTexture({
+        repeat: [3, 1],
+        maxAnisotropy: maxAniso,
+      })
+    );
+    const wainscotTex = texRegistry.track(
+      createWainscotTexture({
+        upperHex: '#e7f0eb',
+        panelHex: '#d5e5dc',
+        trimHex: '#b4cfbf',
+        maxAnisotropy: maxAniso,
+      })
+    );
+
     // Studio floor + subtle architectural grid for spatial reference
     const floorGeo = new THREE.CircleGeometry(14, 48);
     const floorMat = new THREE.MeshStandardMaterial({
@@ -279,8 +329,175 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     floor.receiveShadow = true;
     threeScene.add(floor);
 
+    const arenaW = ARENA_BOUNDS.maxX - ARENA_BOUNDS.minX;
+    const arenaD = ARENA_BOUNDS.maxZ - ARENA_BOUNDS.minZ;
+    const arenaCenterX = (ARENA_BOUNDS.minX + ARENA_BOUNDS.maxX) / 2;
+    const arenaCenterZ = (ARENA_BOUNDS.minZ + ARENA_BOUNDS.maxZ) / 2;
+
+    const arenaMat = trackStudioMat(
+      new THREE.MeshStandardMaterial({
+        map: arenaFloorTex,
+        roughness: 0.88,
+        metalness: 0.02,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      })
+    );
+    const arenaPad = new THREE.Mesh(
+      trackStudioGeo(new THREE.PlaneGeometry(arenaW, arenaD)),
+      arenaMat
+    );
+    arenaPad.rotation.x = -Math.PI / 2;
+    arenaPad.position.set(arenaCenterX, 0.003, arenaCenterZ);
+    arenaPad.receiveShadow = true;
+    threeScene.add(arenaPad);
+
+    // Wood & cork perimeter border beams flush outside ARENA_BOUNDS
+    const frameWoodMat = trackStudioMat(
+      new THREE.MeshStandardMaterial({
+        map: frameWoodTex,
+        color: 0xdab48c,
+        roughness: 0.72,
+        metalness: 0.04,
+      })
+    );
+    const corkMat = trackStudioMat(
+      new THREE.MeshStandardMaterial({
+        map: corkTex,
+        roughness: 0.9,
+        metalness: 0.0,
+      })
+    );
+    const beamT = 0.14;
+    const beamH = 0.042;
+    const horizBeamGeo = trackStudioGeo(new THREE.BoxGeometry(arenaW + beamT * 2, beamH, beamT));
+    const vertBeamGeo = trackStudioGeo(new THREE.BoxGeometry(beamT, beamH, arenaD));
+    const northBeam = new THREE.Mesh(horizBeamGeo, frameWoodMat);
+    northBeam.position.set(arenaCenterX, beamH / 2, ARENA_BOUNDS.minZ - beamT / 2);
+    northBeam.receiveShadow = true;
+    const southBeam = new THREE.Mesh(horizBeamGeo, frameWoodMat);
+    southBeam.position.set(arenaCenterX, beamH / 2, ARENA_BOUNDS.maxZ + beamT / 2);
+    southBeam.receiveShadow = true;
+    const westBeam = new THREE.Mesh(vertBeamGeo, frameWoodMat);
+    westBeam.position.set(ARENA_BOUNDS.minX - beamT / 2, beamH / 2, arenaCenterZ);
+    westBeam.receiveShadow = true;
+    const eastBeam = new THREE.Mesh(vertBeamGeo, frameWoodMat);
+    eastBeam.position.set(ARENA_BOUNDS.maxX + beamT / 2, beamH / 2, arenaCenterZ);
+    eastBeam.receiveShadow = true;
+    const cornerGeo = trackStudioGeo(new THREE.BoxGeometry(beamT + 0.04, beamH + 0.012, beamT + 0.04));
+    for (const cx of [ARENA_BOUNDS.minX - beamT / 2, ARENA_BOUNDS.maxX + beamT / 2]) {
+      for (const cz of [ARENA_BOUNDS.minZ - beamT / 2, ARENA_BOUNDS.maxZ + beamT / 2]) {
+        const cap = new THREE.Mesh(cornerGeo, corkMat);
+        cap.position.set(cx, (beamH + 0.012) / 2, cz);
+        threeScene.add(cap);
+      }
+    }
+    threeScene.add(northBeam, southBeam, westBeam, eastBeam);
+
+    // Curved rear studio wall + bookshelf, crates, planter & rear workbench outside ARENA_BOUNDS
+    const backdropRig = createStudioBackdropRig({
+      width: 6.4,
+      height: 2.7,
+      curved: true,
+      wallColor: '#e7f0eb',
+      wainscotColor: '#d3e4db',
+      trimColor: '#b5885e',
+      wainscotMap: wainscotTex,
+    });
+    backdropRig.group.position.set(0, 0, 0.32);
+    studioPropHandles.push(backdropRig);
+    threeScene.add(backdropRig.group);
+
+    const studioShelf = createBookshelfProp({
+      width: 1.12,
+      height: 1.56,
+      depth: 0.34,
+      woodColor: '#be8a5c',
+      backColor: '#8d5e37',
+      woodMap: frameWoodTex,
+      includeGlobe: true,
+      castShadow: !isSoftwareGl,
+    });
+    studioShelf.group.position.set(-2.55, 0, -3.48);
+    studioShelf.group.rotation.y = 0.24;
+    studioPropHandles.push(studioShelf);
+    threeScene.add(studioShelf.group);
+
+    const bigCrate = createSlatCrateProp({
+      width: 0.64,
+      height: 0.44,
+      depth: 0.52,
+      woodColor: '#cca071',
+      frameColor: '#9c6e44',
+      woodMap: frameWoodTex,
+      castShadow: !isSoftwareGl,
+    });
+    bigCrate.group.position.set(2.42, 0, -3.38);
+    bigCrate.group.rotation.y = -0.28;
+    studioPropHandles.push(bigCrate);
+    threeScene.add(bigCrate.group);
+
+    const smallCrate = createSlatCrateProp({
+      width: 0.46,
+      height: 0.34,
+      depth: 0.4,
+      woodColor: '#d6ae82',
+      frameColor: '#9c6e44',
+      woodMap: frameWoodTex,
+      castShadow: false,
+    });
+    smallCrate.group.position.set(1.76, 0, -3.44);
+    smallCrate.group.rotation.y = 0.16;
+    studioPropHandles.push(smallCrate);
+    threeScene.add(smallCrate.group);
+
+    const studioPlanter = createLeafyPlanterProp({
+      scale: 1.0,
+      potColor: '#d67f60',
+      rimColor: '#e5987b',
+      leafColor: '#3f9164',
+      leafCount: 12,
+      includeStand: true,
+      castShadow: false,
+    });
+    studioPlanter.group.position.set(-3.55, 0, -2.55);
+    studioPropHandles.push(studioPlanter);
+    threeScene.add(studioPlanter.group);
+
+    // Rear workbench table + pinned corkboard outside ARENA_BOUNDS.minZ (-2.5)
+    const benchGroup = new THREE.Group();
+    benchGroup.position.set(0.15, 0, -3.62);
+    const benchTop = new THREE.Mesh(
+      trackStudioGeo(new THREE.BoxGeometry(1.75, 0.08, 0.62)),
+      frameWoodMat
+    );
+    benchTop.position.y = 0.78;
+    benchTop.castShadow = !isSoftwareGl;
+    benchTop.receiveShadow = true;
+    const benchLegGeo = trackStudioGeo(new THREE.BoxGeometry(0.08, 0.76, 0.08));
+    for (const bx of [-0.76, 0.76]) {
+      for (const bz of [-0.22, 0.22]) {
+        const leg = new THREE.Mesh(benchLegGeo, frameWoodMat);
+        leg.position.set(bx, 0.38, bz);
+        benchGroup.add(leg);
+      }
+    }
+    const corkFrame = new THREE.Mesh(
+      trackStudioGeo(new THREE.BoxGeometry(1.38, 0.68, 0.05)),
+      frameWoodMat
+    );
+    corkFrame.position.set(0, 1.38, -0.26);
+    const corkFace = new THREE.Mesh(
+      trackStudioGeo(new THREE.PlaneGeometry(1.26, 0.56)),
+      corkMat
+    );
+    corkFace.position.set(0, 1.38, -0.232);
+    benchGroup.add(benchTop, corkFrame, corkFace);
+    threeScene.add(benchGroup);
+
     const gridHelper = new THREE.GridHelper(7, 14, 0x94a3b8, 0xdce7e1);
-    gridHelper.position.y = 0.006;
+    gridHelper.position.y = 0.008;
     threeScene.add(gridHelper);
 
     const arenaOutlineGeo = new THREE.RingGeometry(0.05, 0.05, 4);
@@ -290,17 +507,16 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       opacity: 0.45,
     });
     const arenaPts = [
-      new THREE.Vector3(ARENA_BOUNDS.minX, 0.012, ARENA_BOUNDS.minZ),
-      new THREE.Vector3(ARENA_BOUNDS.maxX, 0.012, ARENA_BOUNDS.minZ),
-      new THREE.Vector3(ARENA_BOUNDS.maxX, 0.012, ARENA_BOUNDS.maxZ),
-      new THREE.Vector3(ARENA_BOUNDS.minX, 0.012, ARENA_BOUNDS.maxZ),
-      new THREE.Vector3(ARENA_BOUNDS.minX, 0.012, ARENA_BOUNDS.minZ),
+      new THREE.Vector3(ARENA_BOUNDS.minX, 0.014, ARENA_BOUNDS.minZ),
+      new THREE.Vector3(ARENA_BOUNDS.maxX, 0.014, ARENA_BOUNDS.minZ),
+      new THREE.Vector3(ARENA_BOUNDS.maxX, 0.014, ARENA_BOUNDS.maxZ),
+      new THREE.Vector3(ARENA_BOUNDS.minX, 0.014, ARENA_BOUNDS.maxZ),
+      new THREE.Vector3(ARENA_BOUNDS.minX, 0.014, ARENA_BOUNDS.minZ),
     ];
     const arenaLineGeo = new THREE.BufferGeometry().setFromPoints(arenaPts);
     const arenaBorderLine = new THREE.Line(arenaLineGeo, arenaOutlineMat);
     threeScene.add(arenaBorderLine);
 
-    const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);
     const catRig = buildCatRig(mats, 'primary');
     threeScene.add(catRig.root);
@@ -628,34 +844,14 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     });
     resizeObserver.observe(container);
 
-    let frameId = 0;
+    let cancelPending: (() => void) | null = null;
     let disposed = false;
+    let isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
 
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (status === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 85);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
-      if (disposed) return;
+      if (disposed || isDocHidden) return;
       const now = performance.now();
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
@@ -736,11 +932,32 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       controls.update();
       renderer.render(threeScene, camera);
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
+      if (!s.staticSceneMode && !isDocHidden) {
+        cancelPending = scheduleWebGLFrame(
+          renderer,
+          isSoftwareGl,
+          () => disposed || isDocHidden || Boolean(stateRef.current.staticSceneMode),
+          tick,
+          85
+        );
       }
+    }
+
+    const onVisibilityChange = () => {
+      isDocHidden = typeof document !== 'undefined' && document.hidden;
+      if (isDocHidden) {
+        cancelPending?.();
+        cancelPending = null;
+        dragTarget = null;
+        controls.enabled = true;
+        setIsPointerDragging(false);
+      } else {
+        lastTime = performance.now();
+        tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
     tick();
@@ -749,8 +966,11 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
       disposed = true;
       syncSceneRef.current = null;
       cameraAndRendererRef.current = null;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelPending?.();
+      cancelPending = null;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       resizeObserver.disconnect();
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -763,6 +983,10 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
         inst.dispose();
       }
       propInstances.clear();
+      studioPropHandles.forEach((h) => h.dispose());
+      studioGeos.forEach((g) => g.dispose());
+      studioMats.forEach((m) => m.dispose());
+      texRegistry.dispose();
       catRig.dispose();
       mats.dispose();
       floorGeo.dispose();

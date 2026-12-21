@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  createRoomEnvironmentTexture,
+  detectSoftwareWebGL,
+  scheduleWebGLFrame,
+} from './webglLifecycle';
 import { Cat, Crosshair, Gauge, Maximize2, Minimize2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   computeSlowMoTelemetry,
@@ -83,6 +87,8 @@ interface CatStageProps {
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
   hideActionLabel?: boolean;
+  hideTopLabel?: boolean;
+  hideBottomCaption?: boolean;
   playbackRate?: SlowMoPlaybackRate;
   slowMoActive?: boolean;
   physicsOverride?: StagePhysicsOverride;
@@ -97,25 +103,12 @@ interface CatStageProps {
   onChangePlaybackRate?: (rate: SlowMoPlaybackRate) => void;
   onReplay?: () => void;
   onCatTap?: () => void;
+  onPropTap?: (propId: string) => void;
   cameraAngle?: StageCameraAngle;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   fullscreenTestId?: string;
   className?: string;
-}
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
 }
 
 const _pointer = new THREE.Vector2();
@@ -202,6 +195,8 @@ export const CatStage: React.FC<CatStageProps> = ({
   reducedMotion = false,
   staticSceneMode = false,
   hideActionLabel = false,
+  hideTopLabel = false,
+  hideBottomCaption = false,
   playbackRate: controlledRate,
   slowMoActive: controlledSlowMoActive,
   physicsOverride,
@@ -216,6 +211,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   onChangePlaybackRate,
   onReplay,
   onCatTap,
+  onPropTap,
   cameraAngle = 'front',
   isFullscreen: controlledFullscreen,
   onToggleFullscreen,
@@ -330,6 +326,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     onWordBlockSelect: wordAssembly?.onSelectBlock,
     onTelemetrySample,
     onCatTap,
+    onPropTap,
     cameraResetRequested: false,
     transitionActive: true,
     actionTimer: effectiveReducedMotion ? 99 : 0,
@@ -413,6 +410,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.onWordBlockSelect = wordAssembly?.onSelectBlock;
     stateRef.current.onTelemetrySample = onTelemetrySample;
     stateRef.current.onCatTap = onCatTap;
+    stateRef.current.onPropTap = onPropTap;
     stateRef.current.cameraAngle = cameraAngle;
     stateRef.current.thinkingBubble = thinkingBubble;
 
@@ -601,10 +599,8 @@ export const CatStage: React.FC<CatStageProps> = ({
     threeScene.background = new THREE.Color(bgHex);
     threeScene.fog = new THREE.Fog(bgHex, 10, 22);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = createRoomEnvironmentTexture(renderer);
     threeScene.environment = envTex;
-    pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 45);
     const initMotion = resolveStageMotion(
@@ -870,6 +866,33 @@ export const CatStage: React.FC<CatStageProps> = ({
           stateRef.current.jumpTimer = 0.65;
         }
         stateRef.current.onCatTap?.();
+        return;
+      }
+
+      if (stateRef.current.onPropTap && diorama.root.visible) {
+        const interactiveProps: Array<{ id: string; group: THREE.Object3D }> = [
+          { id: 'toy-fish', group: diorama.toyFishGroup },
+          { id: 'bird', group: diorama.birdPerchGroup },
+          { id: 'bowl', group: diorama.fallenBowlGroup },
+          { id: 'box', group: diorama.boxGroup },
+          { id: 'fence', group: diorama.fenceGroup },
+          { id: 'stairs', group: diorama.stairsGroup },
+          { id: 'tunnel', group: diorama.tunnelGroup },
+          { id: 'cushion', group: diorama.cushionStoolGroup },
+          { id: 'table', group: diorama.tableGroup },
+          { id: 'chair', group: diorama.rugChairGroup },
+          { id: 'clock', group: diorama.calendarClockGroup },
+          { id: 'word-blocks', group: diorama.wordBlocksGroup },
+          { id: 'classroom', group: diorama.classroomGroup },
+        ];
+        for (const prop of interactiveProps) {
+          if (!prop.group.visible) continue;
+          const propHits = raycaster.intersectObject(prop.group, true);
+          if (propHits.length > 0) {
+            stateRef.current.onPropTap(prop.id);
+            return;
+          }
+        }
       }
     };
 
@@ -899,11 +922,25 @@ export const CatStage: React.FC<CatStageProps> = ({
     });
     resizeObserver.observe(container);
 
-    let frameId = 0;
+    let cancelPendingFrame: (() => void) | null = null;
+    let isLoopActive = false;
     let disposed = false;
     let isInViewport = true;
+    let isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
+
+    const pauseLoop = () => {
+      isLoopActive = false;
+      cancelPendingFrame?.();
+      cancelPendingFrame = null;
+    };
+
+    const resumeLoop = () => {
+      if (disposed || !isInViewport || isDocHidden || isLoopActive) return;
+      lastTime = performance.now();
+      tick();
+    };
 
     const viewportObserver =
       typeof IntersectionObserver !== 'undefined'
@@ -913,12 +950,9 @@ export const CatStage: React.FC<CatStageProps> = ({
               if (visible === isInViewport) return;
               isInViewport = visible;
               if (!visible) {
-                cancelAnimationFrame(frameId);
-                clearTimeout(frameId);
-                frameId = 0;
-              } else if (!disposed) {
-                lastTime = performance.now();
-                tick();
+                pauseLoop();
+              } else {
+                resumeLoop();
               }
             },
             { rootMargin: '80px' }
@@ -926,25 +960,16 @@ export const CatStage: React.FC<CatStageProps> = ({
         : null;
     viewportObserver?.observe(container);
 
-    function afterDraw(cb: () => void) {
-      if (disposed || !isInViewport) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (status === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 85);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
+    const onVisibilityChange = () => {
+      isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
+      if (isDocHidden) {
+        pauseLoop();
+      } else {
+        resumeLoop();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
     }
 
     function updateTargetMarkerVisual(nowMs: number) {
@@ -1101,7 +1126,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     }
 
     function tick() {
-      if (disposed || !isInViewport) return;
+      if (disposed || !isInViewport || isDocHidden) return;
       const now = performance.now();
       const rawDt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
@@ -1931,12 +1956,17 @@ export const CatStage: React.FC<CatStageProps> = ({
         }
       }
 
-      if (!disposed && isInViewport) {
-        if (isSoftwareGl) {
-          afterDraw(tick);
-        } else {
-          frameId = requestAnimationFrame(tick);
-        }
+      if (!disposed && isInViewport && !isDocHidden) {
+        isLoopActive = true;
+        cancelPendingFrame = scheduleWebGLFrame(
+          renderer,
+          isSoftwareGl,
+          () => disposed || !isInViewport || isDocHidden,
+          tick,
+          85
+        );
+      } else {
+        isLoopActive = false;
       }
     }
 
@@ -2176,10 +2206,14 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     return () => {
       disposed = true;
+      isLoopActive = false;
       forceRenderFrameRef.current = null;
-      cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      cancelPendingFrame?.();
+      cancelPendingFrame = null;
       viewportObserver?.disconnect();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
@@ -2342,17 +2376,21 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Center Cat / Full Screen */}
       <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
-        <div className="inline-flex items-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 py-1.5 border border-slate-200 dark:border-[var(--border-hairline)] min-w-0">
-          <span className="text-[11px] font-semibold tracking-tight text-slate-900 dark:text-[var(--text-primary)] truncate">
-            {wordPlan?.mode === 'alphabet-explore'
-              ? 'ABC Cubes · Tap a Letter'
-              : wordPlan?.mode === 'alphabet-spell'
-                ? wordPlan.deliveryStyle === 'push'
-                  ? 'Word Slots · Push & Slide'
-                  : 'Word Slots · Carry & Leap'
-                : formatSceneStageLabel(sceneSpec, hideActionLabel)}
-          </span>
-        </div>
+        {!hideTopLabel ? (
+          <div className="inline-flex items-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 py-1.5 border border-slate-200 dark:border-[var(--border-hairline)] min-w-0">
+            <span className="text-[11px] font-semibold tracking-tight text-slate-900 dark:text-[var(--text-primary)] truncate">
+              {wordPlan?.mode === 'alphabet-explore'
+                ? 'ABC Cubes · Tap a Letter'
+                : wordPlan?.mode === 'alphabet-spell'
+                  ? wordPlan.deliveryStyle === 'push'
+                    ? 'Word Slots · Push & Slide'
+                    : 'Word Slots · Carry & Leap'
+                  : formatSceneStageLabel(sceneSpec, hideActionLabel)}
+            </span>
+          </div>
+        ) : (
+          <span />
+        )}
 
         <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 shrink-0 max-w-full">
           {showVoiceControl && onToggleVoice && (
@@ -2528,7 +2566,7 @@ export const CatStage: React.FC<CatStageProps> = ({
             );
           })()}
 
-          {!isSlowMo && !wordPlan && sceneSpec.caption && (
+          {!hideBottomCaption && !isSlowMo && !wordPlan && sceneSpec.caption && (
             <div className="rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-1.5 shadow-xs max-w-md text-center">
               <p className="text-xs sm:text-sm font-medium text-slate-800 dark:text-[var(--text-primary)]">
                 {sceneSpec.caption}
