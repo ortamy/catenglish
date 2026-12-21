@@ -113,6 +113,12 @@ export interface CatMaterialLibrary {
   cuffPastelMat: THREE.MeshPhysicalMaterial;
   headphonePlushMat: THREE.MeshPhysicalMaterial;
   headphoneShellMat: THREE.MeshStandardMaterial;
+  starlightSkyFeltMat: THREE.MeshPhysicalMaterial;
+  prismOrchidSilkMat: THREE.MeshPhysicalMaterial;
+  auroraMintGoldMat: THREE.MeshStandardMaterial;
+  celestialPeriwinkleMat: THREE.MeshStandardMaterial;
+  celestialCapeMat: THREE.MeshPhysicalMaterial;
+  sovereignIvoryMat: THREE.MeshPhysicalMaterial;
   updateTimeDisplay: (kind: 'month' | 'day' | 'clock', label: string) => void;
   updateWordBlocks: (labels: string[]) => void;
   updateClauseBridge: (labels: [string, string, string?]) => void;
@@ -1517,6 +1523,56 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     roughness: 0.28,
     metalness: 0.14,
   });
+  const starlightSkyFeltMat = new THREE.MeshPhysicalMaterial({
+    color: 0x93c5fd,
+    roughness: 0.84,
+    metalness: 0.02,
+    sheen: 0.56,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color(0xe0f2fe),
+  });
+  const prismOrchidSilkMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe9d5ff,
+    roughness: 0.34,
+    metalness: 0.08,
+    sheen: 0.82,
+    sheenRoughness: 0.32,
+    sheenColor: new THREE.Color(0xf5d0fe),
+  });
+  const auroraMintGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xfde68a,
+    roughness: 0.24,
+    metalness: 0.54,
+    emissive: 0x34d399,
+    emissiveIntensity: 0.16,
+  });
+  const celestialPeriwinkleMat = new THREE.MeshStandardMaterial({
+    color: 0xa5b4fc,
+    roughness: 0.16,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.66,
+    emissive: 0x818cf8,
+    emissiveIntensity: 0.24,
+  });
+  const celestialCapeMat = new THREE.MeshPhysicalMaterial({
+    color: 0x6366f1,
+    roughness: 0.62,
+    metalness: 0.05,
+    sheen: 0.72,
+    sheenRoughness: 0.45,
+    sheenColor: new THREE.Color(0xc4b5fd),
+    side: THREE.DoubleSide,
+  });
+  const sovereignIvoryMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfdfcf7,
+    roughness: 0.68,
+    metalness: 0.03,
+    sheen: 0.55,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(0xfef3c7),
+    side: THREE.DoubleSide,
+  });
 
   const allMaterials = [
     furWhite,
@@ -1631,6 +1687,12 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     cuffPastelMat,
     headphonePlushMat,
     headphoneShellMat,
+    starlightSkyFeltMat,
+    prismOrchidSilkMat,
+    auroraMintGoldMat,
+    celestialPeriwinkleMat,
+    celestialCapeMat,
+    sovereignIvoryMat,
   ];
   const allTextures = [
     whiteboardTex,
@@ -1762,6 +1824,12 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     cuffPastelMat,
     headphonePlushMat,
     headphoneShellMat,
+    starlightSkyFeltMat,
+    prismOrchidSilkMat,
+    auroraMintGoldMat,
+    celestialPeriwinkleMat,
+    celestialCapeMat,
+    sovereignIvoryMat,
     updateTimeDisplay,
     updateWordBlocks,
     updateClauseBridge,

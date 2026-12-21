@@ -41,7 +41,7 @@ import {
   requestFullscreenSync,
   subscribeFullscreenChange,
 } from '../engine/fullscreenHelper';
-import { resolveEffectiveEquippedOutfits } from '../engine/catOutfitShopEngine';
+import { resolveEffectiveEquippedOutfits, RARITY_META } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
 import {
   getContextualCoachPrompt,
@@ -61,6 +61,7 @@ import {
   filterLocationsByLevel,
   getGrandWorldDistrictAt,
   getLocationSpec,
+  getMeowlandChestSpawn,
   GRAND_WORLD_DISTRICTS,
   GRAND_WORLD_SPEC,
   GrandWorldDistrictId,
@@ -103,7 +104,11 @@ import {
   type NpcDialogueProfile,
   type NpcRoleplayChoice,
 } from '../engine/meowlandNpcDialogues';
-import { ensureMeowlandProgress } from '../engine/progressEngine';
+import {
+  ensureMeowlandProgress,
+  openWorldChestInProgress,
+  type OpenChestOutcome,
+} from '../engine/progressEngine';
 import { useGrandWorldMultiplayer } from '../engine/useGrandWorldMultiplayer';
 import { sanitizeRoomId } from '../engine/multiplayerEngine';
 import {
@@ -194,6 +199,8 @@ interface CatTownViewProps {
     itemId?: MeowlandItemId;
     placeableId?: MeowlandPlaceableId;
   }) => void;
+  onOpenChest?: (chestId: string) => OpenChestOutcome | void;
+  onEquipOutfitImmediate?: (outfitId: CatOutfitId) => void;
   onStartLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
   onBackToGames?: () => void;
@@ -227,6 +234,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onAwardBonusProgress,
   onSpendCoins,
   onSyncMeowlandUnlockToShop,
+  onOpenChest,
+  onEquipOutfitImmediate,
   onStartLessonById,
   onOpenVocabDeck,
   onBackToGames,
@@ -394,6 +403,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [friendChatInput, setFriendChatInput] = useState('');
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
   const [questToast, setQuestToast] = useState<string | null>(null);
+  const [chestRewardPopup, setChestRewardPopup] = useState<{
+    chestId: string;
+    chestLabel: string;
+    outcome: OpenChestOutcome;
+  } | null>(null);
 
   // Archipelago Islands & Ferry State (restored from persisted meowlandProgress.archipelago)
   const [activeIslandId, setActiveIslandId] = useState<ArchipelagoIslandId>(
@@ -886,6 +900,45 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       }
     },
     [advanceCityQuests, mp, mutateMeowland, onAwardBonusProgress, onMeow, onSpeak]
+  );
+
+  const handleOpenWorldChest = useCallback(
+    (chestId: string) => {
+      const spawn = getMeowlandChestSpawn(chestId);
+      const outcome = onOpenChest
+        ? onOpenChest(chestId)
+        : (() => {
+            const res = openWorldChestInProgress(
+              { ...progress, meowlandProgress: latestMeowlandRef.current },
+              { chestId, chestKind: spawn?.kind ?? 'common' }
+            );
+            if (res.opened && res.nextProgress.meowlandProgress) {
+              mutateMeowland(() => res.nextProgress.meowlandProgress!);
+            }
+            return res;
+          })();
+      if (!outcome || !outcome.opened || !outcome.roll) return;
+      playCorrectSound(progress.soundEnabled);
+      onMeow('happy');
+      setCelebrationFxRequest((prevFx) => ({
+        pos: spawn?.pos ?? catPos,
+        nonce: (prevFx?.nonce ?? 0) + 1,
+      }));
+      const banner = t('chest.worldBanner', {
+        coins: outcome.awardedCoins,
+        item: outcome.roll.item.name,
+      });
+      setChestRewardPopup({
+        chestId,
+        chestLabel: spawn?.label ?? 'Meowland Chest',
+        outcome,
+      });
+      setQuestToast(banner);
+      setPhysicsNote(banner);
+      setFullscreenCoachNote(banner);
+      window.setTimeout(() => setQuestToast(null), 4500);
+    },
+    [catPos, mutateMeowland, onMeow, onOpenChest, progress, t]
   );
 
   const handleSelectHintTrinket = useCallback(
@@ -2004,6 +2057,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   equippedOutfits={equippedOutfits}
                   professorAccessories={progress.professorAccessories}
                   reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
                   playbackRate={playbackRate}
                   activeHotspotId={activeHotspot?.id ?? null}
                   commandRequest={commandRequest}
@@ -2057,6 +2111,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   }
                   celebrationFxRequest={isGrandWorld ? celebrationFxRequest : null}
                   onCollectTrinket={isGrandWorld ? handleCollectTrinket : undefined}
+                  openedChestIds={isGrandWorld ? (meowlandState.openedChestIds ?? []) : []}
+                  onOpenChest={isGrandWorld ? handleOpenWorldChest : undefined}
                   onInteractTargetChange={isGrandWorld ? setNearInteractTarget : undefined}
                   onInteractRequested={isGrandWorld ? handleTriggerCatInteraction : undefined}
                   activeIslandId={isGrandWorld ? activeIslandId : 'lighthouse-port'}
@@ -2126,6 +2182,97 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     >
                       {questToast}
                     </span>
+                  </div>
+                )}
+
+                {/* Interactive Chest Reward Popup (non-blocking, zero backdrop-blur) */}
+                {isGrandWorld && chestRewardPopup && chestRewardPopup.outcome.roll && (
+                  <div
+                    data-testid="meowland-chest-reward-popup"
+                    role="status"
+                    className="pointer-events-auto absolute top-16 left-3 right-3 sm:left-auto sm:right-3 sm:w-80 z-30 rounded-2xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-amber-300 dark:border-amber-700/80 shadow-xl p-3.5 space-y-2.5"
+                  >
+                    {(() => {
+                      const roll = chestRewardPopup.outcome.roll!;
+                      const meta = RARITY_META[roll.item.rarity];
+                      const chestMeta = RARITY_META[roll.chestKind];
+                      return (
+                        <>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${chestMeta.badgeClass}`}
+                              >
+                                <Sparkles className="w-3 h-3 shrink-0" />
+                                {t(chestMeta.labelKey)}
+                              </span>
+                              <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1">
+                                {t('chest.rewardTitle')}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
+                                {chestRewardPopup.chestLabel}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Close reward popup"
+                              onClick={() => setChestRewardPopup(null)}
+                              className="min-w-[30px] min-h-[30px] rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] flex items-center justify-center shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+
+                          <div
+                            className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${meta.cardFrameClass}`}
+                          >
+                            <div className="min-w-0">
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
+                              >
+                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                {t(meta.labelKey)}
+                              </span>
+                              <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate mt-1">
+                                {roll.item.name}
+                              </p>
+                              {roll.duplicateConverted && (
+                                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-0.5">
+                                  {t('chest.duplicateBonus', { coins: roll.duplicateBonusCoins })}
+                                </p>
+                              )}
+                            </div>
+
+                            {onEquipOutfitImmediate && (
+                              <button
+                                type="button"
+                                data-testid="meowland-chest-equip-btn"
+                                onClick={() => {
+                                  onEquipOutfitImmediate(roll.item.id);
+                                  setChestRewardPopup(null);
+                                  setPhysicsNote(`Equipped ${roll.item.name}!`);
+                                }}
+                                className="min-h-[36px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+                              >
+                                {t('chest.equipBtn')}
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+                            <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+                              <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                              {t('chest.coinsEarned', {
+                                coins: chestRewardPopup.outcome.awardedCoins,
+                              })}
+                            </span>
+                            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
+                              +{chestRewardPopup.outcome.awardedXp} XP
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
 

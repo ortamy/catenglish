@@ -84,6 +84,14 @@ export interface CatRig {
   pawCuffsRightGroup: THREE.Group;
   pastelCuffsLeftGroup: THREE.Group;
   pastelCuffsRightGroup: THREE.Group;
+  starlightBeretGroup: THREE.Group;
+  prismScarfGroup: THREE.Group;
+  celestialShadesGroup: THREE.Group;
+  a1AuroraCrownGroup: THREE.Group;
+  a2CelestialCapeGroup: THREE.Group;
+  b1SovereignCoatGroup: THREE.Group;
+  b1SovereignCoatSleeveL: THREE.Group;
+  b1SovereignCoatSleeveR: THREE.Group;
   pinkBlushGroup: THREE.Group;
   pinkBowGroup: THREE.Group;
   eyelashGroup: THREE.Group;
@@ -2506,6 +2514,225 @@ export function buildCatRig(
   leftArm.add(pastelCuffsLeftGroup);
   rightArm.add(pastelCuffsRightGroup);
 
+  // 53. Starlight Beret (Rare — pastel sky-blue draped felt beret with golden star crest & cream band)
+  const starlightBeretGroup = buildBeretAssembly(
+    mats.starlightSkyFeltMat,
+    mats.cuffCreamMat,
+    mats.starlightSkyFeltMat,
+    mats.auroraMintGoldMat
+  );
+  const starlightGem = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.036, 0)),
+    mats.crystalAquaMat
+  );
+  starlightGem.position.set(0.18, 0.048, 0.222);
+  starlightGem.scale.set(0.9, 1.15, 0.55);
+  starlightBeretGroup.add(starlightGem);
+  headGroup.add(starlightBeretGroup);
+
+  // 54. Prism Scarf (Mythic — luminous orchid silk scarf with twin layered tails & crystal brooch)
+  const prismScarfGroup = new THREE.Group();
+  prismScarfGroup.visible = false;
+  prismScarfGroup.position.set(0, 0.83, 0.03);
+  const prismCollar = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.335, 0.072, 12, 26)),
+    mats.prismOrchidSilkMat
+  );
+  prismCollar.rotation.x = Math.PI / 2;
+  prismCollar.scale.set(1.06, 0.96, 1.0);
+  prismCollar.castShadow = true;
+  const prismTailA = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.125, 0.35, 0.056)),
+    mats.prismOrchidSilkMat
+  );
+  prismTailA.position.set(0.15, -0.155, 0.315);
+  prismTailA.rotation.set(-0.22, 0.12, -0.14);
+  prismTailA.castShadow = true;
+  const prismTailB = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.105, 0.26, 0.048)),
+    mats.crystalAquaMat
+  );
+  prismTailB.position.set(0.04, -0.12, 0.335);
+  prismTailB.rotation.set(-0.24, -0.06, 0.12);
+  const prismBrooch = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.042, 0)),
+    mats.auroraMintGoldMat
+  );
+  prismBrooch.position.set(0.11, -0.01, 0.375);
+  prismBrooch.scale.set(0.9, 1.1, 0.55);
+  const prismFringe = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.132, 0.034, 0.062)),
+    mats.auroraMintGoldMat
+  );
+  prismFringe.position.set(0.172, -0.33, 0.356);
+  prismFringe.rotation.set(-0.22, 0.12, -0.14);
+  prismScarfGroup.add(prismCollar, prismTailA, prismTailB, prismBrooch, prismFringe);
+  bodyPivot.add(prismScarfGroup);
+
+  // 55. Celestial Shades (Legendary — gold crescent-rimmed sunglasses with iridescent periwinkle lenses)
+  const celestialShadesGroup = new THREE.Group();
+  celestialShadesGroup.visible = false;
+  const celRimGeo = trackGeo(new THREE.TorusGeometry(0.112, 0.017, 10, 24));
+  const celLensGeo = trackGeo(new THREE.SphereGeometry(0.104, 14, 12));
+  const celArmGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.02, 0.34));
+  [-1, 1].forEach((side) => {
+    const shadeUnit = new THREE.Group();
+    shadeUnit.position.set(side * 0.165, 0.025, 0.458);
+    shadeUnit.rotation.y = side * 0.08;
+    const rim = new THREE.Mesh(celRimGeo, mats.auroraMintGoldMat);
+    rim.scale.set(1.12, 0.92, 1.0);
+    rim.castShadow = true;
+    const lens = new THREE.Mesh(celLensGeo, mats.celestialPeriwinkleMat);
+    lens.scale.set(1.06, 0.88, 0.22);
+    lens.position.z = 0.004;
+    const earArm = new THREE.Mesh(celArmGeo, mats.auroraMintGoldMat);
+    earArm.position.set(side * 0.124, 0.012, -0.155);
+    const wingTip = new THREE.Mesh(
+      trackGeo(new THREE.OctahedronGeometry(0.024, 0)),
+      mats.crystalAquaMat
+    );
+    wingTip.position.set(side * 0.128, 0.048, 0.012);
+    shadeUnit.add(rim, lens, earArm, wingTip);
+    celestialShadesGroup.add(shadeUnit);
+  });
+  const celBridge = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.105, 0.024, 0.02)),
+    mats.auroraMintGoldMat
+  );
+  celBridge.position.set(0, 0.032, 0.466);
+  const celBridgeStar = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.026, 0)),
+    mats.crystalAquaMat
+  );
+  celBridgeStar.position.set(0, 0.056, 0.472);
+  celBridgeStar.scale.set(0.9, 1.1, 0.6);
+  celestialShadesGroup.add(celBridge, celBridgeStar);
+  headGroup.add(celestialShadesGroup);
+
+  // 56. A1 Aurora Crown (Exclusive Legendary — engraved aurora gold circlet with prism crystal spires)
+  const a1AuroraCrownGroup = new THREE.Group();
+  a1AuroraCrownGroup.visible = false;
+  a1AuroraCrownGroup.position.set(0, 0.425, 0.025);
+  const auroraBand = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.224, 0.198, 0.072, 26)),
+    mats.auroraMintGoldMat
+  );
+  auroraBand.castShadow = true;
+  const auroraHalo = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.215, 0.014, 8, 26)),
+    mats.crystalAquaMat
+  );
+  auroraHalo.rotation.x = Math.PI / 2;
+  auroraHalo.position.y = -0.028;
+  a1AuroraCrownGroup.add(auroraBand, auroraHalo);
+  const auroraSpireGeo = trackGeo(new THREE.ConeGeometry(0.048, 0.145, 6));
+  const auroraCrystalGeo = trackGeo(new THREE.OctahedronGeometry(0.03, 0));
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2 + Math.PI / 2;
+    const isFront = i === 0;
+    const spire = new THREE.Mesh(auroraSpireGeo, mats.auroraMintGoldMat);
+    spire.position.set(Math.cos(ang) * 0.175, isFront ? 0.115 : 0.095, Math.sin(ang) * 0.175);
+    spire.scale.setScalar(isFront ? 1.16 : 0.96);
+    spire.rotation.z = -Math.cos(ang) * 0.16;
+    spire.rotation.x = Math.sin(ang) * 0.16;
+    spire.castShadow = true;
+    const orb = new THREE.Mesh(auroraCrystalGeo, mats.crystalAquaMat);
+    orb.position.set(Math.cos(ang) * 0.19, isFront ? 0.195 : 0.165, Math.sin(ang) * 0.19);
+    a1AuroraCrownGroup.add(spire, orb);
+  }
+  const auroraFrontGem = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.048, 0)),
+    mats.prismOrchidSilkMat
+  );
+  auroraFrontGem.position.set(0, 0.015, 0.224);
+  auroraFrontGem.scale.set(0.95, 1.2, 0.56);
+  a1AuroraCrownGroup.add(auroraFrontGem);
+  headGroup.add(a1AuroraCrownGroup);
+
+  // 57. A2 Celestial Cape (Exclusive Legendary — flowing starry twilight-indigo mantle with gold trim)
+  const a2CelestialCapeGroup = new THREE.Group();
+  a2CelestialCapeGroup.visible = false;
+  const celCapeMesh = new THREE.Mesh(capeGeo, mats.celestialCapeMat);
+  celCapeMesh.position.set(0, 0.81, -0.28);
+  celCapeMesh.rotation.x = 0.42;
+  celCapeMesh.castShadow = true;
+  const celCapeCord = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.295, 0.02, 8, 22, Math.PI * 0.9)),
+    mats.auroraMintGoldMat
+  );
+  celCapeCord.rotation.x = Math.PI / 2;
+  celCapeCord.rotation.z = Math.PI * 0.05;
+  celCapeCord.position.set(0, 0.8, 0.02);
+  const celClaspGeo = trackGeo(new THREE.SphereGeometry(0.04, 10, 10));
+  const celClaspL = new THREE.Mesh(celClaspGeo, mats.auroraMintGoldMat);
+  celClaspL.position.set(-0.24, 0.8, 0.14);
+  const celClaspR = new THREE.Mesh(celClaspGeo, mats.auroraMintGoldMat);
+  celClaspR.position.set(0.24, 0.8, 0.14);
+  const celCapeCrest = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.072, 0)),
+    mats.auroraMintGoldMat
+  );
+  celCapeCrest.position.set(0, 0.52, -0.46);
+  celCapeCrest.scale.set(1.0, 1.2, 0.45);
+  celCapeCrest.rotation.x = 0.42;
+  a2CelestialCapeGroup.add(celCapeMesh, celCapeCord, celClaspL, celClaspR, celCapeCrest);
+  bodyPivot.add(a2CelestialCapeGroup);
+
+  // 58. B1 Sovereign Coat (Exclusive Legendary — tailored sovereign ivory coat + gold lapels + orchid sash)
+  const b1SovereignCoatGroup = new THREE.Group();
+  b1SovereignCoatGroup.visible = false;
+  const sovereignShell = new THREE.Mesh(
+    createTailoredCoatShellGeo(0.032, 0.2, 0.2),
+    mats.sovereignIvoryMat
+  );
+  sovereignShell.scale.set(1.02, 1.0, 0.92);
+  sovereignShell.castShadow = true;
+  b1SovereignCoatGroup.add(sovereignShell);
+  [-1, 1].forEach((side) => {
+    const lapel = new THREE.Mesh(sharedLapelGeo, mats.auroraMintGoldMat);
+    lapel.position.set(side * 0.085, 0.84, 0.368);
+    lapel.rotation.x = -0.22;
+    lapel.rotation.y = side === 1 ? 0.22 : Math.PI - 0.22;
+    b1SovereignCoatGroup.add(lapel);
+  });
+  const sovSash = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.515, 0.025, 10, 28)),
+    mats.prismOrchidSilkMat
+  );
+  sovSash.rotation.x = Math.PI / 2;
+  sovSash.scale.set(1.02, 0.92, 1.0);
+  sovSash.position.y = 0.42;
+  const sovBuckle = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.048, 0)),
+    mats.auroraMintGoldMat
+  );
+  sovBuckle.position.set(0, 0.42, 0.482);
+  sovBuckle.scale.set(1.1, 1.1, 0.52);
+  [0.6, 0.51, 0.31].forEach((by) => {
+    [-0.07, 0.07].forEach((bx) => {
+      const btn = new THREE.Mesh(brassBtnGeo, mats.auroraMintGoldMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(bx, by, 0.464);
+      b1SovereignCoatGroup.add(btn);
+    });
+  });
+  b1SovereignCoatGroup.add(sovSash, sovBuckle);
+  bodyPivot.add(b1SovereignCoatGroup);
+  const b1SovereignCoatSleeveL = buildArmSleeve(
+    -1,
+    mats.sovereignIvoryMat,
+    mats.auroraMintGoldMat,
+    true
+  );
+  const b1SovereignCoatSleeveR = buildArmSleeve(
+    1,
+    mats.sovereignIvoryMat,
+    mats.auroraMintGoldMat,
+    true
+  );
+  leftArm.add(b1SovereignCoatSleeveL);
+  rightArm.add(b1SovereignCoatSleeveR);
+
   const syncAccessories = new THREE.Group();
   syncAccessories.add(bowTieGroup);
   bodyPivot.add(syncAccessories);
@@ -2557,6 +2784,7 @@ export function buildCatRig(
     const hasCustomNeckwear =
       variant === 'primary' &&
       (equippedSet.has('mint-scarf') ||
+        equippedSet.has('prism-scarf') ||
         equippedSet.has('dapper-bowtie') ||
         equippedSet.has('spiked-collar') ||
         equippedSet.has('pearl-necklace') ||
@@ -2578,6 +2806,8 @@ export function buildCatRig(
     headphonesGroup.visible = showHeadphones;
     navyBeretGroup.visible =
       variant === 'primary' && !showHat && equippedSet.has('navy-beret');
+    starlightBeretGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('starlight-beret');
     sailorHatGroup.visible =
       variant === 'primary' && !showHat && equippedSet.has('sailor-hat');
     explorerHatGroup.visible =
@@ -2586,8 +2816,11 @@ export function buildCatRig(
       variant === 'primary' && !showHat && equippedSet.has('detective-cap');
 
     scarfGroup.visible = variant === 'primary' && equippedSet.has('mint-scarf');
+    prismScarfGroup.visible = variant === 'primary' && equippedSet.has('prism-scarf');
     starCrownGroup.visible =
       variant === 'primary' && !showHat && equippedSet.has('star-crown');
+    a1AuroraCrownGroup.visible =
+      variant === 'primary' && !showHat && equippedSet.has('a1-aurora-crown');
     wizardHatGroup.visible =
       variant === 'primary' && !showHat && equippedSet.has('wizard-hat');
     astroHelmetGroup.visible =
@@ -2604,6 +2837,8 @@ export function buildCatRig(
       variant === 'primary' && !showHat && equippedSet.has('chef-hat');
     capeGroup.visible =
       variant === 'primary' && equippedSet.has('superhero-cape');
+    a2CelestialCapeGroup.visible =
+      variant === 'primary' && equippedSet.has('a2-celestial-cape');
     jetpackGroup.visible =
       variant === 'primary' && equippedSet.has('mini-jetpack');
     wingsGroup.visible =
@@ -2624,6 +2859,8 @@ export function buildCatRig(
       variant === 'primary' && equippedSet.has('monocle-mustache');
     starShadesGroup.visible =
       variant === 'primary' && equippedSet.has('star-shades');
+    celestialShadesGroup.visible =
+      variant === 'primary' && equippedSet.has('celestial-shades');
     detectiveLoupeGroup.visible =
       variant === 'primary' && equippedSet.has('detective-loupe');
     dapperBowTieGroup.visible =
@@ -2669,6 +2906,12 @@ export function buildCatRig(
     detectiveTrenchGroup.visible = showTrench;
     detectiveTrenchSleeveL.visible = showTrench;
     detectiveTrenchSleeveR.visible = showTrench;
+
+    const showSovereignCoat =
+      variant === 'primary' && equippedSet.has('b1-sovereign-coat');
+    b1SovereignCoatGroup.visible = showSovereignCoat;
+    b1SovereignCoatSleeveL.visible = showSovereignCoat;
+    b1SovereignCoatSleeveR.visible = showSovereignCoat;
 
     const showTailoredCuffs =
       variant === 'primary' && equippedSet.has('paw-cuffs');
@@ -2752,6 +2995,14 @@ export function buildCatRig(
     pawCuffsRightGroup,
     pastelCuffsLeftGroup,
     pastelCuffsRightGroup,
+    starlightBeretGroup,
+    prismScarfGroup,
+    celestialShadesGroup,
+    a1AuroraCrownGroup,
+    a2CelestialCapeGroup,
+    b1SovereignCoatGroup,
+    b1SovereignCoatSleeveL,
+    b1SovereignCoatSleeveR,
     pinkBlushGroup,
     pinkBowGroup,
     eyelashGroup,

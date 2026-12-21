@@ -14,6 +14,7 @@ import type {
   LessonCategory,
   LessonRecord,
   MeowlandProgressState,
+  PendingMilestoneChest,
   ReviewItem,
   UserProgress,
   VocabCardEntry,
@@ -284,6 +285,17 @@ function mergeMeowlandProgress(
       b.completedVoiceChallengeIds
     ),
     completedCityQuestIds: unionStrings(a.completedCityQuestIds, b.completedCityQuestIds),
+    openedChestIds: unionStrings(a.openedChestIds, b.openedChestIds),
+    pendingMilestoneChests: (() => {
+      const openedSet = new Set(unionStrings(a.openedChestIds, b.openedChestIds));
+      const map = new Map<string, PendingMilestoneChest>();
+      for (const entry of [...(b.pendingMilestoneChests ?? []), ...(a.pendingMilestoneChests ?? [])]) {
+        if (!entry || typeof entry.sourceKey !== 'string' || !entry.sourceKey) continue;
+        if (openedSet.has(entry.sourceKey) || openedSet.has(entry.id)) continue;
+        map.set(entry.sourceKey, entry);
+      }
+      return Array.from(map.values());
+    })(),
     archipelago: (() => {
       const aArch = a.archipelago;
       const bArch = b.archipelago;

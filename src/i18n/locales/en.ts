@@ -913,6 +913,28 @@ export const EN_TRANSLATIONS = {
   'season.greeting.spring': 'Fresh spring practice',
   'season.greeting.summer': 'Bright summer streak',
   'season.greeting.autumn': 'Warm autumn focus',
+
+  // Rarity Tiers & Treasure Chests
+  'rarity.all': 'All',
+  'rarity.common': 'Common',
+  'rarity.uncommon': 'Uncommon',
+  'rarity.rare': 'Rare',
+  'rarity.mythic': 'Mythic',
+  'rarity.legendary': 'Legendary',
+  'shop.filter.rarityLabel': 'Rarity Tier',
+  'shop.lockedBtn': 'Locked',
+  'shop.chestBtn': 'Chest',
+  'shop.openBtn': 'Open',
+  'shop.unlockCefrHint': 'Complete {level} ({done}/{total})',
+  'shop.unlockChestHint': 'Chest Drop',
+  'shop.pendingChestsTitle': 'Milestone Chests ({count})',
+  'shop.pendingChestsDesc': 'Open chests earned from curriculum blocks and study streaks.',
+  'chest.rewardTitle': 'Treasure Chest Opened!',
+  'chest.coinsEarned': '+{coins} Coins',
+  'chest.duplicateBonus': 'Already owned · +{coins} bonus coins',
+  'chest.newItemTag': 'Unlocked Item',
+  'chest.equipBtn': 'Equip',
+  'chest.worldBanner': 'Opened chest! +{coins} Coins · {item}',
 } as const;
 
 export type UiTranslationKey = keyof typeof EN_TRANSLATIONS;

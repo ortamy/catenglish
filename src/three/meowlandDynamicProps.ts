@@ -6,7 +6,12 @@ import {
   type MeowlandItemId,
   type MeowlandPlaceableId,
 } from '../engine/meowlandInventoryEngine';
-import type { Vec3Town } from '../engine/catTownWorld';
+import {
+  getGrandWorldTerrainHeight,
+  MEOWLAND_CHEST_SPAWNS,
+  type Vec3Town,
+} from '../engine/catTownWorld';
+import { resolveAnchoredGroundY } from '../engine/catPhysicsEngine';
 import {
   MEOWLAND_SCAVENGER_TRINKETS,
   type TrinketVisualShape,
@@ -184,7 +189,10 @@ export function createHeldItemAttachment(): HeldItemAttachment {
 }
 
 function createSignCanvasTexture(text: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
+  const canvas =
+    typeof document !== 'undefined'
+      ? document.createElement('canvas')
+      : ({ width: 512, height: 256, getContext: () => null } as unknown as HTMLCanvasElement);
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
@@ -229,7 +237,10 @@ function createSignCanvasTexture(text: string): THREE.CanvasTexture {
 }
 
 function createBlanketTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
+  const canvas =
+    typeof document !== 'undefined'
+      ? document.createElement('canvas')
+      : ({ width: 256, height: 256, getContext: () => null } as unknown as HTMLCanvasElement);
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
@@ -253,8 +264,11 @@ export interface MeowlandDynamicLayer {
   root: THREE.Group;
   pickupHitMeshes: THREE.Mesh[];
   trinketHitMeshes: THREE.Mesh[];
+  chestHitMeshes: THREE.Mesh[];
   syncPickupCooldowns: (cooldowns: Record<string, number>, nowMs: number) => void;
   syncScavengerTrinkets: (foundIds: string[], highlightTrinketId?: string | null) => void;
+  syncChests: (openedChestIds: string[]) => void;
+  triggerChestOpenAnimation: (chestId: string, nowMs?: number) => void;
   syncPlacedProps: (props: PlacedWorldProp[]) => void;
   spawnSocialBurst: (pos: Vec3Town, fxKind: MeowlandFxKind, nowMs?: number) => void;
   spawnCelebrationBurst: (pos: Vec3Town, nowMs?: number) => void;
@@ -353,6 +367,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
 
   // --- 1B. City Scavenger Trinkets (Grounded + Distinct 3D Silhouettes) ---
   const trinketHitMeshes: THREE.Mesh[] = [];
+  const chestHitMeshes: THREE.Mesh[] = [];
   const trinketHitGeo = trackGeo(new THREE.CylinderGeometry(0.72, 0.72, 1.35, 12));
   const trinketHaloGeo = trackGeo(new THREE.RingGeometry(0.32, 0.44, 24));
   const trinketHighlightGeo = trackGeo(new THREE.RingGeometry(0.5, 0.62, 24));
@@ -534,6 +549,179 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       slot.holder.visible = available;
       slot.highlightRing.visible = slot.highlighted;
     }
+  };
+
+  // --- 1c. Grounded 3D Interactive Treasure Chests (common & rare tiers) ---
+  const chestBaseGeo = trackGeo(new THREE.BoxGeometry(0.76, 0.36, 0.56));
+  const chestTrimHGeo = trackGeo(new THREE.BoxGeometry(0.79, 0.055, 0.59));
+  const chestStrapGeo = trackGeo(new THREE.BoxGeometry(0.065, 0.37, 0.58));
+  const chestLidArchGeo = trackGeo(
+    new THREE.CylinderGeometry(0.28, 0.28, 0.76, 16, 1, false, 0, Math.PI)
+  );
+  const chestLidBandGeo = trackGeo(
+    new THREE.CylinderGeometry(0.292, 0.292, 0.065, 16, 1, false, 0, Math.PI)
+  );
+  const chestClaspGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.14, 0.05));
+  const chestHaloGeo = trackGeo(new THREE.RingGeometry(0.56, 0.72, 28));
+  const chestSparkGeo = trackGeo(new THREE.OctahedronGeometry(0.11, 0));
+  const chestHitGeo = trackGeo(new THREE.CylinderGeometry(0.62, 0.62, 0.95, 12));
+
+  const chestWoodCommonMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb98252, roughness: 0.62, metalness: 0.06 })
+  );
+  const chestWoodRareMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.42, metalness: 0.16 })
+  );
+  const chestTrimBrassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.28, metalness: 0.55 })
+  );
+  const chestTrimSkyMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.24, metalness: 0.42 })
+  );
+  const chestInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 0.28,
+      roughness: 0.5,
+    })
+  );
+  const chestAuraCommonMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+    })
+  );
+  const chestAuraRareMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  interface ChestSlot {
+    id: string;
+    opened: boolean;
+    openingStartedAt: number | null;
+    lidPivot: THREE.Group;
+    auraRing: THREE.Mesh;
+    sparkOrb: THREE.Mesh;
+    phase: number;
+  }
+
+  const chestSlots: ChestSlot[] = MEOWLAND_CHEST_SPAWNS.map((spawn, idx) => {
+    const groundY = resolveAnchoredGroundY(
+      spawn.pos.x,
+      spawn.pos.z,
+      getGrandWorldTerrainHeight
+    );
+    const holder = new THREE.Group();
+    holder.position.set(spawn.pos.x, groundY, spawn.pos.z);
+    holder.rotation.y = spawn.yaw;
+
+    const isRare = spawn.kind === 'rare';
+    const bodyMat = isRare ? chestWoodRareMat : chestWoodCommonMat;
+    const trimMat = isRare ? chestTrimSkyMat : chestTrimBrassMat;
+    const auraMat = isRare ? chestAuraRareMat : chestAuraCommonMat;
+
+    const base = new THREE.Mesh(chestBaseGeo, bodyMat);
+    base.position.y = 0.18;
+    base.castShadow = true;
+    base.receiveShadow = true;
+
+    const rim = new THREE.Mesh(chestTrimHGeo, trimMat);
+    rim.position.y = 0.345;
+    rim.castShadow = true;
+
+    const strapL = new THREE.Mesh(chestStrapGeo, trimMat);
+    strapL.position.set(-0.24, 0.185, 0);
+    const strapR = new THREE.Mesh(chestStrapGeo, trimMat);
+    strapR.position.set(0.24, 0.185, 0);
+
+    const clasp = new THREE.Mesh(chestClaspGeo, chestTrimBrassMat);
+    clasp.position.set(0, 0.31, 0.295);
+
+    const glowFill = new THREE.Mesh(chestTrimHGeo, chestInteriorMat);
+    glowFill.scale.set(0.84, 0.4, 0.78);
+    glowFill.position.y = 0.35;
+
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 0.36, -0.28);
+
+    const lidBody = new THREE.Mesh(chestLidArchGeo, bodyMat);
+    lidBody.rotation.z = Math.PI / 2;
+    lidBody.rotation.y = Math.PI / 2;
+    lidBody.position.set(0, 0, 0.28);
+    lidBody.castShadow = true;
+
+    const lidBandL = new THREE.Mesh(chestLidBandGeo, trimMat);
+    lidBandL.rotation.z = Math.PI / 2;
+    lidBandL.rotation.y = Math.PI / 2;
+    lidBandL.position.set(-0.24, 0, 0.28);
+
+    const lidBandR = new THREE.Mesh(chestLidBandGeo, trimMat);
+    lidBandR.rotation.z = Math.PI / 2;
+    lidBandR.rotation.y = Math.PI / 2;
+    lidBandR.position.set(0.24, 0, 0.28);
+
+    lidPivot.add(lidBody, lidBandL, lidBandR);
+
+    const auraRing = new THREE.Mesh(chestHaloGeo, auraMat);
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 0.032;
+
+    const sparkOrb = new THREE.Mesh(chestSparkGeo, isRare ? chestTrimSkyMat : chestTrimBrassMat);
+    sparkOrb.position.set(0, 0.88, 0);
+
+    const hitMesh = new THREE.Mesh(chestHitGeo, pickupHitMat);
+    hitMesh.position.y = 0.48;
+    hitMesh.userData.chestId = spawn.id;
+    chestHitMeshes.push(hitMesh);
+
+    holder.add(base, rim, strapL, strapR, clasp, glowFill, lidPivot, auraRing, sparkOrb, hitMesh);
+    root.add(holder);
+
+    return {
+      id: spawn.id,
+      opened: false,
+      openingStartedAt: null,
+      lidPivot,
+      auraRing,
+      sparkOrb,
+      phase: idx * 0.9,
+    };
+  });
+
+  const syncChests = (openedChestIds: string[]) => {
+    const openedSet = new Set(openedChestIds);
+    for (const slot of chestSlots) {
+      const isOpened = openedSet.has(slot.id);
+      if (isOpened && !slot.opened) {
+        slot.opened = true;
+        if (slot.openingStartedAt === null) {
+          slot.lidPivot.rotation.x = -Math.PI * 0.62;
+        }
+      } else if (!isOpened && slot.opened) {
+        slot.opened = false;
+        slot.openingStartedAt = null;
+        slot.lidPivot.rotation.x = 0;
+      }
+      slot.auraRing.visible = !slot.opened;
+      slot.sparkOrb.visible = !slot.opened;
+    }
+  };
+
+  const triggerChestOpenAnimation = (chestId: string, nowMs: number = performance.now()) => {
+    const slot = chestSlots.find((c) => c.id === chestId);
+    if (!slot) return;
+    slot.opened = true;
+    slot.openingStartedAt = nowMs;
+    slot.auraRing.visible = false;
+    slot.sparkOrb.visible = false;
   };
 
   // --- 2. Placed World Props ---
@@ -949,8 +1137,11 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     root,
     pickupHitMeshes,
     trinketHitMeshes,
+    chestHitMeshes,
     syncPickupCooldowns,
     syncScavengerTrinkets,
+    syncChests,
+    triggerChestOpenAnimation,
     syncPlacedProps,
     spawnSocialBurst,
     spawnCelebrationBurst,

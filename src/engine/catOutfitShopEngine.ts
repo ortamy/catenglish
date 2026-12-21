@@ -1,4 +1,10 @@
-import type { CatOutfitId, CatPersonaId, UserProgress } from '../types/learning.ts';
+import type {
+  CatItemRarity,
+  CatItemSource,
+  CatOutfitId,
+  CatPersonaId,
+  UserProgress,
+} from '../types/learning.ts';
 
 export interface CatPersonaOption {
   id: CatPersonaId;
@@ -18,10 +24,119 @@ export type CatOutfitSetId =
   | 'mountain-explorer-set'
   | 'detective-trench-set';
 
+export interface CatOutfitUnlockCondition {
+  kind: 'cefr-level';
+  level: 'A1' | 'A2' | 'B1';
+}
+
+export interface CatRarityPaletteMeta {
+  id: CatItemRarity;
+  order: number;
+  labelKey: 'rarity.common' | 'rarity.uncommon' | 'rarity.rare' | 'rarity.mythic' | 'rarity.legendary';
+  badgeBgHex: string;
+  badgeTextHex: string;
+  borderHex: string;
+  glowHex: string;
+  chestBodyHex: string;
+  chestTrimHex: string;
+  cardFrameClass: string;
+  badgeClass: string;
+  duplicateCoins: number;
+}
+
+export const RARITY_ORDER: readonly CatItemRarity[] = [
+  'common',
+  'uncommon',
+  'rare',
+  'mythic',
+  'legendary',
+] as const;
+
+export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
+  common: {
+    id: 'common',
+    order: 0,
+    labelKey: 'rarity.common',
+    badgeBgHex: '#F1F5F9',
+    badgeTextHex: '#334155',
+    borderHex: '#CBD5E1',
+    glowHex: '#94A3B8',
+    chestBodyHex: '#D6C4A8',
+    chestTrimHex: '#94A3B8',
+    cardFrameClass: 'border-slate-200 dark:border-slate-700',
+    badgeClass:
+      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-700',
+    duplicateCoins: 12,
+  },
+  uncommon: {
+    id: 'uncommon',
+    order: 1,
+    labelKey: 'rarity.uncommon',
+    badgeBgHex: '#DCFCE7',
+    badgeTextHex: '#065F46',
+    borderHex: '#6EE7B7',
+    glowHex: '#34D399',
+    chestBodyHex: '#A7DFC5',
+    chestTrimHex: '#34D399',
+    cardFrameClass: 'border-emerald-200/90 dark:border-emerald-800/70',
+    badgeClass:
+      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    duplicateCoins: 18,
+  },
+  rare: {
+    id: 'rare',
+    order: 2,
+    labelKey: 'rarity.rare',
+    badgeBgHex: '#E0F2FE',
+    badgeTextHex: '#0369A1',
+    borderHex: '#7DD3FC',
+    glowHex: '#38BDF8',
+    chestBodyHex: '#A9D6F5',
+    chestTrimHex: '#38BDF8',
+    cardFrameClass: 'border-sky-300/90 dark:border-sky-700/80 bg-gradient-to-b from-sky-50/45 via-white to-white dark:from-sky-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    badgeClass:
+      'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+    duplicateCoins: 26,
+  },
+  mythic: {
+    id: 'mythic',
+    order: 3,
+    labelKey: 'rarity.mythic',
+    badgeBgHex: '#F3E8FF',
+    badgeTextHex: '#6B21A8',
+    borderHex: '#D8B4FE',
+    glowHex: '#C084FC',
+    chestBodyHex: '#D8C2F8',
+    chestTrimHex: '#C084FC',
+    cardFrameClass: 'border-purple-300/90 dark:border-purple-700/80 bg-gradient-to-b from-purple-50/45 via-white to-white dark:from-purple-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    badgeClass:
+      'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+    duplicateCoins: 40,
+  },
+  legendary: {
+    id: 'legendary',
+    order: 4,
+    labelKey: 'rarity.legendary',
+    badgeBgHex: '#FEF3C7',
+    badgeTextHex: '#92400E',
+    borderHex: '#FCD34D',
+    glowHex: '#FBBF24',
+    chestBodyHex: '#F7DF9C',
+    chestTrimHex: '#F59E0B',
+    cardFrameClass: 'border-amber-300 dark:border-amber-600/80 bg-gradient-to-b from-amber-50/65 via-white to-white dark:from-amber-950/25 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    badgeClass:
+      'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700',
+    duplicateCoins: 65,
+  },
+};
+
 export interface CatOutfitItem {
   id: CatOutfitId;
   name: string;
   slot: CatOutfitSlot;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: CatOutfitUnlockCondition;
   price: number;
   description: string;
   ruDescription: string;
@@ -82,6 +197,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'star-crown',
     name: 'Gold Crown',
     slot: 'head',
+    rarity: 'mythic',
+    source: 'shop',
     price: 45,
     description: 'Royal five-point gold crown with a jewel peak—leaves Pink Cat’s ear bow visible.',
     ruDescription: 'Королевская золотая корона с самоцветом — не закрывает бантик.',
@@ -92,6 +209,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'wizard-hat',
     name: 'Starry Wizard Hat',
     slot: 'head',
+    rarity: 'rare',
+    source: 'shop',
     price: 50,
     description: 'Midnight-indigo wizard hat dusted with golden stars for clever grammar spells.',
     ruDescription: 'Тёмно-синяя шляпа волшебника со звёздами для грамматических открытий.',
@@ -102,6 +221,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'astro-helmet',
     name: 'Astronaut Helmet',
     slot: 'head',
+    rarity: 'mythic',
+    source: 'shop',
     price: 65,
     description: 'Clear bubble space visor with white collar trim so eyes and ear bow stay visible.',
     ruDescription: 'Прозрачный космический шлем с белым ободком — лицо и бантик отлично видны.',
@@ -112,6 +233,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'bunny-ears',
     name: 'Bunny Ears',
     slot: 'head',
+    rarity: 'common',
+    source: 'shop',
     price: 30,
     description: 'Tall plush cream-and-pink bunny ears framed neatly between the cat’s ears.',
     ruDescription: 'Мягкие плюшевые заячьи ушки, идеально сидящие между ушками котика.',
@@ -122,6 +245,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'beret',
     name: 'Mint Artist Beret',
     slot: 'head',
+    rarity: 'common',
+    source: 'shop',
     price: 25,
     description:
       'Sculpted soft-draped mint felt beret with a fitted plum band, top stem, and studio pin.',
@@ -134,6 +259,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'navy-beret',
     name: 'Navy Felt Beret',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 30,
     description:
       'Tailored midnight-navy wool beret tilted cleanly with a cream inner band and gold crest.',
@@ -146,6 +273,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'sailor-hat',
     name: 'Harbor Sailor Cap',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 30,
     description:
       'Crisp canvas sailor cap with a rolled brim cuff, navy ribbon band, and brass anchor badge.',
@@ -158,6 +287,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'explorer-hat',
     name: 'Highland Explorer Hat',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 35,
     description:
       'Structured sage-khaki felt trail hat with a braided leather band and brass compass crest.',
@@ -170,6 +301,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'detective-cap',
     name: 'Sleuth Deerstalker Cap',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 35,
     description:
       'Checkered tweed detective cap with twin curved visors and tied ear flaps for Sleuthpawy cases.',
@@ -182,6 +315,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'headphones',
     name: 'Studio Cat Headphones',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 35,
     description:
       'Plush cushioned mint earcups, brushed metal sliders, padded headband, and sculpted cat-ear accents.',
@@ -193,6 +328,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'professor-set',
     name: 'Professor Glasses & Bow Tie',
     slot: 'face',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 30,
     description: 'Round metal spectacles, bow tie, and classroom pointer stick.',
     ruDescription: 'Круглые очки профессора, бабочка и указка.',
@@ -204,6 +341,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'pilot-goggles',
     name: 'Pilot Goggles',
     slot: 'face',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 35,
     description: 'Vintage brass & sky-glass aviator goggles worn snugly on the brow.',
     ruDescription: 'Винтажные лётные очки-гогглы с латунной оправой и голубыми линзами.',
@@ -214,6 +353,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'mint-scarf',
     name: 'Cozy Striped Scarf',
     slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
     price: 20,
     description: 'Soft striped knit neck wrap in mint, cream, and coral for breezy walks.',
     ruDescription: 'Тёплый полосатый вязаный шарфик для прогулок по Котограду.',
@@ -224,6 +365,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'dapper-bowtie',
     name: 'Dapper Bow Tie',
     slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
     price: 20,
     description: 'Crisp crimson-rose satin bow tie with a tiny gold collar pin.',
     ruDescription: 'Нарядная алая бабочка с золотой брошью для особого стиля.',
@@ -234,6 +377,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'necktie',
     name: 'Scholar Striped Necktie',
     slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
     price: 25,
     description:
       'Crisp white winged shirt collar paired with a silk regimental-striped necktie and Windsor knot.',
@@ -246,6 +391,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'ruffle-collar',
     name: 'Velvet Ruffle Collar',
     slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
     price: 25,
     description:
       'Pleated pastel scalloped neck ruffle trimmed with velvet piping and a pearl clasp.',
@@ -258,6 +405,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'sailor-scarf',
     name: 'Harbor Neckerchief',
     slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
     price: 20,
     description:
       'Trimmed navy-and-white maritime sailor collar kerchief tied cleanly at the chest.',
@@ -270,6 +419,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'pastel-cardigan',
     name: 'Pastel Cozy Cardigan',
     slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
     price: 45,
     description:
       'Tailored sage-mint cable-knit cardigan with cream ribbed placket, patch pockets, wooden buttons, and cozy cuffs.',
@@ -282,6 +433,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'scholar-blazer',
     name: 'Oxford Scholar Blazer',
     slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
     price: 55,
     description:
       'Structured navy wool academy blazer with notched lapels, brass buttons, crest pocket, and tailored sleeves.',
@@ -294,6 +447,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'sailor-jacket',
     name: 'Harbor Sailor Jacket',
     slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
     price: 50,
     description:
       'Double-breasted maritime pea coat with crisp cream trim, anchor brass buttons, and striped sleeve cuffs.',
@@ -306,6 +461,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'mountain-vest',
     name: 'Mountain Explorer Jacket',
     slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
     price: 50,
     description:
       'Warm terracotta-and-slate highland field jacket with bellows chest pockets, collar tabs, and rolled sleeves.',
@@ -318,6 +475,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'detective-trench',
     name: 'Sleuth Trench Coat',
     slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
     price: 60,
     description:
       'Classic camel gabardine detective trench coat with storm lapels, belted brass buckle waist, and wrist straps.',
@@ -330,6 +489,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'paw-cuffs',
     name: 'Tailored Paw Cuffs',
     slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
     price: 20,
     description:
       'Symmetrical crisp cream-and-navy folded wrist cuffs accented with polished gold cufflink studs.',
@@ -342,6 +503,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'pastel-cuffs',
     name: 'Plush Pastel Cuffs',
     slot: 'paws',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 20,
     description:
       'Scalloped mint-and-lavender knit forepaw warmers finished with dainty satin bows and pearls.',
@@ -354,6 +517,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'superhero-cape',
     name: 'Superhero Cape',
     slot: 'back',
+    rarity: 'rare',
+    source: 'shop',
     price: 45,
     description: 'Flowing crimson-coral hero cape with a gold collar clasp.',
     ruDescription: 'Развевающийся кораллово-алый плащ супергероя с золотой застёжкой.',
@@ -364,6 +529,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'mini-jetpack',
     name: 'Mini Jetpack',
     slot: 'back',
+    rarity: 'mythic',
+    source: 'shop',
     price: 55,
     description: 'Twin brushed-silver rocket thrusters with warm booster flames.',
     ruDescription: 'Мини-реактивный ранец с двумя соплами и огоньками ускорителя.',
@@ -374,6 +541,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'fairy-wings',
     name: 'Fairy & Dragon Wings',
     slot: 'back',
+    rarity: 'rare',
+    source: 'shop',
     price: 50,
     description: 'Iridescent pastel-mint & violet sculpted wings with golden wing ribs.',
     ruDescription: 'Переливающиеся мятно-лавандовые крылышки с золотым каркасом.',
@@ -384,6 +553,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'explorer-pack',
     name: 'School Backpack',
     slot: 'back',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 40,
     description: 'Mint-and-navy school satchel with shoulder straps and brass buckle.',
     ruDescription: 'Школьный рюкзачок с лямками и латунной пряжкой для приключений.',
@@ -395,6 +566,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'roman-crest',
     name: 'Roman Centurion Crest',
     slot: 'head',
+    rarity: 'rare',
+    source: 'shop',
     price: 45,
     description: 'Polished brass helmet topped with a bold crimson crest, tucked neatly between the ears.',
     ruDescription: 'Латунный римский шлем с пышным алым гребнем между ушками.',
@@ -405,6 +578,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'propeller-beanie',
     name: 'Propeller Beanie',
     slot: 'head',
+    rarity: 'rare',
+    source: 'shop',
     price: 30,
     description: 'Bright color-blocked cap crowned with a spinning toy propeller.',
     ruDescription: 'Яркая цветная кепка с пропеллером на макушке.',
@@ -415,6 +590,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'neon-visor',
     name: 'Neon Gamer Visor',
     slot: 'head',
+    rarity: 'mythic',
+    source: 'shop',
     price: 50,
     description: 'Glowing cyan-neon cyber visor and cat-ear light strip for arcade nights.',
     ruDescription: 'Неоновый геймерский визор с подсветкой и светящимися кошачьими ушками.',
@@ -425,6 +602,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'chef-hat',
     name: 'Chef Soufflé Hat',
     slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 40,
     description: 'Tall puffy chef toque crowned with a golden baked croissant.',
     ruDescription: 'Высокий поварской колпак с золотистым круассаном наверху.',
@@ -435,6 +614,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'monocle-mustache',
     name: 'Monocle & Mustache',
     slot: 'face',
+    rarity: 'rare',
+    source: 'shop',
     price: 35,
     description: 'Gold monocle on a dainty chain paired with a dapper handlebar mustache.',
     ruDescription: 'Золотой монокль на цепочке и элегантные закрученные усы.',
@@ -445,6 +626,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'star-shades',
     name: 'Star Shades',
     slot: 'face',
+    rarity: 'rare',
+    source: 'shop',
     price: 30,
     description: 'Playful stylized star-framed sunglasses with rosy tinted lenses.',
     ruDescription: 'Стильные очки в форме звёздочек с розовыми стёклами.',
@@ -455,6 +638,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'detective-loupe',
     name: 'Detective Magnifier',
     slot: 'face',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 40,
     description: 'Sleek detective frames with a flip-down brass magnifying loupe.',
     ruDescription: 'Детективные очки с откидной латунной лупой для поиска улик.',
@@ -466,6 +651,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'spiked-collar',
     name: 'Spiked Collar & Tag',
     slot: 'neck',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     description: 'Midnight leather collar with silver studs and a golden bone charm.',
     ruDescription: 'Тёмный ошейник с серебристыми шипами и золотым жетоном.',
@@ -476,6 +663,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'pearl-necklace',
     name: 'Pearl & Crystal Necklace',
     slot: 'neck',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 40,
     description: 'Lustrous pearl strand centered with a sparkling aqua-crystal pendant.',
     ruDescription: 'Жемчужное ожерелье с сияющей кристальной подвеской.',
@@ -486,6 +675,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'walkie-strap',
     name: 'Walkie-Talkie Strap',
     slot: 'neck',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 35,
     description: 'Cross-body explorer strap carrying a mint-and-slate field walkie-talkie.',
     ruDescription: 'Плечевой ремень исследователя с компактной рацией.',
@@ -497,6 +688,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'rocket-booster',
     name: 'Tiny Rocket Booster',
     slot: 'back',
+    rarity: 'mythic',
+    source: 'shop',
     price: 55,
     description: 'Compact crimson-and-white twin rocket thrusters with cyan plasma glow.',
     ruDescription: 'Компактные парные ракетные ускорители с голубым плазменным свечением.',
@@ -507,6 +700,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'pencil-quiver',
     name: 'Pencil & Book Quiver',
     slot: 'back',
+    rarity: 'common',
+    source: 'shop',
     price: 45,
     description: 'Scholar back quiver holding a giant yellow #2 pencil and stacked study books.',
     ruDescription: 'Колчан ученика с гигантским карандашом и стопкой учебников.',
@@ -517,6 +712,8 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'sushi-pillow',
     name: 'Sushi Roll Pillow',
     slot: 'back',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 40,
     description: 'Plush salmon-and-rice sushi cushion strapped cozily onto the back.',
     ruDescription: 'Мягкая плюшевая подушка-суши с лососем и рисом за спиной.',
@@ -527,10 +724,87 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     id: 'emblem-cape',
     name: 'Mini Cape with Emblem',
     slot: 'back',
+    rarity: 'rare',
+    source: 'shop',
     price: 45,
     description: 'Crisp royal-indigo cropped cape emblazoned with a golden star crest.',
     ruDescription: 'Короткий королевский синий плащ с золотым звёздным гербом.',
     accentHex: '#6366F1',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'starlight-beret',
+    name: 'Starlight Sky Beret',
+    slot: 'head',
+    rarity: 'rare',
+    source: 'chest',
+    price: 0,
+    description: 'Pastel sky-blue felt beret crowned with a pearl star brooch from Meowland chests.',
+    ruDescription: 'Небесно-голубой берет со звёздной жемчужной брошью из сундуков Котограда.',
+    accentHex: '#38BDF8',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'prism-scarf',
+    name: 'Prism Silk Scarf',
+    slot: 'neck',
+    rarity: 'mythic',
+    source: 'chest',
+    price: 0,
+    description: 'Pastel orchid silk scarf accented with a glowing prism crest from treasure chests.',
+    ruDescription: 'Шёлковый пастельно-лиловый шарф с призматическим кулоном из сундуков.',
+    accentHex: '#C084FC',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'celestial-shades',
+    name: 'Celestial Prism Shades',
+    slot: 'face',
+    rarity: 'legendary',
+    source: 'chest',
+    price: 0,
+    description: 'Luminous gold-trimmed pastel crystal eyewear crafted for high-tier chest drops.',
+    ruDescription: 'Золотистые пастельные очки с сияющими линзами из редких сундуков.',
+    accentHex: '#F59E0B',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'a1-aurora-crown',
+    name: 'A1 Aurora Diadem',
+    slot: 'head',
+    rarity: 'legendary',
+    source: 'milestone',
+    unlockCondition: { kind: 'cefr-level', level: 'A1' },
+    price: 0,
+    description: 'Mint-and-gold laurel diadem awarded exclusively for completing all A1 lessons.',
+    ruDescription: 'Мятно-золотая диадема за полное прохождение уровня A1.',
+    accentHex: '#10B981',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'a2-celestial-cape',
+    name: 'A2 Celestial Cloak',
+    slot: 'back',
+    rarity: 'legendary',
+    source: 'milestone',
+    unlockCondition: { kind: 'cefr-level', level: 'A2' },
+    price: 0,
+    description: 'Shimmering periwinkle velvet mantle with gold star clasps for mastering all A2 lessons.',
+    ruDescription: 'Сияющий пастельный плащ со звёздной застёжкой за полное прохождение уровня A2.',
+    accentHex: '#6366F1',
+    keepsPinkBowVisible: true,
+  },
+  {
+    id: 'b1-sovereign-coat',
+    name: 'B1 Sovereign Jacket',
+    slot: 'top',
+    rarity: 'legendary',
+    source: 'milestone',
+    unlockCondition: { kind: 'cefr-level', level: 'B1' },
+    price: 0,
+    description: 'Tailored ivory & gold honor academy coat unlocked exclusively by completing all B1 lessons.',
+    ruDescription: 'Парадный кремово-золотой жакет за полное прохождение уровня B1.',
+    accentHex: '#D97706',
     keepsPinkBowVisible: true,
   },
 ];
@@ -659,6 +933,10 @@ function equipManyWithSlotExclusion(
   return next;
 }
 
+export function isOutfitPurchasableWithCoins(item: CatOutfitItem): boolean {
+  return item.source === 'shop' && item.price > 0;
+}
+
 export function purchaseOutfitInProgress(
   prev: UserProgress,
   outfitId: CatOutfitId
@@ -676,6 +954,23 @@ export function purchaseOutfitInProgress(
       nextProgress: toggleEquipOutfitInProgress(prev, outfitId),
       purchased: false,
       reason: 'Already owned.',
+    };
+  }
+
+  if (item.source === 'milestone') {
+    const req = item.unlockCondition?.level ?? 'A1';
+    return {
+      nextProgress: prev,
+      purchased: false,
+      reason: `Complete ${req} to unlock.`,
+    };
+  }
+
+  if (item.source === 'chest' || !isOutfitPurchasableWithCoins(item)) {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
     };
   }
 
@@ -703,6 +998,33 @@ export function purchaseOutfitInProgress(
       professorAccessories: nextEquipped.includes('professor-set'),
     },
     purchased: true,
+  };
+}
+
+export function grantOwnedOutfitInProgress(
+  prev: UserProgress,
+  outfitId: CatOutfitId,
+  equipNow = false
+): { nextProgress: UserProgress; newlyUnlocked: boolean } {
+  const item = CAT_OUTFIT_CATALOG.find((o) => o.id === outfitId);
+  if (!item) return { nextProgress: prev, newlyUnlocked: false };
+  const owned = resolveOwnedSet(prev);
+  const alreadyOwned = owned.has(outfitId);
+  owned.add(outfitId);
+
+  const currentEquipped = resolveEffectiveEquippedOutfits(prev);
+  const nextEquipped = equipNow
+    ? equipWithSlotExclusion(currentEquipped, item)
+    : currentEquipped;
+
+  return {
+    nextProgress: {
+      ...prev,
+      ownedOutfitIds: Array.from(owned),
+      equippedOutfitIds: nextEquipped,
+      professorAccessories: nextEquipped.includes('professor-set'),
+    },
+    newlyUnlocked: !alreadyOwned,
   };
 }
 

@@ -68,6 +68,12 @@ export const OUTFIT_THUMBNAIL_SPECS: Record<CatOutfitId, OutfitThumbnailSpec> = 
   'pencil-quiver': { id: 'pencil-quiver', yaw: Math.PI - 0.44, pitch: 0.14, fitPadding: 1.14 },
   'sushi-pillow': { id: 'sushi-pillow', yaw: Math.PI - 0.48, pitch: 0.22, fitPadding: 1.14 },
   'emblem-cape': { id: 'emblem-cape', yaw: Math.PI - 0.36, pitch: 0.18, fitPadding: 1.14 },
+  'starlight-beret': { id: 'starlight-beret', yaw: -0.42, pitch: 0.24, fitPadding: 1.16 },
+  'prism-scarf': { id: 'prism-scarf', yaw: 0.34, pitch: 0.2, fitPadding: 1.16 },
+  'celestial-shades': { id: 'celestial-shades', yaw: 0.28, pitch: 0.12, fitPadding: 1.16 },
+  'a1-aurora-crown': { id: 'a1-aurora-crown', yaw: 0.36, pitch: 0.24, fitPadding: 1.16 },
+  'a2-celestial-cape': { id: 'a2-celestial-cape', yaw: Math.PI - 0.5, pitch: 0.2, fitPadding: 1.14 },
+  'b1-sovereign-coat': { id: 'b1-sovereign-coat', yaw: 0.42, pitch: 0.16, fitPadding: 1.16 },
 };
 
 export const PERSONA_THUMBNAIL_SPECS: Record<CatPersonaId, PersonaThumbnailSpec> = {
@@ -175,6 +181,12 @@ export function buildIsolatedOutfitObject(
       'pencil-quiver': rig.pencilQuiverGroup,
       'sushi-pillow': rig.sushiPillowGroup,
       'emblem-cape': rig.emblemCapeGroup,
+      'starlight-beret': rig.starlightBeretGroup,
+      'prism-scarf': rig.prismScarfGroup,
+      'celestial-shades': rig.celestialShadesGroup,
+      'a1-aurora-crown': rig.a1AuroraCrownGroup,
+      'a2-celestial-cape': rig.a2CelestialCapeGroup,
+      'b1-sovereign-coat': rig.b1SovereignCoatGroup,
     };
     if (id === 'propeller-beanie') {
       rig.propellerRotor.rotation.y = 0.55;
@@ -194,6 +206,8 @@ export function buildIsolatedOutfitObject(
       attachSleevePair(rig.mountainVestSleeveL, rig.mountainVestSleeveR);
     } else if (id === 'detective-trench') {
       attachSleevePair(rig.detectiveTrenchSleeveL, rig.detectiveTrenchSleeveR);
+    } else if (id === 'b1-sovereign-coat') {
+      attachSleevePair(rig.b1SovereignCoatSleeveL, rig.b1SovereignCoatSleeveR);
     }
   }
 

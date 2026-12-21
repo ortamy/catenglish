@@ -5,6 +5,7 @@ import {
   Check,
   Cloud,
   Coins,
+  Crown,
   Filter,
   Gift,
   Heart,
@@ -46,8 +47,13 @@ import {
   CatOutfitSetId,
   CatOutfitSlot,
   getOutfitSetQuote,
+  isOutfitPurchasableWithCoins,
+  RARITY_META,
+  RARITY_ORDER,
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
+import { getCefrCompletionStats } from '../engine/chestDropEngine';
+import type { OpenChestOutcome } from '../engine/progressEngine';
 import {
   CRYPTO_DROP_CATALOG,
   estimateTrxAmount,
@@ -65,11 +71,13 @@ import type {
 import {
   CatDecorId,
   CatEmoteId,
+  CatItemRarity,
   CatOutfitId,
   CatPersonaId,
   CatStateId,
   CatToyId,
   CatWishId,
+  PendingMilestoneChest,
   UserProgress,
 } from '../types/learning';
 import { LinkedAccountSummary } from '../types/multiplayer';
@@ -80,6 +88,7 @@ import { PlategaTariffsSection } from './PlategaTariffsSection';
 import { TronCheckoutModal } from './TronCheckoutModal';
 
 type ShopSlotFilter = 'all' | CatOutfitSlot;
+type ShopRarityFilter = 'all' | CatItemRarity;
 type ShopCatalogCategory =
   | 'all'
   | 'outfits'
@@ -190,6 +199,8 @@ interface CatOutfitShopViewProps {
     meta: { txid?: string; simulated: boolean; verified?: boolean }
   ) => { newlyUnlocked: boolean };
   onToggleEquipCryptoItem?: (itemId: CryptoItemId) => void;
+  onOpenPendingChest?: (pendingChestId: string) => OpenChestOutcome | void;
+  onEquipOutfitImmediate?: (outfitId: CatOutfitId) => void;
   onClaimSocialCrateSuccess?: (payload: {
     postUrl: string;
     followedOfficialHandle: boolean;
@@ -231,6 +242,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   onSolveLostToyStory,
   onUnlockCryptoItem,
   onToggleEquipCryptoItem,
+  onOpenPendingChest,
+  onEquipOutfitImmediate,
   cryptoTrackingHooks,
   onMeow,
   onSpeak,
@@ -257,14 +270,19 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     requestedSection?.section === 'crypto' ? 'crypto' : 'all'
   );
   const [slotFilter, setSlotFilter] = useState<ShopSlotFilter>('all');
+  const [rarityFilter, setRarityFilter] = useState<ShopRarityFilter>('all');
   const [statusFilter, setStatusFilter] = useState<ShopAvailabilityFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Modals for Crypto TRON checkout & Lost-Toy Detective mini-story
+  // Modals for Crypto TRON checkout, Milestone Chest Reward & Lost-Toy Detective mini-story
   const [cryptoCheckoutItem, setCryptoCheckoutItem] = useState<CryptoDropItem | null>(null);
+  const [shopChestPopup, setShopChestPopup] = useState<{
+    chest: PendingMilestoneChest;
+    outcome: OpenChestOutcome;
+  } | null>(null);
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [storyFeedback, setStoryFeedback] = useState<{
     message: string;
@@ -397,10 +415,24 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const matchesAvailability = (owned: boolean, price: number): boolean => {
+  const cefrStats = useMemo(
+    () => getCefrCompletionStats(progress),
+    [progress.lessonRecords, progress.ownedOutfitIds]
+  );
+
+  const pendingMilestoneChests = useMemo(
+    () => progress.meowlandProgress?.pendingMilestoneChests ?? [],
+    [progress.meowlandProgress?.pendingMilestoneChests]
+  );
+
+  const matchesAvailability = (
+    owned: boolean,
+    price: number,
+    canBuyWithCoins = true
+  ): boolean => {
     if (statusFilter === 'owned') return owned;
     if (statusFilter === 'unowned') return !owned;
-    if (statusFilter === 'affordable') return !owned && coins >= price;
+    if (statusFilter === 'affordable') return !owned && canBuyWithCoins && coins >= price;
     return true;
   };
 
@@ -414,13 +446,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     }
     return CAT_OUTFIT_CATALOG.filter((item) => {
       if (slotFilter !== 'all' && item.slot !== slotFilter) return false;
+      if (rarityFilter !== 'all' && item.rarity !== rarityFilter) return false;
       const owned = ownedOutfitSet.has(item.id);
-      if (!matchesAvailability(owned, item.price)) return false;
+      if (!matchesAvailability(owned, item.price, isOutfitPurchasableWithCoins(item))) {
+        return false;
+      }
       if (!normalizedQuery) return true;
-      const haystack = `${item.name} ${item.slot} ${SLOT_LABELS[item.slot]} ${item.description} ${item.ruDescription} ${item.setId ?? ''}`.toLowerCase();
+      const haystack = `${item.name} ${item.slot} ${SLOT_LABELS[item.slot]} ${item.rarity} ${item.source} ${item.unlockCondition?.level ?? ''} ${item.description} ${item.ruDescription} ${item.setId ?? ''}`.toLowerCase();
       return haystack.includes(normalizedQuery);
     });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedOutfitSet, statusFilter, coins, normalizedQuery]);
+  }, [
+    showCoinsItems,
+    catalogCategory,
+    slotFilter,
+    rarityFilter,
+    ownedOutfitSet,
+    statusFilter,
+    coins,
+    normalizedQuery,
+  ]);
 
   const filteredSetQuotes = useMemo(() => {
     if (!showCoinsItems || catalogCategory !== 'sets') {
@@ -549,6 +593,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     (catalogCategory !== 'all' ? 1 : 0) +
     (sourceFilter !== 'all' ? 1 : 0) +
     (slotFilter !== 'all' ? 1 : 0) +
+    (rarityFilter !== 'all' ? 1 : 0) +
     (statusFilter !== 'all' ? 1 : 0);
 
   const totalMatchingItems =
@@ -567,6 +612,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     setCatalogCategory('all');
     setSourceFilter('all');
     setSlotFilter('all');
+    setRarityFilter('all');
     setStatusFilter('all');
   };
 
@@ -860,6 +906,46 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
                     </div>
 
+                    {/* Rarity Tier */}
+                    <div className="space-y-1.5">
+                      <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                        {t('shop.filter.rarityLabel')}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['all', ...RARITY_ORDER] as ShopRarityFilter[]).map((r) => {
+                          const active = rarityFilter === r;
+                          const label =
+                            r === 'all' ? t('rarity.all') : t(RARITY_META[r].labelKey);
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              data-testid={`shop-rarity-filter-${r}`}
+                              aria-pressed={active}
+                              onClick={() => {
+                                setRarityFilter(r);
+                                if (r !== 'all') {
+                                  setSourceFilter('all');
+                                  if (catalogCategory !== 'all' && catalogCategory !== 'outfits') {
+                                    setCatalogCategory('outfits');
+                                  }
+                                }
+                              }}
+                              className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
+                                active
+                                  ? 'bg-emerald-700 border-emerald-700 text-white'
+                                  : r === 'all'
+                                    ? 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300'
+                                    : RARITY_META[r].badgeClass
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* Availability Status */}
                     <div className="space-y-1.5">
                       <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
@@ -954,6 +1040,75 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               })}
             </div>
           </div>
+
+          {/* Pending Milestone Treasure Chests (Earned from Curriculum Blocks & Streaks) */}
+          {pendingMilestoneChests.length > 0 && onOpenPendingChest && (
+            <div
+              data-testid="shop-pending-chests-section"
+              className="rounded-2xl border border-amber-300/90 dark:border-amber-700/70 bg-gradient-to-r from-amber-50/80 via-white to-purple-50/70 dark:from-amber-950/30 dark:via-[var(--surface-card)] dark:to-purple-950/25 p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-[var(--text-primary)]">
+                      {t('shop.pendingChestsTitle', { count: pendingMilestoneChests.length })}
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
+                    {t('shop.pendingChestsDesc')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {pendingMilestoneChests.map((chest) => {
+                  const chestMeta = RARITY_META[chest.kind];
+                  const chestLabel = chest.sourceLabel;
+                  return (
+                    <div
+                      key={chest.id}
+                      data-testid={`shop-pending-chest-${chest.id}`}
+                      className={`rounded-xl border p-3 flex items-center justify-between gap-2.5 ${chestMeta.cardFrameClass}`}
+                    >
+                      <div className="min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${chestMeta.badgeClass}`}
+                        >
+                          <Sparkles className="w-3 h-3 shrink-0" />
+                          {t(chestMeta.labelKey)}
+                        </span>
+                        <p className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate mt-1">
+                          {chestLabel}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`shop-open-chest-btn-${chest.id}`}
+                        onClick={() => {
+                          const res = onOpenPendingChest(chest.id);
+                          if (res && res.opened && res.roll) {
+                            onMeow?.();
+                            setShopChestPopup({ chest, outcome: res });
+                            setFeedback({
+                              message: t('chest.worldBanner', {
+                                coins: res.awardedCoins,
+                                item: res.roll.item.name,
+                              }),
+                              tone: 'success',
+                            });
+                          }
+                        }}
+                        className="min-h-[38px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        {t('shop.openBtn')}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Sets Grid (shown only when Sets category is selected; duplicate top strip removed) */}
           {catalogCategory === 'sets' && filteredSetQuotes.length > 0 && (
@@ -1140,21 +1295,53 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {/* Modular Wardrobe Pieces Full-Width Grid */}
           {filteredOutfits.length > 0 && (
             <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-4">
-              <div className="min-w-0">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
-                  {t('shop.modularPieces', { count: filteredOutfits.length })}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
-                  {t('shop.modularPiecesDesc')}
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="min-w-0">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
+                    {t('shop.modularPieces', { count: filteredOutfits.length })}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
+                    {t('shop.modularPiecesDesc')}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  {(['all', ...RARITY_ORDER] as ShopRarityFilter[]).map((r) => {
+                    const active = rarityFilter === r;
+                    const label =
+                      r === 'all' ? t('rarity.all') : t(RARITY_META[r].labelKey);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        data-testid={`shop-wardrobe-rarity-${r}`}
+                        aria-pressed={active}
+                        onClick={() => setRarityFilter(r)}
+                        className={`min-h-[32px] px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+                          active
+                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                            : r === 'all'
+                              ? 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:bg-slate-100'
+                              : RARITY_META[r].badgeClass
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                 {filteredOutfits.map((item) => {
                   const isOwned = ownedOutfitSet.has(item.id);
                   const isEquipped = equippedOutfitSet.has(item.id);
-                  const canAfford = coins >= item.price;
+                  const purchasable = isOutfitPurchasableWithCoins(item);
+                  const canAfford = purchasable && coins >= item.price;
                   const parentSetName = item.setId ? setNameById.get(item.setId) : null;
+                  const rarityMeta = RARITY_META[item.rarity];
+                  const milestoneLevel = item.unlockCondition?.level;
+                  const milestoneStat = milestoneLevel ? cefrStats[milestoneLevel] : null;
 
                   return (
                     <div
@@ -1163,7 +1350,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
                           ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          : rarityMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
@@ -1180,10 +1367,24 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
-                            {SLOT_LABELS[item.slot]}
-                            {parentSetName ? ` · ${parentSetName}` : ''}
-                          </p>
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            <span
+                              data-testid={`shop-outfit-rarity-${item.id}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${rarityMeta.badgeClass}`}
+                            >
+                              {item.rarity === 'legendary' ? (
+                                <Crown className="w-2.5 h-2.5 shrink-0" />
+                              ) : (
+                                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                              )}
+                              {t(rarityMeta.labelKey)}
+                            </span>
+                            <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] truncate">
+                              {SLOT_LABELS[item.slot]}
+                              {parentSetName ? ` · ${parentSetName}` : ''}
+                            </p>
+                          </div>
+
                           <div className="flex items-start justify-between gap-2 mt-0.5">
                             <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                               {item.name}
@@ -1209,6 +1410,26 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
                             <Check className="w-3.5 h-3.5 shrink-0" />
                             {t('shop.unlocked')}
+                          </span>
+                        ) : item.source === 'milestone' && milestoneStat ? (
+                          <span
+                            data-testid={`shop-outfit-lock-hint-${item.id}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums"
+                          >
+                            <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            {t('shop.unlockCefrHint', {
+                              level: milestoneStat.level,
+                              done: milestoneStat.completed,
+                              total: milestoneStat.total,
+                            })}
+                          </span>
+                        ) : item.source === 'chest' ? (
+                          <span
+                            data-testid={`shop-outfit-chest-hint-${item.id}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-800 dark:text-purple-300 whitespace-nowrap shrink-0"
+                          >
+                            <Gift className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                            {t('shop.unlockChestHint')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
@@ -1250,7 +1471,15 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                   : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                           }`}
                         >
-                          {isEquipped ? t('shop.equipped') : isOwned ? t('shop.equip') : t('shop.buy')}
+                          {isEquipped
+                            ? t('shop.equipped')
+                            : isOwned
+                              ? t('shop.equip')
+                              : item.source === 'milestone'
+                                ? t('shop.lockedBtn')
+                                : item.source === 'chest'
+                                  ? t('shop.chestBtn')
+                                  : t('shop.buy')}
                         </button>
                       </div>
                     </div>
@@ -2202,6 +2431,122 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               </p>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Milestone Chest Reward Modal */}
+      {shopChestPopup && shopChestPopup.outcome.roll && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shop-chest-reward-title"
+          onClick={() => setShopChestPopup(null)}
+        >
+          {(() => {
+            const roll = shopChestPopup.outcome.roll!;
+            const itemMeta = RARITY_META[roll.item.rarity];
+            const chestMeta = RARITY_META[roll.chestKind];
+            const chestTitle = shopChestPopup.chest.sourceLabel;
+            return (
+              <div
+                data-testid="shop-chest-reward-modal"
+                className="w-full max-w-sm bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-amber-300 dark:border-amber-700/80 shadow-2xl p-5 space-y-4"
+                onClick={(ev) => ev.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${chestMeta.badgeClass}`}
+                    >
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                      {t(chestMeta.labelKey)}
+                    </span>
+                    <h3
+                      id="shop-chest-reward-title"
+                      className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1"
+                    >
+                      {t('chest.rewardTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
+                      {chestTitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close reward"
+                    onClick={() => setShopChestPopup(null)}
+                    className="min-w-[34px] min-h-[34px] rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className={`rounded-xl border p-3.5 space-y-2.5 ${itemMeta.cardFrameClass}`}>
+                  <div className="relative h-36 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                    <Interactive3DItemPreview
+                      descriptor={{ kind: 'outfit', id: roll.item.id }}
+                      accentHex={roll.item.accentHex}
+                      reducedMotion={progress.reducedMotion}
+                      staticSceneMode={progress.staticSceneMode}
+                      testId="shop-chest-reward-3d-preview"
+                      ariaLabel={`${roll.item.name} 3D model`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${itemMeta.badgeClass}`}
+                    >
+                      {roll.item.rarity === 'legendary' ? (
+                        <Crown className="w-2.5 h-2.5 shrink-0" />
+                      ) : (
+                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                      )}
+                      {t(itemMeta.labelKey)}
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      {t('chest.newItemTag')}
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                    {roll.item.name}
+                  </p>
+                  {roll.duplicateConverted && (
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                      {t('chest.duplicateBonus', { coins: roll.duplicateBonusCoins })}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
+                    <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    {t('chest.coinsEarned', { coins: shopChestPopup.outcome.awardedCoins })}
+                  </span>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onEquipOutfitImmediate && (
+                      <button
+                        type="button"
+                        data-testid="shop-chest-equip-btn"
+                        onClick={() => {
+                          onEquipOutfitImmediate(roll.item.id);
+                          setShopChestPopup(null);
+                          setFeedback({
+                            message: `Equipped ${roll.item.name}!`,
+                            tone: 'success',
+                          });
+                        }}
+                        className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        {t('chest.equipBtn')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

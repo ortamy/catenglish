@@ -572,6 +572,25 @@ export interface VocabCardProgress {
 
 export type CatPersonaId = 'classic' | 'pink-teacher';
 
+export type CatItemRarity =
+  | 'common'
+  | 'uncommon'
+  | 'rare'
+  | 'mythic'
+  | 'legendary';
+
+export type CatItemSource = 'shop' | 'chest' | 'milestone';
+
+export type MeowlandChestKind = 'common' | 'rare' | 'mythic' | 'legendary';
+
+export interface PendingMilestoneChest {
+  id: string;
+  kind: MeowlandChestKind;
+  sourceKey: string;
+  sourceLabel: string;
+  grantedAtIso: string;
+}
+
 export type CatOutfitId =
   | 'beret'
   | 'navy-beret'
@@ -614,7 +633,13 @@ export type CatOutfitId =
   | 'rocket-booster'
   | 'pencil-quiver'
   | 'sushi-pillow'
-  | 'emblem-cape';
+  | 'emblem-cape'
+  | 'starlight-beret'
+  | 'prism-scarf'
+  | 'celestial-shades'
+  | 'a1-aurora-crown'
+  | 'a2-celestial-cape'
+  | 'b1-sovereign-coat';
 
 export type AiProviderMode = 'free' | 'paid' | 'local';
 
@@ -666,6 +691,8 @@ export interface MeowlandProgressState {
   completedFavorHotspots: string[];
   completedVoiceChallengeIds: string[];
   completedCityQuestIds: string[];
+  openedChestIds?: string[];
+  pendingMilestoneChests?: PendingMilestoneChest[];
   archipelago?: ArchipelagoProgressState;
 }
 

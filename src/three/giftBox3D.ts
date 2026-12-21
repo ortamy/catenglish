@@ -143,7 +143,7 @@ function buildGiftScene(envTexture: THREE.Texture | null): BuiltGiftScene {
   }
 
   const camera = new THREE.PerspectiveCamera(DEFAULT_CAMERA_FOV, 1, 0.1, 20);
-  camera.position.set(0, 0.42, 4.15);
+  camera.position.set(0, 0.45, 4.75);
   camera.lookAt(0, 0.08, 0);
 
   const hemi = new THREE.HemisphereLight(0xfffbeb, 0x064e3b, 1.35);

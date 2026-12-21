@@ -46,6 +46,7 @@ Static world registries exported by `src/engine/catTownWorld.ts` are consumed id
 | `GRAND_WORLD_CAMPFIRE_TENT` | 1 | `createAnchoredCylinderEntity` (`radius: 1.28`, `sinkOffset: 0.08`, `minYPad: 0.45`) |
 | `GRAND_WORLD_HARBOR_BOLLARDS` | 4 | Unifies `[-24.2, -22.2, -16.8, -10.2]` outside Ocean Pier opening |
 | `GRAND_WORLD_LAMP_COORDS` | 4 | Streetlamps along main boulevard (`radius: 0.28`) |
+| `MEOWLAND_CHEST_SPAWNS` | 5 | `createAnchoredBoxEntity` (`halfX: 0.42`, `halfZ: 0.34`, `height: 0.62`, `minYPad: 0.4`), grounded via `resolveAnchoredGroundY` and animated in `meowlandDynamicProps.ts` (`lidPivot` hinge, `reducedMotion`-safe, persisted in `openedChestIds`) |
 
 ### Player-Placed Props (`buildPlacedPropColliders` in `src/engine/meowlandInventoryEngine.ts`)
 - `picnic-blanket`: flat wearable mat (walk-over allowed).

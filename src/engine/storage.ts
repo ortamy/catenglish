@@ -26,6 +26,8 @@ import type {
   CatStateId,
   CatToyId,
   CatWishId,
+  MeowlandChestKind,
+  PendingMilestoneChest,
   TalkDifficultyPreference,
   UserProgress,
 } from '../types/learning';
@@ -312,7 +314,7 @@ export function loadProgress(): UserProgress {
         parsed.socialGrowth,
         base.socialGrowth?.myReferralCode
       ),
-      claimedRewardIds: sanitizeStringList(parsed.claimedRewardIds).slice(-200),
+      claimedRewardIds: sanitizeStringList(parsed.claimedRewardIds).slice(-250),
       quickSessionsCompleted:
         typeof parsed.quickSessionsCompleted === 'number' && parsed.quickSessionsCompleted >= 0
           ? Math.round(parsed.quickSessionsCompleted)
@@ -447,6 +449,21 @@ function sanitizeOrMigrateMeowlandProgress(
     completedCityQuestIds: Array.from(
       new Set([...sanitizeStringList(raw?.completedCityQuestIds), ...legacyQuestIds])
     ),
+    openedChestIds: sanitizeStringList(raw?.openedChestIds),
+    pendingMilestoneChests: Array.isArray(raw?.pendingMilestoneChests)
+      ? raw.pendingMilestoneChests.filter((entry): entry is PendingMilestoneChest => {
+          if (!entry || typeof entry !== 'object') return false;
+          const kind = entry.kind as MeowlandChestKind;
+          return (
+            typeof entry.id === 'string' &&
+            entry.id.trim().length > 0 &&
+            typeof entry.sourceKey === 'string' &&
+            entry.sourceKey.trim().length > 0 &&
+            typeof entry.sourceLabel === 'string' &&
+            (kind === 'common' || kind === 'rare' || kind === 'mythic' || kind === 'legendary')
+          );
+        })
+      : [],
     archipelago: (() => {
       const validIslandIds = new Set<string>([
         'lighthouse-port',

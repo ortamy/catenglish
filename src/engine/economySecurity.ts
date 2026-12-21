@@ -7,6 +7,7 @@ import type {
   CatToyId,
   CatWishId,
   LessonCategory,
+  PendingMilestoneChest,
   UserProgress,
 } from '../types/learning.ts';
 import {
@@ -131,7 +132,7 @@ export function normalizeClaimedRewardIds(raw: unknown): string[] {
         .map((item) => item.trim().slice(0, 64))
         .filter((item) => item.length > 0)
     )
-  ).slice(-200);
+  ).slice(-250);
 }
 
 /**
@@ -325,40 +326,59 @@ export function reconcileSyncedProgressWithServer(params: {
       serverProgress.quickSessionsCompleted ?? 0,
       clientProgress.quickSessionsCompleted ?? 0
     ),
-    meowlandProgress: clientProgress.meowlandProgress
-      ? {
-          ...clientProgress.meowlandProgress,
-          archipelago: {
-            currentIslandId:
-              clientProgress.meowlandProgress.archipelago?.currentIslandId ??
-              serverProgress.meowlandProgress?.archipelago?.currentIslandId ??
-              'lighthouse-port',
-            visitedIslandIds: Array.from(
-              new Set([
+    meowlandProgress: clientProgress.meowlandProgress || serverProgress.meowlandProgress
+      ? (() => {
+          const baseClient = clientProgress.meowlandProgress;
+          const baseServer = serverProgress.meowlandProgress;
+          const openedChestIds = Array.from(
+            new Set([...(baseServer?.openedChestIds ?? []), ...(baseClient?.openedChestIds ?? [])])
+          ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+          const openedSet = new Set(openedChestIds);
+          const pendingMap = new Map<string, PendingMilestoneChest>();
+          for (const entry of [
+            ...(baseServer?.pendingMilestoneChests ?? []),
+            ...(baseClient?.pendingMilestoneChests ?? []),
+          ]) {
+            if (!entry || typeof entry.sourceKey !== 'string' || !entry.sourceKey) continue;
+            if (openedSet.has(entry.sourceKey) || openedSet.has(entry.id)) continue;
+            pendingMap.set(entry.sourceKey, entry);
+          }
+          return {
+            ...(baseClient ?? baseServer)!,
+            openedChestIds,
+            pendingMilestoneChests: Array.from(pendingMap.values()),
+            archipelago: {
+              currentIslandId:
+                baseClient?.archipelago?.currentIslandId ??
+                baseServer?.archipelago?.currentIslandId ??
                 'lighthouse-port',
-                ...(serverProgress.meowlandProgress?.archipelago?.visitedIslandIds ?? []),
-                ...(clientProgress.meowlandProgress.archipelago?.visitedIslandIds ?? []),
-              ])
-            ) as ArchipelagoIslandId[],
-            completedChallengeIds: Array.from(
-              new Set([
-                ...(serverProgress.meowlandProgress?.archipelago?.completedChallengeIds ?? []),
-                ...(clientProgress.meowlandProgress.archipelago?.completedChallengeIds ?? []),
-              ])
-            ),
-            litBeaconIslandIds: Array.from(
-              new Set([
-                ...(serverProgress.meowlandProgress?.archipelago?.litBeaconIslandIds ?? []),
-                ...(clientProgress.meowlandProgress.archipelago?.litBeaconIslandIds ?? []),
-              ])
-            ) as ArchipelagoIslandId[],
-            totalVoyages: Math.max(
-              serverProgress.meowlandProgress?.archipelago?.totalVoyages ?? 0,
-              clientProgress.meowlandProgress.archipelago?.totalVoyages ?? 0
-            ),
-          },
-        }
-      : serverProgress.meowlandProgress,
+              visitedIslandIds: Array.from(
+                new Set([
+                  'lighthouse-port',
+                  ...(baseServer?.archipelago?.visitedIslandIds ?? []),
+                  ...(baseClient?.archipelago?.visitedIslandIds ?? []),
+                ])
+              ) as ArchipelagoIslandId[],
+              completedChallengeIds: Array.from(
+                new Set([
+                  ...(baseServer?.archipelago?.completedChallengeIds ?? []),
+                  ...(baseClient?.archipelago?.completedChallengeIds ?? []),
+                ])
+              ),
+              litBeaconIslandIds: Array.from(
+                new Set([
+                  ...(baseServer?.archipelago?.litBeaconIslandIds ?? []),
+                  ...(baseClient?.archipelago?.litBeaconIslandIds ?? []),
+                ])
+              ) as ArchipelagoIslandId[],
+              totalVoyages: Math.max(
+                baseServer?.archipelago?.totalVoyages ?? 0,
+                baseClient?.archipelago?.totalVoyages ?? 0
+              ),
+            },
+        };
+      })()
+      : undefined,
     socialGrowth: {
       ...clientGrowth,
       myReferralCode: params.serverReferralCode,

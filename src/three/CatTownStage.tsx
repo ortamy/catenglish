@@ -44,6 +44,8 @@ import {
   getGrandWorldTerrainHeight,
   getLocationPhysicsLayout,
   getLocationSpec,
+  getMeowlandChestSpawn,
+  MEOWLAND_CHEST_SPAWNS,
   TOWN_PROPS,
   TownHotspot,
   TownLocationId,
@@ -166,6 +168,8 @@ interface CatTownStageProps {
   onVoyageComplete?: (destId: ArchipelagoIslandId) => void;
   onArchipelagoBeaconClick?: (islandId: ArchipelagoIslandId) => void;
   onArchipelagoFerryClick?: () => void;
+  openedChestIds?: string[];
+  onOpenChest?: (chestId: string) => void;
   className?: string;
 }
 
@@ -287,6 +291,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onVoyageComplete,
   onArchipelagoBeaconClick,
   onArchipelagoFerryClick,
+  openedChestIds = [],
+  onOpenChest,
   className = '',
 }) => {
   const { t } = useI18n();
@@ -398,6 +404,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onVoyageComplete,
     onArchipelagoBeaconClick,
     onArchipelagoFerryClick,
+    openedChestIds,
+    onOpenChest,
+    recentTriggeredChestAt: new Map<string, number>(),
     syncAppearanceNow: null as (() => void) | null,
     syncRemotePlayersNow: null as (() => void) | null,
     syncMeowlandDynamicNow: null as (() => void) | null,
@@ -445,6 +454,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onVoyageComplete = onVoyageComplete;
     s.onArchipelagoBeaconClick = onArchipelagoBeaconClick;
     s.onArchipelagoFerryClick = onArchipelagoFerryClick;
+    s.openedChestIds = openedChestIds;
+    s.onOpenChest = onOpenChest;
     if (!s.activeVoyage && activeIslandId) {
       s.activeIslandId = activeIslandId;
     }
@@ -923,6 +934,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       if (!dynamicLayer) return;
       dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, Date.now());
       dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
+      dynamicLayer.syncChests(s.openedChestIds ?? []);
       dynamicLayer.syncPlacedProps(s.placedProps ?? []);
       const perfNow = performance.now();
       if (s.celebrationFxRequest && s.celebrationFxRequest.nonce !== s.lastCelebrationNonce) {
@@ -1244,6 +1256,22 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
               stateRef.current.onCollectPickup?.(pickupId);
               return;
             }
+          }
+        }
+
+        const chestHits = raycaster.intersectObjects(dynamicLayer.chestHitMeshes, false);
+        if (chestHits.length > 0) {
+          const chestId = chestHits[0].object.userData.chestId as string | undefined;
+          if (chestId && !(stateRef.current.openedChestIds ?? []).includes(chestId)) {
+            const nowPerf = performance.now();
+            const spawn = getMeowlandChestSpawn(chestId);
+            dynamicLayer.triggerChestOpenAnimation(chestId, nowPerf);
+            if (spawn) {
+              dynamicLayer.spawnCelebrationBurst(spawn.pos, nowPerf);
+            }
+            stateRef.current.recentTriggeredChestAt.set(chestId, nowPerf);
+            stateRef.current.onOpenChest?.(chestId);
+            return;
           }
         }
       }
@@ -2107,9 +2135,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             ? 0.16 + Math.sin(elapsed * 9.0) * 0.09
             : Math.sin(elapsed * 2.2) * 0.03;
       }
+      if (playerCat.a2CelestialCapeGroup.visible && !s.reducedMotion) {
+        playerCat.a2CelestialCapeGroup.rotation.x =
+          isMoving || !latestPhysics.grounded
+            ? 0.16 + Math.sin(elapsed * 9.0) * 0.09
+            : Math.sin(elapsed * 2.2) * 0.03;
+      }
 
       townEnv.updateIdle(elapsed, s.reducedMotion);
-      dynamicLayer?.update(elapsed, now, s.reducedMotion);
+      dynamicLayer?.update(elapsed, now, s.reducedMotion || s.staticSceneMode);
 
       if (locationId === 'grand-world') {
         if (!s.activeVoyage) {
@@ -2226,6 +2260,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
         if (dynamicLayer && locationId === 'grand-world') {
           dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
+          dynamicLayer.syncChests(s.openedChestIds ?? []);
           if (s.onCollectTrinket) {
             const nearTrinket = findNearestUnfoundTrinket(
               s.catPos,
@@ -2234,6 +2269,22 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             );
             if (nearTrinket) {
               s.onCollectTrinket(nearTrinket.id);
+            }
+          }
+          if (s.onOpenChest && !s.activeVoyage && s.activeIslandId === 'lighthouse-port') {
+            const openedSet = new Set(s.openedChestIds ?? []);
+            for (const chest of MEOWLAND_CHEST_SPAWNS) {
+              if (openedSet.has(chest.id)) continue;
+              const lastAttempt = s.recentTriggeredChestAt.get(chest.id) ?? 0;
+              if (now - lastAttempt < 1200) continue;
+              const dChest = Math.hypot(s.catPos.x - chest.pos.x, s.catPos.z - chest.pos.z);
+              if (dChest <= 1.65) {
+                s.recentTriggeredChestAt.set(chest.id, now);
+                dynamicLayer.triggerChestOpenAnimation(chest.id, now);
+                dynamicLayer.spawnCelebrationBurst(chest.pos, now);
+                s.onOpenChest(chest.id);
+                break;
+              }
             }
           }
         }

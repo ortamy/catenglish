@@ -1,4 +1,4 @@
-import type { CatAction, CatOutfitId } from '../types/learning.ts';
+import type { CatAction, CatOutfitId, MeowlandChestKind } from '../types/learning.ts';
 import {
   type BoxCollider,
   createAnchoredBoxEntity,
@@ -6,6 +6,7 @@ import {
   type CylinderCollider,
   type PortalVolume,
   type RampCollider,
+  resolveAnchoredGroundY,
   resolveCatWorldCollisions,
   resolveSupportSurface,
   type WorldPhysicsLayout,
@@ -2054,6 +2055,83 @@ export const GRAND_WORLD_BEACH_UMBRELLAS: readonly [number, number, number][] = 
   [33.8, 26.8, 0],
 ];
 
+export interface MeowlandChestSpawnSpec {
+  id: string;
+  kind: MeowlandChestKind;
+  districtId: GrandWorldDistrictId;
+  label: string;
+  pos: Vec3Town;
+  yaw: number;
+}
+
+/** Single source of truth for grounded interactive treasure chests on Meowland. */
+export const MEOWLAND_CHEST_SPAWNS: readonly MeowlandChestSpawnSpec[] = [
+  {
+    id: 'chest-plaza-east',
+    kind: 'common',
+    districtId: 'fountain-plaza',
+    label: 'Plaza Courtyard Chest',
+    pos: {
+      x: 5.2,
+      y: resolveAnchoredGroundY(5.2, 0.8, getGrandWorldTerrainHeight),
+      z: 0.8,
+    },
+    yaw: -Math.PI * 0.45,
+  },
+  {
+    id: 'chest-bakery-garden',
+    kind: 'common',
+    districtId: 'cat-cafe',
+    label: 'Bakery Garden Chest',
+    pos: {
+      x: -25.4,
+      y: resolveAnchoredGroundY(-25.4, -2.0, getGrandWorldTerrainHeight),
+      z: -2.0,
+    },
+    yaw: Math.PI * 0.35,
+  },
+  {
+    id: 'chest-park-pergola',
+    kind: 'rare',
+    districtId: 'sunny-park',
+    label: 'Pergola Meadow Chest',
+    pos: {
+      x: 22.8,
+      y: resolveAnchoredGroundY(22.8, 10.6, getGrandWorldTerrainHeight),
+      z: 10.6,
+    },
+    yaw: -Math.PI * 0.72,
+  },
+  {
+    id: 'chest-emerald-cove',
+    kind: 'rare',
+    districtId: 'sunny-cove',
+    label: 'Emerald Cove Driftwood Chest',
+    pos: {
+      x: 27.2,
+      y: resolveAnchoredGroundY(27.2, 21.4, getGrandWorldTerrainHeight),
+      z: 21.4,
+    },
+    yaw: Math.PI * 0.85,
+  },
+  {
+    id: 'chest-pine-camp',
+    kind: 'common',
+    districtId: 'pine-peaks',
+    label: 'Pine Peaks Trail Chest',
+    pos: {
+      x: -18.2,
+      y: resolveAnchoredGroundY(-18.2, -35.8, getGrandWorldTerrainHeight),
+      z: -35.8,
+    },
+    yaw: 0.38,
+  },
+];
+
+export function getMeowlandChestSpawn(chestId: string): MeowlandChestSpawnSpec | null {
+  return MEOWLAND_CHEST_SPAWNS.find((c) => c.id === chestId) ?? null;
+}
+
 /** Single source of truth for all 58 Pine Peaks alpine pine trees ([x, z, scale]). */
 export const GRAND_WORLD_PINE_TREES: readonly [number, number, number][] = [
   [-42, -26, 1.2], [-37, -33, 1.35], [-31, -39, 1.15], [-28, -44, 1.4], [-15, -28, 1.1],
@@ -3150,6 +3228,23 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       kind: 'prop',
     });
     cylinders.push(tentEntity.collider);
+
+    MEOWLAND_CHEST_SPAWNS.forEach((chest) => {
+      const chestEntity = createAnchoredBoxEntity({
+        id: chest.id,
+        label: chest.label,
+        x: chest.pos.x,
+        z: chest.pos.z,
+        halfX: 0.42,
+        halfZ: 0.34,
+        height: 0.62,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        minYPad: 0.4,
+        walkableTop: false,
+        kind: 'prop',
+      });
+      boxes.push(chestEntity.collider);
+    });
   }
 
   return {

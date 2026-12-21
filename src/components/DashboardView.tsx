@@ -1155,8 +1155,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onMouseLeave={() => setEarnCardHovered(false)}
           className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm"
         >
-          <div className="flex items-start sm:items-center gap-3 pr-9 sm:pr-0 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-800/80 dark:bg-emerald-950/75 border border-emerald-600/60 dark:border-emerald-700/70 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
               <GiftIcon3D
                 size="lg"
                 hovered={earnCardHovered}
@@ -1165,8 +1165,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 testId="dashboard-invite-gift-3d"
               />
             </div>
-            <div className="space-y-0.5 min-w-0">
-              <h2 className="font-display text-base font-bold text-white">
+            <div className="space-y-0.5 min-w-0 flex-1">
+              <h2 className="font-display text-base font-bold text-white truncate">
                 {t('dashboard.referEarnCardTitle')}
               </h2>
               <p className="text-xs sm:text-sm text-emerald-50 leading-snug">

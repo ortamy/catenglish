@@ -152,7 +152,7 @@ import {
 } from './data/lazyDatasets';
 import { VOCAB_CARD_SUMMARY_ENTRIES } from './data/vocabCardIndex';
 import { BadgeActionTarget } from './engine/badgesEngine';
-import { GrandWorldDistrictId } from './engine/catTownWorld';
+import { getMeowlandChestSpawn, GrandWorldDistrictId } from './engine/catTownWorld';
 import {
   exitFullscreenSync,
   getFullscreenElement,
@@ -175,6 +175,7 @@ import {
 } from './engine/catCareAndCatalogEngine';
 import {
   CatOutfitSetId,
+  grantOwnedOutfitInProgress,
   purchaseOutfitInProgress,
   purchaseOutfitSetInProgress,
   resolveEffectiveEquippedOutfits,
@@ -202,6 +203,9 @@ import {
   sanitizeNickname,
 } from './engine/multiplayerEngine';
 import {
+  type OpenChestOutcome,
+  openPendingMilestoneChestInProgress,
+  openWorldChestInProgress,
   awardActivityProgress,
   awardTalkStudioXpAndCoinsInProgress,
   calculateLessonCompletionBonus,
@@ -1174,6 +1178,44 @@ export default function App() {
       return { purchased: outcome.purchased, reason: outcome.reason };
     },
     [runProgressMutation]
+  );
+
+  const handleOpenWorldChest = useCallback(
+    (chestId: string): OpenChestOutcome => {
+      const chestKind = getMeowlandChestSpawn(chestId)?.kind ?? 'common';
+      const outcome = runProgressMutation((prev) =>
+        openWorldChestInProgress(prev, { chestId, chestKind })
+      );
+      if (outcome.opened) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return outcome;
+    },
+    [runProgressMutation]
+  );
+
+  const handleOpenPendingMilestoneChest = useCallback(
+    (pendingChestId: string): OpenChestOutcome => {
+      const outcome = runProgressMutation((prev) =>
+        openPendingMilestoneChestInProgress(prev, pendingChestId)
+      );
+      if (outcome.opened) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return outcome;
+    },
+    [runProgressMutation]
+  );
+
+  const handleEquipOutfitImmediate = useCallback(
+    (outfitId: CatOutfitId) => {
+      updateProgress((prev) => {
+        if (!prev.ownedOutfitIds?.includes(outfitId)) return prev;
+        return grantOwnedOutfitInProgress(prev, outfitId, true).nextProgress;
+      });
+      playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+    },
+    [updateProgress]
   );
 
   const handlePurchaseOrToggleOutfitSet = useCallback(
@@ -2723,6 +2765,8 @@ export default function App() {
               return spent;
             }}
             onSyncMeowlandUnlockToShop={handleSyncMeowlandUnlockToShop}
+            onOpenChest={handleOpenWorldChest}
+            onEquipOutfitImmediate={handleEquipOutfitImmediate}
             onStartLessonById={handleOpenLessonById}
             onOpenVocabDeck={handleOpenVocabDeck}
             onFullscreenChange={setTownIsFullscreen}
@@ -2739,6 +2783,8 @@ export default function App() {
             onSelectPersona={handleSelectPersona}
             onPurchaseOrToggleOutfit={handlePurchaseOrToggleOutfit}
             onPurchaseOrToggleOutfitSet={handlePurchaseOrToggleOutfitSet}
+            onOpenPendingChest={handleOpenPendingMilestoneChest}
+            onEquipOutfitImmediate={handleEquipOutfitImmediate}
             onPurchaseOrToggleToy={handlePurchaseOrToggleToy}
             onPurchaseEmote={handlePurchaseEmote}
             onPurchaseOrToggleDecor={handlePurchaseOrToggleDecor}

@@ -4,9 +4,11 @@ import {
   awardCoinsInProgress,
   CAT_OUTFIT_CATALOG,
   INITIAL_COINS,
+  isOutfitPurchasableWithCoins,
   isValidCatOutfitId,
   previewOutfitWithEquipped,
   purchaseOutfitInProgress,
+  RARITY_META,
   resolveEffectiveEquippedOutfits,
   selectCatPersonaInProgress,
   shouldShowPinkSignatureBow,
@@ -110,6 +112,12 @@ test('expanded catalog covers headwear, neckwear, top, paws, face, and backwear 
     'pencil-quiver',
     'sushi-pillow',
     'emblem-cape',
+    'starlight-beret',
+    'prism-scarf',
+    'celestial-shades',
+    'a1-aurora-crown',
+    'a2-celestial-cape',
+    'b1-sovereign-coat',
   ] as const;
 
   for (const id of expectedIds) {
@@ -332,4 +340,29 @@ test('curated outfit sets prorate owned pieces, discount missing pieces, and equ
       'paw-cuffs',
     ])
   );
+});
+
+test('every catalog item carries a valid rarity tier and blocks direct coin purchase for chest/milestone items', () => {
+  for (const item of CAT_OUTFIT_CATALOG) {
+    assert.ok(RARITY_META[item.rarity], `Missing RARITY_META for ${item.id}`);
+    assert.ok(
+      item.source === 'shop' || item.source === 'chest' || item.source === 'milestone',
+      `Invalid source for ${item.id}`
+    );
+  }
+
+  let state = awardCoinsInProgress(createInitialProgress(), 5000);
+  const chestItem = CAT_OUTFIT_CATALOG.find((i) => i.id === 'starlight-beret')!;
+  const milestoneItem = CAT_OUTFIT_CATALOG.find((i) => i.id === 'a1-aurora-crown')!;
+  assert.equal(isOutfitPurchasableWithCoins(chestItem), false);
+  assert.equal(isOutfitPurchasableWithCoins(milestoneItem), false);
+
+  const chestBuy = purchaseOutfitInProgress(state, 'starlight-beret');
+  assert.equal(chestBuy.purchased, false);
+  assert.equal(chestBuy.nextProgress.coins, state.coins);
+
+  const milestoneBuy = purchaseOutfitInProgress(state, 'a1-aurora-crown');
+  assert.equal(milestoneBuy.purchased, false);
+  assert.match(milestoneBuy.reason ?? '', /Complete A1/);
+  assert.equal(milestoneBuy.nextProgress.coins, state.coins);
 });

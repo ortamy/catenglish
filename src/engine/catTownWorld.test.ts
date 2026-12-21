@@ -12,6 +12,7 @@ import {
   getLocationSurfaceHeight,
   GRAND_WORLD_DISTRICTS,
   GRAND_WORLD_SPEC,
+  MEOWLAND_CHEST_SPAWNS,
   resolveLocationObstaclePush,
   TOWN_HOTSPOTS,
   TOWN_LOCATIONS,
@@ -167,5 +168,21 @@ test('All district spawns, resting NPC positions, hotspot markers, and pickups s
     const pickRes = resolveCatWorldCollisions(pickup.pos, grand);
     const pickShift = Math.hypot(pickRes.x - pickup.pos.x, pickRes.z - pickup.pos.z);
     assert.ok(pickShift < 0.01, `Pickup ${pickup.id} overlaps ${pickRes.blockedByColliderId} by ${pickShift.toFixed(3)}m`);
+  }
+});
+
+test('Meowland treasure chests ground accurately to terrain and register anchored solid box colliders', () => {
+  const grand = getLocationPhysicsLayout('grand-world');
+  assert.equal(MEOWLAND_CHEST_SPAWNS.length, 5);
+
+  for (const chest of MEOWLAND_CHEST_SPAWNS) {
+    const terrainY = getGrandWorldTerrainHeight(chest.pos.x, chest.pos.z);
+    assert.ok(
+      Math.abs(chest.pos.y - terrainY) < 0.02,
+      `Chest ${chest.id} pos.y=${chest.pos.y} drifted from terrainY=${terrainY}`
+    );
+    const collider = grand.boxes.find((b) => b.id === `chest-${chest.id}`);
+    assert.ok(collider, `Missing BoxCollider chest-${chest.id}`);
+    assert.ok(collider.minY <= terrainY - 0.3, `Chest ${chest.id} collider needs slope minYPad`);
   }
 });

@@ -3,10 +3,13 @@ import type {
   AgeTrack,
   AiProviderConfig,
   BadgeDefinition,
+  CatOutfitId,
   ExerciseItem,
   Lesson,
   LessonCategory,
   LevelInfo,
+  MeowlandChestKind,
+  PendingMilestoneChest,
   ReviewItem,
   UserProgress,
 } from '../types/learning.ts';
@@ -14,6 +17,12 @@ import {
   createMoodDiaryEntryForLesson,
   mergeMoodDiaryEntries,
 } from './catMoodDiaryEngine.ts';
+import { grantOwnedOutfitInProgress } from './catOutfitShopEngine.ts';
+import {
+  type ChestRollResult,
+  evaluateMilestonesAndGrantRewards,
+  rollChestReward,
+} from './chestDropEngine.ts';
 import { createDefaultSocialGrowthState } from './socialGrowthEngine.ts';
 
 export const DEFAULT_AI_PROVIDER_CONFIG: AiProviderConfig = {
@@ -52,6 +61,8 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
     completedFavorHotspots: [],
     completedVoiceChallengeIds: [],
     completedCityQuestIds: [],
+    openedChestIds: [],
+    pendingMilestoneChests: [],
     archipelago: {
       currentIslandId: 'lighthouse-port',
       visitedIslandIds: ['lighthouse-port'],
@@ -582,6 +593,8 @@ export function completeLessonInProgress(
   alreadyAwarded: boolean;
   awardedCoins: number;
   dailyGoalCoinsAwarded: number;
+  newlyUnlockedOutfitIds?: CatOutfitId[];
+  newlyGrantedChests?: PendingMilestoneChest[];
 } {
   const todayIso = params.todayIso ?? getTodayIso();
   const completedHour = params.completedHour ?? new Date().getHours();
@@ -713,15 +726,19 @@ export function completeLessonInProgress(
     totalAnswers: prev.totalAnswers + params.totalCount,
   };
 
+  const withMilestones = evaluateMilestonesAndGrantRewards(draft, todayIso);
+
   return {
     nextProgress: {
-      ...draft,
-      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+      ...withMilestones.nextProgress,
+      unlockedBadgeIds: evaluateUnlockedBadges(withMilestones.nextProgress),
     },
     awardedXp,
     alreadyAwarded,
     awardedCoins,
     dailyGoalCoinsAwarded,
+    newlyUnlockedOutfitIds: withMilestones.newlyUnlockedOutfitIds,
+    newlyGrantedChests: withMilestones.newlyGrantedChests,
   };
 }
 
@@ -977,6 +994,8 @@ export function ensureMeowlandProgress(
     completedFavorHotspots: cur.completedFavorHotspots ?? [],
     completedVoiceChallengeIds: cur.completedVoiceChallengeIds ?? [],
     completedCityQuestIds: cur.completedCityQuestIds ?? [],
+    openedChestIds: cur.openedChestIds ?? [],
+    pendingMilestoneChests: cur.pendingMilestoneChests ?? [],
     archipelago: {
       currentIslandId: cur.archipelago?.currentIslandId ?? 'lighthouse-port',
       visitedIslandIds: cur.archipelago?.visitedIslandIds?.length
@@ -1073,14 +1092,138 @@ export function awardActivityProgress(
     activityHistory: nextHistory,
   };
 
+  const withMilestones = evaluateMilestonesAndGrantRewards(draft, todayIso);
+
   return {
     nextProgress: {
-      ...draft,
-      unlockedBadgeIds: evaluateUnlockedBadges(draft),
+      ...withMilestones.nextProgress,
+      unlockedBadgeIds: evaluateUnlockedBadges(withMilestones.nextProgress),
     },
     awardedXp,
     awardedCoins,
     dailyGoalCoinsAwarded,
+  };
+}
+
+export interface OpenChestOutcome {
+  nextProgress: UserProgress;
+  opened: boolean;
+  alreadyOpened: boolean;
+  roll: ChestRollResult | null;
+  awardedCoins: number;
+  awardedXp: number;
+  dailyGoalCoinsAwarded: number;
+}
+
+export function openWorldChestInProgress(
+  prev: UserProgress,
+  params: {
+    chestId: string;
+    chestKind: MeowlandChestKind;
+    rng?: () => number;
+    todayIso?: string;
+  }
+): OpenChestOutcome {
+  const todayIso = params.todayIso ?? getTodayIso();
+  const meowland = ensureMeowlandProgress(prev);
+  const openedIds = meowland.openedChestIds ?? [];
+  if (openedIds.includes(params.chestId)) {
+    return {
+      nextProgress: prev,
+      opened: false,
+      alreadyOpened: true,
+      roll: null,
+      awardedCoins: 0,
+      awardedXp: 0,
+      dailyGoalCoinsAwarded: 0,
+    };
+  }
+
+  const roll = rollChestReward(prev.ownedOutfitIds ?? [], params.chestKind, params.rng);
+  const withChestRecorded: UserProgress = {
+    ...prev,
+    meowlandProgress: {
+      ...meowland,
+      openedChestIds: [...openedIds, params.chestId],
+    },
+  };
+  const withItem = roll.duplicateConverted
+    ? withChestRecorded
+    : grantOwnedOutfitInProgress(withChestRecorded, roll.item.id, false).nextProgress;
+
+  const reward = awardActivityProgress(withItem, {
+    xpReward: roll.xpAwarded,
+    coinReward: roll.totalCoinsAwarded,
+    category: 'prepositions',
+    incrementTownActivity: true,
+    todayIso,
+  });
+
+  return {
+    nextProgress: reward.nextProgress,
+    opened: true,
+    alreadyOpened: false,
+    roll,
+    awardedCoins: reward.awardedCoins,
+    awardedXp: reward.awardedXp,
+    dailyGoalCoinsAwarded: reward.dailyGoalCoinsAwarded,
+  };
+}
+
+export function openPendingMilestoneChestInProgress(
+  prev: UserProgress,
+  pendingChestId: string,
+  rng?: () => number,
+  todayIso = getTodayIso()
+): OpenChestOutcome {
+  const meowland = ensureMeowlandProgress(prev);
+  const pending = meowland.pendingMilestoneChests ?? [];
+  const target = pending.find((c) => c.id === pendingChestId || c.sourceKey === pendingChestId);
+  if (!target) {
+    return {
+      nextProgress: prev,
+      opened: false,
+      alreadyOpened: true,
+      roll: null,
+      awardedCoins: 0,
+      awardedXp: 0,
+      dailyGoalCoinsAwarded: 0,
+    };
+  }
+
+  const roll = rollChestReward(prev.ownedOutfitIds ?? [], target.kind, rng);
+  const openedIds = meowland.openedChestIds ?? [];
+  const nextOpened = Array.from(new Set([...openedIds, target.sourceKey]));
+  const nextPending = pending.filter((c) => c.id !== target.id && c.sourceKey !== target.sourceKey);
+
+  const withChestRecorded: UserProgress = {
+    ...prev,
+    meowlandProgress: {
+      ...meowland,
+      openedChestIds: nextOpened,
+      pendingMilestoneChests: nextPending,
+    },
+  };
+
+  const withItem = roll.duplicateConverted
+    ? withChestRecorded
+    : grantOwnedOutfitInProgress(withChestRecorded, roll.item.id, false).nextProgress;
+
+  const reward = awardActivityProgress(withItem, {
+    xpReward: roll.xpAwarded,
+    coinReward: roll.totalCoinsAwarded,
+    category: 'fluency',
+    todayIso,
+  });
+
+  return {
+    nextProgress: reward.nextProgress,
+    opened: true,
+    alreadyOpened: false,
+    roll,
+    awardedCoins: reward.awardedCoins,
+    awardedXp: reward.awardedXp,
+    dailyGoalCoinsAwarded: reward.dailyGoalCoinsAwarded,
   };
 }
 
