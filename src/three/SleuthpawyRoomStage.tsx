@@ -14,6 +14,7 @@ import {
 } from '../engine/catPhysicsEngine';
 import {
   type BlockStickerId,
+  SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z,
   SLEUTHPAWY_HUB_WINGS,
   TARGET_SLOT_X,
   type SleuthpawyPhysicalTargetSpec,
@@ -25,6 +26,7 @@ import {
   evaluateBlockSpill,
   getSleuthpawyRoomPhysicsLayout,
   getSleuthpawyRoomSpec,
+  resolveSleuthpawyHubDoorAtPosition,
   sanitizeBlockPadPosition,
 } from '../engine/sleuthpawyRoomsEngine';
 import '../engine/sleuthpawyPracticeRooms';
@@ -687,6 +689,9 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     interface HubWingVisualEntry {
       wing: (typeof SLEUTHPAWY_HUB_WINGS)[number];
       signMat: THREE.MeshBasicMaterial;
+      doorMat: THREE.MeshStandardMaterial;
+      thresholdRing: THREE.Mesh;
+      ringMat: THREE.MeshBasicMaterial;
       lanternMats: THREE.MeshStandardMaterial[];
     }
     const hubWingEntries: HubWingVisualEntry[] = [];
@@ -728,6 +733,21 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
           doorMat
         );
         innerPanel.position.set(0, 1.28, -0.05);
+
+        const ringMat = trackMat(
+          new THREE.MeshBasicMaterial({
+            color: accentNum,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.45,
+          })
+        );
+        const thresholdRing = new THREE.Mesh(
+          trackGeo(new THREE.RingGeometry(0.66, 0.86, 32)),
+          ringMat
+        );
+        thresholdRing.rotation.x = -Math.PI / 2;
+        thresholdRing.position.set(0, 0.022, SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z);
 
         const signTex = trackTex(
           createHubArchTex(
@@ -775,9 +795,16 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
         hitMesh.userData.wingId = wing.id;
         hubArchHitMeshes.push(hitMesh);
 
-        archGrp.add(pL, pR, lintel, innerPanel, signMesh, hitMesh);
+        archGrp.add(pL, pR, lintel, innerPanel, thresholdRing, signMesh, hitMesh);
         scene.add(archGrp);
-        hubWingEntries.push({ wing, signMat, lanternMats });
+        hubWingEntries.push({
+          wing,
+          signMat,
+          doorMat,
+          thresholdRing,
+          ringMat,
+          lanternMats,
+        });
       });
     }
 
@@ -1373,8 +1400,26 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
     let lastContrastForBrush = contrastVariant;
     const keys = new Set<string>();
     const pointerDownPos = { x: 0, y: 0 };
+    // Hub auto-enter transition lock, one-shot trigger guard, and re-entry cooldown
+    let enteringDoorId: SleuthpawyWingId | null = null;
+    let doorEntryTimer = 0;
+    let doorEntryDuration = 0.34;
+    let doorEntryCommitted = false;
+    let doorEntryCooldownUntilMs = performance.now() + 550;
+
+    const beginEnterHubDoor = (wingId: SleuthpawyWingId) => {
+      if (!isHub || enteringDoorId !== null || doorEntryCommitted) return;
+      if (performance.now() < doorEntryCooldownUntilMs) return;
+      enteringDoorId = wingId;
+      doorEntryCommitted = false;
+      doorEntryDuration = propsRef.current.reducedMotion ? 0.08 : 0.34;
+      doorEntryTimer = doorEntryDuration;
+      clickTarget = null;
+      keys.clear();
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (enteringDoorId !== null) return;
       keys.add(e.key.toLowerCase());
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -1385,6 +1430,7 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
       pointerDownPos.y = e.clientY;
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (enteringDoorId !== null) return;
       if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 9) return;
       const rect = renderer.domElement.getBoundingClientRect();
       _rayNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1398,12 +1444,12 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
         return;
       }
 
-      // 2) Hub archways
+      // 2) Hub archways (same guarded transition as threshold walk-in)
       if (isHub) {
         const archHits = raycaster.intersectObjects(hubArchHitMeshes, false);
         const wingId = archHits[0]?.object?.userData?.wingId as SleuthpawyWingId | undefined;
         if (wingId) {
-          p.onSelectHubWing(wingId);
+          beginEnterHubDoor(wingId);
           return;
         }
       }
@@ -1625,7 +1671,36 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
       if (keys.has('d') || keys.has('arrowright')) mx += 1;
 
       let moving = false;
-      if (Math.hypot(mx, mz) > 0.06) {
+      if (isHub && enteringDoorId !== null) {
+        const activeWing = SLEUTHPAWY_HUB_WINGS.find((w) => w.id === enteringDoorId);
+        if (activeWing) {
+          doorEntryTimer = Math.max(0, doorEntryTimer - rawDt);
+          const tNorm =
+            doorEntryDuration > 0 ? 1 - doorEntryTimer / doorEntryDuration : 1;
+          const lerpRate = p.reducedMotion ? 1 : Math.min(1, 10 * rawDt);
+          body.pos.x = THREE.MathUtils.lerp(body.pos.x, activeWing.archX, lerpRate);
+          body.pos.z = THREE.MathUtils.lerp(body.pos.z, activeWing.archZ - 0.12, lerpRate);
+          catYaw += shortestAngleDiff(catYaw, Math.PI) * Math.min(1, 14 * rawDt);
+          if (!p.reducedMotion) {
+            playerCat.bodyPivot.position.y = Math.sin(tNorm * Math.PI) * 0.24;
+            const scaleTuck = 1 - Math.max(0, tNorm - 0.45) * 0.28;
+            playerCat.root.scale.setScalar(scaleTuck);
+          } else {
+            playerCat.bodyPivot.position.y = 0;
+            playerCat.root.scale.setScalar(1);
+          }
+          if (doorEntryTimer <= 0 && !doorEntryCommitted) {
+            doorEntryCommitted = true;
+            doorEntryCooldownUntilMs = performance.now() + 900;
+            const committedWingId = activeWing.id;
+            enteringDoorId = null;
+            playerCat.root.scale.setScalar(1);
+            playerCat.bodyPivot.position.y = 0;
+            doorEntryCommitted = false;
+            p.onSelectHubWing(committedWingId);
+          }
+        }
+      } else if (Math.hypot(mx, mz) > 0.06) {
         clickTarget = null;
         const len = Math.hypot(mx, mz) || 1;
         _moveVec.x = mx / len;
@@ -1662,18 +1737,56 @@ export const SleuthpawyRoomStage: React.FC<SleuthpawyRoomStageProps> = ({
 
       playerCat.root.position.set(body.pos.x, body.pos.y, body.pos.z);
       playerCat.root.rotation.y = catYaw;
-      if (moving && !p.reducedMotion) {
-        walkPhase += dt * 11;
-        playerCat.bodyPivot.position.y = Math.abs(Math.sin(walkPhase)) * 0.06;
-        playerCat.tailPivot.rotation.y = Math.sin(walkPhase * 0.8) * 0.35;
-      } else if (!p.reducedMotion) {
-        playerCat.bodyPivot.position.y = THREE.MathUtils.damp(
-          playerCat.bodyPivot.position.y,
-          p.roomSolved ? Math.abs(Math.sin(elapsed * 6.5)) * 0.14 : Math.sin(elapsed * 2.2) * 0.015,
-          10,
-          rawDt
-        );
-        playerCat.tailPivot.rotation.y = Math.sin(elapsed * 2.1) * 0.18;
+      if (!(isHub && enteringDoorId !== null)) {
+        if (moving && !p.reducedMotion) {
+          walkPhase += dt * 11;
+          playerCat.bodyPivot.position.y = Math.abs(Math.sin(walkPhase)) * 0.06;
+          playerCat.tailPivot.rotation.y = Math.sin(walkPhase * 0.8) * 0.35;
+        } else if (!p.reducedMotion) {
+          playerCat.bodyPivot.position.y = THREE.MathUtils.damp(
+            playerCat.bodyPivot.position.y,
+            p.roomSolved ? Math.abs(Math.sin(elapsed * 6.5)) * 0.14 : Math.sin(elapsed * 2.2) * 0.015,
+            10,
+            rawDt
+          );
+          playerCat.tailPivot.rotation.y = Math.sin(elapsed * 2.1) * 0.18;
+        }
+      }
+
+      // Automatic Hub doorway detection & portal threshold glow (no click-to-enter required)
+      if (isHub && hubWingEntries.length > 0) {
+        const nearbyWing = resolveSleuthpawyHubDoorAtPosition(body.pos.x, body.pos.z);
+        if (
+          nearbyWing &&
+          !p.staticSceneMode &&
+          enteringDoorId === null &&
+          !doorEntryCommitted &&
+          performance.now() >= doorEntryCooldownUntilMs
+        ) {
+          beginEnterHubDoor(nearbyWing.id);
+        }
+
+        hubWingEntries.forEach((entry) => {
+          const isEnteringThis = entry.wing.id === enteringDoorId;
+          const isNearThis = nearbyWing?.id === entry.wing.id;
+          const targetGlow = isEnteringThis
+            ? 0.78
+            : isNearThis
+              ? p.reducedMotion
+                ? 0.55
+                : 0.48 + Math.sin(elapsed * 5.2) * 0.14
+              : 0.18;
+          entry.doorMat.emissiveIntensity = p.reducedMotion
+            ? targetGlow
+            : THREE.MathUtils.damp(entry.doorMat.emissiveIntensity, targetGlow, 10, rawDt);
+
+          const targetRingScale = isEnteringThis ? 1.24 : isNearThis ? 1.12 : 0.96;
+          const s = p.reducedMotion
+            ? targetRingScale
+            : THREE.MathUtils.damp(entry.thresholdRing.scale.x, targetRingScale, 10, rawDt);
+          entry.thresholdRing.scale.set(s, s, 1);
+          entry.ringMat.opacity = isEnteringThis ? 0.95 : isNearThis ? 0.85 : 0.42;
+        });
       }
 
       walkRing.visible = Boolean(clickTarget);

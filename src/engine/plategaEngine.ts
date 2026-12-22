@@ -1,6 +1,7 @@
 import { resolvePlategaModerationCode } from '../config/legalAndModerationConfig.ts';
 import type {
   PlategaCreatePaymentResponse,
+  PlategaGatewayStatus,
   PlategaTariff,
   PlategaTariffId,
   PlategaTransactionPayload,
@@ -206,6 +207,38 @@ export function buildPlategaTransactionPayload(params: {
   };
 }
 
+export function resolvePlategaGatewayStatus(params: {
+  liveFlag: boolean;
+  merchantId?: string | null;
+  secret?: string | null;
+  adapterActivated?: boolean;
+}): {
+  mode: 'pre-moderation-stub' | 'live';
+  gatewayStatus: PlategaGatewayStatus;
+  livePaymentsAvailable: boolean;
+} {
+  const hasCreds = Boolean(params.merchantId?.trim()) && Boolean(params.secret?.trim());
+  if (!params.liveFlag || !hasCreds) {
+    return {
+      mode: 'pre-moderation-stub',
+      gatewayStatus: 'pre_moderation',
+      livePaymentsAvailable: false,
+    };
+  }
+  if (!params.adapterActivated) {
+    return {
+      mode: 'pre-moderation-stub',
+      gatewayStatus: 'awaiting_activation',
+      livePaymentsAvailable: false,
+    };
+  }
+  return {
+    mode: 'live',
+    gatewayStatus: 'live',
+    livePaymentsAvailable: true,
+  };
+}
+
 export function buildPreModerationStubResponse(params: {
   tariff: PlategaTariff;
   email: string;
@@ -231,6 +264,7 @@ export function buildPreModerationStubResponse(params: {
   return {
     ok: true,
     status: 'moderation_unavailable',
+    gatewayStatus: 'pre_moderation',
     livePaymentsAvailable: false,
     granted: false,
     moderationCode,
@@ -238,6 +272,17 @@ export function buildPreModerationStubResponse(params: {
       'Live payment processing is temporarily unavailable while Platega payment provider moderation is in progress. No funds were charged and no test coins were granted.',
     messageRu:
       'Оплата временно недоступна: платёжный шлюз Platega проходит модерацию. Средства не списаны, тестовая выдача монет не производится.',
+    messageEs:
+      'El pago en vivo no está disponible temporalmente mientras Platega completa su moderación. No se cobraron fondos ni se entregaron monedas de prueba.',
     transactionPayload,
   };
+}
+
+export function resolveLocalizedPlategaStatusMessage(
+  response: Pick<PlategaCreatePaymentResponse, 'message' | 'messageRu' | 'messageEs'>,
+  locale: 'en' | 'ru' | 'es' | string
+): string {
+  if (locale === 'ru') return response.messageRu || response.message;
+  if (locale === 'es') return response.messageEs || response.message;
+  return response.message;
 }

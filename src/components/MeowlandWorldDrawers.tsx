@@ -55,7 +55,12 @@ import {
   getScavengerTrinketById,
   type MeowlandScavengerState,
 } from '../engine/meowlandScavengerEngine';
-import type { ArchipelagoIslandId } from '../engine/meowlandArchipelagoEngine';
+import {
+  ARCHIPELAGO_TOTAL_BEACONS,
+  getArchipelagoIslandSpec,
+  type ArchipelagoIslandDistrictSpec,
+  type ArchipelagoIslandId,
+} from '../engine/meowlandArchipelagoEngine';
 import { SlowMoPlaybackRate, formatPlaybackRateLabel } from '../engine/slowMoPhysicsEngine';
 import type { VoiceChallengePrompt } from '../engine/voiceCommandParser';
 import type {
@@ -103,6 +108,7 @@ interface MeowlandWorldDrawersProps {
   onStartLessonById?: (lessonId: string) => void;
   // Districts & Minimap + Archipelago
   onJumpToDistrict: (district: GrandWorldDistrictSpec) => void;
+  onJumpToIslandDistrict?: (district: ArchipelagoIslandDistrictSpec) => void;
   activeIslandId?: ArchipelagoIslandId;
   litBeaconIslandIds?: ArchipelagoIslandId[];
   onOpenArchipelagoModal?: (islandId?: ArchipelagoIslandId) => void;
@@ -221,6 +227,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   onOpenOutfitShop,
   onStartLessonById,
   onJumpToDistrict,
+  onJumpToIslandDistrict,
   activeIslandId = 'lighthouse-port',
   litBeaconIslandIds = [],
   onOpenArchipelagoModal,
@@ -319,6 +326,47 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
         {/* 1. DISTRICTS & MINIMAP */}
         {activeSheet === 'districts' && isGrandWorld && (
           <div className="space-y-3.5">
+            {activeIslandId !== 'lighthouse-port' &&
+              onJumpToIslandDistrict &&
+              (() => {
+                const isle = getArchipelagoIslandSpec(activeIslandId);
+                return (
+                  <nav
+                    data-testid="town-island-district-compass"
+                    aria-label="Current island districts quick navigation"
+                    className="rounded-xl bg-sky-50/80 dark:bg-sky-950/35 border border-sky-200 dark:border-sky-800/70 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-sky-950 dark:text-sky-200 inline-flex items-center gap-1">
+                        <Anchor className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
+                        {isle.name} · {isle.climateLabel}
+                      </span>
+                      <span className="text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                        {isle.tierLabel}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                      {isle.districts.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          data-testid={`town-island-district-${d.id}`}
+                          onClick={() => onJumpToIslandDistrict(d)}
+                          className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-white dark:bg-[var(--surface-card)] hover:bg-sky-100/70 dark:hover:bg-sky-900/50 text-left transition-colors"
+                        >
+                          <p className="text-[11px] font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                            {d.name.split('·')[1]?.trim() ?? d.name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-[var(--text-muted)] truncate">
+                            {d.subtitle}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </nav>
+                );
+              })()}
+
             <nav
               data-testid="town-district-compass"
               aria-label="City districts quick navigation"
@@ -457,7 +505,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     Archipelago &amp; Lighthouse Port
                   </p>
                   <p className="text-[11px] text-sky-800 dark:text-sky-300">
-                    {litBeaconIslandIds.length}/4 crystal beacons lit · Sail from Lighthouse Jetty
+                    {litBeaconIslandIds.length}/{ARCHIPELAGO_TOTAL_BEACONS} crystal beacons lit · Sail from Lighthouse Jetty
                   </p>
                 </div>
                 <button

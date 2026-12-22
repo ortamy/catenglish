@@ -7,7 +7,7 @@ import {
 } from './physicsPuzzlesEngine';
 
 test('PHYSICS_PUZZLES pack includes all four spatial physics mechanics with valid unique definitions', () => {
-  assert.ok(PHYSICS_PUZZLES.length >= 10);
+  assert.ok(PHYSICS_PUZZLES.length >= 16);
   const ids = new Set(PHYSICS_PUZZLES.map((p) => p.id));
   assert.equal(ids.size, PHYSICS_PUZZLES.length);
 
@@ -146,3 +146,28 @@ test('solvePhysicsPuzzleInProgress awards XP once per puzzle and persists solved
   assert.equal(replay.nextProgress.xp, 20);
   assert.deepEqual(replay.nextProgress.solvedPuzzleIds, ['puzzle-box-rim-arc']);
 });
+
+test('Wave 3 physics puzzles validate slow-mo fence apex and stair climb reach', () => {
+  const fenceApex = PHYSICS_PUZZLES.find((p) => p.id === 'puzzle-fence-peak-timing')!;
+  assert.ok(fenceApex);
+  assert.equal(
+    evaluatePhysicsPuzzleAttempt(fenceApex, { selectedPhrase: 'over', capturedTimingPercent: 52 }).passed,
+    true
+  );
+  assert.equal(
+    evaluatePhysicsPuzzleAttempt(fenceApex, { selectedPhrase: 'over', capturedTimingPercent: 20 }).physicsPassed,
+    false
+  );
+
+  const stairsClimb = PHYSICS_PUZZLES.find((p) => p.id === 'puzzle-stair-climb-arc')!;
+  assert.ok(stairsClimb);
+  assert.equal(
+    evaluatePhysicsPuzzleAttempt(stairsClimb, { selectedPhrase: 'up', tunerValue: 0.9 }).passed,
+    true
+  );
+  assert.equal(
+    evaluatePhysicsPuzzleAttempt(stairsClimb, { selectedPhrase: 'up', tunerValue: 0.45 }).physicsPassed,
+    false
+  );
+});
+

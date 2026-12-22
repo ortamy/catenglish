@@ -1,4 +1,5 @@
 import type { CefrLevel, SceneSpec, VocabCardEntry } from '../types/learning';
+import { VOCAB_CARD_SEEDS_WAVE2 } from './vocabCardSeedsWave2.ts';
 
 export interface VocabCardSummary {
   id: string;
@@ -11,9 +12,9 @@ export interface VocabCardSummary {
   reviewTags: string[];
 }
 
-export const VOCAB_CATALOG_TOTAL_COUNT = 41;
+export const VOCAB_CATALOG_TOTAL_COUNT = 41 + VOCAB_CARD_SEEDS_WAVE2.length;
 
-export const VOCAB_CARD_SUMMARIES: VocabCardSummary[] = [
+const BASE_VOCAB_CARD_SUMMARIES: VocabCardSummary[] = [
   {
     "id": "vc-subject-vs-object",
     "word": "domino chain: actor vs. target",
@@ -514,6 +515,21 @@ export const VOCAB_CARD_SUMMARIES: VocabCardSummary[] = [
       "ellipsis"
     ]
   }
+];
+
+export const VOCAB_CARD_SUMMARIES: VocabCardSummary[] = [
+  ...BASE_VOCAB_CARD_SUMMARIES,
+  ...VOCAB_CARD_SEEDS_WAVE2.map(
+    ([idSuffix, word, level, , , , en, , lessonId, lessonTitle, tag]) => ({
+      id: `vc-w2-${idSuffix.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      word,
+      level,
+      meaning: en,
+      sourceLessonId: lessonId,
+      sourceLessonTitle: lessonTitle,
+      reviewTags: [tag, level.toLowerCase()],
+    })
+  ),
 ];
 
 const SUMMARY_SCENE: SceneSpec = {

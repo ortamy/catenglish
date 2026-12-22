@@ -67,8 +67,13 @@ test('extractVocabularyDeck extracts words from completed lessons and flags miss
   const { cards, stats } = extractVocabularyDeck(base, VOCAB_DECK_CATALOG, '2026-11-24');
   const unlocked = cards.filter((c) => c.isUnlocked);
 
-  assert.equal(stats.unlockedCount, 3);
-  assert.equal(stats.dueCount, 3);
+  const expectedInOnAtCount = VOCAB_DECK_CATALOG.filter(
+    (c) => c.sourceLessonId === 'in-on-at'
+  ).length;
+  const expectedUnlockedCount = expectedInOnAtCount + 2; // + vc-bored-vs-boring + vc-ostensibly
+
+  assert.equal(stats.unlockedCount, expectedUnlockedCount);
+  assert.equal(stats.dueCount, expectedUnlockedCount);
   assert.equal(stats.challengingCount, 1);
   // Missed word must sort first ahead of regular completed-lesson words
   assert.equal(unlocked[0].entry.id, 'vc-bored-vs-boring');

@@ -121,6 +121,8 @@ import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { findDeckWordsInText } from '../engine/vocabMatcher';
 import {
+  ARCHIPELAGO_TOTAL_BEACONS,
+  type ArchipelagoIslandDistrictSpec,
   completeIslandChallengeInProgress,
   getArchipelagoIslandSpec,
   getRecommendedIslandForProgress,
@@ -1223,9 +1225,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         hotspot.npcName ?? hotspot.title,
         hotspot.sentence
       );
-      const hsIdx = activeLocationSpec?.hotspots.findIndex((h) => h.id === hotspot.id) ?? 0;
+      const specIdx = activeLocationSpec?.hotspots.findIndex((h) => h.id === hotspot.id) ?? -1;
+      const islandIdx =
+        specIdx >= 0
+          ? specIdx
+          : getArchipelagoIslandSpec(activeIslandId).npcs.findIndex(
+              (n) => n.hotspotId === hotspot.id
+            );
       const npcTarget: InteractableCatTarget = {
-        id: `npc:${hotspot.id}:${Math.max(0, hsIdx)}`,
+        id: `npc:${hotspot.id}:${Math.max(0, islandIdx)}`,
         name: profile.npcName,
         kind: 'npc',
         pos: { ...hotspot.npcPos },
@@ -1868,6 +1876,19 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     setPhysicsNote(`Entered ${district.title} — ${district.subtitle}.`);
   };
 
+  const handleJumpToIslandDistrict = (district: ArchipelagoIslandDistrictSpec) => {
+    setIsVoyaging(false);
+    setVoyageRequest(null);
+    setFocusDestination((prev) => ({
+      pos: { ...district.spawnPos },
+      yaw: 0,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setCatPos({ ...district.spawnPos });
+    onMeow('curious');
+    setPhysicsNote(`Visited ${district.name} — ${district.subtitle}.`);
+  };
+
   useEffect(() => {
     if (!initialTarget) return;
     if (selectedLocationId !== 'grand-world') {
@@ -2148,7 +2169,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                           className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 dark:text-sky-300 tabular-nums shrink-0 pl-1 border-l border-slate-200 dark:border-[var(--border-hairline)]"
                         >
                           <Anchor className="w-3 h-3 text-sky-700 dark:text-sky-400" />
-                          {litBeaconIslandIds.length}/4
+                          {litBeaconIslandIds.length}/{ARCHIPELAGO_TOTAL_BEACONS}
                         </span>
                       )}
                       <span
@@ -2701,6 +2722,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onOpenOutfitShop={onOpenOutfitShop}
                       onStartLessonById={onStartLessonById}
                       onJumpToDistrict={handleJumpToDistrict}
+                      onJumpToIslandDistrict={handleJumpToIslandDistrict}
                       activeIslandId={activeIslandId}
                       litBeaconIslandIds={litBeaconIslandIds}
                       onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}
@@ -3315,6 +3337,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onOpenOutfitShop={onOpenOutfitShop}
                   onStartLessonById={onStartLessonById}
                   onJumpToDistrict={handleJumpToDistrict}
+                  onJumpToIslandDistrict={handleJumpToIslandDistrict}
                   activeIslandId={activeIslandId}
                   litBeaconIslandIds={litBeaconIslandIds}
                   onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}

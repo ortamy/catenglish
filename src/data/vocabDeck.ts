@@ -1,4 +1,31 @@
 import { VocabCardEntry } from '../types/learning';
+import { VOCAB_CARD_SEEDS_WAVE2 } from './vocabCardSeedsWave2';
+
+const WAVE2_VOCAB_ENTRIES: VocabCardEntry[] = VOCAB_CARD_SEEDS_WAVE2.map(
+  ([idSuffix, word, level, pos, phonetic, ru, en, example, lessonId, lessonTitle, tag]) => ({
+    id: `vc-w2-${idSuffix.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    word,
+    phonetic,
+    partOfSpeech: pos,
+    level,
+    sourceLessonId: lessonId,
+    sourceLessonTitle: lessonTitle,
+    meaning: en,
+    ruMeaning: ru,
+    example,
+    memoryNote: `Pair "${word}" (${ru}) with its live ${level} scene in ${lessonTitle}.`,
+    physicsCue: `Anchor "${word}" inside a short action sentence: "${example}"`,
+    ruPhysicsCue: `Закрепи «${word}» (${ru}) через живое действие в предложении.`,
+    reviewTags: [tag, level.toLowerCase()],
+    scene: {
+      sceneId: level === 'A1' ? 'doorway' : level === 'A2' ? 'rug-chair' : level === 'B1' ? 'clause-bridge' : 'classroom-lecture',
+      action: level === 'A1' ? 'waitBeside' : level === 'A2' ? 'sitOn' : level === 'B1' ? 'linkCauseEffect' : 'lecture',
+      mood: 'curious',
+      accessibleText: `${word}: ${en}`,
+      caption: `${level} · ${word}`,
+    },
+  })
+);
 
 export const VOCAB_DECK_CATALOG: VocabCardEntry[] = [
   // A1 Spatial Anchors, Vectors & Containers (Lessons 1–5)
@@ -1082,4 +1109,5 @@ export const VOCAB_DECK_CATALOG: VocabCardEntry[] = [
       caption: 'CONCEDE · Measured tactical yield',
     },
   },
+  ...WAVE2_VOCAB_ENTRIES,
 ];

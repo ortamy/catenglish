@@ -23,7 +23,7 @@ import {
   togglePauseGambitRun,
 } from './catGambitEngine';
 
-test('Cat Gambit challenge deck has 36+ balanced templates covering all 5 question kinds and A1-B2 levels', () => {
+test('Cat Gambit challenge deck has 48+ balanced templates covering all 5 question kinds and A1-C1 levels', () => {
   const seenIds = new Set<string>();
   const kindCounts: Record<string, number> = {};
   const levelCounts: Record<string, number> = {};
@@ -31,6 +31,7 @@ test('Cat Gambit challenge deck has 36+ balanced templates covering all 5 questi
     assert.equal(seenIds.has(ch.id), false, `Duplicate id: ${ch.id}`);
     seenIds.add(ch.id);
     assert.equal(ch.options.length, 4);
+    assert.equal(new Set(ch.options).size, 4, `Duplicate options in ${ch.id}`);
     assert.equal(
       ch.options.includes(ch.correctAnswer),
       true,
@@ -40,7 +41,7 @@ test('Cat Gambit challenge deck has 36+ balanced templates covering all 5 questi
     kindCounts[kind] = (kindCounts[kind] ?? 0) + 1;
     levelCounts[ch.level] = (levelCounts[ch.level] ?? 0) + 1;
   }
-  assert.ok(GAMBIT_CHALLENGE_POOL.length >= 36, `Expected >= 36 challenges, got ${GAMBIT_CHALLENGE_POOL.length}`);
+  assert.ok(GAMBIT_CHALLENGE_POOL.length >= 48, `Expected >= 48 challenges, got ${GAMBIT_CHALLENGE_POOL.length}`);
   for (const kind of [
     'scene-context',
     'verb-vector',
@@ -48,11 +49,12 @@ test('Cat Gambit challenge deck has 36+ balanced templates covering all 5 questi
     'nuance-trap',
     'sentence-repair',
   ] as GambitQuestionKind[]) {
-    assert.ok((kindCounts[kind] ?? 0) >= 5, `Expected >= 5 challenges for kind ${kind}, got ${kindCounts[kind] ?? 0}`);
+    assert.ok((kindCounts[kind] ?? 0) >= 6, `Expected >= 6 challenges for kind ${kind}, got ${kindCounts[kind] ?? 0}`);
   }
   for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
-    assert.ok((levelCounts[level] ?? 0) >= 6, `Expected >= 6 challenges for level ${level}, got ${levelCounts[level] ?? 0}`);
+    assert.ok((levelCounts[level] ?? 0) >= 8, `Expected >= 8 challenges for level ${level}, got ${levelCounts[level] ?? 0}`);
   }
+  assert.ok((levelCounts.C1 ?? 0) >= 4, `Expected >= 4 challenges for C1, got ${levelCounts.C1 ?? 0}`);
 });
 
 test('Seeded option shuffle is deterministic and eliminates always-index-0 bias across the full deck', () => {

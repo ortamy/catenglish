@@ -38,21 +38,16 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
   const reducedMotionRef = useRef<boolean>(reducedMotion);
   reducedMotionRef.current = reducedMotion;
 
-  const [useStaticFallback, setUseStaticFallback] = useState<boolean>(
-    () => staticSceneMode || (typeof document !== 'undefined' && detectSoftwareWebGL())
-  );
+  const staticSceneModeRef = useRef<boolean>(staticSceneMode);
+  staticSceneModeRef.current = staticSceneMode;
+  const renderOnceRef = useRef<(() => void) | null>(null);
+
+  // Reserve the 2D CatHeadAvatar fallback strictly for contextLost or WebGL init failure.
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
-    if (staticSceneMode) {
-      setUseStaticFallback(true);
-      return;
-    }
-    setUseStaticFallback(typeof document !== 'undefined' && detectSoftwareWebGL());
-  }, [staticSceneMode]);
-
-  useEffect(() => {
-    if (useStaticFallback || contextLost) return;
+    if (webglUnavailable || contextLost) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -60,18 +55,18 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isSoftwareGl,
         alpha: true,
         powerPreference: 'high-performance',
       });
     } catch {
-      setUseStaticFallback(true);
+      setWebglUnavailable(true);
       return;
     }
 
     const width = Math.max(180, container.clientWidth || 240);
     const height = Math.max(180, container.clientHeight || 240);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -132,74 +127,84 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
     resizeObserver?.observe(container);
 
+    const renderFrame = (dt: number, elapsed: number) => {
+      const isStatic = Boolean(reducedMotionRef.current || staticSceneModeRef.current);
+      const pointer = pointerTargetRef.current;
+
+      const targetYaw = !isStatic && pointer.active ? pointer.x * 0.34 : 0.14;
+      const targetPitch = !isStatic && pointer.active ? -pointer.y * 0.18 : -0.02;
+
+      if (tapTimerRef.current > 0) {
+        tapTimerRef.current = Math.max(0, tapTimerRef.current - dt);
+      }
+      const tapPhase = tapTimerRef.current > 0 ? tapTimerRef.current / 0.65 : 0;
+      const tapWave = tapPhase > 0 ? Math.sin((1 - tapPhase) * Math.PI * 2) : 0;
+
+      if (isStatic) {
+        rig.headGroup.rotation.y = targetYaw;
+        rig.headGroup.rotation.x = targetPitch;
+        rig.headGroup.rotation.z = 0;
+        rig.headGroup.position.y = 1.18;
+        rig.leftEar.rotation.z = 0.28;
+        rig.rightEar.rotation.z = -0.28;
+      } else {
+        const idleBreath = Math.sin(elapsed * 2.1) * 0.012;
+        const earTwitch = Math.max(0, Math.sin(elapsed * 1.45)) * 0.04;
+        rig.headGroup.rotation.y = THREE.MathUtils.damp(
+          rig.headGroup.rotation.y,
+          targetYaw + Math.sin(elapsed * 0.9) * 0.03,
+          6.5,
+          dt
+        );
+        rig.headGroup.rotation.x = THREE.MathUtils.damp(
+          rig.headGroup.rotation.x,
+          targetPitch + Math.sin(elapsed * 1.3) * 0.018,
+          6.5,
+          dt
+        );
+        rig.headGroup.rotation.z = THREE.MathUtils.damp(
+          rig.headGroup.rotation.z,
+          tapWave * 0.18,
+          10,
+          dt
+        );
+        rig.headGroup.position.y =
+          1.18 +
+          idleBreath +
+          (tapPhase > 0 ? Math.abs(Math.sin((1 - tapPhase) * Math.PI)) * 0.055 : 0);
+        rig.leftEar.rotation.z = 0.28 + earTwitch + tapPhase * 0.12;
+        rig.rightEar.rotation.z = -0.28 - earTwitch * 0.5 - tapPhase * 0.12;
+      }
+
+      if (rig.propellerBeanieGroup.visible && !isStatic) {
+        rig.propellerRotor.rotation.y += dt * 4.5;
+      }
+
+      renderer?.render(scene, camera);
+    };
+
+    renderOnceRef.current = () => renderFrame(0.016, 0);
+    renderFrame(0.016, 0);
+
     const loop = createManagedRenderLoop({
       renderer,
       isSoftwareGl,
-      reducedMotion: () => reducedMotionRef.current,
+      reducedMotion: () => Boolean(reducedMotionRef.current || staticSceneModeRef.current),
       onContextLost: () => setContextLost(true),
       onContextRestored: () => setContextLost(false),
       onPaused: () => {
         pointerTargetRef.current.active = false;
       },
       onTick: (dt, elapsed) => {
-        const isReduced = reducedMotionRef.current;
-        const pointer = pointerTargetRef.current;
-
-        const targetYaw = pointer.active ? pointer.x * 0.34 : 0.14;
-        const targetPitch = pointer.active ? -pointer.y * 0.18 : -0.02;
-
-        if (tapTimerRef.current > 0) {
-          tapTimerRef.current = Math.max(0, tapTimerRef.current - dt);
-        }
-        const tapPhase = tapTimerRef.current > 0 ? tapTimerRef.current / 0.65 : 0;
-        const tapWave = tapPhase > 0 ? Math.sin((1 - tapPhase) * Math.PI * 2) : 0;
-
-        if (isReduced) {
-          rig.headGroup.rotation.y = targetYaw;
-          rig.headGroup.rotation.x = targetPitch;
-          rig.headGroup.rotation.z = 0;
-          rig.headGroup.position.y = 1.18;
-          rig.leftEar.rotation.z = 0.28;
-          rig.rightEar.rotation.z = -0.28;
-        } else {
-          const idleBreath = Math.sin(elapsed * 2.1) * 0.012;
-          const earTwitch = Math.max(0, Math.sin(elapsed * 1.45)) * 0.04;
-          rig.headGroup.rotation.y = THREE.MathUtils.damp(
-            rig.headGroup.rotation.y,
-            targetYaw + Math.sin(elapsed * 0.9) * 0.03,
-            6.5,
-            dt
-          );
-          rig.headGroup.rotation.x = THREE.MathUtils.damp(
-            rig.headGroup.rotation.x,
-            targetPitch + Math.sin(elapsed * 1.3) * 0.018,
-            6.5,
-            dt
-          );
-          rig.headGroup.rotation.z = THREE.MathUtils.damp(
-            rig.headGroup.rotation.z,
-            tapWave * 0.18,
-            10,
-            dt
-          );
-          rig.headGroup.position.y =
-            1.18 +
-            idleBreath +
-            (tapPhase > 0 ? Math.abs(Math.sin((1 - tapPhase) * Math.PI)) * 0.055 : 0);
-          rig.leftEar.rotation.z = 0.28 + earTwitch + tapPhase * 0.12;
-          rig.rightEar.rotation.z = -0.28 - earTwitch * 0.5 - tapPhase * 0.12;
-        }
-
-        if (rig.propellerBeanieGroup.visible && !isReduced) {
-          rig.propellerRotor.rotation.y += dt * 4.5;
-        }
-
-        renderer?.render(scene, camera);
+        renderFrame(dt, elapsed);
       },
     });
-    loop.start();
+    if (!staticSceneModeRef.current) {
+      loop.start();
+    }
 
     return () => {
+      renderOnceRef.current = null;
       loop.dispose();
       resizeObserver?.disconnect();
       if (renderer && renderer.domElement.parentElement === container) {
@@ -211,7 +216,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       envTex.dispose();
       renderer?.dispose();
     };
-  }, [useStaticFallback, contextLost]);
+  }, [webglUnavailable, contextLost, staticSceneMode]);
 
   useEffect(() => {
     const rig = rigRef.current;
@@ -222,6 +227,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       sceneProfessorMode: professorAccessories,
     });
     rig.pointerStick.visible = false;
+    renderOnceRef.current?.();
   }, [persona, equippedOutfits, professorAccessories]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -259,7 +265,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
           : 'bg-gradient-to-b from-[#eef7f2] via-[#f6fbf8] to-slate-50 border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-300'
       }`}
     >
-      {useStaticFallback || contextLost ? (
+      {webglUnavailable || contextLost ? (
         <div className="flex flex-col items-center justify-center gap-2 p-4">
           <CatHeadAvatar
             role="user"

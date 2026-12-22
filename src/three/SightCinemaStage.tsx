@@ -6,22 +6,71 @@ import {
   scheduleWebGLFrame,
 } from './webglLifecycle';
 import {
-  evaluateSightCinemaFrame,
-  resolveBeatFromCycleTime,
-  SIGHT_BEAT_MAP,
-  type SightBeatId,
-  type SightCinemaFrame,
-} from './sightCinemaMath';
+  evaluateSemanticCinemaFrame,
+  normalizeClusterBeatId,
+  resolveBeatOffsetSec,
+  resolveSemanticBeatFromCycleTime,
+  SEMANTIC_CINEMA_BEATS,
+  type CinemaClusterId,
+  type SemanticCinemaBeatId,
+  type SemanticCinemaFrame,
+} from './semanticCinemaMath';
+
+import type { ScenePresetExportV1 } from '../types/semanticAtlas';
 
 export interface SightCinemaStageProps {
-  activeBeat: SightBeatId;
+  clusterId?: CinemaClusterId;
+  activeBeat: SemanticCinemaBeatId;
   autoPlay: boolean;
-  onBeatChange?: (beat: SightBeatId) => void;
-  onFrameProgress?: (progress: number, beatTimeSec: number, birdState: string) => void;
+  preset?: ScenePresetExportV1;
+  onBeatChange?: (beat: SemanticCinemaBeatId) => void;
+  onFrameProgress?: (progress: number, beatTimeSec: number, activityLabel: string) => void;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
   soundEnabled?: boolean;
   resetNonce?: number;
+}
+
+interface PresetBeatOverride {
+  durationSec?: number;
+  roomDimFactor?: number;
+  beamIntensity?: number;
+  zoom?: number;
+  bgBlur?: number;
+  subjectSoftness?: number;
+  /** Mapped onto existing SCREEN_ASPECT = 2.39 without rebuilding screen geometry. */
+  effectiveAspect: number;
+}
+
+function resolvePresetOverrides(
+  clusterId: CinemaClusterId,
+  preset?: ScenePresetExportV1
+): Partial<Record<SemanticCinemaBeatId, PresetBeatOverride>> {
+  if (!preset || preset.beats.length === 0) return {};
+  const map: Partial<Record<SemanticCinemaBeatId, PresetBeatOverride>> = {};
+  const beatsForCluster = SEMANTIC_CINEMA_BEATS[clusterId];
+  preset.beats.forEach((beat, idx) => {
+    const normalizedVerb = beat.verb.trim().toLowerCase().replace(/\s+/g, '-');
+    const matched =
+      beatsForCluster.find(
+        (spec) =>
+          spec.id === normalizedVerb ||
+          spec.verb.toLowerCase() === beat.verb.trim().toLowerCase() ||
+          beat.nodeId.endsWith(spec.id)
+      ) ?? beatsForCluster[idx % beatsForCluster.length];
+    map[matched.id] = {
+      durationSec:
+        Number.isFinite(beat.durationSec) && beat.durationSec > 0 ? beat.durationSec : undefined,
+      roomDimFactor: beat.directive.hallLighting.roomDimFactor,
+      beamIntensity: beat.directive.hallLighting.beamIntensity,
+      zoom: beat.directive.optics.zoom,
+      bgBlur: beat.directive.optics.bgBlur,
+      subjectSoftness: beat.directive.optics.subjectSoftness,
+      // 2.35:1 cleanly maps onto existing curved SCREEN_ASPECT = 2.39 screen geometry.
+      effectiveAspect: SCREEN_ASPECT,
+    };
+  });
+  return map;
 }
 
 const SCREEN_ASPECT = 2.39;
@@ -269,14 +318,20 @@ function paintEyeReflectionCanvas(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  frame: SightCinemaFrame
+  frame: SemanticCinemaFrame
 ) {
   ctx.clearRect(0, 0, w, h);
 
-  // Dark beveled optical-glass backdrop tinted softly by screen warmth
+  // Dark beveled optical-glass backdrop tinted softly by cluster & beat warmth
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   const warmth = frame.beat === 'watch' ? 0.22 : frame.beat === 'look-at' ? 0.18 : 0.12;
-  bg.addColorStop(0, `rgba(196, 165, 128, ${warmth})`);
+  const bandTint =
+    frame.clusterId === 'hearing'
+      ? `rgba(118, 198, 245, ${warmth})`
+      : frame.clusterId === 'movement'
+        ? `rgba(242, 188, 114, ${warmth})`
+        : `rgba(196, 165, 128, ${warmth})`;
+  bg.addColorStop(0, bandTint);
   bg.addColorStop(0.28, 'rgba(18, 24, 38, 0.96)');
   bg.addColorStop(1, 'rgba(5, 8, 15, 1.0)');
   ctx.fillStyle = bg;
@@ -291,11 +346,11 @@ function paintEyeReflectionCanvas(
   ctx.fillStyle = band;
   ctx.fillRect(0, 0, w, h * 0.34);
 
-  // Subtle reflected head silhouette & ears (react to ear-flick in Beat 1!)
+  // Subtle reflected head silhouette & ears (react dynamically to cluster ear swivel & head tilts)
   const cx = w * 0.5 + frame.headYaw * 68;
-  const cy = h * 0.58 - frame.headPitch * 28;
-  const leftEarAngle = -0.25 - frame.earFlick * 0.08;
-  const rightEarAngle = 0.25 + frame.earFlick * 0.42;
+  const cy = h * 0.58 - frame.headPitch * 28 - frame.cameraDropY * 95;
+  const leftEarAngle = frame.earSwivelL;
+  const rightEarAngle = frame.earSwivelR;
 
   ctx.save();
   ctx.translate(cx, cy + 16);
@@ -318,7 +373,7 @@ function paintEyeReflectionCanvas(
   ctx.fill();
   ctx.restore();
 
-  // Right ear silhouette (twitches noticeably during "see" peripheral glint)
+  // Right ear silhouette
   ctx.save();
   ctx.translate(138, -28);
   ctx.rotate(rightEarAngle);
@@ -477,9 +532,75 @@ function triggerChirpAudio(ctx: AudioContext) {
   }
 }
 
+function triggerSemanticAudioCue(
+  ctx: AudioContext,
+  kind: SemanticCinemaFrame['audioTriggerKind']
+) {
+  if (kind === 'none') return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    if (kind === 'bell') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1046.5, now);
+      osc.frequency.exponentialRampToValueAtTime(987.8, now + 0.35);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.04, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    } else if (kind === 'piano') {
+      const freqs = [523.25, 659.25, 783.99];
+      freqs.forEach((f, idx) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, now + idx * 0.08);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.08);
+        g.gain.linearRampToValueAtTime(0.03, now + idx * 0.08 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.36);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(now + idx * 0.08);
+        o.stop(now + idx * 0.08 + 0.38);
+      });
+    } else if (kind === 'whisper') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.016, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else {
+      osc.type = 'triangle';
+      const baseHz = kind === 'step-pace' ? 210 : kind === 'step-sneak' ? 140 : 175;
+      osc.frequency.setValueAtTime(baseHz, now);
+      osc.frequency.exponentialRampToValueAtTime(baseHz * 0.72, now + 0.07);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(kind === 'step-sneak' ? 0.012 : 0.024, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.1);
+    }
+  } catch {
+    // Ignore audio context autoplay errors
+  }
+}
+
 export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
+  clusterId = 'sight',
   activeBeat,
   autoPlay,
+  preset,
   onBeatChange,
   onFrameProgress,
   reducedMotion = false,
@@ -487,10 +608,13 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
   soundEnabled = true,
   resetNonce = 0,
 }) => {
+  const normalizedBeat = normalizeClusterBeatId(clusterId, activeBeat);
   const containerRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef({
-    activeBeat,
+    clusterId,
+    activeBeat: normalizedBeat,
     autoPlay,
+    preset,
     onBeatChange,
     onFrameProgress,
     reducedMotion,
@@ -500,41 +624,51 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
 
   useEffect(() => {
     propsRef.current = {
-      activeBeat,
+      clusterId,
+      activeBeat: normalizeClusterBeatId(clusterId, activeBeat),
       autoPlay,
+      preset,
       onBeatChange,
       onFrameProgress,
       reducedMotion,
       staticSceneMode,
       soundEnabled,
     };
-  }, [activeBeat, autoPlay, onBeatChange, onFrameProgress, reducedMotion, staticSceneMode, soundEnabled]);
+  }, [
+    clusterId,
+    activeBeat,
+    autoPlay,
+    preset,
+    onBeatChange,
+    onFrameProgress,
+    reducedMotion,
+    staticSceneMode,
+    soundEnabled,
+  ]);
 
   const beatStateRef = useRef<{
-    currentBeat: SightBeatId;
+    clusterId: CinemaClusterId;
+    currentBeat: SemanticCinemaBeatId;
     beatTimeSec: number;
     cycleTimeSec: number;
-    lastChirpBeatStamp: number;
+    lastSoundStamp: string;
   }>({
-    currentBeat: activeBeat,
+    clusterId,
+    currentBeat: normalizedBeat,
     beatTimeSec: 0,
-    cycleTimeSec: activeBeat === 'see' ? 0 : activeBeat === 'look-at' ? SIGHT_BEAT_MAP.see.durationSec : SIGHT_BEAT_MAP.see.durationSec + SIGHT_BEAT_MAP['look-at'].durationSec,
-    lastChirpBeatStamp: -1,
+    cycleTimeSec: resolveBeatOffsetSec(clusterId, normalizedBeat),
+    lastSoundStamp: '',
   });
 
-  // Sync manual beat jumps or replay reset cleanly
+  // Sync manual beat jumps, cluster switches, or replay resets cleanly
   useEffect(() => {
-    const startOffset =
-      activeBeat === 'see'
-        ? 0
-        : activeBeat === 'look-at'
-          ? SIGHT_BEAT_MAP.see.durationSec
-          : SIGHT_BEAT_MAP.see.durationSec + SIGHT_BEAT_MAP['look-at'].durationSec;
-    beatStateRef.current.currentBeat = activeBeat;
+    const nextBeat = normalizeClusterBeatId(clusterId, activeBeat);
+    beatStateRef.current.clusterId = clusterId;
+    beatStateRef.current.currentBeat = nextBeat;
     beatStateRef.current.beatTimeSec = 0;
-    beatStateRef.current.cycleTimeSec = startOffset;
-    beatStateRef.current.lastChirpBeatStamp = -1;
-  }, [activeBeat, resetNonce]);
+    beatStateRef.current.cycleTimeSec = resolveBeatOffsetSec(clusterId, nextBeat);
+    beatStateRef.current.lastSoundStamp = '';
+  }, [clusterId, activeBeat, resetNonce]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -766,11 +900,132 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       sceneStreet.add(tr);
     }
 
-    // Animated composite sparrow
+    // Animated composite sparrow ('sight')
     const sparrow = buildSparrowRig();
     geometries.push(...sparrow.disposables.geometries);
     materials.push(...sparrow.disposables.materials);
     sceneStreet.add(sparrow.root);
+
+    // -------------------------------------------------------------------------
+    // Hearing cluster props ('hear' courtyard bell, 'listen' piano window, 'eavesdrop' curtain)
+    // -------------------------------------------------------------------------
+    const hearingPropsGroup = new THREE.Group();
+    hearingPropsGroup.visible = false;
+    sceneStreet.add(hearingPropsGroup);
+
+    const brassBellMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: '#e0b354', roughness: 0.28, metalness: 0.86 })
+    );
+    const ringGlowMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: '#7dd3fc',
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+      })
+    );
+    const bellPivot = new THREE.Group();
+    bellPivot.position.set(1.75, 1.56, -4.85);
+    const bellBracket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 0.04, 0.04)), castIronMat);
+    bellBracket.position.set(0.22, 0.14, 0);
+    bellPivot.add(bellBracket);
+    const bellCone = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.06, 0.14, 0.19, 14)),
+      brassBellMat
+    );
+    bellCone.position.set(0, -0.04, 0);
+    bellPivot.add(bellCone);
+    const bellClapper = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.035, 10, 8)), brassBellMat);
+    bellClapper.position.set(0, -0.15, 0);
+    bellPivot.add(bellClapper);
+    const acousticRing1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.24, 0.015, 8, 24)), ringGlowMat);
+    const acousticRing2 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.38, 0.012, 8, 24)), ringGlowMat);
+    bellPivot.add(acousticRing1, acousticRing2);
+    hearingPropsGroup.add(bellPivot);
+
+    const pianoWindowGroup = new THREE.Group();
+    pianoWindowGroup.position.set(1.48, 1.56, -4.6);
+    const pianoGlowMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#fde68a',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.35,
+        roughness: 0.3,
+      })
+    );
+    const pFrame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.85, 0.08)), frameMat);
+    const pPane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.82, 0.72)), pianoGlowMat);
+    pPane.position.z = 0.045;
+    pianoWindowGroup.add(pFrame, pPane);
+    const pianoBars: THREE.Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.36, 0.03)), ringGlowMat);
+      bar.position.set(-0.22 + i * 0.145, -0.08, 0.06);
+      pianoWindowGroup.add(bar);
+      pianoBars.push(bar);
+    }
+    hearingPropsGroup.add(pianoWindowGroup);
+
+    const curtainGroup = new THREE.Group();
+    curtainGroup.position.set(-0.95, 0.76, -4.15);
+    const corridorMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#fef08a',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.65,
+        roughness: 0.6,
+      })
+    );
+    const curtainMat = trackMat(new THREE.MeshStandardMaterial({ color: '#681a2f', roughness: 0.9 }));
+    const doorwayFrame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 1.65, 0.14)), frameMat);
+    doorwayFrame.position.z = -0.06;
+    const corridorSlit = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.92, 1.48)), corridorMat);
+    corridorSlit.position.z = 0.02;
+    const curtainLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.5, 1.48, 0.06)), curtainMat);
+    curtainLeft.position.set(-0.24, 0, 0.06);
+    const curtainRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.5, 1.48, 0.06)), curtainMat);
+    curtainRight.position.set(0.24, 0, 0.06);
+    curtainGroup.add(doorwayFrame, corridorSlit, curtainLeft, curtainRight);
+    hearingPropsGroup.add(curtainGroup);
+
+    // -------------------------------------------------------------------------
+    // Movement cluster props ('pace' porch turnaround bollards, 'sneak' sleeping hound)
+    // -------------------------------------------------------------------------
+    const movementPropsGroup = new THREE.Group();
+    movementPropsGroup.visible = false;
+    sceneStreet.add(movementPropsGroup);
+
+    const paceBollardGeo = trackGeo(new THREE.CylinderGeometry(0.075, 0.095, 0.88, 10));
+    const paceBollardL = new THREE.Mesh(paceBollardGeo, benchWoodMat);
+    paceBollardL.position.set(-1.32, 0.44, -4.15);
+    const paceBollardR = new THREE.Mesh(paceBollardGeo, benchWoodMat);
+    paceBollardR.position.set(1.32, 0.44, -4.15);
+    const porchRunner = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(2.6, 0.55)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#9c3d32', roughness: 0.92 }))
+    );
+    porchRunner.rotation.x = -Math.PI / 2;
+    porchRunner.position.set(0, 0.012, -3.55);
+    movementPropsGroup.add(paceBollardL, paceBollardR, porchRunner);
+
+    const sleepyHoundGroup = new THREE.Group();
+    sleepyHoundGroup.position.set(0.52, 0, -4.25);
+    const houndMat = trackMat(new THREE.MeshStandardMaterial({ color: '#5c4132', roughness: 0.88 }));
+    const houndMuzzleMat = trackMat(new THREE.MeshStandardMaterial({ color: '#9e7858', roughness: 0.85 }));
+    const matPad = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.56, 0.58, 0.04, 18)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#2e4c4f', roughness: 0.95 }))
+    );
+    matPad.position.y = 0.02;
+    const houndBody = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.28, 14, 10)), houndMat);
+    houndBody.scale.set(1.35, 0.68, 1.0);
+    houndBody.position.set(0, 0.16, 0);
+    const houndHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 12, 10)), houndMuzzleMat);
+    houndHead.position.set(-0.28, 0.15, 0.12);
+    const houndEar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.14, 0.05)), houndMat);
+    houndEar.position.set(-0.25, 0.18, 0.21);
+    sleepyHoundGroup.add(matPad, houndBody, houndHead, houndEar);
+    movementPropsGroup.add(sleepyHoundGroup);
 
     // -------------------------------------------------------------------------
     // Camera-attached LOW-MUZZLE ANCHOR (defocused nose + sweeping whiskers)
@@ -1280,6 +1535,10 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       );
     };
 
+    let lastPresetRef: ScenePresetExportV1 | undefined = propsRef.current.preset;
+    let lastPresetCluster: CinemaClusterId = propsRef.current.clusterId;
+    let cachedPresetOverrides = resolvePresetOverrides(lastPresetCluster, lastPresetRef);
+
     const tick = () => {
       if (disposed || pausedForHidden || contextLost) return;
       const nowMs = performance.now();
@@ -1287,16 +1546,35 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       lastTimeMs = nowMs;
 
       const p = propsRef.current;
+      const activeCluster = p.clusterId;
       const isStatic = Boolean(p.reducedMotion || p.staticSceneMode);
       const st = beatStateRef.current;
+      if (st.clusterId !== activeCluster) {
+        st.clusterId = activeCluster;
+        st.currentBeat = normalizeClusterBeatId(activeCluster, p.activeBeat);
+        st.beatTimeSec = 0;
+        st.cycleTimeSec = resolveBeatOffsetSec(activeCluster, st.currentBeat);
+        st.lastSoundStamp = '';
+      }
 
       if (!isStatic) {
         elapsedSec += dt;
       }
 
+      if (p.preset !== lastPresetRef || lastPresetCluster !== activeCluster) {
+        lastPresetRef = p.preset;
+        lastPresetCluster = activeCluster;
+        cachedPresetOverrides = resolvePresetOverrides(activeCluster, p.preset);
+      }
+      const presetOverrides = cachedPresetOverrides;
+      const activePreset = presetOverrides[st.currentBeat];
+      const clusterBeats = SEMANTIC_CINEMA_BEATS[activeCluster];
+      const currentSpec =
+        clusterBeats.find((b) => b.id === st.currentBeat) ?? clusterBeats[0];
+
       if (p.autoPlay && !isStatic) {
         st.cycleTimeSec += dt;
-        const resolved = resolveBeatFromCycleTime(st.cycleTimeSec);
+        const resolved = resolveSemanticBeatFromCycleTime(activeCluster, st.cycleTimeSec);
         if (resolved.beat !== st.currentBeat) {
           st.currentBeat = resolved.beat;
           st.beatTimeSec = resolved.beatTimeSec;
@@ -1305,16 +1583,28 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
           st.beatTimeSec = resolved.beatTimeSec;
         }
       } else {
-        const dur = SIGHT_BEAT_MAP[st.currentBeat].durationSec;
+        const dur = activePreset?.durationSec ?? currentSpec.durationSec;
         st.beatTimeSec = (st.beatTimeSec + (p.reducedMotion ? 0 : dt)) % dur;
       }
 
-      const frame = evaluateSightCinemaFrame(
+      const rawFrame = evaluateSemanticCinemaFrame(
+        activeCluster,
         st.currentBeat,
         st.beatTimeSec,
         elapsedSec,
         p.reducedMotion
       );
+      const beatOverride = presetOverrides[st.currentBeat];
+      const frame: SemanticCinemaFrame = beatOverride
+        ? {
+            ...rawFrame,
+            roomDimFactor: beatOverride.roomDimFactor ?? rawFrame.roomDimFactor,
+            beamIntensity: beatOverride.beamIntensity ?? rawFrame.beamIntensity,
+            screenZoom: beatOverride.zoom ?? rawFrame.screenZoom,
+            streetBlur: beatOverride.bgBlur ?? rawFrame.streetBlur,
+            birdSoftness: beatOverride.subjectSoftness ?? rawFrame.birdSoftness,
+          }
+        : rawFrame;
 
       // Update offscreen sunlit street POV camera & scrolling sidewalk
       sidewalkTex.offset.y = -frame.walkScrollZ * 0.72;
@@ -1338,23 +1628,72 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       leftWhiskersGroup.rotation.z = -frame.whiskerFan * 0.08;
       rightWhiskersGroup.rotation.z = frame.whiskerFan * 0.08;
 
-      // Update animated composite sparrow
-      sparrow.root.position.set(frame.birdWorldX, frame.birdWorldY, frame.birdWorldZ);
-      sparrow.root.rotation.y =
-        frame.birdState === 'hop-bench'
-          ? -1.2
-          : frame.birdState === 'flutter-lamp'
-            ? -1.55
-            : -0.75;
-      sparrow.head.rotation.z = frame.birdHeadTilt;
-      sparrow.head.rotation.x = frame.birdState === 'preen' ? 0.42 : 0.06;
-      const wingSpread = frame.birdWingSpread;
-      sparrow.leftWing.rotation.z = wingSpread * 1.15;
-      sparrow.rightWing.rotation.z = -wingSpread * 1.15;
-      sparrow.leftWing.rotation.x = wingSpread * 0.35;
-      sparrow.rightWing.rotation.x = wingSpread * 0.35;
+      // Toggle cluster-specific 3D stage props cleanly without allocations
+      const isSight = activeCluster === 'sight';
+      const isHearing = activeCluster === 'hearing';
+      const isMovement = activeCluster === 'movement';
 
-      // Project true sparrow screen UV for crisp shader rack-focus & reticle alignment
+      sparrow.root.visible = isSight;
+      hearingPropsGroup.visible = isHearing;
+      movementPropsGroup.visible = isMovement;
+
+      if (isSight) {
+        sparrow.root.position.set(frame.birdWorldX, frame.birdWorldY, frame.birdWorldZ);
+        sparrow.root.rotation.y =
+          frame.birdState === 'hop-bench'
+            ? -1.2
+            : frame.birdState === 'flutter-lamp'
+              ? -1.55
+              : -0.75;
+        sparrow.head.rotation.z = frame.birdHeadTilt;
+        sparrow.head.rotation.x = frame.birdState === 'preen' ? 0.42 : 0.06;
+        const wingSpread = frame.birdWingSpread;
+        sparrow.leftWing.rotation.z = wingSpread * 1.15;
+        sparrow.rightWing.rotation.z = -wingSpread * 1.15;
+        sparrow.leftWing.rotation.x = wingSpread * 0.35;
+        sparrow.rightWing.rotation.x = wingSpread * 0.35;
+      }
+
+      if (isHearing) {
+        bellPivot.visible = frame.semanticBeatId === 'hear';
+        pianoWindowGroup.visible = frame.semanticBeatId === 'listen';
+        curtainGroup.visible = frame.semanticBeatId === 'eavesdrop';
+
+        bellPivot.rotation.z = frame.bellSwing;
+        ringGlowMat.opacity =
+          frame.semanticBeatId === 'hear'
+            ? 0.25 + frame.bellPulse * 0.55
+            : 0.72;
+        const ringScale = 1 + frame.bellPulse * 0.75;
+        acousticRing1.scale.setScalar(ringScale);
+        acousticRing2.scale.setScalar(ringScale * 1.28);
+
+        pianoGlowMat.emissiveIntensity = 0.25 + frame.pianoGlow * 1.15;
+        for (let i = 0; i < pianoBars.length; i++) {
+          const barWave = p.reducedMotion
+            ? 0.65
+            : 0.35 + 0.65 * Math.abs(Math.sin(elapsedSec * (3.2 + i * 0.7) + i));
+          pianoBars[i].scale.y = barWave * (0.4 + frame.pianoGlow * 0.8);
+        }
+
+        const curtainGap = frame.curtainPart * 0.22;
+        curtainLeft.position.x = -0.24 - curtainGap;
+        curtainRight.position.x = 0.24 + curtainGap;
+      }
+
+      if (isMovement) {
+        const showPorch = frame.semanticBeatId === 'pace';
+        const showHound = frame.semanticBeatId === 'sneak';
+        paceBollardL.visible = showPorch;
+        paceBollardR.visible = showPorch;
+        porchRunner.visible = showPorch;
+        sleepyHoundGroup.visible = showHound;
+        if (showHound) {
+          houndBody.scale.y = 0.68 + frame.dogAlertLevel * 0.09;
+        }
+      }
+
+      // Project focal target screen UV for crisp shader rack-focus & reticle alignment
       cameraStreet.updateMatrixWorld();
       scratchBirdWorld.set(frame.birdWorldX, frame.birdWorldY + 0.14, frame.birdWorldZ);
       scratchBirdNdc.copy(scratchBirdWorld).project(cameraStreet);
@@ -1412,12 +1751,39 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       paintEyeReflectionCanvas(eyeCtx, eyeCanvas.width, eyeCanvas.height, frame);
       eyeTex.needsUpdate = true;
 
-      // Trigger one subtle bird chirp cue at the moment focus locks in "look-at"
-      if (frame.chirpTrigger && st.lastChirpBeatStamp !== st.currentBeat.length) {
-        st.lastChirpBeatStamp = st.currentBeat.length;
-        playChirpSafe();
-      } else if (!frame.chirpTrigger && st.beatTimeSec < 0.2) {
-        st.lastChirpBeatStamp = -1;
+      // Trigger cluster-specific audio cue cleanly once per trigger window
+      if (isSight) {
+        if (frame.chirpTrigger && st.lastSoundStamp !== st.currentBeat) {
+          st.lastSoundStamp = st.currentBeat;
+          playChirpSafe();
+        } else if (!frame.chirpTrigger && st.beatTimeSec < 0.2) {
+          st.lastSoundStamp = '';
+        }
+      } else if (frame.audioTriggerKind !== 'none') {
+        const triggerKey = `${st.currentBeat}:${Math.floor(st.beatTimeSec * 2)}`;
+        if (st.lastSoundStamp !== triggerKey) {
+          st.lastSoundStamp = triggerKey;
+          if (propsRef.current.soundEnabled) {
+            try {
+              if (!audioCtx) {
+                const AC =
+                  window.AudioContext ||
+                  (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+                if (AC) audioCtx = new AC();
+              }
+              if (audioCtx) {
+                if (audioCtx.state === 'suspended') {
+                  void audioCtx.resume().catch(() => {});
+                }
+                triggerSemanticAudioCue(audioCtx, frame.audioTriggerKind);
+              }
+            } catch {
+              // Ignore audio errors
+            }
+          }
+        }
+      } else if (st.beatTimeSec < 0.2) {
+        st.lastSoundStamp = '';
       }
 
       // Render outer screening room
@@ -1426,7 +1792,7 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
       // Throttled progress push to React HUD (~12 Hz)
       if (nowMs - lastProgressPushMs > 85) {
         lastProgressPushMs = nowMs;
-        p.onFrameProgress?.(frame.continuityProgress, frame.beatTimeSec, frame.birdState);
+        p.onFrameProgress?.(frame.continuityProgress, frame.beatTimeSec, frame.activityLabel);
       }
 
       scheduleNext();

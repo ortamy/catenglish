@@ -63,6 +63,7 @@ import {
   CAT_PERSONA_CATALOG,
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
+import { InteractiveText } from './InteractiveText';
 import {
   evaluateSpatialQuizAnswer,
   getShuffledSpatialOptions,
@@ -168,10 +169,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onApplyReferralCode,
   onOpenAccountSync,
 }) => {
-  const { t } = useI18n();
+  const { scaffolding, t } = useI18n();
   const todayIso = getTodayIso();
   const [diaryOpenMobile, setDiaryOpenMobile] = useState(false);
   const [earnCardHovered, setEarnCardHovered] = useState(false);
+  const [earnCardTimeRemaining, setEarnCardTimeRemaining] = useState<number>(12000);
+  const [earnCardPaused, setEarnCardPaused] = useState<boolean>(false);
   const [earnCardDismissed, setEarnCardDismissed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -188,6 +191,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       // ignore storage errors
     }
   };
+
+  useEffect(() => {
+    if (earnCardDismissed || progress.reducedMotion) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = now - lastTime;
+      lastTime = now;
+
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      if (!earnCardPaused && !isHidden) {
+        setEarnCardTimeRemaining((prev) => {
+          const next = prev - dt;
+          if (next <= 0) {
+            handleDismissEarnCard();
+            return 0;
+          }
+          return next;
+        });
+      } else {
+        lastTime = performance.now();
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [earnCardDismissed, earnCardPaused, progress.reducedMotion]);
   // One-screen dashboard: secondary blocks live behind the "More" accordion (closed by default).
   const [showMoreDashboard, setShowMoreDashboard] = useState(false);
   const [authPromptDismissed, setAuthPromptDismissed] = useState<boolean>(() => {
@@ -1151,9 +1187,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <section
           data-testid="dashboard-invite-teaser"
           aria-label={t('dashboard.referEarnCardTitle')}
-          onMouseEnter={() => setEarnCardHovered(true)}
-          onMouseLeave={() => setEarnCardHovered(false)}
-          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm"
+          onMouseEnter={() => {
+            setEarnCardHovered(true);
+            setEarnCardPaused(true);
+          }}
+          onMouseLeave={() => {
+            setEarnCardHovered(false);
+            setEarnCardPaused(false);
+          }}
+          onFocus={() => setEarnCardPaused(true)}
+          onBlur={() => setEarnCardPaused(false)}
+          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm overflow-hidden"
         >
           <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
             <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
@@ -1196,20 +1240,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {!progress.reducedMotion && (
+            <div
+              aria-hidden="true"
+              data-testid="dashboard-earn-card-progress"
+              className="absolute bottom-0 left-0 right-0 h-1 bg-emerald-900/40 dark:bg-emerald-950/60 overflow-hidden rounded-b-2xl"
+            >
+              <div
+                className="h-full bg-emerald-300 dark:bg-emerald-400 transition-all duration-100 ease-linear"
+                style={{ width: `${Math.max(0, Math.min(100, (earnCardTimeRemaining / 12000) * 100))}%` }}
+              />
+            </div>
+          )}
         </section>
       )}
 
       {/* Section 1: Progress & Daily Focus */}
-      <section aria-labelledby="dashboard-section-progress" className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="dashboard-section-progress"
-            className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]"
-          >
-            {t('dashboard.sectionProgress')}
-          </h2>
-        </div>
-
+      <section className="space-y-5">
         {/* One main card: next lesson (7 cols) + compact daily-goal ring & rank (5 cols) */}
         <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {primaryLessonCard('lg:col-span-7')}
@@ -1700,9 +1748,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-4 py-3 flex items-center justify-between gap-3">
               <p className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-[var(--text-primary)]">
-                {selectedQuickOption
-                  ? currentQuickCheck.sentence.replace('___', currentQuickCheck.correctAnswer)
-                  : currentQuickCheck.sentence}
+                <InteractiveText
+                  as="span"
+                  text={
+                    selectedQuickOption
+                      ? currentQuickCheck.sentence.replace('___', currentQuickCheck.correctAnswer)
+                      : currentQuickCheck.sentence
+                  }
+                  highlightTerms={
+                    selectedQuickOption ? [currentQuickCheck.correctAnswer] : undefined
+                  }
+                  track={progress.track}
+                  showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                  onSpeak={(word) => onSpeak(word)}
+                />
               </p>
               <button
                 type="button"
@@ -1762,9 +1821,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : `Best fit: “${currentQuickCheck.correctAnswer}”`}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
-                    {currentQuickCheck.explanation}
+                    <InteractiveText
+                      as="span"
+                      text={currentQuickCheck.explanation}
+                      sentenceRu={
+                        !scaffolding.englishImmersionOnly && progress.showRussian
+                          ? currentQuickCheck.ruExplanation
+                          : undefined
+                      }
+                      highlightTerms={[currentQuickCheck.correctAnswer]}
+                      track={progress.track}
+                      showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                      onSpeak={(word) => onSpeak(word)}
+                    />
                   </p>
-                  {progress.showRussian && (
+                  {!scaffolding.englishImmersionOnly && progress.showRussian && (
                     <p className="text-xs text-emerald-800 dark:text-emerald-300">
                       {currentQuickCheck.ruExplanation}
                     </p>
@@ -1822,9 +1893,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {dailyNugget.title}
               </h3>
               <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed">
-                {dailyNugget.tip}
+                <InteractiveText
+                  as="span"
+                  text={dailyNugget.tip}
+                  sentenceRu={
+                    !scaffolding.englishImmersionOnly && progress.showRussian
+                      ? dailyNugget.ruTip
+                      : undefined
+                  }
+                  track={progress.track}
+                  showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                  onSpeak={(word) => onSpeak(word)}
+                />
               </p>
-              {progress.showRussian && (
+              {!scaffolding.englishImmersionOnly && progress.showRussian && (
                 <p className="text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
                   {dailyNugget.ruTip}
                 </p>
@@ -1834,10 +1916,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-4 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-display text-sm sm:text-base font-semibold text-slate-900 dark:text-[var(--text-primary)]">
-                  “{dailyNugget.exampleCorrect}”
+                  “
+                  <InteractiveText
+                    as="span"
+                    text={dailyNugget.exampleCorrect}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => onSpeak(word)}
+                  />
+                  ”
                 </p>
                 <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                  {dailyNugget.exampleContrast}
+                  <InteractiveText
+                    as="span"
+                    text={dailyNugget.exampleContrast}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => onSpeak(word)}
+                  />
                 </p>
               </div>
               <button

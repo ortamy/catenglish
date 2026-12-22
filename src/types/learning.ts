@@ -663,7 +663,11 @@ export type ArchipelagoIslandId =
   | 'lantern-cove'
   | 'compass-atoll'
   | 'mist-observatory'
-  | 'aurora-citadel';
+  | 'aurora-citadel'
+  | 'oasis-dunes'
+  | 'coral-lagoon'
+  | 'citrus-harbor'
+  | 'frost-hearth';
 
 export interface ArchipelagoProgressState {
   currentIslandId: ArchipelagoIslandId;

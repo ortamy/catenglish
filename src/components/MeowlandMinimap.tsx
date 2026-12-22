@@ -11,6 +11,7 @@ import {
 } from '../engine/meowlandInventoryEngine';
 import { MEOWLAND_SCAVENGER_TRINKETS } from '../engine/meowlandScavengerEngine';
 import {
+  getArchipelagoIslandSpec,
   MEOWLAND_ARCHIPELAGO_ISLANDS,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
@@ -36,17 +37,34 @@ interface MeowlandMinimapProps {
   onClose?: () => void;
 }
 
-const WORLD_MIN_X = -56;
-const WORLD_SPAN_X = 112;
 const WORLD_MIN_Z = -48;
-const WORLD_SPAN_Z = 156;
+const MAINLAND_MAX_Z = 54;
+const SEA_MAX_Z = 430;
+const MAINLAND_BOTTOM_Y = 165;
 const SVG_W = 280;
-const SVG_H = 290;
+const SVG_H = 340;
+
+function hexNumToCss(n: number): string {
+  return `#${n.toString(16).padStart(6, '0')}`;
+}
 
 function toMapCoords(x: number, z: number): { mx: number; my: number } {
-  const mx = Math.max(4, Math.min(SVG_W - 4, ((x - WORLD_MIN_X) / WORLD_SPAN_X) * SVG_W));
-  const my = Math.max(4, Math.min(SVG_H - 4, ((z - WORLD_MIN_Z) / WORLD_SPAN_Z) * SVG_H));
-  return { mx, my };
+  let my: number;
+  let mxRaw: number;
+  if (z <= MAINLAND_MAX_Z) {
+    my = ((z - WORLD_MIN_Z) / (MAINLAND_MAX_Z - WORLD_MIN_Z)) * MAINLAND_BOTTOM_Y;
+    mxRaw = ((x + 56) / 112) * SVG_W;
+  } else {
+    const seaT = Math.min(1, (z - MAINLAND_MAX_Z) / (SEA_MAX_Z - MAINLAND_MAX_Z));
+    my = MAINLAND_BOTTOM_Y + seaT * (SVG_H - 8 - MAINLAND_BOTTOM_Y);
+    const blend = Math.min(1, (z - MAINLAND_MAX_Z) / 70);
+    const centerX = -10 * blend;
+    const halfSpanX = 56 + (295 - 56) * blend;
+    mxRaw = ((x - (centerX - halfSpanX)) / (halfSpanX * 2)) * SVG_W;
+  }
+  const mx = Math.max(4, Math.min(SVG_W - 4, mxRaw));
+  const clampedMy = Math.max(4, Math.min(SVG_H - 4, my));
+  return { mx, my: clampedMy };
 }
 
 export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
@@ -65,6 +83,10 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
   onClose,
 }) => {
   const district = getGrandWorldDistrictAt(playerPos);
+  const zoneLabel =
+    activeIslandId !== 'lighthouse-port'
+      ? getArchipelagoIslandSpec(activeIslandId).name
+      : district.shortName;
   const playerMap = toMapCoords(playerPos.x, playerPos.z);
   const headingX = playerMap.mx + Math.sin(playerYaw) * 9;
   const headingY = playerMap.my + Math.cos(playerYaw) * 9;
@@ -103,7 +125,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
           <Compass className="w-4 h-4 text-emerald-600 shrink-0" />
           <div className="min-w-0">
             <h2 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
-              World Minimap · {district.shortName}
+              World Minimap · {zoneLabel}
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
               Tap any biome, district, or archipelago island
@@ -283,12 +305,15 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
           />
           <circle cx={lhPt.mx} cy={lhPt.my} r="2.2" fill="#f59e0b" className="pointer-events-none" />
 
-          {/* Archipelago Ferry Routes & 4 CEFR Islands */}
+          {/* Archipelago Ferry Routes & 8 Open-Sea Climate Islands */}
           {MEOWLAND_ARCHIPELAGO_ISLANDS.filter((isle) => isle.id !== 'lighthouse-port').map(
             (isle) => {
               const ipt = toMapCoords(isle.center.x, isle.center.z);
               const isLit = litBeaconIslandIds.includes(isle.id);
               const isActive = activeIslandId === isle.id;
+              const sandFill = hexNumToCss(isle.sandColorHex);
+              const turfFill = hexNumToCss(isle.turfColorHex);
+              const shortTag = isle.name.split(' ')[0];
               return (
                 <g
                   key={isle.id}
@@ -301,43 +326,54 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
                     x2={ipt.mx}
                     y2={ipt.my}
                     stroke={isActive ? '#ffffff' : '#bae6fd'}
-                    strokeWidth={isActive ? '1.8' : '1.1'}
+                    strokeWidth={isActive ? '1.8' : '0.9'}
                     strokeDasharray="3 3"
-                    opacity={isActive ? '0.95' : '0.75'}
+                    opacity={isActive ? '0.95' : '0.68'}
                     className="pointer-events-none"
-                  />
-                  <circle
-                    cx={ipt.mx}
-                    cy={ipt.my}
-                    r="16"
-                    fill="#fde68a"
-                    stroke={isActive ? '#0f172a' : isLit ? '#fbbf24' : '#ffffff'}
-                    strokeWidth={isActive ? '2.4' : '1.5'}
                   />
                   <circle
                     cx={ipt.mx}
                     cy={ipt.my}
                     r="11.5"
-                    fill={isLit ? '#6ee7b7' : '#a7f3d0'}
+                    fill={sandFill}
+                    stroke={isActive ? '#0f172a' : isLit ? '#fbbf24' : '#ffffff'}
+                    strokeWidth={isActive ? '2.2' : '1.4'}
                   />
                   <circle
                     cx={ipt.mx}
-                    cy={ipt.my - 2.5}
-                    r="3.2"
+                    cy={ipt.my}
+                    r="8.2"
+                    fill={turfFill}
+                  />
+                  <circle
+                    cx={ipt.mx}
+                    cy={ipt.my - 2.4}
+                    r="2.6"
                     fill={isLit ? '#f59e0b' : '#94a3b8'}
                     stroke="#ffffff"
-                    strokeWidth="0.9"
+                    strokeWidth="0.8"
                   />
                   <text
                     x={ipt.mx}
-                    y={ipt.my + 7.5}
+                    y={ipt.my + 6.2}
                     textAnchor="middle"
-                    fontSize="6.5"
+                    fontSize="5.4"
                     fontWeight="800"
                     fill="#0f172a"
                     className="pointer-events-none"
                   >
                     {isle.tierLabel}
+                  </text>
+                  <text
+                    x={ipt.mx}
+                    y={ipt.my + 17.5}
+                    textAnchor="middle"
+                    fontSize="5.6"
+                    fontWeight="700"
+                    fill="#082f49"
+                    className="pointer-events-none"
+                  >
+                    {shortTag}
                   </text>
                 </g>
               );

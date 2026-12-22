@@ -139,7 +139,10 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
     const particles = createParticles(spec, width, height);
 
     const drawStaticFrame = () => {
-      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
       for (let i = 0; i < particles.length; i++) {
         drawParticle(ctx, spec, particles[i], 0);
       }
@@ -159,7 +162,7 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
 
     const tick = (now: number) => {
       if (disposed) return;
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || reducedMotion) {
         lastTime = now;
         rafId = window.requestAnimationFrame(tick);
         return;
@@ -169,7 +172,10 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({
       lastTime = now;
       elapsed += dt;
 
-      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
       const isSummer = spec.particleShape === 'firefly';
 
       for (let i = 0; i < particles.length; i++) {

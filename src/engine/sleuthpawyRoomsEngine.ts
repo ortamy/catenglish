@@ -276,6 +276,33 @@ export const SLEUTHPAWY_HUB_WINGS: SleuthpawyHubWingSpec[] = [
   },
 ];
 
+export const SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z = 0.85;
+export const SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS = 1.35;
+
+/**
+ * Resolves the nearest unlocked Sleuthpawy Hub archway whose front doorway threshold
+ * overlaps the cat's XZ position. Returns null when away from every doorway.
+ */
+export function resolveSleuthpawyHubDoorAtPosition(
+  catX: number,
+  catZ: number,
+  radius = SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS
+): SleuthpawyHubWingSpec | null {
+  let best: SleuthpawyHubWingSpec | null = null;
+  let bestDist = Infinity;
+  for (const wing of SLEUTHPAWY_HUB_WINGS) {
+    if (!wing.unlockedByDefault || !wing.entryRoomId) continue;
+    const tx = wing.archX;
+    const tz = wing.archZ + SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z;
+    const dist = Math.hypot(catX - tx, catZ - tz);
+    if (dist <= radius && dist < bestDist) {
+      bestDist = dist;
+      best = wing;
+    }
+  }
+  return best;
+}
+
 export const CINEMA_POV_BEATS: CinemaBeatSpec[] = [
   {
     id: 'see',

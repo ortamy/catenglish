@@ -7,6 +7,7 @@ import {
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
 import { computeLevelFromXp } from '../engine/progressEngine';
+import { ARCHIPELAGO_TOTAL_BEACONS } from '../engine/meowlandArchipelagoEngine';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
 import type { UserProgress } from '../types/learning';
 
@@ -29,7 +30,7 @@ export function buildCatShareCaption(params: {
 }): string {
   const voyageNote =
     typeof params.beaconsLit === 'number' && params.beaconsLit > 0
-      ? `, ${params.beaconsLit}/4 Archipelago Beacons lit`
+      ? `, ${params.beaconsLit}/${ARCHIPELAGO_TOTAL_BEACONS} Archipelago Beacons lit`
       : '';
   return `Meet my ${params.personaName} in Catenglish — Level ${params.level} (${params.xp} XP, ${params.streakDays}d streak, ${params.equippedCount} 3D outfits equipped${voyageNote})! Grab a random 3D cat outfit gift here: ${params.shareUrl}`;
 }
@@ -112,7 +113,7 @@ export function renderCatShareCardToCanvas(
   const stats = [
     { label: 'STUDY XP', value: `${params.xp} XP` },
     { label: 'STREAK', value: `${params.streakDays} DAYS` },
-    { label: 'ARCHIPELAGO', value: `${params.beaconsLit ?? 0}/4 BEACONS` },
+    { label: 'ARCHIPELAGO', value: `${params.beaconsLit ?? 0}/${ARCHIPELAGO_TOTAL_BEACONS} BEACONS` },
   ];
   stats.forEach((st, idx) => {
     const bx = 88 + idx * 240;

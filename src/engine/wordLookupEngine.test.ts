@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildContextLookupResult,
+  describeWordMorphology,
   lookupWord,
   normalizeLookupToken,
   tokenizeSentenceForLookup,
@@ -99,4 +100,44 @@ test('buildContextLookupResult provides kids vs standard explanations and Russia
   assert.equal(synth.isSynthesizedRu, true);
   assert.ok(synth.sentenceRu.length > 5);
   assert.ok(synth.matchedRuHighlights.length >= 1);
+});
+
+test('handles "The cat jumps.", separable phrasal verbs, verb cluster words, and morphology hints', () => {
+  const simpleSegs = tokenizeSentenceForLookup('The cat jumps.');
+  const theSeg = simpleSegs.find((s) => s.matchedSurface === 'The');
+  const catSeg = simpleSegs.find((s) => s.matchedSurface === 'cat');
+  const jumpsSeg = simpleSegs.find((s) => s.matchedSurface === 'jumps');
+  assert.ok(theSeg?.entry && catSeg?.entry && jumpsSeg?.entry);
+  assert.equal(theSeg.entry.lemma, 'the');
+  assert.ok(theSeg.entry.ruTranslation.toLowerCase().includes('артикль'));
+
+  const theCtx = buildContextLookupResult('The cat jumps.', theSeg, { track: 'teens' });
+  assert.ok(theCtx);
+  assert.equal(theCtx.sentenceRu, 'Кот прыгает.');
+  assert.deepEqual(theCtx.matchedRuHighlights, []);
+
+  const jumpsMorph = describeWordMorphology('jumps', jumpsSeg.entry);
+  assert.equal(jumpsMorph.isInflected, true);
+  assert.equal(jumpsMorph.baseLemma, 'jump');
+
+  // Separable & contiguous phrasal verbs
+  const sepSegs = tokenizeSentenceForLookup('She looked it up quickly.');
+  assert.ok(
+    sepSegs.some((s) => s.matchedSurface === 'looked it up' && s.entry?.lemma === 'look up'),
+    'should detect separable phrasal verb "looked it up" as "look up"'
+  );
+  assert.ok(lookupWord('look it up')?.lemma === 'look up');
+  assert.ok(lookupWord('looks at')?.lemma === 'look at');
+
+  const lookAtSegs = tokenizeSentenceForLookup('He looks at the bird.');
+  assert.ok(
+    lookAtSegs.some((s) => s.matchedSurface === 'looks at' && s.entry?.lemma === 'look at'),
+    'should detect inflected "looks at" as phrase "look at"'
+  );
+
+  // Core verb cluster & curriculum gaps closed
+  for (const w of ['see', 'watch', 'hear', 'listen', 'walk', 'pace', 'sneak', 'eavesdrop', 'stared', 'glanced', 'children']) {
+    assert.ok(lookupWord(w), `expected lookupWord("${w}") to resolve`);
+  }
+  assert.equal(lookupWord('children')?.lemma, 'child');
 });

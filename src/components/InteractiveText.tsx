@@ -41,7 +41,6 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
     result: ContextLookupResult;
     anchorRect: LookupAnchorRect;
   } | null>(null);
-  const [localSaved, setLocalSaved] = useState(false);
 
   const segments = useMemo(() => tokenizeSentenceForLookup(text), [text]);
   const fullContextEn = sentenceEn ?? text;
@@ -151,8 +150,9 @@ export const InteractiveText: React.FC<InteractiveTextProps> = ({
           anchorRect={localFallback.anchorRect}
           track={effectiveTrack}
           sourceContext={sourceContext}
-          isSaved={localSaved}
-          onToggleSave={() => setLocalSaved((s) => !s)}
+          isSaved={false}
+          saveDisabled
+          onToggleSave={() => undefined}
           onClose={() => setLocalFallback(null)}
           onSpeak={onSpeak}
           onMeow={onMeow}

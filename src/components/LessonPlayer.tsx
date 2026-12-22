@@ -28,6 +28,7 @@ import {
   shuffleDeterministically,
 } from '../engine/progressEngine';
 import { HESITATION_THRESHOLD_MS } from '../engine/retentionEngine';
+import { getVerbClusterByLessonId } from '../engine/semanticAtlasEngine';
 import { type StageReactionType, StageWordAssemblyConfig } from '../three/CatStage';
 import {
   AgeTrack,
@@ -191,8 +192,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const [reactionType, setReactionType] = useState<StageReactionType>('happy');
   const [replayNonce, setReplayNonce] = useState(0);
   const [sightCinemaOpen, setSightCinemaOpen] = useState(false);
-  const isSightCinemaLesson =
-    lesson.id === 'see-watch' || lesson.id === 'see-watch-notice-stare';
+  // Resolves Cinema POV cluster lessons (e.g. 'see-watch', 'see-watch-notice-stare', hearing, movement)
+  const matchedVerbCluster = getVerbClusterByLessonId(lesson.id);
+  const cinemaClusterId =
+    matchedVerbCluster?.id === 'sight' ||
+    matchedVerbCluster?.id === 'hearing' ||
+    matchedVerbCluster?.id === 'movement'
+      ? matchedVerbCluster.id
+      : null;
+  const isSightCinemaLesson = cinemaClusterId !== null;
   const exerciseShownAtRef = useRef<number>(Date.now());
 
   // Scoring & mistake tracking
@@ -925,12 +933,12 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </h2>
           </div>
 
-          {isSightCinemaLesson && (
+          {isSightCinemaLesson && matchedVerbCluster && (
             <div className="rounded-xl border border-slate-800/80 bg-[#0c1322] text-slate-100 p-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <Film className="w-4 h-4 text-emerald-300 shrink-0" />
                 <p className="text-xs font-semibold text-white truncate">
-                  Cinema POV: see · look at · watch
+                  Cinema POV: {matchedVerbCluster.nodes.map((n) => n.verb).join(' · ')}
                 </p>
               </div>
               <button
@@ -1413,10 +1421,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         </div>
       )}
 
-      {isSightCinemaLesson && sightCinemaOpen && (
+      {cinemaClusterId && sightCinemaOpen && (
         <React.Suspense fallback={null}>
           <LazySightCinemaExperience
-            initialBeat="see"
+            clusterId={cinemaClusterId}
             reducedMotion={reducedMotion}
             soundEnabled={soundEnabled}
             onClose={() => setSightCinemaOpen(false)}

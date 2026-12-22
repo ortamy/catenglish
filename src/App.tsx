@@ -3459,6 +3459,15 @@ export default function App() {
       {!isAnyGameFullscreen && (
         <SiteFooter
           variant="app"
+          showMascot={
+            !activeLesson &&
+            !showVocabDeck &&
+            activeTab !== 'dashboard' &&
+            activeTab !== 'learn' &&
+            activeTab !== 'profile' &&
+            activeTab !== 'talk' &&
+            activeTab !== 'detective'
+          }
           reducedMotion={progress.reducedMotion}
           staticSceneMode={progress.staticSceneMode}
           onOpenLegalDoc={setLegalModalTab}

@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Eye,
   Film,
+  Footprints,
   Pause,
   Play,
   RotateCcw,
@@ -13,34 +14,37 @@ import {
   X,
 } from 'lucide-react';
 import {
-  SIGHT_BEAT_MAP,
-  SIGHT_BEATS,
-  type SightBeatId,
-} from '../three/sightCinemaMath';
+  getSemanticBeatsForCluster,
+  normalizeClusterBeatId,
+  SEMANTIC_CINEMA_CLUSTER_META,
+  type CinemaClusterId,
+  type SemanticCinemaBeatId,
+} from '../three/semanticCinemaMath';
 import { SightCinemaStage } from '../three/SightCinemaStage';
+import type { ScenePresetExportV1 } from '../types/semanticAtlas';
 
 export interface SightCinemaExperienceProps {
-  initialBeat?: SightBeatId;
+  clusterId?: CinemaClusterId;
+  initialBeat?: SemanticCinemaBeatId | string;
+  preset?: ScenePresetExportV1;
   reducedMotion?: boolean;
   soundEnabled?: boolean;
   onClose?: () => void;
 }
 
-const BIRD_STATE_LABELS: Record<string, string> = {
-  'hop-awning': 'Awning hop',
-  'perch-alert': 'Perch alert',
-  'hop-bench': 'Bench hop',
-  'flutter-lamp': 'Flutter to lamp',
-  preen: 'Preening wings',
-};
-
 export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
-  initialBeat = 'see',
+  clusterId = 'sight',
+  initialBeat,
+  preset,
   reducedMotion = false,
   soundEnabled = true,
   onClose,
 }) => {
-  const [activeBeat, setActiveBeat] = useState<SightBeatId>(initialBeat);
+  const beats = getSemanticBeatsForCluster(clusterId);
+  const clusterMeta = SEMANTIC_CINEMA_CLUSTER_META[clusterId];
+  const [activeBeat, setActiveBeat] = useState<SemanticCinemaBeatId>(() =>
+    normalizeClusterBeatId(clusterId, initialBeat)
+  );
   const [autoPlay, setAutoPlay] = useState<boolean>(!reducedMotion);
   const [dockOpen, setDockOpen] = useState<boolean>(true);
   const [matrixOpen, setMatrixOpen] = useState<boolean>(false);
@@ -48,11 +52,16 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
   const [resetNonce, setResetNonce] = useState<number>(0);
   const [progress, setProgress] = useState<number>(0);
   const [beatTimeSec, setBeatTimeSec] = useState<number>(0);
-  const [birdState, setBirdState] = useState<string>('hop-awning');
+  const [activityLabel, setActivityLabel] = useState<string>('');
 
-  const spec = SIGHT_BEAT_MAP[activeBeat];
+  useEffect(() => {
+    setActiveBeat(normalizeClusterBeatId(clusterId, initialBeat));
+    setResetNonce((n) => n + 1);
+  }, [clusterId, initialBeat]);
 
-  const handleSelectBeat = useCallback((beat: SightBeatId) => {
+  const spec = beats.find((b) => b.id === activeBeat) ?? beats[0];
+
+  const handleSelectBeat = useCallback((beat: SemanticCinemaBeatId) => {
     setActiveBeat(beat);
     setAutoPlay(false);
     setResetNonce((n) => n + 1);
@@ -63,10 +72,10 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
   }, []);
 
   const handleFrameProgress = useCallback(
-    (nextProgress: number, nextTime: number, nextBirdState: string) => {
+    (nextProgress: number, nextTime: number, nextActivityLabel: string) => {
       setProgress(nextProgress);
       setBeatTimeSec(nextTime);
-      setBirdState(nextBirdState);
+      setActivityLabel(nextActivityLabel);
     },
     []
   );
@@ -85,13 +94,13 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
       }
       if (e.key === '1') {
         e.preventDefault();
-        handleSelectBeat('see');
-      } else if (e.key === '2') {
+        handleSelectBeat(beats[0].id);
+      } else if (e.key === '2' && beats[1]) {
         e.preventDefault();
-        handleSelectBeat('look-at');
-      } else if (e.key === '3') {
+        handleSelectBeat(beats[1].id);
+      } else if (e.key === '3' && beats[2]) {
         e.preventDefault();
-        handleSelectBeat('watch');
+        handleSelectBeat(beats[2].id);
       } else if (e.key === ' ') {
         e.preventDefault();
         setAutoPlay((v) => !v);
@@ -112,25 +121,50 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSelectBeat, matrixOpen, onClose]);
+  }, [beats, handleSelectBeat, matrixOpen, onClose]);
 
   const progressPct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
   const ringCircumference = 2 * Math.PI * 10;
   const ringOffset = ringCircumference * (1 - Math.min(1, Math.max(0, progress)));
+
+  const accentBadgeClass =
+    clusterId === 'hearing'
+      ? 'text-sky-300'
+      : clusterId === 'movement'
+        ? 'text-amber-300'
+        : 'text-emerald-300';
+
+  const activeBeatBtnClass =
+    clusterId === 'hearing'
+      ? 'bg-sky-500 border-sky-400 text-slate-950'
+      : clusterId === 'movement'
+        ? 'bg-amber-400 border-amber-300 text-slate-950'
+        : 'bg-emerald-500 border-emerald-400 text-slate-950';
+
+  const barColorClass =
+    clusterId === 'hearing'
+      ? 'bg-sky-400'
+      : clusterId === 'movement'
+        ? 'bg-amber-400'
+        : 'bg-emerald-400';
+
+  const ringStrokeHex = clusterMeta.accentHex;
 
   return (
     <div
       data-testid="sight-cinema-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Sight Cinema: See, Look at, Watch"
+      aria-label={clusterMeta.ariaLabel}
       className="fixed inset-0 z-[120] bg-[#070b14] text-slate-100 select-none overflow-hidden"
     >
       {/* Full-viewport 3D Screening Room & Nested Curved 2.39:1 Screen */}
       <div className="absolute inset-0">
         <SightCinemaStage
+          clusterId={clusterId}
           activeBeat={activeBeat}
           autoPlay={autoPlay}
+          preset={preset}
           onBeatChange={setActiveBeat}
           onFrameProgress={handleFrameProgress}
           reducedMotion={reducedMotion}
@@ -139,13 +173,13 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
         />
       </div>
 
-      {/* Top-Left Understated Beat Caption Pill (zero backdrop-blur over WebGL) */}
+      {/* Top-Left Understated Beat Caption Pill */}
       <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 max-w-[min(420px,calc(100vw-88px))]">
         <div
           data-testid="sight-cinema-caption"
           className="rounded-xl border border-slate-700/70 bg-[#0b111d]/92 px-3.5 py-2.5 shadow-lg"
         >
-          <div className="flex items-center gap-2 text-[11px] font-bold tracking-wide uppercase text-emerald-300">
+          <div className={`flex items-center gap-2 text-[11px] font-bold tracking-wide uppercase ${accentBadgeClass}`}>
             <Film className="w-3.5 h-3.5 shrink-0" />
             <span>
               Beat {spec.order} / 3 · {spec.verb}
@@ -155,7 +189,9 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
             {spec.captionMarker}
           </p>
           <p className="text-[11px] text-slate-300/90 mt-0.5 leading-snug">
-            {spec.tagline}
+            {preset
+              ? `${spec.tagline} (${preset.clusterId} · ${preset.aspectRatio})`
+              : spec.tagline}
           </p>
         </div>
       </div>
@@ -167,7 +203,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
             type="button"
             data-testid="sight-cinema-close"
             onClick={onClose}
-            aria-label="Close Sight Cinema"
+            aria-label="Close Cinema"
             className="min-w-[40px] min-h-[40px] px-3 rounded-xl border border-slate-700/80 bg-[#0b111d]/92 hover:bg-[#162033] text-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <X className="w-4 h-4 shrink-0" />
@@ -193,7 +229,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
               cy="12"
               r="10"
               fill="none"
-              stroke="#6ee7b7"
+              stroke={ringStrokeHex}
               strokeWidth="2.5"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}
@@ -202,7 +238,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
           </svg>
           <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
             <div
-              className="h-full bg-emerald-400 transition-all duration-100"
+              className={`h-full transition-all duration-100 ${barColorClass}`}
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -220,10 +256,14 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
         >
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-700/70">
             <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-emerald-300 shrink-0" />
-              <h3 className="text-sm font-bold text-white">
-                Summary Contrast Matrix — see / look at / watch
-              </h3>
+              {clusterId === 'movement' ? (
+                <Footprints className="w-4 h-4 text-amber-300 shrink-0" />
+              ) : clusterId === 'hearing' ? (
+                <Volume2 className="w-4 h-4 text-sky-300 shrink-0" />
+              ) : (
+                <Eye className="w-4 h-4 text-emerald-300 shrink-0" />
+              )}
+              <h3 className="text-sm font-bold text-white">{clusterMeta.matrixTitle}</h3>
             </div>
             <button
               type="button"
@@ -239,14 +279,14 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
               <thead>
                 <tr className="border-b border-slate-700/80 text-slate-300 uppercase tracking-wider text-[10px]">
                   <th className="py-2 pr-3 font-bold">Beat</th>
-                  <th className="py-2 px-3 font-bold">Head &amp; Stride</th>
-                  <th className="py-2 px-3 font-bold">Whiskers &amp; Nose</th>
-                  <th className="py-2 px-3 font-bold">Eyes</th>
-                  <th className="py-2 pl-3 font-bold">Camera / Screen Cue</th>
+                  <th className="py-2 px-3 font-bold">{clusterMeta.colHeaders[0]}</th>
+                  <th className="py-2 px-3 font-bold">{clusterMeta.colHeaders[1]}</th>
+                  <th className="py-2 px-3 font-bold">{clusterMeta.colHeaders[2]}</th>
+                  <th className="py-2 pl-3 font-bold">{clusterMeta.colHeaders[3]}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
-                {SIGHT_BEATS.map((b) => {
+                {beats.map((b) => {
                   const isCurrent = b.id === activeBeat;
                   return (
                     <tr
@@ -259,14 +299,14 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
                       }`}
                     >
                       <td className="py-2.5 pr-3 font-bold whitespace-nowrap">
-                        <span className={isCurrent ? 'text-emerald-300' : 'text-amber-200'}>
+                        <span className={isCurrent ? accentBadgeClass : 'text-amber-200'}>
                           {b.order} · {b.verb}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3">{b.matrix.headAndStride}</td>
-                      <td className="py-2.5 px-3">{b.matrix.whiskersAndNose}</td>
-                      <td className="py-2.5 px-3">{b.matrix.eyes}</td>
-                      <td className="py-2.5 pl-3">{b.matrix.cameraCue}</td>
+                      <td className="py-2.5 px-3">{b.matrix.col1}</td>
+                      <td className="py-2.5 px-3">{b.matrix.col2}</td>
+                      <td className="py-2.5 px-3">{b.matrix.col3}</td>
+                      <td className="py-2.5 pl-3">{b.matrix.col4}</td>
                     </tr>
                   );
                 })}
@@ -276,7 +316,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
         </div>
       )}
 
-      {/* Collapsible Bottom Control Dock (solid surface, zero backdrop-blur) */}
+      {/* Collapsible Bottom Control Dock */}
       <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-[min(720px,calc(100vw-24px))]">
         <button
           type="button"
@@ -299,7 +339,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
 
         {dockOpen && (
           <div className="w-full rounded-2xl border border-slate-700/80 bg-[#0b111d]/94 px-3 py-2.5 shadow-2xl space-y-2">
-            {/* Continuity Reel Progress Bar + Bird Activity Label */}
+            {/* Continuity Reel Progress Bar + Stage Activity Label */}
             <div className="flex items-center gap-2.5">
               <svg
                 className="w-5 h-5 shrink-0 -rotate-90"
@@ -319,7 +359,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
                   cy="12"
                   r="10"
                   fill="none"
-                  stroke="#6ee7b7"
+                  stroke={ringStrokeHex}
                   strokeWidth="2.5"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
@@ -328,19 +368,19 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
               </svg>
               <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden relative">
                 <div
-                  className="h-full bg-emerald-400 transition-all duration-100"
+                  className={`h-full transition-all duration-100 ${barColorClass}`}
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
               <span className="text-[11px] font-medium text-slate-300 whitespace-nowrap shrink-0 tabular-nums">
-                {BIRD_STATE_LABELS[birdState] ?? birdState} · {beatTimeSec.toFixed(1)}s
+                {(activityLabel || spec.verb)} · {beatTimeSec.toFixed(1)}s
               </span>
             </div>
 
             {/* Primary Controls Row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                {SIGHT_BEATS.map((b) => {
+                {beats.map((b) => {
                   const active = b.id === activeBeat;
                   return (
                     <button
@@ -351,7 +391,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
                       aria-pressed={active}
                       className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                         active
-                          ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                          ? activeBeatBtnClass
                           : 'bg-[#121b2d] border-slate-700 text-slate-200 hover:bg-[#1a2740]'
                       }`}
                     >
@@ -407,7 +447,7 @@ export const SightCinemaExperience: React.FC<SightCinemaExperienceProps> = ({
                   type="button"
                   data-testid="sight-cinema-mute-toggle"
                   onClick={() => setMuted((v) => !v)}
-                  aria-label={muted ? 'Unmute chirp sound' : 'Mute chirp sound'}
+                  aria-label={muted ? 'Unmute audio cues' : 'Mute audio cues'}
                   className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-700 bg-[#121b2d] hover:bg-[#1a2740] text-slate-200 flex items-center justify-center shrink-0"
                 >
                   {muted ? (

@@ -181,8 +181,8 @@ test('Meowland treasure chests ground accurately to terrain and register anchore
       Math.abs(chest.pos.y - terrainY) < 0.02,
       `Chest ${chest.id} pos.y=${chest.pos.y} drifted from terrainY=${terrainY}`
     );
-    const collider = grand.boxes.find((b) => b.id === `chest-${chest.id}`);
-    assert.ok(collider, `Missing BoxCollider chest-${chest.id}`);
+    const collider = grand.boxes.find((b) => b.id === chest.id);
+    assert.ok(collider, `Missing BoxCollider ${chest.id}`);
     assert.ok(collider.minY <= terrainY - 0.3, `Chest ${chest.id} collider needs slope minYPad`);
   }
 });

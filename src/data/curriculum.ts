@@ -16,6 +16,7 @@ import { LESSONS_COMPLEX_ROADMAP } from './lessonsComplexRoadmap';
 import { LESSONS_EXPANDED } from './lessonsExpanded';
 import { LESSONS_PROMOTED } from './lessonsPromoted';
 import { LESSONS_UPPER_LEVELS } from './lessonsUpperLevels';
+import { enrichLessonDensityWave2 } from './lessonDensityWave2';
 
 export { BADGE_DEFINITIONS };
 
@@ -648,4 +649,4 @@ export const CURRICULUM_LESSONS: Lesson[] = [
   ...LESSONS_B1_REMAINING,
   ...LESSONS_B2_REMAINING,
   ...LESSONS_C1_C2_REMAINING,
-];
+].map(enrichLessonDensityWave2);

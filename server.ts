@@ -20,6 +20,7 @@ import {
   PLATEGA_MAX_TRANSACTION_RUB,
   buildPreModerationStubResponse,
   getPublicPlategaTariffs,
+  resolvePlategaGatewayStatus,
   validatePlategaPurchaseRequest,
 } from './src/engine/plategaEngine.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
@@ -1134,13 +1135,18 @@ async function startServer() {
 
     const item = getCryptoDropById(itemId);
     if (!item) {
-      res.status(400).json({ verified: false, error: 'Unknown Crypto Vault item.' });
+      res.status(400).json({
+        verified: false,
+        verificationStatus: 'unknown_item',
+        error: 'Unknown Crypto Vault item.',
+      });
       return;
     }
 
     if (!isValidTronTxid(rawTxid)) {
       res.status(400).json({
         verified: false,
+        verificationStatus: 'invalid_txid',
         error: 'A valid 64-character hexadecimal TRON TXID is required.',
       });
       return;
@@ -1171,6 +1177,7 @@ async function startServer() {
       if (!txRes.ok || !eventsRes.ok) {
         res.status(503).json({
           verified: false,
+          verificationStatus: 'network_unavailable',
           error: 'Unable to reach TRON blockchain verification right now. Please try again.',
         });
         return;
@@ -1187,6 +1194,7 @@ async function startServer() {
       if (!verification.verified) {
         res.status(422).json({
           verified: false,
+          verificationStatus: 'unconfirmed_on_chain',
           error: verification.reason,
         });
         return;
@@ -1202,6 +1210,7 @@ async function startServer() {
 
       res.json({
         verified: true,
+        verificationStatus: 'confirmed',
         itemId: item.id,
         txid: cleanTxid,
         asset: verification.asset,
@@ -1210,6 +1219,7 @@ async function startServer() {
     } catch {
       res.status(503).json({
         verified: false,
+        verificationStatus: 'network_unavailable',
         error: 'TRON verification timed out or is unreachable. Try again shortly.',
       });
     } finally {
@@ -1221,15 +1231,21 @@ async function startServer() {
     const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
     const secret = process.env.PLATEGA_SECRET?.trim() || '';
     const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
-    const livePaymentsAvailable = liveFlag && Boolean(merchantId) && Boolean(secret);
+    const gateway = resolvePlategaGatewayStatus({
+      liveFlag,
+      merchantId,
+      secret,
+      adapterActivated: false,
+    });
     const moderationCode = resolvePlategaModerationCode(
       process.env.PLATEGA_MODERATION_CODE ?? process.env.VITE_PLATEGA_MODERATION_CODE
     );
 
     res.json({
       ok: true,
-      mode: livePaymentsAvailable ? 'live' : 'pre-moderation-stub',
-      livePaymentsAvailable,
+      mode: gateway.mode,
+      status: gateway.gatewayStatus,
+      livePaymentsAvailable: gateway.livePaymentsAvailable,
       maxAmountRub: PLATEGA_MAX_TRANSACTION_RUB,
       currency: 'RUB',
       moderationCode,
@@ -1288,9 +1304,15 @@ async function startServer() {
     const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
     const secret = process.env.PLATEGA_SECRET?.trim() || '';
     const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
+    const gateway = resolvePlategaGatewayStatus({
+      liveFlag,
+      merchantId,
+      secret,
+      adapterActivated: false,
+    });
 
     // Pre-moderation mode or incomplete merchant credentials: fail closed (zero charges, zero grants)
-    if (!liveFlag || !merchantId || !secret) {
+    if (gateway.gatewayStatus === 'pre_moderation') {
       const stub = buildPreModerationStubResponse({
         tariff: validation.tariff,
         email: validation.email,
@@ -1314,6 +1336,11 @@ async function startServer() {
     res.status(503).json({
       ...stub,
       ok: false,
+      status: 'gateway_not_activated',
+      gatewayStatus: 'awaiting_activation',
+      message: 'Platega live redirect adapter awaits gateway activation. No funds were charged.',
+      messageRu: 'Платёжный редирект Platega ожидает активации шлюза. Средства не списаны.',
+      messageEs: 'La pasarela de Platega espera activación final. No se cobraron fondos.',
       error: 'Platega live redirect adapter awaits gateway activation.',
     });
   });

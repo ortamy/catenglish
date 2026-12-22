@@ -39,6 +39,7 @@ import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig, CatVariant } from './catModel';
 import { buildCatTownEnvironment } from './catTownProps';
 import { buildMeowhubBreakoutEnvironment } from './meowhubProps';
+import { detectSoftwareWebGL } from './webglLifecycle';
 
 interface ChatBubbleSnapshot {
   text: string;
@@ -68,20 +69,6 @@ interface CatMultiplayerStageProps {
   className?: string;
 }
 
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
 
 function shortestAngleDiff(current: number, target: number): number {
   let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;

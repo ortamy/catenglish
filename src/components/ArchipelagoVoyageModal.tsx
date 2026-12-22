@@ -280,7 +280,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                     }`}
                   >
                     {unlocked && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                    {m.requiredBeacons}/4 · {m.label}
+                    {m.requiredBeacons}★ · {m.label}
                   </span>
                 );
               })}
@@ -341,7 +341,14 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                         </span>
                       </div>
 
-                      <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] leading-snug">{isle.subtitle}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[var(--surface-muted)] text-[10px] font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                          {isle.climateLabel}
+                        </span>
+                        <span className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] leading-snug">
+                          {isle.subtitle}
+                        </span>
+                      </div>
                     </button>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -393,11 +400,23 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-[var(--border-subtle)] pb-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                    {t('archipelago.challengeTitle')} · {focusedSpec.tierLabel}
+                    {t('archipelago.challengeTitle')} · {focusedSpec.tierLabel} · {focusedSpec.climateLabel}
                   </span>
                   <h3 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {focusedSpec.name}
                   </h3>
+                  {focusedSpec.districts.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                      {focusedSpec.districts.map((dist) => (
+                        <span
+                          key={dist.id}
+                          className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[var(--surface-muted)] text-[10px] font-medium text-slate-600 dark:text-[var(--text-muted)]"
+                        >
+                          {dist.name.split('·')[1]?.trim() ?? dist.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1">

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -40,8 +40,15 @@ import {
   isDictionaryEntrySaved,
   toDictionaryWordLookupEntry,
 } from '../engine/dictionaryAtlasEngine';
-import type { VocabCaptureSourceContext } from '../engine/vocabDeckEngine';
-import type { WordLookupEntry } from '../engine/wordLookupEngine';
+import {
+  isLookupWordSavedInFlashcards,
+  type VocabCaptureSourceContext,
+} from '../engine/vocabDeckEngine';
+import {
+  describeWordMorphology,
+  lookupWord,
+  type WordLookupEntry,
+} from '../engine/wordLookupEngine';
 import {
   type DictionaryEntry,
   type DictionaryFilterState,
@@ -52,7 +59,12 @@ import {
 } from '../types/dictionary';
 import type { UserProgress, VocabCardEntry } from '../types/learning';
 import { DictionaryVisualCue } from './DictionaryVisualCue';
+import { InteractiveText } from './InteractiveText';
 import type { AppTab } from './TopNav';
+
+const SemanticAtlasView = React.lazy(() => import('./SemanticAtlasView'));
+
+type DictionarySubMode = 'anatomy' | 'clusters';
 
 interface DictionaryViewProps {
   progress: UserProgress;
@@ -142,6 +154,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     nonce: number;
   } | null>(null);
 
+  const [atlasMode, setAtlasMode] = useState<DictionarySubMode>('anatomy');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -172,6 +185,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     if (!initialQuery) return;
     const clean = initialQuery.query.trim();
     if (!clean) return;
+    setAtlasMode('anatomy');
     const matched = findClosestDictionaryEntry(clean, DICTIONARY_ENTRIES);
     if (matched) {
       setFilters(DEFAULT_DICTIONARY_FILTERS);
@@ -242,6 +256,25 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         ? isDictionaryEntrySaved(progress, activeEntry, resolvedCatalog)
         : false,
     [activeEntry, progress, resolvedCatalog]
+  );
+
+  const fallbackLookupEntry = useMemo<WordLookupEntry | null>(() => {
+    const cleanQuery = filters.query.trim();
+    if (filteredEntries.length > 0 || !cleanQuery) return null;
+    return lookupWord(cleanQuery);
+  }, [filteredEntries.length, filters.query]);
+
+  const fallbackMorphology = useMemo(() => {
+    if (!fallbackLookupEntry) return null;
+    return describeWordMorphology(filters.query.trim(), fallbackLookupEntry);
+  }, [fallbackLookupEntry, filters.query]);
+
+  const fallbackSaved = useMemo(
+    () =>
+      fallbackLookupEntry
+        ? isLookupWordSavedInFlashcards(progress, fallbackLookupEntry, resolvedCatalog)
+        : false,
+    [fallbackLookupEntry, progress, resolvedCatalog]
   );
 
   const activeFacetFilterCount = useMemo(() => {
@@ -407,6 +440,70 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         </div>
       </section>
 
+      {/* Compact mode switch: Word Anatomy (default) vs lazy-loaded Verb Clusters */}
+      <div
+        role="tablist"
+        aria-label="Dictionary view mode"
+        className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={atlasMode === 'anatomy'}
+          data-testid="dictionary-mode-anatomy-btn"
+          onClick={() => setAtlasMode('anatomy')}
+          className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            atlasMode === 'anatomy'
+              ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+              : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {pickLocalizedCopy(
+            { en: 'Word Anatomy', ru: 'Морфемы', es: 'Morfemas' },
+            scaffolding.mode === 'english-only' ? 'en' : locale
+          )}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={atlasMode === 'clusters'}
+          data-testid="dictionary-mode-clusters-btn"
+          onClick={() => setAtlasMode('clusters')}
+          className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            atlasMode === 'clusters'
+              ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
+              : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {pickLocalizedCopy(
+            { en: 'Verb Clusters', ru: 'Кластеры', es: 'Clústeres' },
+            scaffolding.mode === 'english-only' ? 'en' : locale
+          )}
+        </button>
+      </div>
+
+      {atlasMode === 'clusters' ? (
+        <Suspense
+          fallback={
+            <div
+              data-testid="semantic-atlas-loading"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-6 text-center text-xs font-medium text-slate-500 dark:text-[var(--text-muted)]"
+            >
+              {pickLocalizedCopy(
+                {
+                  en: 'Loading Verb Clusters...',
+                  ru: 'Загрузка кластеров глаголов...',
+                  es: 'Cargando clústeres verbales...',
+                },
+                scaffolding.mode === 'english-only' ? 'en' : locale
+              )}
+            </div>
+          }
+        >
+          <SemanticAtlasView onBack={() => setAtlasMode('anatomy')} />
+        </Suspense>
+      ) : (
+      <>
       {/* Search & Compact Funnel Filter Bar */}
       <section
         aria-label="Search and filter dictionary entries"
@@ -791,25 +888,215 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
       {/* Main Two-Zone Atlas Workspace */}
       {filteredEntries.length === 0 || !activeEntry ? (
-        <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-6 py-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
-            {t('dictionary.emptyTitle')}
-          </h2>
-          <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-md mx-auto">
-            {t('dictionary.emptyDesc')}
-          </p>
-          <button
-            type="button"
-            data-testid="dictionary-empty-reset-btn"
-            onClick={resetAllFilters}
-            className="min-h-[42px] px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+        fallbackLookupEntry ? (
+          <section
+            data-testid="dictionary-fallback-card"
+            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-emerald-200 dark:border-emerald-800/70 p-5 sm:p-6 space-y-5"
           >
-            {t('dictionary.clearFilters')}
-          </button>
-        </section>
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-[var(--border-subtle)]">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300">
+                    Quick Lookup
+                  </span>
+                  <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]">
+                    {fallbackLookupEntry.level}
+                  </span>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {fallbackLookupEntry.partOfSpeech}
+                  </span>
+                  {fallbackLookupEntry.isPhrase && (
+                    <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300">
+                      phrase
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                    {filters.query.trim()}
+                  </h2>
+                  {fallbackLookupEntry.lemma.toLowerCase() !==
+                    filters.query.trim().toLowerCase() && (
+                    <span className="text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-2 py-0.5">
+                      lemma: <strong className="text-slate-900 dark:text-[var(--text-primary)]">{fallbackLookupEntry.lemma}</strong>
+                    </span>
+                  )}
+                  {fallbackLookupEntry.phonetic && (
+                    <span className="font-mono text-sm text-slate-500 dark:text-[var(--text-muted)]">
+                      {fallbackLookupEntry.phonetic}
+                    </span>
+                  )}
+                </div>
+
+                {!scaffolding.englishImmersionOnly && (
+                  <p className="text-base font-bold text-emerald-900 dark:text-emerald-300">
+                    {fallbackLookupEntry.ruTranslation}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="dictionary-fallback-speak-btn"
+                  onClick={() => handlePlayAudio(fallbackLookupEntry.word, false)}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  {t('common.speak')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="dictionary-fallback-save-btn"
+                  aria-pressed={fallbackSaved}
+                  onClick={() =>
+                    onToggleSaveWord(fallbackLookupEntry, fallbackLookupEntry.example, {
+                      originMode: 'dictionary',
+                      originLabel: 'Dictionary',
+                      originDetail: fallbackLookupEntry.level,
+                      visualTag: fallbackLookupEntry.partOfSpeech,
+                    })
+                  }
+                  className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                    fallbackSaved
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                      : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
+                  }`}
+                >
+                  {fallbackSaved ? (
+                    <>
+                      <BookmarkCheck className="w-3.5 h-3.5" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-3.5 h-3.5" />
+                      Save
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-xl bg-slate-50/80 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)]">
+                  Meaning
+                </p>
+                <p className="text-sm text-slate-800 dark:text-[var(--text-primary)] leading-relaxed">
+                  {progress.track === 'kids'
+                    ? fallbackLookupEntry.kidsDefinition
+                    : fallbackLookupEntry.definition}
+                </p>
+                {fallbackLookupEntry.physicsTip && (
+                  <p className="text-xs text-emerald-900 dark:text-emerald-300 bg-emerald-50/75 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-2.5 py-2 leading-snug">
+                    <Sparkles className="w-3.5 h-3.5 inline mr-1 -mt-0.5 text-emerald-600" />
+                    {fallbackLookupEntry.physicsTip}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-slate-50/80 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)]">
+                  Morphology
+                </p>
+                {fallbackMorphology && (
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)]">
+                      {fallbackMorphology.label}
+                    </p>
+                    {!scaffolding.englishImmersionOnly && (
+                      <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
+                        {fallbackMorphology.ruLabel}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] pt-1">
+                  Full Word Anatomy article is not yet curated for this entry — quick lookup details are shown from the core lexicon.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-slate-50/70 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-[var(--text-muted)]">
+                  {t('dictionary.examplesHeading')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAudio(fallbackLookupEntry.example, false)}
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <Volume2 className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
+                    <span>{t('audio.normalSpeed')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAudio(fallbackLookupEntry.example, true)}
+                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <Volume2 className="w-3 h-3 text-slate-600 dark:text-[var(--text-muted)]" />
+                    <span>{t('audio.slowSpeed')}</span>
+                  </button>
+                </div>
+              </div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
+                “
+                <InteractiveText
+                  as="span"
+                  text={fallbackLookupEntry.example}
+                  highlightTerms={[filters.query.trim(), fallbackLookupEntry.lemma]}
+                  track={progress.track}
+                  showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                  onSpeak={(word) => handlePlayAudio(word, false)}
+                />
+                ”
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="dictionary-empty-reset-btn"
+                onClick={resetAllFilters}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+              >
+                {t('dictionary.clearFilters')}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenVocabDeck}
+                className="min-h-[40px] px-4 rounded-xl text-emerald-700 dark:text-emerald-400 hover:underline text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <span>{t('nav.vocabDeck')}</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-6 py-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <BookOpen className="w-6 h-6" />
+            </div>
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
+              {t('dictionary.emptyTitle')}
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] max-w-md mx-auto">
+              {t('dictionary.emptyDesc')}
+            </p>
+            <button
+              type="button"
+              data-testid="dictionary-empty-reset-btn"
+              onClick={resetAllFilters}
+              className="min-h-[42px] px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+            >
+              {t('dictionary.clearFilters')}
+            </button>
+          </section>
+        )
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
           {/* Left Column: Scannable Word Atlas Index */}
@@ -1309,10 +1596,27 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 <div className="rounded-lg border border-amber-200/80 dark:border-amber-800/70 bg-white dark:bg-[var(--surface-card)] px-3 py-2 text-xs text-slate-700 dark:text-[var(--text-secondary)]">
-                  “{activeEntry.nuanceContrast.exampleA}”
+                  “
+                  <InteractiveText
+                    as="span"
+                    text={activeEntry.nuanceContrast.exampleA}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => handlePlayAudio(word, false)}
+                  />
+                  ”
                 </div>
                 <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-[var(--surface-card)] px-3 py-2 text-xs font-medium text-slate-900 dark:text-[var(--text-primary)]">
-                  “{activeEntry.nuanceContrast.exampleB}”
+                  “
+                  <InteractiveText
+                    as="span"
+                    text={activeEntry.nuanceContrast.exampleB}
+                    highlightTerms={[activeEntry.word, activeEntry.lemma]}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => handlePlayAudio(word, false)}
+                  />
+                  ”
                 </div>
               </div>
             </section>
@@ -1365,7 +1669,23 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       </div>
 
                       <p className="text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
-                        “{ex.sentence}”
+                        “
+                        <InteractiveText
+                          as="span"
+                          text={ex.sentence}
+                          sentenceRu={
+                            !scaffolding.englishImmersionOnly && exGloss
+                              ? exGloss
+                              : undefined
+                          }
+                          highlightTerms={[activeEntry.word, activeEntry.lemma]}
+                          track={progress.track}
+                          showRussian={
+                            !scaffolding.englishImmersionOnly && progress.showRussian
+                          }
+                          onSpeak={(word) => handlePlayAudio(word, false)}
+                        />
+                        ”
                       </p>
 
                       {exGloss && (
@@ -1472,6 +1792,8 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             )}
           </article>
         </div>
+      )}
+      </>
       )}
     </div>
   );

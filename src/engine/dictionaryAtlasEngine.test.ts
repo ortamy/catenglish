@@ -22,8 +22,9 @@ import { createInitialProgress } from './progressEngine.ts';
 import { toggleSaveLookupWordInProgress } from './vocabDeckEngine.ts';
 
 test('Dictionary Atlas covers A1-C2 CEFR levels with complete Word Anatomy, nuance contrasts, and EN/RU/ES metadata', () => {
-  assert.ok(DICTIONARY_ROOT_FAMILIES.length >= 11);
-  assert.ok(DICTIONARY_ENTRIES.length >= 60);
+  assert.ok(DICTIONARY_ROOT_FAMILIES.length >= 14);
+  assert.ok(DICTIONARY_ENTRIES.length >= 250);
+  assert.ok(DICTIONARY_ENTRIES.every((e) => Array.isArray(e.posShifts) && e.posShifts.length >= 1));
   assert.ok(DICTIONARY_ROOT_FAMILIES.some((fam) => fam.id === 'duc'));
 
   const coveredLevels = new Set(DICTIONARY_ENTRIES.map((e) => e.cefr));
@@ -146,6 +147,13 @@ test('Word Anatomy root families, shared morphemes, and closest-entry lookups re
 
   const directory = getMorphemeDirectory();
   assert.ok(directory.some((item) => item.morphKey === 'spect' && item.count >= 3));
+
+  // Core A1 entries now resolve to their exact dedicated atlas articles (never false tag/prefix hits)
+  assert.equal(findClosestDictionaryEntry('cat')?.id, 'dict-cat');
+  assert.equal(findClosestDictionaryEntry('the')?.id, 'dict-the');
+  assert.equal(findClosestDictionaryEntry('jump')?.id, 'dict-jump');
+  // Unknown non-atlas tokens still fail closed to null
+  assert.equal(findClosestDictionaryEntry('zzznonexistentword'), null);
 });
 
 test('Saving a Dictionary entry syncs cleanly with Vocab Deck and reflects isDictionaryEntrySaved', () => {

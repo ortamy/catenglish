@@ -67,9 +67,11 @@ test('Explore mode builds scattered letter cubes with no back rail and bounces s
 });
 
 test('Spell Words builds cubes + distractors cleanly including repeated letters like BALL and BOOK', () => {
-  assert.equal(KIDS_FIRST_WORDS.length, 18);
-  assert.equal(getKidsWordsBySet('starter').length, 9);
-  assert.equal(getKidsWordsBySet('explorer').length, 9);
+  assert.equal(KIDS_FIRST_WORDS.length, 30);
+  assert.equal(getKidsWordsBySet('starter').length, 15);
+  assert.equal(getKidsWordsBySet('explorer').length, 15);
+  const wordIds = new Set(KIDS_FIRST_WORDS.map((w) => w.id));
+  assert.equal(wordIds.size, 30);
 
   const ballWord = KIDS_FIRST_WORDS.find((w) => w.word === 'BALL');
   assert.ok(ballWord);

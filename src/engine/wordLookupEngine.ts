@@ -755,6 +755,66 @@ function buildDynamicMorphEntry(clean: string): WordLookupEntry | null {
     }
   }
 
+  // 5. Productive prefixes dis-, mis-, over-, under-
+  const prefixRules: Array<[string, string, string, string]> = [
+    ['dis', 'not / reverse of', 'не / обратное к', 'Prefix dis- flips or reverses'],
+    ['mis', 'wrongly', 'неправильно', 'Prefix mis- means wrongly or off-target'],
+    ['over', 'too much / above', 'слишком / чрезмерно', 'Prefix over- pushes past normal'],
+    ['under', 'too little / below', 'недостаточно / под', 'Prefix under- stays below normal'],
+  ];
+  for (const [pref, enRole, ruRole, tip] of prefixRules) {
+    if (clean.startsWith(pref) && clean.length > pref.length + 3) {
+      const rest = clean.slice(pref.length);
+      const baseEntry = lookupDirectSingle(rest);
+      if (baseEntry) {
+        return {
+          word: clean,
+          lemma: clean,
+          level: baseEntry.level === 'A1' ? 'B1' : baseEntry.level,
+          phonetic: baseEntry.phonetic,
+          partOfSpeech: baseEntry.partOfSpeech,
+          definition: `${enRole} "${baseEntry.word}" (${pref}- + ${baseEntry.word}).`,
+          kidsDefinition: `${enRole} ${baseEntry.word}!`,
+          ruTranslation: `${ruRole} (${baseEntry.ruTranslation.split(',')[0].trim()})`,
+          physicsTip: `${tip} [${baseEntry.word}].`,
+          example: `Notice ${pref}- paired with "${baseEntry.word}".`,
+        };
+      }
+    }
+  }
+
+  // 6. Productive suffixes -ness, -ment, -ful, -less, -able, -ible
+  const suffixRules: Array<[string, string, string, string]> = [
+    ['ness', 'noun', 'state of being', 'состояние/качество'],
+    ['ment', 'noun', 'result of', 'результат действия'],
+    ['ful', 'adjective', 'full of', 'полный'],
+    ['less', 'adjective', 'without', 'без'],
+    ['able', 'adjective', 'able to be', 'который можно'],
+    ['ible', 'adjective', 'able to be', 'который можно'],
+  ];
+  for (const [suf, pos, enRole, ruRole] of suffixRules) {
+    if (clean.endsWith(suf) && clean.length > suf.length + 3) {
+      const rawStem = clean.slice(0, -suf.length);
+      const baseEntry =
+        lookupDirectSingle(rawStem) ??
+        lookupDirectSingle(rawStem + 'e') ??
+        (rawStem.endsWith('i') ? lookupDirectSingle(rawStem.slice(0, -1) + 'y') : null);
+      if (baseEntry) {
+        return {
+          word: clean,
+          lemma: clean,
+          level: baseEntry.level === 'A1' ? 'B1' : baseEntry.level,
+          phonetic: baseEntry.phonetic,
+          partOfSpeech: pos,
+          definition: `${enRole} "${baseEntry.word}" (${baseEntry.word} + -${suf}).`,
+          kidsDefinition: `${enRole} ${baseEntry.word}!`,
+          ruTranslation: `${ruRole} «${baseEntry.ruTranslation.split(',')[0].trim()}»`,
+          example: `Suffix -${suf} builds "${clean}" from "${baseEntry.word}".`,
+        };
+      }
+    }
+  }
+
   return null;
 }
 
@@ -773,6 +833,427 @@ function lookupDirectSingle(rawClean: string): WordLookupEntry | null {
   return null;
 }
 
+const SEPARABLE_OBJECT_PRONOUNS = new Set([
+  'it',
+  'them',
+  'me',
+  'you',
+  'him',
+  'her',
+  'us',
+  'this',
+  'that',
+  'these',
+  'those',
+  'one',
+]);
+
+const SEPARABLE_PHRASAL_PARTICLES = new Set([
+  'up',
+  'down',
+  'on',
+  'off',
+  'out',
+  'in',
+  'away',
+  'back',
+  'over',
+]);
+
+const SURFACE_GLOSSARY_RU: Record<string, string> = {
+  eats: 'ест',
+  eating: 'ест',
+  ate: 'ел',
+  drinks: 'пьёт',
+  drank: 'пил',
+  walks: 'идёт',
+  walked: 'шёл',
+  runs: 'бежит',
+  running: 'бежит',
+  ran: 'бежал',
+  jumps: 'прыгает',
+  jumped: 'прыгнул',
+  sits: 'сидит',
+  sat: 'сидел',
+  sleeps: 'спит',
+  slept: 'спал',
+  plays: 'играет',
+  played: 'играл',
+  looks: 'смотрит',
+  looked: 'посмотрел',
+  watches: 'смотрит',
+  watched: 'наблюдал',
+  stares: 'пристально смотрит',
+  stared: 'пристально смотрел',
+  glances: 'мельком смотрит',
+  glanced: 'мельком взглянул',
+  gazes: 'глядит',
+  gazed: 'глядел',
+  hears: 'слышит',
+  heard: 'услышал',
+  listens: 'слушает',
+  listened: 'слушал',
+  eavesdrops: 'подслушивает',
+  eavesdropped: 'подслушивал',
+  overhears: 'случайно слышит',
+  overheard: 'случайно услышал',
+  whispers: 'шепчет',
+  whispered: 'прошептал',
+  paces: 'ходит взад-вперёд',
+  paced: 'ходил взад-вперёд',
+  sneaks: 'крадётся',
+  sneaked: 'прокрался',
+  snuck: 'прокрался',
+  reads: 'читает',
+  writes: 'пишет',
+  wrote: 'написал',
+  likes: 'любит',
+  liked: 'понравился',
+  loves: 'любит',
+  loved: 'любил',
+  wants: 'хочет',
+  wanted: 'хотел',
+  needs: 'нуждается',
+  needed: 'нуждался',
+  goes: 'идёт',
+  went: 'пошёл',
+  comes: 'приходит',
+  came: 'пришёл',
+  makes: 'делает',
+  made: 'сделал',
+  takes: 'берёт',
+  took: 'взял',
+  sees: 'видит',
+  saw: 'увидел',
+  knows: 'знает',
+  knew: 'знал',
+  thinks: 'думает',
+  thought: 'подумал',
+  feels: 'чувствует',
+  felt: 'почувствовал',
+  gives: 'даёт',
+  gave: 'дал',
+  finds: 'находит',
+  found: 'нашёл',
+  opens: 'открывает',
+  opened: 'открыл',
+  closes: 'закрывает',
+  closed: 'закрыл',
+  waits: 'ждёт',
+  waited: 'ждал',
+  hides: 'прячется',
+  hid: 'спрятался',
+  gets: 'получает',
+  got: 'получил',
+  puts: 'кладёт',
+  stays: 'остаётся',
+  climbs: 'взбирается',
+  slides: 'скользит',
+  waves: 'машет',
+  drops: 'роняет',
+  rises: 'поднимается',
+  bakes: 'печёт',
+  baked: 'испёк',
+  uses: 'использует',
+  used: 'использовал',
+  fills: 'заполняет',
+  filled: 'заполнил',
+  meets: 'встречает',
+  met: 'встретил',
+  misses: 'пропускает',
+  missed: 'пропустил',
+  reminds: 'напоминает',
+  reminded: 'напомнил',
+  hopes: 'надеется',
+  hoped: 'надеялся',
+  wishes: 'желает',
+  wished: 'пожелал',
+  travels: 'путешествует',
+  traveled: 'путешествовал',
+  aims: 'целится',
+  aimed: 'прицелился',
+  pauses: 'делает паузу',
+  paused: 'сделал паузу',
+  cooks: 'готовит',
+  cooked: 'приготовил',
+  plans: 'планирует',
+  planned: 'запланировал',
+  follows: 'следует',
+  followed: 'последовал',
+  stops: 'останавливается',
+  stopped: 'остановился',
+  starts: 'начинает',
+  started: 'начал',
+  helps: 'помогает',
+  helped: 'помог',
+  calls: 'зовёт',
+  called: 'позвал',
+  asks: 'спрашивает',
+  asked: 'спросил',
+  tells: 'рассказывает',
+  told: 'сказал',
+  speaks: 'говорит',
+  spoke: 'говорил',
+  says: 'говорит',
+  said: 'сказал',
+  shows: 'показывает',
+  showed: 'показал',
+  holds: 'держит',
+  held: 'держал',
+  keeps: 'хранит',
+  kept: 'хранил',
+  leaves: 'уходит',
+  left: 'ушёл',
+  brings: 'приносит',
+  brought: 'принёс',
+  carries: 'несёт',
+  carried: 'принёс',
+  catches: 'ловит',
+  caught: 'поймал',
+  throws: 'бросает',
+  threw: 'бросил',
+  pushes: 'толкает',
+  pushed: 'толкнул',
+  pulls: 'тянет',
+  pulled: 'потянул',
+  stands: 'стоит',
+  stood: 'стоял',
+  turns: 'поворачивает',
+  turned: 'повернул',
+  picks: 'выбирает',
+  picked: 'подобрал',
+  falls: 'падает',
+  fell: 'упал',
+  flies: 'летит',
+  flew: 'летел',
+  swims: 'плывёт',
+  swam: 'плыл',
+  sings: 'поёт',
+  sang: 'пел',
+  studies: 'учит',
+  studied: 'учил',
+  learns: 'узнаёт',
+  learned: 'выучил',
+  teaches: 'учит',
+  taught: 'научил',
+  builds: 'строит',
+  built: 'построил',
+  buys: 'покупает',
+  bought: 'купил',
+  sells: 'продаёт',
+  sold: 'продал',
+  pays: 'платит',
+  paid: 'заплатил',
+  spends: 'тратит',
+  spent: 'потратил',
+  chooses: 'выбирает',
+  chose: 'выбрал',
+  breaks: 'ломает',
+  broke: 'сломал',
+  fixes: 'чинит',
+  fixed: 'починил',
+  checks: 'проверяет',
+  checked: 'проверил',
+  reaches: 'достигает',
+  reached: 'достиг',
+  passes: 'проходит',
+  passed: 'прошёл',
+  children: 'дети',
+  cats: 'коты',
+  dogs: 'собаки',
+  birds: 'птицы',
+  trees: 'деревья',
+  books: 'книги',
+  houses: 'дома',
+};
+
+const ARTICLE_LEMMAS = new Set(['the', 'a', 'an']);
+
+export interface WordMorphologyHint {
+  isInflected: boolean;
+  baseLemma: string;
+  kind:
+    | 'base'
+    | 'phrase'
+    | 'irregular'
+    | 'plural-or-3sg'
+    | 'past'
+    | 'progressive'
+    | 'adverb-ly'
+    | 'comparative'
+    | 'prefix-un'
+    | 'prefix-re'
+    | 'agent-er';
+  label: string;
+  ruLabel: string;
+}
+
+export function describeWordMorphology(
+  rawSurface: string,
+  entry: WordLookupEntry
+): WordMorphologyHint {
+  const clean = normalizeLookupToken(rawSurface);
+  const lemma = normalizeLookupToken(entry.lemma || entry.word);
+  if (entry.isPhrase || lemma.includes(' ')) {
+    const isSeparable = clean.includes(' ') && clean.split(' ').length === 3;
+    return {
+      isInflected: clean !== lemma,
+      baseLemma: entry.lemma,
+      kind: 'phrase',
+      label: isSeparable
+        ? `Separable phrasal verb (“${entry.lemma}”)`
+        : `Multi-word phrase (“${entry.lemma}”)`,
+      ruLabel: isSeparable
+        ? `Разделяемый фразовый глагол («${entry.lemma}»)`
+        : `Устойчивое выражение («${entry.lemma}»)`,
+    };
+  }
+  if (!clean || clean === lemma) {
+    if (clean.startsWith('un') && clean.length > 5 && WORD_DICTIONARY[clean.slice(2)]) {
+      return {
+        isInflected: true,
+        baseLemma: clean.slice(2),
+        kind: 'prefix-un',
+        label: `Prefix un- + ${clean.slice(2)}`,
+        ruLabel: `Приставка un- + ${clean.slice(2)} (отрицание)`,
+      };
+    }
+    if (clean.startsWith('re') && clean.length > 5 && WORD_DICTIONARY[clean.slice(2)]) {
+      return {
+        isInflected: true,
+        baseLemma: clean.slice(2),
+        kind: 'prefix-re',
+        label: `Prefix re- + ${clean.slice(2)}`,
+        ruLabel: `Приставка re- + ${clean.slice(2)} (повтор)`,
+      };
+    }
+    if (clean.endsWith('ly') && clean.length > 4 && WORD_DICTIONARY[clean.slice(0, -2)]) {
+      return {
+        isInflected: true,
+        baseLemma: clean.slice(0, -2),
+        kind: 'adverb-ly',
+        label: `${clean.slice(0, -2)} + -ly (adverb)`,
+        ruLabel: `${clean.slice(0, -2)} + -ly (наречие)`,
+      };
+    }
+    return {
+      isInflected: false,
+      baseLemma: entry.lemma,
+      kind: 'base',
+      label: `Base form (${entry.partOfSpeech})`,
+      ruLabel: `Базовая форма (${entry.partOfSpeech})`,
+    };
+  }
+
+  if (IRREGULAR_MORPH_LEMMAS[clean] === lemma) {
+    return {
+      isInflected: true,
+      baseLemma: entry.lemma,
+      kind: 'irregular',
+      label: `Inflected / irregular form of “${entry.lemma}”`,
+      ruLabel: `Форма слова «${entry.lemma}»`,
+    };
+  }
+  if (clean.endsWith('ing')) {
+    return {
+      isInflected: true,
+      baseLemma: entry.lemma,
+      kind: 'progressive',
+      label: `${entry.lemma} + -ing`,
+      ruLabel: `${entry.lemma} + -ing (длительное/герундий)`,
+    };
+  }
+  if (clean.endsWith('ed') || clean.endsWith('ied')) {
+    return {
+      isInflected: true,
+      baseLemma: entry.lemma,
+      kind: 'past',
+      label: `${entry.lemma} + -ed (past form)`,
+      ruLabel: `${entry.lemma} + -ed (прошедшая форма)`,
+    };
+  }
+  if (clean.endsWith('er') || clean.endsWith('est')) {
+    return {
+      isInflected: true,
+      baseLemma: entry.lemma,
+      kind: 'comparative',
+      label: `${entry.lemma} + -${clean.endsWith('est') ? 'est' : 'er'}`,
+      ruLabel: `${entry.lemma} + -${clean.endsWith('est') ? 'est' : 'er'} (степень/деятель)`,
+    };
+  }
+  if (clean.endsWith('s')) {
+    return {
+      isInflected: true,
+      baseLemma: entry.lemma,
+      kind: 'plural-or-3sg',
+      label: `${entry.lemma} + -s/-es (plural or 3rd person)`,
+      ruLabel: `${entry.lemma} + -s/-es (мн. число или 3-е лицо ед. ч.)`,
+    };
+  }
+  return {
+    isInflected: true,
+    baseLemma: entry.lemma,
+    kind: 'irregular',
+    label: `Form of “${entry.lemma}”`,
+    ruLabel: `Форма слова «${entry.lemma}»`,
+  };
+}
+
+function findPhraseEntryByTokens(cleanWords: string[]): WordLookupEntry | null {
+  if (cleanWords.length < 2) return null;
+  const exactKey = cleanWords.join(' ');
+  if (PHRASE_DICTIONARY_NORMALIZED[exactKey]) {
+    return PHRASE_DICTIONARY_NORMALIZED[exactKey];
+  }
+
+  const headCandidates = lemmatizeSingleToken(cleanWords[0]);
+  if (cleanWords.length === 2) {
+    const tailCandidates = lemmatizeSingleToken(cleanWords[1]);
+    for (const h of headCandidates) {
+      for (const t of tailCandidates) {
+        const candKey = `${h} ${t}`;
+        if (PHRASE_DICTIONARY_NORMALIZED[candKey]) {
+          return PHRASE_DICTIONARY_NORMALIZED[candKey];
+        }
+      }
+    }
+    return null;
+  }
+
+  const midCandidates = lemmatizeSingleToken(cleanWords[1]);
+  const tailCandidates = lemmatizeSingleToken(cleanWords[2]);
+  for (const h of headCandidates) {
+    const contiguousKey = [h, ...cleanWords.slice(1)].join(' ');
+    if (PHRASE_DICTIONARY_NORMALIZED[contiguousKey]) {
+      return PHRASE_DICTIONARY_NORMALIZED[contiguousKey];
+    }
+    for (const m of midCandidates) {
+      for (const t of tailCandidates) {
+        const fullKey = `${h} ${m} ${t}`;
+        if (PHRASE_DICTIONARY_NORMALIZED[fullKey]) {
+          return PHRASE_DICTIONARY_NORMALIZED[fullKey];
+        }
+      }
+    }
+  }
+
+  // Separable phrasal verb: e.g. "look it up", "looked them up", "put it down"
+  if (
+    cleanWords.length === 3 &&
+    SEPARABLE_OBJECT_PRONOUNS.has(cleanWords[1]) &&
+    SEPARABLE_PHRASAL_PARTICLES.has(cleanWords[2])
+  ) {
+    for (const h of headCandidates) {
+      const sepKey = `${h} ${cleanWords[2]}`;
+      if (PHRASE_DICTIONARY_NORMALIZED[sepKey]) {
+        return PHRASE_DICTIONARY_NORMALIZED[sepKey];
+      }
+    }
+  }
+
+  return null;
+}
+
 export function lookupWord(rawWord: string): WordLookupEntry | null {
   ensureCurriculumDictionaryAugmented();
   const clean = normalizeLookupToken(rawWord);
@@ -780,20 +1261,9 @@ export function lookupWord(rawWord: string): WordLookupEntry | null {
 
   // Check explicit multi-word phrase lookup first if spaces are passed
   if (clean.includes(' ')) {
-    const phraseKey = clean.replace(/\s+/g, ' ');
-    if (PHRASE_DICTIONARY_NORMALIZED[phraseKey]) {
-      return PHRASE_DICTIONARY_NORMALIZED[phraseKey];
-    }
-    const parts = phraseKey.split(' ');
-    if (parts.length >= 2) {
-      const headLemmas = lemmatizeSingleToken(parts[0]);
-      for (const h of headLemmas) {
-        const candKey = [h, ...parts.slice(1)].join(' ');
-        if (PHRASE_DICTIONARY_NORMALIZED[candKey]) {
-          return PHRASE_DICTIONARY_NORMALIZED[candKey];
-        }
-      }
-    }
+    const parts = clean.split(/\s+/).filter(Boolean);
+    const phraseHit = findPhraseEntryByTokens(parts);
+    if (phraseHit) return phraseHit;
   }
 
   const direct = lookupDirectSingle(clean);
@@ -863,23 +1333,19 @@ function matchPhraseWindow(
   });
   if (cleanWords.some((w) => !w)) return null;
 
-  const headCandidates = lemmatizeSingleToken(cleanWords[0]);
-  for (const head of headCandidates) {
-    const candidatePhrase = [head, ...cleanWords.slice(1)].join(' ');
-    const found = PHRASE_DICTIONARY_NORMALIZED[candidatePhrase];
-    if (found) {
-      const endRawIdx = wordIndices[windowSize - 1];
-      const middleParts = tokens
-        .slice(startIdx + 1, endRawIdx)
-        .join('');
-      const matchedSurface = `${firstSplit.core}${middleParts}${lastSplit.core}`;
-      return {
-        entry: found,
-        leading: firstSplit.leading,
-        trailing: lastSplit.trailing,
-        matchedText: matchedSurface,
-      };
-    }
+  const found = findPhraseEntryByTokens(cleanWords);
+  if (found) {
+    const endRawIdx = wordIndices[windowSize - 1];
+    const middleParts = tokens
+      .slice(startIdx + 1, endRawIdx)
+      .join('');
+    const matchedSurface = `${firstSplit.core}${middleParts}${lastSplit.core}`;
+    return {
+      entry: found,
+      leading: firstSplit.leading,
+      trailing: lastSplit.trailing,
+      matchedText: matchedSurface,
+    };
   }
 
   return null;
@@ -910,7 +1376,7 @@ export function tokenizeSentenceForLookup(sentence: string): SentenceLookupSegme
       continue;
     }
 
-    // Try 3-word phrase window, then 2-word phrase window
+    // Try 3-word phrase window (including separable phrasal verbs like "look it up"), then 2-word
     const phrase3 = matchPhraseWindow(rawParts, i, 3);
     if (phrase3) {
       out.push({
@@ -920,7 +1386,6 @@ export function tokenizeSentenceForLookup(sentence: string): SentenceLookupSegme
         matchedSurface: phrase3.matchedText,
         entry: phrase3.entry,
       });
-      // Advance past the 3 word parts (indices i, i+2, i+4)
       let nonSpaceSeen = 0;
       while (i < rawParts.length && nonSpaceSeen < 3) {
         if (rawParts[i] && !/^\s+$/.test(rawParts[i])) nonSpaceSeen += 1;
@@ -1001,10 +1466,11 @@ export function buildContextLookupResult(
   const track = options?.track ?? 'teens';
   const explanation =
     track === 'kids' ? entry.kidsDefinition : entry.definition;
+  const isTargetArticle = ARTICLE_LEMMAS.has(normalizeLookupToken(entry.lemma));
 
   const explicitRu = options?.sentenceRu?.trim();
   if (explicitRu) {
-    const candidates = extractHighlightCandidatesRu(entry);
+    const candidates = isTargetArticle ? [] : extractHighlightCandidatesRu(entry);
     const wordsInRu = explicitRu.match(/[А-Яа-яЁё-]+/g) ?? [];
     const matched = wordsInRu.filter((rw) => {
       const low = rw.toLowerCase();
@@ -1016,8 +1482,11 @@ export function buildContextLookupResult(
       sentenceEn,
       sentenceRu: explicitRu,
       isSynthesizedRu: false,
-      matchedRuHighlights:
-        matched.length > 0 ? Array.from(new Set(matched)) : [primaryRussianWord(entry)],
+      matchedRuHighlights: isTargetArticle
+        ? []
+        : matched.length > 0
+          ? Array.from(new Set(matched))
+          : [primaryRussianWord(entry)],
       explanation,
     };
   }
@@ -1025,70 +1494,7 @@ export function buildContextLookupResult(
   // Synthesize a clean, readable contextual Russian translation / gloss across all segments
   const allSegments = tokenizeSentenceForLookup(sentenceEn);
   const ruPieces: string[] = [];
-  let targetRuWord = primaryRussianWord(entry);
-
-const SURFACE_GLOSSARY_RU: Record<string, string> = {
-  eats: 'ест',
-  eating: 'ест',
-  ate: 'ел',
-  drinks: 'пьёт',
-  drank: 'пил',
-  walks: 'идёт',
-  walked: 'шёл',
-  runs: 'бежит',
-  running: 'бежит',
-  ran: 'бежал',
-  jumps: 'прыгает',
-  jumped: 'прыгнул',
-  sits: 'сидит',
-  sat: 'сидел',
-  sleeps: 'спит',
-  slept: 'спал',
-  plays: 'играет',
-  played: 'играл',
-  looks: 'выглядит',
-  looked: 'посмотрел',
-  reads: 'читает',
-  writes: 'пишет',
-  wrote: 'написал',
-  likes: 'любит',
-  wants: 'хочет',
-  needs: 'нуждается',
-  goes: 'идёт',
-  went: 'пошёл',
-  comes: 'приходит',
-  came: 'пришёл',
-  makes: 'делает',
-  made: 'сделал',
-  takes: 'берёт',
-  took: 'взял',
-  sees: 'видит',
-  saw: 'увидел',
-  knows: 'знает',
-  knew: 'знал',
-  thinks: 'думает',
-  thought: 'подумал',
-  feels: 'чувствует',
-  felt: 'почувствовал',
-  gives: 'даёт',
-  gave: 'дал',
-  finds: 'находит',
-  found: 'нашёл',
-  opens: 'открывает',
-  closes: 'закрывает',
-  waits: 'ждёт',
-  hides: 'прячется',
-  hid: 'спрятался',
-  gets: 'получает',
-  got: 'получил',
-  puts: 'кладёт',
-  stays: 'остаётся',
-  climbs: 'взбирается',
-  slides: 'скользит',
-  waves: 'машет',
-  drops: 'роняет',
-  rises: 'поднимается',
-};
+  let targetRuWord = isTargetArticle ? '' : primaryRussianWord(entry);
 
   for (const seg of allSegments) {
     if (!seg.matchedSurface) {
@@ -1110,13 +1516,12 @@ const SURFACE_GLOSSARY_RU: Record<string, string> = {
 
     if (clean in WORD_GLOSSARY_RU) {
       const mapped = WORD_GLOSSARY_RU[clean];
-      if (!mapped && !isTarget) {
-        // Omit bare English articles (the / a / an) cleanly in Russian unless specifically clicked
+      if (!mapped) {
+        // Articles (the / a / an) have no standalone Russian word — omit from sentence synthesis
         continue;
       }
-      const chosen = mapped || (seg.entry ? primaryRussianWord(seg.entry) : seg.matchedSurface);
-      if (isTarget) targetRuWord = chosen;
-      ruPieces.push(`${seg.leadingPunctuation}${chosen}${seg.trailingPunctuation}`);
+      if (isTarget) targetRuWord = mapped;
+      ruPieces.push(`${seg.leadingPunctuation}${mapped}${seg.trailingPunctuation}`);
       continue;
     }
 
@@ -1137,7 +1542,9 @@ const SURFACE_GLOSSARY_RU: Record<string, string> = {
   const sentenceRu =
     rawJoined.length > 0
       ? rawJoined.charAt(0).toUpperCase() + rawJoined.slice(1)
-      : primaryRussianWord(entry);
+      : isTargetArticle
+        ? ''
+        : primaryRussianWord(entry);
 
   return {
     surface: segment.matchedSurface || entry.word,
@@ -1145,7 +1552,7 @@ const SURFACE_GLOSSARY_RU: Record<string, string> = {
     sentenceEn,
     sentenceRu,
     isSynthesizedRu: true,
-    matchedRuHighlights: [targetRuWord].filter(Boolean),
+    matchedRuHighlights: targetRuWord ? [targetRuWord] : [],
     explanation,
   };
 }

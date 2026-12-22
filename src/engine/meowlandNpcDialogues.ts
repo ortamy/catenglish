@@ -1,6 +1,7 @@
-import type { CefrLevel } from '../types/learning.ts';
+import type { ArchipelagoIslandId, CefrLevel } from '../types/learning.ts';
 import type { MeowlandItemId } from './meowlandInventoryEngine.ts';
 import { getItemSpec } from './meowlandInventoryEngine.ts';
+import { MEOWLAND_ARCHIPELAGO_ISLANDS } from './meowlandArchipelagoEngine.ts';
 
 export interface NpcRoleplayChoice {
   id: string;
@@ -507,6 +508,86 @@ export const MEOWLAND_NPC_PROFILES: Record<string, NpcDialogueProfile> = {
     ],
   },
 };
+
+const ISLAND_NPC_CEFR: Record<Exclude<ArchipelagoIslandId, 'lighthouse-port'>, CefrLevel> = {
+  'lantern-cove': 'A1',
+  'compass-atoll': 'B1',
+  'mist-observatory': 'B2',
+  'aurora-citadel': 'C1',
+  'oasis-dunes': 'A2',
+  'coral-lagoon': 'B1',
+  'citrus-harbor': 'B2',
+  'frost-hearth': 'C1',
+};
+
+const ISLAND_FAVORITE_ITEMS: Record<string, MeowlandItemId> = {
+  pier: 'fish-treat',
+  village: 'espresso-cup',
+  hill: 'magnifier',
+};
+
+for (const island of MEOWLAND_ARCHIPELAGO_ISLANDS) {
+  if (island.id === 'lighthouse-port') continue;
+  const cefr = ISLAND_NPC_CEFR[island.id];
+  const hearthTip =
+    island.id === 'frost-hearth'
+      ? 'Walk beside our glowing stone hearth stove or the frozen cove pond, then climb up to the northern beacon cairn!'
+      : island.id === 'oasis-dunes'
+        ? 'Follow the twin emerald oases through Caravan Bazaar, then hike up to Sun-Dial Ridge!'
+        : island.id === 'coral-lagoon'
+          ? 'Stroll past the stilt huts and turquoise coral lagoon up to Cascade Overlook!'
+          : island.id === 'citrus-harbor'
+            ? 'Enjoy the citrus garden fountains along Terrace Port before climbing to the Belvedere!'
+            : `Follow the timber trail from the Harbor Pier through ${island.districts[1]?.shortName ?? 'the village'} up to ${island.districts[2]?.shortName ?? 'the hilltop'}.`;
+
+  for (const npc of island.npcs) {
+    const suffix = npc.id.endsWith('-pier')
+      ? 'pier'
+      : npc.id.endsWith('-village')
+        ? 'village'
+        : 'hill';
+    const favoriteItemId =
+      island.id === 'frost-hearth' && suffix === 'village'
+        ? 'espresso-cup'
+        : island.id === 'coral-lagoon' && suffix === 'hill'
+          ? 'snapshot-camera'
+          : island.id === 'citrus-harbor' && suffix === 'village'
+            ? 'ribbon-gift'
+            : ISLAND_FAVORITE_ITEMS[suffix] ?? 'soft-brush';
+    const favSpec = getItemSpec(favoriteItemId);
+
+    MEOWLAND_NPC_PROFILES[npc.hotspotId] = {
+      hotspotId: npc.hotspotId,
+      npcName: npc.name,
+      roleTitle: `${npc.roleTitle} · ${island.name}`,
+      cefr,
+      greeting: npc.sentence,
+      favoriteItemId,
+      favorPrompt: `Out here on ${island.name}, a ${favSpec.name} would make my shift unforgettable!`,
+      favorThanks: `Purr~ Thank you! This ${favSpec.name} warms every corner of ${island.name}!`,
+      favorBonusCoins: cefr === 'C1' || cefr === 'C2' ? 18 : cefr === 'B2' ? 15 : 12,
+      favorBonusXp: cefr === 'C1' || cefr === 'C2' ? 24 : cefr === 'B2' ? 20 : 16,
+      choices: [
+        {
+          id: `${npc.id}-explore`,
+          label: `What should I see on ${island.name}?`,
+          replyText: hearthTip,
+          vocabTip: `"${island.climateLabel}" describes the signature weather and scenery of ${island.name}.`,
+          xpReward: 7,
+          coinReward: 4,
+        },
+        {
+          id: `${npc.id}-boat`,
+          label: 'Where is our boat moored?',
+          replyText: `Our sailboat waits peacefully beside ${island.name}'s Harbor Pier—tap the boat or type "Return by boat" anytime to head back to Lighthouse Port.`,
+          vocabTip: '"Moored" means secured neatly beside a dock or pier.',
+          xpReward: 7,
+          coinReward: 4,
+        },
+      ],
+    };
+  }
+}
 
 export function getNpcDialogueProfile(
   hotspotId?: string | null,

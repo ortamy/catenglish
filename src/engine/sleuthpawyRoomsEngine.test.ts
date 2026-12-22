@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   CINEMA_POV_BEATS,
   SLEUTHPAWY_CANONICAL_CASE_COUNT,
+  SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z,
+  SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS,
   SLEUTHPAWY_HUB_WINGS,
   SLEUTHPAWY_PHASE1_ROOMS,
   TARGET_PERIODIC_SHUFFLE_SEC,
@@ -19,6 +23,7 @@ import {
   getTotalCanonicalCaseCount,
   isPointInsideRoomBounds,
   resolveBlockSticker,
+  resolveSleuthpawyHubDoorAtPosition,
   rotateTargetOrder,
   sanitizeBlockPadPosition,
   stepSoftFlow,
@@ -26,6 +31,7 @@ import {
 import { SLEUTHPAWY_PRACTICE_LIST, SLEUTHPAWY_PRACTICE_ROOMS } from './sleuthpawyPracticeRooms.ts';
 import { createInitialProgress, solveSleuthpawyPracticeRoomInProgress } from './progressEngine.ts';
 import { createCatPhysicsBody, stepCatPhysics } from './catPhysicsEngine.ts';
+import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases.ts';
 
 test('hub exposes all 3 open wings with canonical 10-case total excluding bonus Cinema room', () => {
   assert.equal(SLEUTHPAWY_HUB_WINGS.length, 3);
@@ -323,4 +329,81 @@ test('Phase 3 practice room persistence rewards XP idempotently without mutating
   assert.equal(repeat.nextProgress.xp, first.nextProgress.xp);
 });
 
+test('Sleuthpawy Hub doorway proximity detects all 3 wings cleanly without overlap or false spawn trigger', () => {
+  // Spawn and central hall must not trigger any door.
+  assert.equal(resolveSleuthpawyHubDoorAtPosition(0, 2.35), null);
+  assert.equal(resolveSleuthpawyHubDoorAtPosition(0, 0), null);
 
+  // Every wing threshold matches its own wing, and positions just beyond radius return null.
+  for (const wing of SLEUTHPAWY_HUB_WINGS) {
+    const thresholdX = wing.archX;
+    const thresholdZ = wing.archZ + SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z;
+    assert.equal(resolveSleuthpawyHubDoorAtPosition(thresholdX, thresholdZ)?.id, wing.id);
+    assert.equal(
+      resolveSleuthpawyHubDoorAtPosition(
+        thresholdX,
+        thresholdZ + SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS - 0.05
+      )?.id,
+      wing.id
+    );
+    assert.equal(
+      resolveSleuthpawyHubDoorAtPosition(
+        thresholdX,
+        thresholdZ + SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS + 0.05
+      ),
+      null
+    );
+  }
+
+  // Adjacent wing trigger circles must not overlap.
+  for (let i = 0; i < SLEUTHPAWY_HUB_WINGS.length; i++) {
+    for (let j = i + 1; j < SLEUTHPAWY_HUB_WINGS.length; j++) {
+      const a = SLEUTHPAWY_HUB_WINGS[i];
+      const b = SLEUTHPAWY_HUB_WINGS[j];
+      const dist = Math.hypot(
+        a.archX - b.archX,
+        a.archZ + SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z - (b.archZ + SLEUTHPAWY_HUB_DOOR_ENTRY_OFFSET_Z)
+      );
+      assert.ok(
+        dist > SLEUTHPAWY_HUB_DOOR_THRESHOLD_RADIUS * 2,
+        `Doorway radii for ${a.id} and ${b.id} overlap (${dist.toFixed(2)}m)`
+      );
+    }
+  }
+
+  // Verify stage and shell enforce one-shot transition locks and preserve bottom quick-bar IDs.
+  const stageSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/three/SleuthpawyRoomStage.tsx'),
+    'utf8'
+  );
+  assert.match(stageSrc, /resolveSleuthpawyHubDoorAtPosition/);
+  assert.match(stageSrc, /enteringDoorId/);
+  assert.match(stageSrc, /doorEntryCommitted/);
+  assert.match(stageSrc, /doorEntryCooldownUntilMs/);
+
+  const shellSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/SleuthpawyFullscreenShell.tsx'),
+    'utf8'
+  );
+  assert.match(shellSrc, /enteringDoorIdRef/);
+  assert.match(shellSrc, /hubExitCooldownUntilRef/);
+  assert.match(shellSrc, /sleuthpawy-hub-wing-strip/);
+  assert.match(shellSrc, /sleuthpawy-wing-btn-/);
+});
+
+test('WORD_DETECTIVE_CASES provides 20+ unique A2-C2 cases while keeping 10 canonical 3D hub rooms', () => {
+  assert.equal(SLEUTHPAWY_CANONICAL_CASE_COUNT, 10);
+  assert.ok(
+    WORD_DETECTIVE_CASES.length >= 20,
+    `Expected >= 20 Word Detective cases, got ${WORD_DETECTIVE_CASES.length}`
+  );
+  const seen = new Set<string>();
+  for (const c of WORD_DETECTIVE_CASES) {
+    assert.equal(seen.has(c.id), false, `Duplicate Word Detective id: ${c.id}`);
+    seen.add(c.id);
+    assert.equal(c.options.length, 4);
+    assert.equal(new Set(c.options).size, 4, `Duplicate options in ${c.id}`);
+    assert.ok(c.options.includes(c.correctMeaning), `Missing correctMeaning in ${c.id}`);
+    assert.ok(c.wordBlocks.length >= 1);
+  }
+});

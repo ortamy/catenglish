@@ -22,27 +22,14 @@ import {
 } from '../engine/footerMascotSeasonalEngine';
 import type { SeasonId } from '../engine/seasonalThemeEngine';
 
+import { detectSoftwareWebGL } from './webglLifecycle';
+
 interface FooterCatPerched3DProps {
   brandActive?: boolean;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
   buttonAriaLabel?: string;
   className?: string;
-}
-
-function detectSoftwareWebGL(): boolean {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
 }
 
 function useSystemReducedMotion(): boolean {
@@ -81,366 +68,6 @@ function useSmallViewport(): boolean {
   return isSmall;
 }
 
-interface StaticIllustrationProps {
-  season: SeasonId;
-  mouseLayerRef?: React.RefObject<SVGGElement | null>;
-}
-
-/**
- * Crisp static SVG fallback used on mobile (<640px), when prefers-reduced-motion
- * or staticSceneMode is active, and seamlessly beneath WebGL while loading.
- * Always depicts BOTH the cat and mouse dressed for the calendar season.
- */
-const FooterCatStaticIllustration: React.FC<StaticIllustrationProps> = ({
-  season,
-  mouseLayerRef,
-}) => (
-  <svg
-    viewBox="0 0 216 132"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="w-full h-full block select-none overflow-visible"
-  >
-    {/* Tail curving gracefully behind */}
-    <path
-      d="M52 104 C30 98, 22 76, 31 58 C36 47, 45 45, 48 53"
-      stroke="#253248"
-      strokeWidth="9.5"
-      strokeLinecap="round"
-    />
-
-    {/* Seated pear-shaped body resting on y=110 border line */}
-    <path
-      d="M50 110 C50 84, 58 66, 77 66 C96 66, 104 84, 104 110 Z"
-      fill="#FFFBF5"
-      stroke="#0F172A"
-      strokeWidth="2.2"
-      strokeLinejoin="round"
-    />
-
-    {/* Autumn Umbrella (behind/held by left paw) */}
-    {season === 'autumn' && (
-      <g data-testid="footer-svg-autumn-umbrella">
-        {/* Shaft & J-hook wooden handle */}
-        <path
-          d="M58 98 L45 20"
-          stroke="#7C2D12"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M58 98 C59 105, 53 107, 50 103"
-          stroke="#78350F"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          fill="none"
-        />
-        {/* Canopy dome */}
-        <path
-          d="M12 31 C22 10, 62 5, 78 21 C68 20, 58 22, 47 24 C36 26, 24 28, 12 31 Z"
-          fill="#D97706"
-          stroke="#7C2D12"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        {/* Ribbed warm highlight panel & brass tip */}
-        <path
-          d="M34 26 C38 14, 46 11, 56 22"
-          fill="#FBBF24"
-          opacity="0.7"
-        />
-        <path d="M44 13 L43 8" stroke="#F59E0B" strokeWidth="2.4" strokeLinecap="round" />
-      </g>
-    )}
-
-    {/* Left resting paw on the border (or holding umbrella handle in autumn) */}
-    <ellipse
-      cx={season === 'autumn' ? 58 : 62}
-      cy={season === 'autumn' ? 100 : 108}
-      rx="8.5"
-      ry="5.3"
-      fill="#FFFBF5"
-      stroke="#0F172A"
-      strokeWidth="2"
-    />
-
-    {/* Right paw draped OVER the top border line (y=110 down to y=126) */}
-    <path
-      d="M89 88 C95 95, 97 110, 96 121 C96 126, 85 126, 84 120 C83 111, 83 97, 81 90"
-      fill="#FFFBF5"
-      stroke="#0F172A"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M88 122 L88 124 M92 122 L92 124"
-      stroke="#64748B"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-    />
-
-    {/* Cat Neck Seasonal Accessories */}
-    {season === 'winter' && (
-      <g>
-        <rect
-          x="59"
-          y="65"
-          width="36"
-          height="10"
-          rx="5"
-          fill="#DC2626"
-          stroke="#0F172A"
-          strokeWidth="1.7"
-        />
-        <path
-          d="M82 73 L90 91 L80 93 L74 75 Z"
-          fill="#DC2626"
-          stroke="#0F172A"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        <line x1="78" y1="86" x2="88" y2="84" stroke="#FEF3C7" strokeWidth="2.4" />
-      </g>
-    )}
-    {season === 'spring' && (
-      <g>
-        <path d="M77 70 L66 65 L66 75 Z" fill="#6ED3A7" stroke="#0F172A" strokeWidth="1.5" />
-        <path d="M77 70 L88 65 L88 75 Z" fill="#6ED3A7" stroke="#0F172A" strokeWidth="1.5" />
-        <circle cx="77" cy="70" r="3.6" fill="#F472B6" stroke="#0F172A" strokeWidth="1.5" />
-      </g>
-    )}
-    {season === 'summer' && (
-      <g>
-        <path
-          d="M61 67 L93 67 L77 83 Z"
-          fill="#14B8A6"
-          stroke="#0F172A"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      </g>
-    )}
-    {season === 'autumn' && (
-      <g>
-        <rect
-          x="59"
-          y="65"
-          width="36"
-          height="10"
-          rx="5"
-          fill="#EA580C"
-          stroke="#0F172A"
-          strokeWidth="1.7"
-        />
-        <path
-          d="M82 73 L91 92 L80 94 L73 75 Z"
-          fill="#EA580C"
-          stroke="#0F172A"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-        <line x1="78" y1="87" x2="88" y2="85" stroke="#FBBF24" strokeWidth="2.4" />
-      </g>
-    )}
-
-    {/* Head */}
-    <g>
-      {/* Ears */}
-      <path
-        d="M53 45 L49 23 L66 35 Z"
-        fill="#FFFBF5"
-        stroke="#0F172A"
-        strokeWidth="2.1"
-        strokeLinejoin="round"
-      />
-      <path d="M54 41 L52 28 L62 36 Z" fill="#F6B8C4" />
-      <path
-        d="M101 45 L105 23 L88 35 Z"
-        fill="#253248"
-        stroke="#0F172A"
-        strokeWidth="2.1"
-        strokeLinejoin="round"
-      />
-      <path d="M100 41 L102 28 L92 36 Z" fill="#F6B8C4" opacity="0.82" />
-      {/* Cranium */}
-      <ellipse
-        cx="77"
-        cy="49"
-        rx="25"
-        ry="20.5"
-        fill="#FFFBF5"
-        stroke="#0F172A"
-        strokeWidth="2.2"
-      />
-      {/* Signature navy patch on right ear/temple */}
-      <path
-        d="M80 29 C91 31, 99 38, 101 47 C93 48, 84 43, 80 35 Z"
-        fill="#253248"
-      />
-
-      {/* Eyes with catchlight OR summer shades */}
-      {season === 'summer' ? (
-        <g>
-          <rect x="57" y="43" width="16" height="10" rx="3" fill="#0F172A" />
-          <rect x="81" y="43" width="16" height="10" rx="3" fill="#0F172A" />
-          <line x1="73" y1="47" x2="81" y2="47" stroke="#0F172A" strokeWidth="2.2" />
-          <line x1="60" y1="46" x2="66" y2="46" stroke="#38BDF8" strokeWidth="1.2" opacity="0.7" />
-          <line x1="84" y1="46" x2="90" y2="46" stroke="#38BDF8" strokeWidth="1.2" opacity="0.7" />
-        </g>
-      ) : (
-        <g>
-          <circle cx="67.5" cy="48.5" r="2.7" fill="#0F172A" />
-          <circle cx="68.3" cy="47.4" r="0.9" fill="#FFFFFF" />
-          <circle cx="86.5" cy="48.5" r="2.7" fill="#0F172A" />
-          <circle cx="87.3" cy="47.4" r="0.9" fill="#FFFFFF" />
-        </g>
-      )}
-
-      {/* Nose & Smile */}
-      <polygon points="75,52.5 79,52.5 77,55" fill="#253248" />
-      <path
-        d="M72.5 56.5 Q74.8 59 77 56.2 Q79.2 59 81.5 56.5"
-        stroke="#0F172A"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Whiskers */}
-      <path
-        d="M47 49 L56 50 M46 53 L56 52.5 M107 49 L98 50 M108 53 L98 52.5"
-        stroke="#334155"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-
-      {/* Cat Headwear by Season */}
-      {season === 'winter' && (
-        <g>
-          <path
-            d="M60 32 C61 17, 93 17, 94 32 Z"
-            fill="#38BDF8"
-            stroke="#0F172A"
-            strokeWidth="1.8"
-          />
-          <rect
-            x="58"
-            y="29"
-            width="38"
-            height="6.5"
-            rx="3.2"
-            fill="#DC2626"
-            stroke="#0F172A"
-            strokeWidth="1.6"
-          />
-          <circle cx="77" cy="17" r="5" fill="#FEF3C7" stroke="#0F172A" strokeWidth="1.5" />
-        </g>
-      )}
-      {season === 'spring' && (
-        <g>
-          <path
-            d="M60 33 Q77 27 94 33"
-            stroke="#6ED3A7"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <circle cx="64" cy="31" r="4" fill="#F9A8D4" stroke="#0F172A" strokeWidth="1.2" />
-          <circle cx="64" cy="31" r="1.4" fill="#FACC15" />
-          <circle cx="77" cy="29" r="4.4" fill="#F472B6" stroke="#0F172A" strokeWidth="1.2" />
-          <circle cx="77" cy="29" r="1.6" fill="#FACC15" />
-          <circle cx="90" cy="31" r="4" fill="#F9A8D4" stroke="#0F172A" strokeWidth="1.2" />
-          <circle cx="90" cy="31" r="1.4" fill="#FACC15" />
-        </g>
-      )}
-      {season === 'summer' && (
-        <g>
-          <ellipse
-            cx="77"
-            cy="31"
-            rx="27"
-            ry="5"
-            fill="#F3D08A"
-            stroke="#92400E"
-            strokeWidth="1.6"
-          />
-          <path
-            d="M63 30 L66 19 C67 17, 87 17, 88 19 L91 30 Z"
-            fill="#F3D08A"
-            stroke="#92400E"
-            strokeWidth="1.6"
-          />
-          <rect x="64" y="26" width="26" height="3.5" fill="#14B8A6" />
-        </g>
-      )}
-    </g>
-
-    {/* Tiny Mouse perched nearby on the mint border (x≈148..178, y=110) — ALWAYS dressed seasonally */}
-    <g ref={mouseLayerRef} data-testid="footer-svg-mouse">
-      <path
-        d="M170 107 C181 106, 189 99, 194 103 C198 106, 194 111, 188 110"
-        stroke="#FDA4AF"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <ellipse
-        cx="158"
-        cy="103"
-        rx="13"
-        ry="7.5"
-        fill="#CBD5E1"
-        stroke="#334155"
-        strokeWidth="1.8"
-      />
-      <circle cx="151" cy="96" r="4.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1.6" />
-      <circle cx="151" cy="96" r="2.2" fill="#F9A8D4" />
-      <circle cx="158" cy="95" r="4.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1.6" />
-      <circle cx="158" cy="95" r="2.2" fill="#F9A8D4" />
-      {season === 'summer' ? (
-        <rect x="145.5" y="100" width="7" height="3.2" rx="1" fill="#0F172A" />
-      ) : (
-        <circle cx="148.5" cy="102" r="1.4" fill="#0F172A" />
-      )}
-      <circle cx="144.8" cy="104.2" r="2" fill="#F472B6" />
-
-      {/* Mouse Seasonal Outfits */}
-      {season === 'winter' && (
-        <g>
-          <path d="M148 96 C150 88, 159 88, 161 96 Z" fill="#38BDF8" stroke="#0F172A" strokeWidth="1.1" />
-          <rect x="147.5" y="94.5" width="14" height="2.6" rx="1.2" fill="#DC2626" />
-          <circle cx="154.5" cy="88.5" r="2.2" fill="#FEF3C7" stroke="#0F172A" strokeWidth="0.9" />
-          <path d="M149 106 L156 108 L153 111 Z" fill="#DC2626" stroke="#0F172A" strokeWidth="0.9" />
-        </g>
-      )}
-      {season === 'spring' && (
-        <g>
-          <ellipse cx="154.5" cy="94.5" rx="6" ry="2.4" fill="#F9A8D4" stroke="#0F172A" strokeWidth="1" />
-          <circle cx="154.5" cy="93.5" r="1.4" fill="#FACC15" />
-          <path d="M149.5 106 L155 108 L152 110.5 Z" fill="#6ED3A7" stroke="#0F172A" strokeWidth="0.9" />
-        </g>
-      )}
-      {season === 'summer' && (
-        <g>
-          <ellipse cx="154.5" cy="94.5" rx="7.5" ry="2" fill="#F3D08A" stroke="#92400E" strokeWidth="1" />
-          <path d="M150 94 L151.5 89.5 L157.5 89.5 L159 94 Z" fill="#F3D08A" stroke="#92400E" strokeWidth="1" />
-        </g>
-      )}
-      {season === 'autumn' && (
-        <g>
-          <path
-            d="M148 96 C150 88, 159 88, 161 96 Z"
-            fill="#78350F"
-            stroke="#0F172A"
-            strokeWidth="1.1"
-          />
-          <line x1="154.5" y1="89" x2="155.8" y2="86" stroke="#451A03" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M149 106 L156 108 L153 111 Z" fill="#EA580C" stroke="#0F172A" strokeWidth="0.9" />
-        </g>
-      )}
-    </g>
-  </svg>
-);
-
 export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
   brandActive = false,
   reducedMotion = false,
@@ -451,13 +78,13 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
-  const svgMouseRef = useRef<SVGGElement | null>(null);
 
   const systemReduced = useSystemReducedMotion();
   const isSmallScreen = useSmallViewport();
 
   const effectiveReduced = Boolean(reducedMotion || systemReduced);
-  const shouldUseStatic = Boolean(staticSceneMode || effectiveReduced || isSmallScreen);
+  // Desktop and mobile share the single 3D WebGL cat; no 2D SVG cat at the body/footer seam.
+  const shouldUseStatic = Boolean(staticSceneMode);
 
   // Pure calendar-driven season — completely independent of user preference settings
   const [season, setSeason] = useState<SeasonId>(() => resolveFooterEasterEggSeason());
@@ -492,6 +119,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
   const returnTimerRef = useRef<number>(0);
   const borderRunScheduleRef = useRef<number>(0);
   const seasonalRigRef = useRef<{ setSeason: (s: SeasonId) => void } | null>(null);
+  const renderOnceRef = useRef<(() => void) | null>(null);
 
   const clearTimers = useCallback(() => {
     if (syncAwayTimerRef.current) {
@@ -526,9 +154,6 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
       if (trackRef.current) {
         trackRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
         trackRef.current.style.opacity = '1';
-      }
-      if (svgMouseRef.current) {
-        svgMouseRef.current.removeAttribute('transform');
       }
     }, settleDelay);
   }, []);
@@ -634,9 +259,6 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
         trackRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
         trackRef.current.style.opacity = phase === 'away' ? '0' : '1';
       }
-      if (svgMouseRef.current) {
-        svgMouseRef.current.removeAttribute('transform');
-      }
       return;
     }
 
@@ -656,12 +278,6 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
           trackRef.current.style.transform = `translate3d(${pose.offsetPx}px, ${pose.hopY}px, 0px)`;
           trackRef.current.style.opacity = '1';
         }
-        if (svgMouseRef.current) {
-          svgMouseRef.current.setAttribute(
-            'transform',
-            `translate(${pose.mouseLeadPx.toFixed(1)}, 0)`
-          );
-        }
         if (t >= 1) {
           borderRunProgressRef.current = 0;
           phaseRef.current = 'idle';
@@ -679,13 +295,6 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
         if (trackRef.current) {
           trackRef.current.style.transform = `translate3d(${pose.trackOffsetPx.toFixed(1)}px, 0px, 0px)`;
           trackRef.current.style.opacity = pose.opacity.toFixed(3);
-        }
-        if (svgMouseRef.current) {
-          const svgMouseLead = pose.mouseLeadPx * 0.65;
-          svgMouseRef.current.setAttribute(
-            'transform',
-            `translate(${svgMouseLead.toFixed(1)}, ${(-Math.abs(Math.sin(t * Math.PI * 10)) * 3.5).toFixed(1)})`
-          );
         }
         if (t >= 1) {
           const awayUntil = computeFooterAwayUntilMs(
@@ -713,9 +322,6 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
           if (trackRef.current) {
             trackRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
             trackRef.current.style.opacity = '1';
-          }
-          if (svgMouseRef.current) {
-            svgMouseRef.current.removeAttribute('transform');
           }
           return;
         }
@@ -767,6 +373,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
   // Sync live 3D accessories if calendar season rolls over while mounted
   useEffect(() => {
     seasonalRigRef.current?.setSeason(season);
+    renderOnceRef.current?.();
   }, [season]);
 
   // 3D WebGL scene setup & lifecycle
@@ -1166,7 +773,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
       };
 
       const scheduleTick = () => {
-        if (cancelled || !renderer || !isInViewport || document.hidden) return;
+        if (cancelled || !renderer || !isInViewport || document.hidden || reducedRef.current) return;
         if (isSoftwareGl) {
           afterDraw(tick);
         } else {
@@ -1231,6 +838,11 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
         intersectionObs.observe(host);
       }
 
+      renderOnceRef.current = () => {
+        if (!cancelled && renderer) {
+          renderFrame(0.001);
+        }
+      };
       renderFrame(0.016);
       setWebglReady(true);
       scheduleTick();
@@ -1254,6 +866,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
 
     return () => {
       cancelled = true;
+      renderOnceRef.current = null;
       cleanupHandles();
       teardownListeners?.();
       intersectionObs?.disconnect();
@@ -1274,7 +887,8 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
   }, [shouldUseStatic, webglFailed]);
 
   const isAway = phase === 'away';
-  const canInteract = canTriggerFooterChase(phase);
+  const showWebgl = webglReady && !shouldUseStatic && !webglFailed;
+  const canInteract = showWebgl && canTriggerFooterChase(phase);
   const outfitSpec = FOOTER_SEASONAL_OUTFITS[season];
 
   return (
@@ -1283,7 +897,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
       data-testid="footer-cat-perched"
       data-season={season}
       data-chase-state={phase}
-      data-render-mode={webglReady && !shouldUseStatic && !webglFailed ? 'webgl' : 'static'}
+      data-render-mode={showWebgl ? 'webgl' : 'none'}
       className={`pointer-events-none select-none relative w-[132px] h-[82px] sm:w-[216px] sm:h-[132px] ${className}`}
     >
       <div
@@ -1292,17 +906,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
           isAway ? 'opacity-0' : 'opacity-100'
         }`}
       >
-        {/* Static fallback SVG shown on mobile (<640px), reduced-motion, or while WebGL warms up */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 transition-opacity duration-200 ${
-            webglReady && !shouldUseStatic && !webglFailed ? 'opacity-0' : 'opacity-100'
-          }`}
-        >
-          <FooterCatStaticIllustration season={season} mouseLayerRef={svgMouseRef} />
-        </div>
-
-        {/* Live 3D WebGL canvas on sm+ viewports */}
+        {/* Live 3D WebGL canvas on both mobile and desktop (no 2D SVG cat at body/footer seam) */}
         {!shouldUseStatic && !webglFailed && (
           <div
             ref={canvasHostRef}

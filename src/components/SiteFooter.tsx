@@ -39,6 +39,7 @@ interface SiteFooterProps {
   onNavigate?: (destination: FooterNavDestination) => void;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
+  showMascot?: boolean;
 }
 
 type MobileSectionId = 'learn' | 'worlds' | 'help';
@@ -95,6 +96,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
   onNavigate,
   reducedMotion = false,
   staticSceneMode = false,
+  showMascot = true,
 }) => {
   const { t } = useI18n();
   const buildInfo = getClientBuildInfo();
@@ -133,19 +135,25 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
         variant === 'app' ? 'pb-20 md:pb-4' : 'pb-6 md:pb-4'
       }`}
     >
-      {/* Signature 3D cat sitting on the footer top mint border with a paw draped over & tiny mouse nearby */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative pointer-events-none">
-        <div className="pointer-events-none absolute -top-[68px] sm:-top-[110px] left-3 sm:left-6 z-20">
-          <FooterCatPerched3D
-            brandActive={brandActive}
-            reducedMotion={reducedMotion}
-            staticSceneMode={staticSceneMode}
-            buttonAriaLabel={t('footer.mascotAria')}
-          />
+      {/* Signature 3D cat sitting on the footer top mint border — skipped on tabs with an active 3D mascot */}
+      {showMascot && (
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 relative pointer-events-none">
+          <div className="pointer-events-none absolute -top-[68px] sm:-top-[110px] left-3 sm:left-6 z-20">
+            <FooterCatPerched3D
+              brandActive={brandActive}
+              reducedMotion={reducedMotion}
+              staticSceneMode={staticSceneMode}
+              buttonAriaLabel={t('footer.mascotAria')}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-6 sm:pt-14 sm:pb-8 md:pt-16 md:pb-8">
+      <div
+        className={`max-w-6xl mx-auto px-4 sm:px-6 pb-6 sm:pb-8 md:pb-8 ${
+          showMascot ? 'pt-12 sm:pt-14 md:pt-16' : 'pt-8 sm:pt-10 md:pt-12'
+        }`}
+      >
         {/* 4-column desktop / stacked brand + expandable mobile groups */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.28fr_0.78fr_1.18fr_0.96fr] gap-8 lg:gap-9">
           {/* Column 1: Brand */}

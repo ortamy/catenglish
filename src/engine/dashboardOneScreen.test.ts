@@ -105,3 +105,11 @@ test('More/Less labels exist in en, ru and es locales; shell gains no direct cur
   }
   assert.equal(dashboardSource.includes("from '../data/curriculum'"), false);
 });
+
+test('Refer & Earn banner supports auto-hide timer with bottom progress bar and pause controls', () => {
+  assert.ok(dashboardSource.includes('dashboard-earn-card-progress'), 'progress bar element exists');
+  assert.ok(dashboardSource.includes('earnCardTimeRemaining'), 'time remaining timer state exists');
+  assert.ok(dashboardSource.includes('earnCardPaused'), 'pause state exists');
+  assert.ok(dashboardSource.includes('visibilityState'), 'visibility check is supported');
+});
+

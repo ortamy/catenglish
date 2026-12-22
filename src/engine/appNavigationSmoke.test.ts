@@ -326,10 +326,21 @@ test('All 9 interactive mode titles stay unified across catalog, DashboardView, 
   assert.ok(footerSource.includes('formatBuildBadgeLabel'));
   assert.ok(footerSource.includes('footer-warmup-cta'));
   assert.ok(footerSource.includes('FooterCatPerched3D'));
+  assert.ok(footerSource.includes('showMascot = true'));
+  assert.ok(footerSource.includes('{showMascot && ('));
   assert.ok(footerSource.includes('Physics Puzzles'));
   for (const expected of expectedTitles) {
     assert.ok(footerSource.includes(expected), `SiteFooter missing mode name: ${expected}`);
   }
+
+  const appSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/App.tsx'), 'utf8');
+  assert.ok(appSource.includes('showMascot={'));
+  assert.ok(appSource.includes("activeTab !== 'dashboard'"));
+  assert.ok(appSource.includes("activeTab !== 'learn'"));
+  assert.ok(appSource.includes('!showVocabDeck'));
+  assert.ok(appSource.includes("activeTab !== 'profile'"));
+  assert.ok(appSource.includes("activeTab !== 'talk'"));
+  assert.ok(appSource.includes("activeTab !== 'detective'"));
 
   const workflowSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, '.github/workflows/deploy-cloud-run.yml'),

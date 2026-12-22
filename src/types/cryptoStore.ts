@@ -28,6 +28,14 @@ export type CryptoCheckoutState =
   | 'Confirming'
   | 'Unlocked';
 
+export type CryptoVerificationStatus =
+  | 'idle'
+  | 'submitting'
+  | 'confirmed'
+  | 'unconfirmed_on_chain'
+  | 'network_unavailable'
+  | 'invalid_txid';
+
 export interface CryptoLocationThemeSpec {
   skyHex: string;
   fogHex: string;

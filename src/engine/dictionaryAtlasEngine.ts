@@ -244,21 +244,9 @@ export function findClosestDictionaryEntry(
   if (exact) return exact;
 
   const posShiftMatch = entries.find((e) =>
-    e.posShifts?.some((s) => s.word.toLowerCase() === target)
+    e.posShifts?.some((s) => normalizeLookupToken(s.word) === target || s.word.toLowerCase() === target)
   );
   if (posShiftMatch) return posShiftMatch;
 
-  const prefixMatch = entries.find(
-    (e) =>
-      e.word.toLowerCase().startsWith(target) ||
-      e.lemma.toLowerCase().startsWith(target)
-  );
-  if (prefixMatch) return prefixMatch;
-
-  const substringMatch = entries.find(
-    (e) =>
-      e.word.toLowerCase().includes(target) ||
-      e.tags.some((tag) => tag.toLowerCase().includes(target))
-  );
-  return substringMatch ?? null;
+  return null;
 }

@@ -21,6 +21,16 @@ export interface PlategaTariff {
   popular?: boolean;
 }
 
+export type PlategaGatewayStatus =
+  | 'pre_moderation'
+  | 'awaiting_activation'
+  | 'live';
+
+export type PlategaPaymentStatus =
+  | 'moderation_unavailable'
+  | 'gateway_not_activated'
+  | 'ready_for_redirect';
+
 export interface PlategaTransactionPayload {
   merchantId: string;
   orderId: string;
@@ -48,12 +58,14 @@ export interface PlategaCreatePaymentRequest {
 
 export interface PlategaCreatePaymentResponse {
   ok: boolean;
-  status: 'moderation_unavailable' | 'ready_for_redirect';
+  status: PlategaPaymentStatus;
+  gatewayStatus?: PlategaGatewayStatus;
   livePaymentsAvailable: boolean;
   granted: false;
   moderationCode: string | null;
   message: string;
   messageRu: string;
+  messageEs?: string;
   transactionPayload: PlategaTransactionPayload;
   paymentUrl?: string;
 }
@@ -61,6 +73,7 @@ export interface PlategaCreatePaymentResponse {
 export interface PlategaStatusResponse {
   ok: boolean;
   mode: 'pre-moderation-stub' | 'live';
+  status?: PlategaGatewayStatus;
   livePaymentsAvailable: boolean;
   maxAmountRub: number;
   currency: PlategaCurrency;

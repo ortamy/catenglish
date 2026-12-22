@@ -18,6 +18,7 @@ import type {
   CryptoCheckoutState,
   CryptoDropItem,
   CryptoTrackingHooks,
+  CryptoVerificationStatus,
 } from '../types/cryptoStore';
 import { generateQrCodeMatrix } from '../utils/qrCodeMatrix';
 
@@ -51,6 +52,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   trackingHooks,
 }) => {
   const [checkoutState, setCheckoutState] = useState<CryptoCheckoutState>('Ready');
+  const [verificationStatus, setVerificationStatus] = useState<CryptoVerificationStatus>('idle');
   const [txidInput, setTxidInput] = useState('');
   const [txidError, setTxidError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -69,6 +71,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   useEffect(() => {
     clearPendingTimers();
     setCheckoutState(alreadyUnlocked ? 'Unlocked' : 'Ready');
+    setVerificationStatus(alreadyUnlocked ? 'confirmed' : 'idle');
     setTxidInput('');
     setTxidError(null);
     setCopied(false);
@@ -118,6 +121,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     if (!item) return;
     const cleanTxid = txidInput.trim();
     if (!isValidTronTxid(cleanTxid)) {
+      setVerificationStatus('invalid_txid');
       setTxidError(
         'Enter the 64-character hexadecimal TRON transaction hash (TXID) to verify on-chain.'
       );
@@ -125,6 +129,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     }
 
     setTxidError(null);
+    setVerificationStatus('submitting');
     clearPendingTimers();
     setCheckoutState('Confirming');
 
@@ -149,6 +154,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
 
       const payload = (await response.json().catch(() => ({}))) as {
         verified?: boolean;
+        verificationStatus?: CryptoVerificationStatus;
         error?: string;
       };
 
@@ -156,6 +162,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
 
       if (!response.ok || !payload.verified) {
         setCheckoutState('Ready');
+        const nextStatus: CryptoVerificationStatus =
+          payload.verificationStatus === 'invalid_txid'
+            ? 'invalid_txid'
+            : response.status >= 500 || payload.verificationStatus === 'network_unavailable'
+              ? 'network_unavailable'
+              : 'unconfirmed_on_chain';
+        setVerificationStatus(nextStatus);
         setTxidError(
           payload.error ??
             'Could not confirm payment on TRON yet. Check your TXID and try again.'
@@ -168,6 +181,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
         simulated: false,
         verified: true,
       });
+      setVerificationStatus('confirmed');
       setCheckoutState('Unlocked');
       onUnlockItem(item, { txid: cleanTxid, simulated: false, verified: true });
     } catch (err) {
@@ -175,6 +189,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
         return;
       }
       setCheckoutState('Ready');
+      setVerificationStatus('network_unavailable');
       setTxidError(
         'Unable to verify transaction on TRON right now. Please check your connection and try again.'
       );
@@ -447,14 +462,22 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   onChange={(e) => {
                     setTxidInput(e.target.value);
                     if (txidError) setTxidError(null);
+                    if (verificationStatus !== 'idle') setVerificationStatus('idle');
                   }}
                   disabled={checkoutState !== 'Ready'}
                   placeholder="Paste 64-character TRON TXID hex hash (e.g. 9f2c...)"
                   className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs font-mono text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
                 />
                 {txidError && (
-                  <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium">
-                    {txidError}
+                  <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium flex items-center gap-1.5">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold uppercase whitespace-nowrap shrink-0">
+                      {verificationStatus === 'network_unavailable'
+                        ? 'Network'
+                        : verificationStatus === 'unconfirmed_on_chain'
+                          ? 'Unconfirmed'
+                          : 'Invalid TXID'}
+                    </span>
+                    <span>{txidError}</span>
                   </p>
                 )}
               </div>

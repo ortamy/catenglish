@@ -21,6 +21,7 @@ import {
   MAX_ROOM_CAPACITY,
   MULTIPLAYER_CLUE_TAG_SPOTS,
   MULTIPLAYER_GATHER_SPOTS,
+  MULTIPLAYER_QUIZ_POOL,
   PRESENCE_SYSTEM_MSG_COOLDOWN_MS,
   PRESET_MULTIPLAYER_ROOMS,
   RECONNECT_BASE_DELAY_MS,
@@ -929,4 +930,24 @@ test('MultiplayerView and server.ts keep Chat/Split/Hide toggles detached from s
   assert.ok(serverSource.includes('if (joined.didEmitSystemMessage)'));
   assert.ok(serverSource.includes('if (left.didEmitSystemMessage)'));
 });
+
+test('MULTIPLAYER_QUIZ_POOL provides 24+ unique A1-C2 strictly-English questions with 4 distinct options', () => {
+  assert.ok(MULTIPLAYER_QUIZ_POOL.length >= 24, `Expected >= 24 quiz questions, got ${MULTIPLAYER_QUIZ_POOL.length}`);
+  const seenIds = new Set<string>();
+  const levelCounts: Record<string, number> = {};
+  for (const q of MULTIPLAYER_QUIZ_POOL) {
+    assert.equal(seenIds.has(q.id), false, `Duplicate quiz id: ${q.id}`);
+    seenIds.add(q.id);
+    assert.equal(q.options.length, 4);
+    assert.equal(new Set(q.options).size, 4, `Duplicate options in ${q.id}`);
+    assert.ok(q.options.includes(q.correctAnswer), `Missing correctAnswer in ${q.id}`);
+    assert.ok(q.prompt.trim().length > 0);
+    assert.ok(q.explanation.trim().length > 0);
+    levelCounts[q.level] = (levelCounts[q.level] ?? 0) + 1;
+  }
+  for (const level of ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const) {
+    assert.ok((levelCounts[level] ?? 0) >= 2, `Expected >= 2 multiplayer questions for ${level}, got ${levelCounts[level] ?? 0}`);
+  }
+});
+
 

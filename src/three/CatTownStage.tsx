@@ -485,27 +485,31 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     if (focusDestination && focusDestination.nonce !== s.lastFocusDestNonce) {
       s.lastFocusDestNonce = focusDestination.nonce;
-      if (locationId === 'grand-world' && !s.activeVoyage) {
-        const islandSpec =
-          s.activeIslandId !== 'lighthouse-port'
-            ? getArchipelagoIslandSpec(s.activeIslandId)
-            : null;
+      let onOffshoreDest = false;
+      if (locationId === 'grand-world' && !s.activeVoyage && s.activeIslandId !== 'lighthouse-port') {
+        const islandSpec = getArchipelagoIslandSpec(s.activeIslandId);
         const targetingCurrentIsland =
-          islandSpec &&
           Math.hypot(
-            focusDestination.pos.x - islandSpec.spawnPos.x,
-            focusDestination.pos.z - islandSpec.spawnPos.z
-          ) < 3;
-        if (!targetingCurrentIsland) {
+            focusDestination.pos.x - islandSpec.center.x,
+            focusDestination.pos.z - islandSpec.center.z
+          ) <=
+          islandSpec.radius + 10;
+        if (targetingCurrentIsland) {
+          onOffshoreDest = true;
+        } else {
           s.activeIslandId = 'lighthouse-port';
         }
       }
-      const baseLayout = getLocationPhysicsLayout(locationId);
+      const baseLayout = onOffshoreDest
+        ? getArchipelagoIslandPhysicsLayout(s.activeIslandId)
+        : getLocationPhysicsLayout(locationId);
       const layout =
-        locationId === 'grand-world' && placedProps.length > 0
+        locationId === 'grand-world' && !onOffshoreDest && placedProps.length > 0
           ? mergeDynamicLayoutColliders(baseLayout, buildPlacedPropColliders(placedProps))
           : baseLayout;
-      const clamped = clampToLocationBounds(focusDestination.pos, locationId);
+      const clamped = onOffshoreDest
+        ? clampToArchipelagoIslandBounds(focusDestination.pos, s.activeIslandId)
+        : clampToLocationBounds(focusDestination.pos, locationId);
       const safe = resolveCatWorldCollisions(clamped, layout);
       s.scriptedCommand = null;
       s.voicePlan = null;
@@ -606,7 +610,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           : spec.spawn.position;
       s.physicsBody = createCatPhysicsBody(spawnPos);
       s.catPos = { ...spawnPos };
-      s.catYaw = spec.spawn.yaw;
+      s.catYaw =
+        locationId === 'grand-world' && s.activeIslandId !== 'lighthouse-port'
+          ? 0
+          : spec.spawn.yaw;
       s.ballInBox = false;
       s.lastPassedPortalId = null;
       s.cameraFocusTarget = { ...spawnPos };
@@ -741,7 +748,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       42,
       width / height,
       0.1,
-      locationId === 'grand-world' ? 280 : 110
+      locationId === 'grand-world' ? 840 : 110
     );
     camera.position.set(
       spec.spawn.position.x + spec.cameraOffset.x,
@@ -839,8 +846,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     );
 
     // Companion NPC cats: all hotspots in Grand Open World (16), 2 in standalone locations
+    interface StageNpcSlot {
+      rig: CatRig;
+      hs: TownHotspot;
+      phaseOffset: number;
+      loopElapsed: number;
+      greetCooldownUntil: number;
+      waveUntil: number;
+      activeSocialAnim: ActiveSocialAnim | null;
+    }
     const npcLimit = locationId === 'grand-world' ? spec.hotspots.length : 2;
-    const npcSlots = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
+    const npcSlots: StageNpcSlot[] = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
       const rig = buildCatRig(mats, hs.npcVariant);
       rig.root.scale.setScalar(hs.npcVariant === 'companionA' ? 0.84 : 0.82);
       rig.applyAppearance({
@@ -916,10 +932,140 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       locationId === 'grand-world' ? createMeowlandDynamicLayer(threeScene) : null;
     const seenSocialFxIds = new Set<string>();
 
+    // Pre-allocated collider pools (zero per-frame allocations)
+    const npcColliderPool: CatActorCollider[] = npcSlots.map((slot, idx) => ({
+      id: `npc-${slot.hs.id}-${idx}`,
+      label: slot.hs.npcVariant === 'companionA' ? 'Ginger Companion Cat' : 'Companion Kitten',
+      x: slot.hs.npcPos.x,
+      y: slot.hs.npcPos.y,
+      z: slot.hs.npcPos.z,
+      radius: 0.38,
+      height: 1.4,
+    }));
+    const playerColliderProxy: CatActorCollider = {
+      id: 'player-self',
+      label: 'Player Cat',
+      x: spec.spawn.position.x,
+      y: spec.spawn.position.y,
+      z: spec.spawn.position.z,
+      radius: 0.38,
+      height: 1.4,
+    };
+    const remoteColliderPool: CatActorCollider[] = [];
+    const islandNpcSlots: StageNpcSlot[] = [];
+    const islandNpcColliderPool: CatActorCollider[] = [];
+    const islandNpcPeerPools: CatActorCollider[][] = [];
+    let currentMountedNpcIslandId: ArchipelagoIslandId = 'lighthouse-port';
+    const allOtherCatsPool: CatActorCollider[] = [...npcColliderPool];
+    const npcSlotPeerPools: CatActorCollider[][] = npcSlots.map((_, selfIdx) => [
+      playerColliderProxy,
+      ...npcColliderPool.filter((__, peerIdx) => peerIdx !== selfIdx),
+    ]);
+
+    const rebuildAllOtherCatsPool = () => {
+      allOtherCatsPool.length = 0;
+      allOtherCatsPool.push(...npcColliderPool, ...islandNpcColliderPool, ...remoteColliderPool);
+      for (let i = 0; i < npcSlots.length; i++) {
+        npcSlotPeerPools[i].length = 0;
+        npcSlotPeerPools[i].push(playerColliderProxy);
+        for (let j = 0; j < npcColliderPool.length; j++) {
+          if (j !== i) npcSlotPeerPools[i].push(npcColliderPool[j]);
+        }
+        npcSlotPeerPools[i].push(...remoteColliderPool);
+      }
+      for (let i = 0; i < islandNpcSlots.length; i++) {
+        islandNpcPeerPools[i].length = 0;
+        islandNpcPeerPools[i].push(playerColliderProxy);
+        for (let j = 0; j < islandNpcColliderPool.length; j++) {
+          if (j !== i) islandNpcPeerPools[i].push(islandNpcColliderPool[j]);
+        }
+        islandNpcPeerPools[i].push(...remoteColliderPool);
+      }
+    };
+
+    const syncIslandNpcsForMountedIsland = (mountedId: ArchipelagoIslandId) => {
+      if (mountedId === currentMountedNpcIslandId) return;
+      for (const slot of islandNpcSlots) {
+        threeScene.remove(slot.rig.root);
+        slot.rig.dispose();
+      }
+      islandNpcSlots.length = 0;
+      islandNpcColliderPool.length = 0;
+      islandNpcPeerPools.length = 0;
+      currentMountedNpcIslandId = mountedId;
+
+      if (mountedId !== 'lighthouse-port') {
+        const islandSpec = getArchipelagoIslandSpec(mountedId);
+        for (let i = 0; i < islandSpec.npcs.length; i++) {
+          const npc = islandSpec.npcs[i];
+          const npcY = getArchipelagoIslandTerrainHeight(mountedId, npc.x, npc.z);
+          const npcPos: Vec3Town = { x: npc.x, y: npcY, z: npc.z };
+          const hs: TownHotspot = {
+            id: npc.hotspotId,
+            locationId: 'grand-world',
+            landmarkId: 'grand-world',
+            targetId: 'bench',
+            title: `${npc.name} (${npc.roleTitle})`,
+            verbTag: 'greet',
+            prepositionTag: 'on',
+            sentence: npc.sentence,
+            greetingLine: npc.sentence,
+            physicsCue: `${npc.roleTitle} at ${islandSpec.name} (${islandSpec.tierLabel}).`,
+            ruPhysicsCue: `${npc.roleTitle} — ${islandSpec.name} (${islandSpec.tierLabel}).`,
+            vectorFormula: `${islandSpec.name} · ${npc.roleTitle}`,
+            tryCommand: `Walk to ${npc.name}`,
+            coinReward: 15,
+            markerPos: { x: npc.x, y: npcY + 0.1, z: npc.z },
+            npcPos,
+            npcYaw: npc.yaw,
+            npcVariant: npc.variant,
+            npcName: npc.name,
+            npcOutfits: npc.outfits,
+            npcAction: 'idle',
+          };
+          const rig = buildCatRig(mats, npc.variant);
+          rig.root.scale.setScalar(npc.variant === 'companionA' ? 0.84 : 0.82);
+          rig.applyAppearance({
+            persona: 'classic',
+            equippedOutfits: npc.outfits,
+          });
+          rig.root.position.set(npcPos.x, npcPos.y, npcPos.z);
+          rig.root.rotation.y = npc.yaw;
+          threeScene.add(rig.root);
+          islandNpcSlots.push({
+            rig,
+            hs,
+            phaseOffset: i * 1.45 + 0.4,
+            loopElapsed: i * 0.7,
+            greetCooldownUntil: 0,
+            waveUntil: 0,
+            activeSocialAnim: null,
+          });
+          islandNpcColliderPool.push({
+            id: `island-npc-${npc.id}`,
+            label: npc.name,
+            x: npcPos.x,
+            y: npcPos.y,
+            z: npcPos.z,
+            radius: 0.38,
+            height: 1.4,
+          });
+          islandNpcPeerPools.push([]);
+        }
+      }
+      rebuildAllOtherCatsPool();
+    };
+
     const syncMeowlandDynamic = () => {
       const s = stateRef.current;
       playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
       if (locationId === 'grand-world') {
+        if (!s.activeVoyage) {
+          const lodRes = townEnv.syncArchipelagoLod(s.activeIslandId, null, 1);
+          if (lodRes.changed) {
+            syncIslandNpcsForMountedIsland(lodRes.mountedIslandId);
+          }
+        }
         townEnv.setLitArchipelagoBeacons(s.litBeaconIslandIds ?? []);
         if (s.activeIslandId !== 'lighthouse-port') {
           activePhysicsLayout = getArchipelagoIslandPhysicsLayout(s.activeIslandId);
@@ -947,12 +1093,27 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
           const actorSlot = remoteSlots.get(fx.actorId);
           const targetSlot = remoteSlots.get(fx.targetId);
-          let npcTargetSlot: (typeof npcSlots)[number] | null = null;
+          let npcTargetSlot: StageNpcSlot | null = null;
           for (let i = 0; i < npcSlots.length; i++) {
             const slot = npcSlots[i];
-            if (`npc:${slot.hs.id}:${i}` === fx.targetId) {
+            if (
+              `npc:${slot.hs.id}:${i}` === fx.targetId ||
+              fx.targetId.startsWith(`npc:${slot.hs.id}:`)
+            ) {
               npcTargetSlot = slot;
               break;
+            }
+          }
+          if (!npcTargetSlot) {
+            for (let i = 0; i < islandNpcSlots.length; i++) {
+              const slot = islandNpcSlots[i];
+              if (
+                `npc:${slot.hs.id}:${i}` === fx.targetId ||
+                fx.targetId.startsWith(`npc:${slot.hs.id}:`)
+              ) {
+                npcTargetSlot = slot;
+                break;
+              }
             }
           }
 
@@ -1018,32 +1179,6 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.syncAppearanceNow = applyPlayerAppearance;
     applyPlayerAppearance();
     syncMeowlandDynamic();
-
-    // Pre-allocated collider pools (zero per-frame allocations)
-    const npcColliderPool: CatActorCollider[] = npcSlots.map((slot, idx) => ({
-      id: `npc-${slot.hs.id}-${idx}`,
-      label: slot.hs.npcVariant === 'companionA' ? 'Ginger Companion Cat' : 'Companion Kitten',
-      x: slot.hs.npcPos.x,
-      y: slot.hs.npcPos.y,
-      z: slot.hs.npcPos.z,
-      radius: 0.38,
-      height: 1.4,
-    }));
-    const playerColliderProxy: CatActorCollider = {
-      id: 'player-self',
-      label: 'Player Cat',
-      x: spec.spawn.position.x,
-      y: spec.spawn.position.y,
-      z: spec.spawn.position.z,
-      radius: 0.38,
-      height: 1.4,
-    };
-    const remoteColliderPool: CatActorCollider[] = [];
-    const allOtherCatsPool: CatActorCollider[] = [...npcColliderPool];
-    const npcSlotPeerPools: CatActorCollider[][] = npcSlots.map((_, selfIdx) => [
-      playerColliderProxy,
-      ...npcColliderPool.filter((__, peerIdx) => peerIdx !== selfIdx),
-    ]);
 
     const syncRemotePlayers = () => {
       const incoming = stateRef.current.remotePlayers;
@@ -1138,16 +1273,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           height: 1.4,
         });
       }
-      allOtherCatsPool.length = 0;
-      allOtherCatsPool.push(...npcColliderPool, ...remoteColliderPool);
-      for (let i = 0; i < npcSlots.length; i++) {
-        npcSlotPeerPools[i].length = 0;
-        npcSlotPeerPools[i].push(playerColliderProxy);
-        for (let j = 0; j < npcColliderPool.length; j++) {
-          if (j !== i) npcSlotPeerPools[i].push(npcColliderPool[j]);
-        }
-        npcSlotPeerPools[i].push(...remoteColliderPool);
-      }
+      rebuildAllOtherCatsPool();
     };
     stateRef.current.syncRemotePlayersNow = syncRemotePlayers;
     syncRemotePlayers();
@@ -1233,6 +1359,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      for (const slot of islandNpcSlots) {
+        const npcHits = raycaster.intersectObject(slot.rig.root, true);
+        if (npcHits.length > 0) {
+          const nowMs = performance.now();
+          slot.waveUntil = nowMs + 1800;
+          slot.greetCooldownUntil = nowMs + 6000;
+          stateRef.current.onSelectHotspot(slot.hs);
+          stateRef.current.onNpcInteract?.(slot.hs);
+          return;
+        }
+      }
+
       if (dynamicLayer) {
         const trinketHits = raycaster.intersectObjects(dynamicLayer.trinketHitMeshes, false);
         if (trinketHits.length > 0) {
@@ -1284,8 +1422,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      if (locationId === 'grand-world' && townEnv.archipelagoBeaconHitMeshes.length > 0) {
-        const beaconHits = raycaster.intersectObjects(townEnv.archipelagoBeaconHitMeshes, false);
+      const archHitMeshes =
+        locationId === 'grand-world' ? townEnv.getArchipelagoHitMeshes() : null;
+      if (archHitMeshes && archHitMeshes.beaconHitMeshes.length > 0) {
+        const beaconHits = raycaster.intersectObjects(archHitMeshes.beaconHitMeshes, false);
         if (beaconHits.length > 0) {
           const islandId = beaconHits[0].object.userData.archipelagoIslandId as
             | ArchipelagoIslandId
@@ -1320,9 +1460,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       if (stateRef.current.activeVoyage) return;
 
+      const curIsland = stateRef.current.activeIslandId;
+      const onOffshoreIsland =
+        locationId === 'grand-world' && curIsland !== 'lighthouse-port';
+      const activeWalkMeshes =
+        onOffshoreIsland && archHitMeshes && archHitMeshes.terrainHitMeshes.length > 0
+          ? archHitMeshes.terrainHitMeshes
+          : townEnv.terrainHitMeshes;
       const terrainHits =
-        townEnv.terrainHitMeshes.length > 0
-          ? raycaster.intersectObjects(townEnv.terrainHitMeshes, false)
+        activeWalkMeshes.length > 0
+          ? raycaster.intersectObjects(activeWalkMeshes, false)
           : [];
       const hasWalkHit =
         terrainHits.length > 0
@@ -1330,9 +1477,6 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           : raycaster.ray.intersectPlane(_groundPlane, _hitPoint) !== null;
 
       if (hasWalkHit) {
-        const curIsland = stateRef.current.activeIslandId;
-        const onOffshoreIsland =
-          locationId === 'grand-world' && curIsland !== 'lighthouse-port';
         const terrainY = onOffshoreIsland
           ? Math.max(_hitPoint.y, getArchipelagoIslandTerrainHeight(curIsland, _hitPoint.x, _hitPoint.z))
           : locationId === 'grand-world'
@@ -1342,7 +1486,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           ? clampToArchipelagoIslandBounds({ x: _hitPoint.x, y: terrainY, z: _hitPoint.z }, curIsland)
           : clampToLocationBounds({ x: _hitPoint.x, y: terrainY, z: _hitPoint.z }, locationId);
         const resolved = resolveCatWorldCollisions(clamped, activePhysicsLayout, {
-          otherCats: npcColliderPool,
+          otherCats: allOtherCatsPool,
         });
         const support = resolveSupportSurface(resolved, activePhysicsLayout);
         const safe = {
@@ -1474,8 +1618,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         };
 
     function animateNpcSlot(
-      slot: (typeof npcSlots)[number],
-      slotIndex: number,
+      slot: StageNpcSlot,
+      peerPool: CatActorCollider[],
       dt: number,
       t: number,
       nowMs: number,
@@ -1512,7 +1656,6 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       rig.leftArm.rotation.z = 0;
 
       const isWaving = nowMs < waveUntil && !reduced;
-      const peerPool = npcSlotPeerPools[slotIndex] ?? [];
 
       const distToPlayer = Math.hypot(
         playerPos.x - rig.root.position.x,
@@ -1675,10 +1818,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       // Update NPC rigs first so player collision sees exact live companion positions
       npcSlots.forEach((slot, idx) => {
-        animateNpcSlot(slot, idx, dt, elapsed, now, s.reducedMotion, s.catPos);
+        animateNpcSlot(slot, npcSlotPeerPools[idx] ?? [], dt, elapsed, now, s.reducedMotion, s.catPos);
         npcColliderPool[idx].x = slot.rig.root.position.x;
         npcColliderPool[idx].y = slot.rig.root.position.y;
         npcColliderPool[idx].z = slot.rig.root.position.z;
+      });
+      islandNpcSlots.forEach((slot, idx) => {
+        animateNpcSlot(slot, islandNpcPeerPools[idx] ?? [], dt, elapsed, now, s.reducedMotion, s.catPos);
+        islandNpcColliderPool[idx].x = slot.rig.root.position.x;
+        islandNpcColliderPool[idx].y = slot.rig.root.position.y;
+        islandNpcColliderPool[idx].z = slot.rig.root.position.z;
       });
 
       // Gather manual WASD / Arrow / Touch input
@@ -1724,6 +1873,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           elapsed,
           s.reducedMotion
         );
+        const lodRes = townEnv.syncArchipelagoLod(
+          s.activeVoyage.trajectory.fromId,
+          s.activeVoyage.trajectory.toId,
+          boatFrame.tNorm
+        );
+        if (lodRes.changed) {
+          syncIslandNpcsForMountedIsland(lodRes.mountedIslandId);
+          townEnv.setLitArchipelagoBeacons(s.litBeaconIslandIds ?? []);
+        }
         s.catPos.x = boatFrame.catPos.x;
         s.catPos.y = boatFrame.catPos.y;
         s.catPos.z = boatFrame.catPos.z;
@@ -2289,19 +2447,32 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }
         }
 
-        const npcTargets: InteractableCatTarget[] = npcSlots.map((slot, idx) => ({
-          id: `npc:${slot.hs.id}:${idx}`,
-          name:
-            slot.hs.npcName ??
-            (slot.hs.npcVariant === 'companionA' ? 'Ginger Buddy' : 'Mochi Cat'),
-          kind: 'npc',
-          pos: {
-            x: slot.rig.root.position.x,
-            y: slot.rig.root.position.y,
-            z: slot.rig.root.position.z,
-          },
-          hotspotId: slot.hs.id,
-        }));
+        const npcTargets: InteractableCatTarget[] = [
+          ...npcSlots.map((slot, idx) => ({
+            id: `npc:${slot.hs.id}:${idx}`,
+            name:
+              slot.hs.npcName ??
+              (slot.hs.npcVariant === 'companionA' ? 'Ginger Buddy' : 'Mochi Cat'),
+            kind: 'npc' as const,
+            pos: {
+              x: slot.rig.root.position.x,
+              y: slot.rig.root.position.y,
+              z: slot.rig.root.position.z,
+            },
+            hotspotId: slot.hs.id,
+          })),
+          ...islandNpcSlots.map((slot, idx) => ({
+            id: `npc:${slot.hs.id}:${idx}`,
+            name: slot.hs.npcName ?? 'Island Cat',
+            kind: 'npc' as const,
+            pos: {
+              x: slot.rig.root.position.x,
+              y: slot.rig.root.position.y,
+              z: slot.rig.root.position.z,
+            },
+            hotspotId: slot.hs.id,
+          })),
+        ];
         const friendTargets: InteractableCatTarget[] = [];
         for (const rSlot of remoteSlots.values()) {
           friendTargets.push({
@@ -2320,6 +2491,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           s.onInteractTargetChange?.(nearTarget);
         }
 
+        let greetedNpc = false;
         for (const slot of npcSlots) {
           const dNpc = Math.hypot(
             s.catPos.x - slot.rig.root.position.x,
@@ -2329,7 +2501,22 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             slot.greetCooldownUntil = now + 7500;
             slot.waveUntil = now + 1800;
             s.onNpcInteract?.(slot.hs);
+            greetedNpc = true;
             break;
+          }
+        }
+        if (!greetedNpc) {
+          for (const slot of islandNpcSlots) {
+            const dNpc = Math.hypot(
+              s.catPos.x - slot.rig.root.position.x,
+              s.catPos.z - slot.rig.root.position.z
+            );
+            if (dNpc < 1.68 && now >= slot.greetCooldownUntil) {
+              slot.greetCooldownUntil = now + 7500;
+              slot.waveUntil = now + 1800;
+              s.onNpcInteract?.(slot.hs);
+              break;
+            }
           }
         }
         const nearHs = findNearestLocationHotspot(s.catPos, locationId, 2.2)?.hotspot.id ?? null;
@@ -2354,11 +2541,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           locationId,
           nearbyHotspotId: nearHs,
           physics: latestPhysics,
-          companionPositions: npcColliderPool.map((npc) => ({
-            x: npc.x,
-            y: npc.y,
-            z: npc.z,
-          })),
+          companionPositions: [
+            ...npcColliderPool.map((npc) => ({
+              x: npc.x,
+              y: npc.y,
+              z: npc.z,
+            })),
+            ...islandNpcColliderPool.map((npc) => ({
+              x: npc.x,
+              y: npc.y,
+              z: npc.z,
+            })),
+          ],
         });
       }
 
@@ -2436,7 +2630,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       if (s.gatherSpot && s.gatherSpot.locationId === locationId) {
         const beaconY =
           locationId === 'grand-world'
-            ? getGrandWorldTerrainHeight(s.gatherSpot.targetPos.x, s.gatherSpot.targetPos.z)
+            ? s.activeIslandId !== 'lighthouse-port'
+              ? getArchipelagoIslandTerrainHeight(
+                  s.activeIslandId,
+                  s.gatherSpot.targetPos.x,
+                  s.gatherSpot.targetPos.z
+                )
+              : getGrandWorldTerrainHeight(s.gatherSpot.targetPos.x, s.gatherSpot.targetPos.z)
             : s.gatherSpot.targetPos.y ?? 0;
         beaconGroup.visible = true;
         beaconGroup.position.set(s.gatherSpot.targetPos.x, beaconY, s.gatherSpot.targetPos.z);
@@ -2547,6 +2747,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       playerHeldItem.dispose();
       playerCat.dispose();
       npcSlots.forEach((n) => n.rig.dispose());
+      islandNpcSlots.forEach((n) => n.rig.dispose());
+      islandNpcSlots.length = 0;
       dynamicLayer?.dispose();
       townEnv.dispose();
       mats.dispose();
@@ -2675,7 +2877,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                 : locSpec.spawn.position;
             stateRef.current.physicsBody = createCatPhysicsBody(resetSpawn);
             stateRef.current.catPos = { ...resetSpawn };
-            stateRef.current.catYaw = locSpec.spawn.yaw;
+            stateRef.current.catYaw =
+              locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
+                ? 0
+                : locSpec.spawn.yaw;
             stateRef.current.ballInBox = false;
             stateRef.current.lastPassedPortalId = null;
             stateRef.current.cameraFocusTarget = { ...resetSpawn };

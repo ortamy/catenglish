@@ -33,6 +33,7 @@ interface WordLookupPopoverProps {
   track: AgeTrack;
   sourceContext?: VocabCaptureSourceContext;
   isSaved: boolean;
+  saveDisabled?: boolean;
   onToggleSave: () => void;
   onClose: () => void;
   onOpenDictionary?: (word: string) => void;
@@ -88,6 +89,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
   track,
   sourceContext,
   isSaved,
+  saveDisabled = false,
   onToggleSave,
   onClose,
   onOpenDictionary,
@@ -255,7 +257,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           )}
         </p>
 
-        {!scaffolding.englishImmersionOnly && (
+        {!scaffolding.englishImmersionOnly && result.sentenceRu && (
           <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed pt-1 border-t border-slate-200/70">
             {renderHighlightedSentence(
               result.sentenceRu,
@@ -351,19 +353,33 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           <button
             type="button"
             data-testid="lookup-save-flashcard-btn"
-            aria-pressed={isSaved}
+            disabled={saveDisabled}
+            aria-pressed={saveDisabled ? false : isSaved}
+            title={
+              saveDisabled
+                ? 'Saving requires an active study session context.'
+                : undefined
+            }
             onClick={() => {
+              if (saveDisabled) return;
               const willSave = !isSaved;
               onToggleSave();
               setJustSavedToast(willSave);
             }}
             className={`min-h-[42px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
-              isSaved
-                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
+              saveDisabled
+                ? 'bg-slate-100 dark:bg-[var(--surface-muted)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-500 dark:text-[var(--text-muted)] cursor-not-allowed'
+                : isSaved
+                  ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                  : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
             }`}
           >
-            {isSaved ? (
+            {saveDisabled ? (
+              <>
+                <BookmarkPlus className="w-3.5 h-3.5 opacity-60" />
+                Save unavailable
+              </>
+            ) : isSaved ? (
               <>
                 <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                 Saved in Deck ✓

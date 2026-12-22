@@ -20,6 +20,7 @@ import {
   buildPreModerationStubResponse,
   formatRubAmount,
   normalizePayerEmail,
+  resolveLocalizedPlategaStatusMessage,
   validatePlategaPurchaseRequest,
 } from '../engine/plategaEngine';
 import { useI18n } from '../context/I18nContext';
@@ -29,6 +30,8 @@ import type { LinkedAccountSummary } from '../types/multiplayer';
 import type {
   LegalDocTab,
   PlategaCreatePaymentResponse,
+  PlategaGatewayStatus,
+  PlategaStatusResponse,
   PlategaTariff,
   PlategaTariffId,
 } from '../types/platega';
@@ -53,7 +56,8 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   onOpenLegalDoc,
 }) => {
   const { locale, t } = useI18n();
-  const showRu = locale === 'ru' || Boolean(progress.showRussian);
+  const showRu = locale === 'ru' || (locale === 'en' && Boolean(progress.showRussian));
+  const effectiveNoticeLocale = showRu ? 'ru' : locale;
   const [selectedTariffId, setSelectedTariffId] = useState<PlategaTariffId>(
     'scholar-wardrobe-pass'
   );
@@ -62,6 +66,37 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stubResult, setStubResult] = useState<PlategaCreatePaymentResponse | null>(null);
+  const [gatewayStatus, setGatewayStatus] = useState<PlategaGatewayStatus>('pre_moderation');
+  const [moderationCode, setModerationCode] = useState<string | null>(PLATEGA_MODERATION_CODE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/platega/status', { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return null;
+        return (await res.json()) as Partial<PlategaStatusResponse>;
+      })
+      .then((data) => {
+        if (!data) return;
+        const resolvedStatus: PlategaGatewayStatus =
+          data.status === 'live' || data.status === 'awaiting_activation'
+            ? data.status
+            : data.livePaymentsAvailable
+              ? 'live'
+              : 'pre_moderation';
+        setGatewayStatus(resolvedStatus);
+        if (data.moderationCode !== undefined) {
+          setModerationCode(data.moderationCode);
+        }
+      })
+      .catch(() => {
+        // Keep fail-closed pre_moderation state when status endpoint is unavailable
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const accountEmail = linkedAccount?.email ?? '';
@@ -127,7 +162,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
       const data = (await response.json()) as Partial<PlategaCreatePaymentResponse> & {
         error?: string;
       };
-      if (!response.ok || !data.transactionPayload) {
+      if ((!response.ok && response.status !== 503) || !data.transactionPayload) {
         if (data.error) {
           setEmailError(data.error);
           return;
@@ -135,18 +170,30 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         throw new Error('Fallback to local pre-moderation stub');
       }
 
+      const resolvedGateway: PlategaGatewayStatus =
+        data.gatewayStatus === 'awaiting_activation' || data.status === 'gateway_not_activated'
+          ? 'awaiting_activation'
+          : data.gatewayStatus === 'live'
+            ? 'live'
+            : 'pre_moderation';
+      setGatewayStatus(resolvedGateway);
+
       setStubResult({
-        ok: true,
+        ok: Boolean(data.ok),
         status: data.status ?? 'moderation_unavailable',
+        gatewayStatus: resolvedGateway,
         livePaymentsAvailable: Boolean(data.livePaymentsAvailable),
         granted: false,
-        moderationCode: data.moderationCode ?? PLATEGA_MODERATION_CODE,
+        moderationCode: data.moderationCode ?? moderationCode,
         message:
           data.message ??
           'Live payment processing is temporarily unavailable while Platega payment provider moderation is in progress.',
         messageRu:
           data.messageRu ??
           'Оплата временно недоступна: платёжный шлюз Platega проходит модерацию.',
+        messageEs:
+          data.messageEs ??
+          'El pago en vivo no está disponible temporalmente mientras Platega completa su moderación.',
         transactionPayload: data.transactionPayload,
         paymentUrl: data.paymentUrl,
       });
@@ -158,13 +205,21 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         email: validation.email,
         playerId,
         originUrl,
-        moderationCode: PLATEGA_MODERATION_CODE,
+        moderationCode,
       });
+      setGatewayStatus('pre_moderation');
       setStubResult(fallbackStub);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const gatewayStatusLabel =
+    gatewayStatus === 'live'
+      ? t('platega.status.live')
+      : gatewayStatus === 'awaiting_activation'
+        ? t('platega.status.awaitingActivation')
+        : t('platega.status.preModeration');
 
   return (
     <div data-testid="platega-tariffs-section" className="space-y-4">
@@ -176,13 +231,24 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
       >
         <div className="space-y-1.5 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span
+              data-testid="platega-gateway-status-pill"
+              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md border ${
+                gatewayStatus === 'live'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{gatewayStatusLabel}</span>
+            </span>
+            <span className="text-slate-300" aria-hidden="true">·</span>
             <span>{t('platega.badge')}</span>
-            {PLATEGA_MODERATION_CODE && (
+            {moderationCode && (
               <>
-                <span className="text-slate-300">·</span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
                 <span className="font-mono text-slate-700 dark:text-[var(--text-secondary)]">
-                  {t('platega.moderationBadge', { code: PLATEGA_MODERATION_CODE })}
+                  {t('platega.moderationBadge', { code: moderationCode })}
                 </span>
               </>
             )}
@@ -314,7 +380,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                     <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    +{tariff.coinsGranted.toLocaleString('en-US')} Coins
+                    +{tariff.coinsGranted.toLocaleString('en-US')}
                   </span>
                   <span
                     className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors ${
@@ -323,13 +389,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                         : 'border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)]'
                     }`}
                   >
-                    {isSelected
-                      ? showRu
-                        ? 'Выбран'
-                        : 'Selected'
-                      : showRu
-                        ? 'Выбрать'
-                        : 'Select'}
+                    {isSelected ? t('platega.selected') : t('platega.select')}
                   </span>
                 </div>
               </div>
@@ -347,13 +407,16 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[var(--border-subtle)]">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]">
-                {showRu ? 'Оформление заказа · Platega RUB' : 'Checkout · Platega RUB'}
+                {t('platega.checkoutHeading')}
               </p>
               <h3 className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
                 {showRu ? selectedTariff.ruName : selectedTariff.name}
               </h3>
               <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
-                +{selectedTariff.coinsGranted.toLocaleString('en-US')} Wardrobe Coins · Single payment cap ≤ 10,000 RUB
+                {t('platega.capNote', {
+                  coins: selectedTariff.coinsGranted.toLocaleString('en-US'),
+                  cap: PLATEGA_MAX_TRANSACTION_RUB.toLocaleString('en-US'),
+                })}
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -381,9 +444,9 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAccountSync}
-                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
                 >
-                  {showRu ? 'Войти в аккаунт' : 'Sign in to pre-fill'}
+                  {t('platega.signInPrefill')}
                 </button>
               )}
             </div>
@@ -414,9 +477,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                   data-testid="platega-email-prefill-note"
                   className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium"
                 >
-                  {showRu
-                    ? `Подставлен email вашего аккаунта (${linkedAccount.email}).`
-                    : `Pre-filled from your signed-in account (${linkedAccount.email}).`}
+                  {t('platega.prefilledNote', { email: linkedAccount.email })}
                 </p>
               )}
 
@@ -432,7 +493,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             )}
           </div>
 
-          {/* Submit CTA — Always Clickable for Pre-Moderation Flow Inspection */}
+          {/* Submit CTA */}
           <button
             type="submit"
             data-testid="platega-pay-btn"
@@ -457,64 +518,33 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
           </button>
 
           <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] leading-relaxed">
-            {showRu ? (
-              <>
-                Нажимая «Оплатить», вы подтверждаете{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegalDoc?.('terms')}
-                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
-                >
-                  Пользовательское соглашение
-                </button>{' '}
-                и{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegalDoc?.('privacy')}
-                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
-                >
-                  Политику конфиденциальности
-                </button>
-                . Поддержка:{' '}
-                <a
-                  href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
-                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                >
-                  {LEGAL_SUPPORT_CONFIG.supportEmail}
-                </a>
-                .
-              </>
-            ) : (
-              <>
-                By continuing, you agree to the{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegalDoc?.('terms')}
-                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
-                >
-                  Terms of Use
-                </button>{' '}
-                and{' '}
-                <button
-                  type="button"
-                  onClick={() => onOpenLegalDoc?.('privacy')}
-                  className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
-                >
-                  Privacy Policy
-                </button>
-                . Support:{' '}
-                <a
-                  href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
-                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                >
-                  {LEGAL_SUPPORT_CONFIG.supportEmail}
-                </a>
-                .
-              </>
-            )}
+            {t('platega.consentPrefix')}{' '}
+            <button
+              type="button"
+              onClick={() => onOpenLegalDoc?.('terms')}
+              className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
+            >
+              Terms
+            </button>{' '}
+            {t('platega.consentAnd')}{' '}
+            <button
+              type="button"
+              onClick={() => onOpenLegalDoc?.('privacy')}
+              className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] underline underline-offset-2"
+            >
+              Privacy
+            </button>
+            . {t('platega.consentSupport')}{' '}
+            <a
+              href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}
+              className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              {LEGAL_SUPPORT_CONFIG.supportEmail}
+            </a>
+            .
           </p>
 
-          {/* Pre-Moderation Notice & Sanitized Transaction Payload Preview */}
+          {/* Pre-Moderation / Activation Notice & Sanitized Transaction Payload Preview */}
           {stubResult && (
             <div
               role="status"
@@ -525,44 +555,54 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-bold text-amber-950 dark:text-amber-300">
-                    {showRu
-                      ? 'Оплата временно недоступна (модерация Platega)'
-                      : 'Live payment temporarily unavailable (Platega moderation)'}
+                    {stubResult.status === 'gateway_not_activated'
+                      ? t('platega.noticeTitleActivation')
+                      : t('platega.noticeTitleModeration')}
                   </p>
                   <p className="leading-relaxed text-amber-900 dark:text-amber-300">
-                    {showRu ? stubResult.messageRu : stubResult.message}
+                    {resolveLocalizedPlategaStatusMessage(stubResult, effectiveNoticeLocale)}
                   </p>
                 </div>
               </div>
 
               <div className="rounded-lg bg-white/80 dark:bg-[var(--surface-card-alpha)] border border-amber-200 dark:border-amber-800/70 p-2.5 space-y-1 font-mono text-[11px] text-slate-700 dark:text-[var(--text-secondary)] tabular-nums">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Order ID:</span>
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">
+                    {t('platega.orderIdLabel')}
+                  </span>
                   <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                     {stubResult.transactionPayload.orderId}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Amount:</span>
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">
+                    {t('platega.amountLabel')}
+                  </span>
                   <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
                     {stubResult.transactionPayload.amountRub} {stubResult.transactionPayload.currency}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Email:</span>
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">
+                    {t('platega.emailFieldLabel')}
+                  </span>
                   <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
                     {stubResult.transactionPayload.customerEmail}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-500 dark:text-[var(--text-muted)]">Coins granted:</span>
+                  <span className="text-slate-500 dark:text-[var(--text-muted)]">
+                    {t('platega.coinsGrantedLabel')}
+                  </span>
                   <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">
-                    0 (pending live gateway)
+                    {t('platega.coinsGrantedZero')}
                   </span>
                 </div>
                 {stubResult.moderationCode && (
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500 dark:text-[var(--text-muted)]">Moderation code:</span>
+                    <span className="text-slate-500 dark:text-[var(--text-muted)]">
+                      {t('platega.moderationCodeLabel')}
+                    </span>
                     <span className="font-bold text-emerald-700 dark:text-emerald-400">
                       {stubResult.moderationCode}
                     </span>

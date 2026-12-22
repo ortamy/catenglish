@@ -20,6 +20,8 @@ import {
   isValidPayerEmail,
   isValidPlategaAmountRub,
   normalizePayerEmail,
+  resolveLocalizedPlategaStatusMessage,
+  resolvePlategaGatewayStatus,
   validatePlategaPurchaseRequest,
 } from './plategaEngine.ts';
 import type { PlategaTariff } from '../types/platega.ts';
@@ -128,11 +130,17 @@ test('builds future-ready Platega payload and fail-closed pre-moderation stub re
 
   assert.equal(stub.ok, true);
   assert.equal(stub.status, 'moderation_unavailable');
+  assert.equal(stub.gatewayStatus, 'pre_moderation');
   assert.equal(stub.livePaymentsAvailable, false);
   assert.equal(stub.granted, false);
   assert.equal(stub.moderationCode, 'OPLAT');
   assert.match(stub.message, /moderation/i);
   assert.match(stub.messageRu, /модерац/i);
+  assert.match(stub.messageEs ?? '', /moderaci/i);
+
+  assert.equal(resolveLocalizedPlategaStatusMessage(stub, 'en'), stub.message);
+  assert.equal(resolveLocalizedPlategaStatusMessage(stub, 'ru'), stub.messageRu);
+  assert.equal(resolveLocalizedPlategaStatusMessage(stub, 'es'), stub.messageEs);
 
   assert.equal(stub.transactionPayload.tariffId, 'meowland-collector-pack');
   assert.equal(stub.transactionPayload.amountRub, 1990);
@@ -142,6 +150,35 @@ test('builds future-ready Platega payload and fail-closed pre-moderation stub re
   assert.equal(stub.transactionPayload.mode, 'pre-moderation-stub');
   assert.equal(stub.transactionPayload.moderationCode, 'OPLAT');
   assert.equal(stub.transactionPayload.callbackUrl, 'https://catenglish.app/api/platega/webhook');
+});
+
+test('resolvePlategaGatewayStatus stays fail-closed without live creds or activated adapter', () => {
+  assert.deepEqual(
+    resolvePlategaGatewayStatus({ liveFlag: false, merchantId: 'm1', secret: 's1' }),
+    { mode: 'pre-moderation-stub', gatewayStatus: 'pre_moderation', livePaymentsAvailable: false }
+  );
+  assert.deepEqual(
+    resolvePlategaGatewayStatus({ liveFlag: true, merchantId: '', secret: 's1' }),
+    { mode: 'pre-moderation-stub', gatewayStatus: 'pre_moderation', livePaymentsAvailable: false }
+  );
+  assert.deepEqual(
+    resolvePlategaGatewayStatus({
+      liveFlag: true,
+      merchantId: 'm1',
+      secret: 's1',
+      adapterActivated: false,
+    }),
+    { mode: 'pre-moderation-stub', gatewayStatus: 'awaiting_activation', livePaymentsAvailable: false }
+  );
+  assert.deepEqual(
+    resolvePlategaGatewayStatus({
+      liveFlag: true,
+      merchantId: 'm1',
+      secret: 's1',
+      adapterActivated: true,
+    }),
+    { mode: 'live', gatewayStatus: 'live', livePaymentsAvailable: true }
+  );
 });
 
 test('moderation code configuration defaults to OPLAT and toggles off cleanly', () => {
@@ -159,12 +196,16 @@ test('moderation code configuration defaults to OPLAT and toggles off cleanly', 
   assert.ok(TERMS_OF_USE_SECTIONS.length >= 4);
 });
 
-test('server, UI components, and env config uphold Platega pre-moderation & footer contracts', () => {
+test('server, UI components, and env config uphold Platega pre-moderation, status hydration & footer contracts', () => {
   const root = process.cwd();
   const serverSource = fs.readFileSync(path.join(root, 'server.ts'), 'utf8');
   const footerSource = fs.readFileSync(path.join(root, 'src/components/SiteFooter.tsx'), 'utf8');
   const tariffsSource = fs.readFileSync(
     path.join(root, 'src/components/PlategaTariffsSection.tsx'),
+    'utf8'
+  );
+  const tronModalSource = fs.readFileSync(
+    path.join(root, 'src/components/TronCheckoutModal.tsx'),
     'utf8'
   );
   const appSource = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
@@ -175,6 +216,9 @@ test('server, UI components, and env config uphold Platega pre-moderation & foot
   assert.match(serverSource, /app\.post\('\/api\/platega\/create-payment'/);
   assert.match(serverSource, /app\.post\('\/api\/platega\/webhook'/);
   assert.match(serverSource, /validatePlategaPurchaseRequest/);
+  assert.match(serverSource, /resolvePlategaGatewayStatus/);
+  assert.match(serverSource, /gateway_not_activated/);
+  assert.match(serverSource, /verificationStatus/);
   assert.match(serverSource, /plategaRateLimiter/);
   assert.match(serverSource, /timingSafeEqual/);
 
@@ -193,12 +237,16 @@ test('server, UI components, and env config uphold Platega pre-moderation & foot
   assert.match(footerSource, /pb-20 md:pb-4/);
   assert.doesNotMatch(appSource, /<footer className="hidden md:block/);
 
-  // Checkout pre-fill & moderation notice wiring
+  // Checkout pre-fill, live status pill, localization & TRON error status pill
   assert.match(tariffsSource, /linkedAccount\?\.email/);
   assert.match(tariffsSource, /platega-email-input/);
   assert.match(tariffsSource, /platega-pay-btn/);
   assert.match(tariffsSource, /platega-moderation-notice/);
+  assert.match(tariffsSource, /platega-gateway-status-pill/);
+  assert.match(tariffsSource, /\/api\/platega\/status/);
   assert.match(tariffsSource, /\/api\/platega\/create-payment/);
+  assert.match(tronModalSource, /verificationStatus/);
+  assert.match(tronModalSource, /tron-txid-error/);
 
   // Env example variables documented without live secrets
   assert.match(envExampleSource, /VITE_PLATEGA_MODERATION_CODE="OPLAT"/);

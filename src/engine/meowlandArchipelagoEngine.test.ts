@@ -26,7 +26,7 @@ import { parseCatTownCommand } from './catTownParser.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
 
-test('Archipelago preserves GRAND_WORLD_SPEC bounds and separates all 4 offshore islands cleanly', () => {
+test('Archipelago preserves GRAND_WORLD_SPEC bounds and separates all 8 offshore islands across open sea', () => {
   assert.deepEqual(GRAND_WORLD_SPEC.bounds, {
     minX: -56,
     maxX: 56,
@@ -34,18 +34,23 @@ test('Archipelago preserves GRAND_WORLD_SPEC bounds and separates all 4 offshore
     maxZ: 48,
   });
 
-  assert.equal(MEOWLAND_ARCHIPELAGO_ISLANDS.length, 5);
-  assert.equal(ARCHIPELAGO_OFFSHORE_IDS.length, 4);
+  assert.equal(MEOWLAND_ARCHIPELAGO_ISLANDS.length, 9);
+  assert.equal(ARCHIPELAGO_OFFSHORE_IDS.length, 8);
 
   const hub = getArchipelagoIslandSpec('lighthouse-port');
   const offshore = MEOWLAND_ARCHIPELAGO_ISLANDS.filter((i) => i.id !== 'lighthouse-port');
 
   for (let i = 0; i < offshore.length; i++) {
     const a = offshore[i];
-    // Open water clearance from Lighthouse breakwater hub
+    assert.ok(a.radius >= 26, `Offshore island ${a.id} must be large (radius=${a.radius})`);
+    assert.equal(a.districts.length, 3, `Island ${a.id} must expose 3 explorable districts`);
+    assert.ok(a.buildings.length >= 4, `Island ${a.id} must contain village buildings`);
+    assert.equal(a.npcs.length, 3, `Island ${a.id} must place 3 companion NPCs`);
+
+    // Genuine open-sea separation from Lighthouse Port (never right next to the pier)
     const distToHub = Math.hypot(a.center.x - hub.center.x, a.center.z - hub.center.z);
     assert.ok(
-      distToHub - a.radius - hub.radius >= 5,
+      distToHub - a.radius - hub.radius >= 120,
       `Island ${a.id} too close to Lighthouse Port (${distToHub.toFixed(1)}m)`
     );
 
@@ -53,11 +58,33 @@ test('Archipelago preserves GRAND_WORLD_SPEC bounds and separates all 4 offshore
       const b = offshore[j];
       const dist = Math.hypot(a.center.x - b.center.x, a.center.z - b.center.z);
       assert.ok(
-        dist - a.radius - b.radius >= 5,
+        dist - a.radius - b.radius >= 45,
         `Islands ${a.id} and ${b.id} overlap or lack open sea separation (${dist.toFixed(1)}m)`
       );
     }
   }
+
+  assert.ok(
+    getArchipelagoIslandSpec('oasis-dunes').waterFeatures.some((w) => w.kind === 'oasis'),
+    'Desert island must include emerald oases'
+  );
+  assert.ok(
+    getArchipelagoIslandSpec('coral-lagoon').waterFeatures.some((w) => w.kind === 'lagoon'),
+    'Tropical island must include lagoons'
+  );
+  assert.ok(
+    getArchipelagoIslandSpec('citrus-harbor').waterFeatures.some((w) => w.kind === 'garden-fountain'),
+    'Subtropical port island must include terraced garden fountains'
+  );
+  const frostSpec = getArchipelagoIslandSpec('frost-hearth');
+  assert.ok(
+    frostSpec.buildings.some((b) => b.kind === 'hearth-stove'),
+    'Northern frost island must include a glowing hearth stove'
+  );
+  assert.ok(
+    frostSpec.trees.some((t) => t.frosted),
+    'Northern frost island must include snow-capped pines'
+  );
 });
 
 test('Archipelago island spawns, piers, beacons, and pine skirt colliders pass anchored physics', () => {
@@ -115,20 +142,26 @@ test('Archipelago island spawns, piers, beacons, and pine skirt colliders pass a
   }
 });
 
-test('Boat voyage trajectory smoothly links Lighthouse Port and islands and honors reducedMotion', () => {
+test('Boat voyage trajectory smoothly links Lighthouse Port and distant islands and honors reducedMotion', () => {
   const traj = createArchipelagoBoatTrajectory('lighthouse-port', 'compass-atoll');
-  assert.ok(traj.totalSec > 1.5);
+  assert.ok(traj.totalSec >= 4.4, `Expected noticeable sea voyage time (>=4.4s), got ${traj.totalSec}`);
+
+  const longTraj = createArchipelagoBoatTrajectory('lighthouse-port', 'frost-hearth');
+  assert.ok(longTraj.totalSec >= 6.0, `Distant northern sea voyage should take >=6.0s`);
 
   const startFrame = evaluateBoatVoyageFrame(traj, 0, false);
   assert.equal(startFrame.phase, 'boarding');
   assert.equal(startFrame.complete, false);
+  assert.equal(startFrame.tNorm, 0);
 
   const midFrame = evaluateBoatVoyageFrame(traj, traj.totalSec * 0.5, false);
   assert.equal(midFrame.phase, 'sailing');
   assert.equal(midFrame.wakeActive, true);
+  assert.ok(midFrame.tNorm > 0.3 && midFrame.tNorm < 0.7);
 
   const endFrame = evaluateBoatVoyageFrame(traj, traj.totalSec + 0.1, false);
   assert.equal(endFrame.complete, true);
+  assert.equal(endFrame.tNorm, 1);
   const dest = getArchipelagoIslandSpec('compass-atoll');
   assert.ok(Math.hypot(endFrame.catPos.x - dest.spawnPos.x, endFrame.catPos.z - dest.spawnPos.z) < 0.05);
 
@@ -137,15 +170,15 @@ test('Boat voyage trajectory smoothly links Lighthouse Port and islands and hono
   assert.deepEqual(reducedFrame.catPos, dest.spawnPos);
 });
 
-test('Recommended island adapts to CEFR / XP and challenges stay strictly English', () => {
+test('Recommended island adapts to CEFR / XP and all 24 island challenges stay strictly English', () => {
   const base = createInitialProgress();
   assert.equal(getRecommendedIslandForProgress({ ...base, preferredCefrLevel: 'A1' }), 'lantern-cove');
   assert.equal(getRecommendedIslandForProgress({ ...base, preferredCefrLevel: 'B1+' }), 'compass-atoll');
   assert.equal(getRecommendedIslandForProgress({ ...base, xp: 800 }), 'mist-observatory');
   assert.equal(getRecommendedIslandForProgress({ ...base, xp: 1500 }), 'aurora-citadel');
 
-  // Verify 12 challenges (3 per offshore island) are strictly English (no Cyrillic/Arabic/non-English leakage)
-  assert.equal(ARCHIPELAGO_ISLAND_CHALLENGES.length, 12);
+  // Verify 24 challenges (3 per offshore island) are strictly English (no Cyrillic/Arabic/non-English leakage)
+  assert.equal(ARCHIPELAGO_ISLAND_CHALLENGES.length, 24);
   for (const id of ARCHIPELAGO_OFFSHORE_IDS) {
     const list = getArchipelagoIslandChallenges(id);
     assert.equal(list.length, 3, `Island ${id} must have 3 English challenges`);
@@ -260,6 +293,23 @@ test('Two-way boat commands parse sail and return crossings over open water', ()
   });
   assert.equal(boatToAtoll.motionKind, 'boatSail');
   assert.equal(boatToAtoll.boatDestinationId, 'compass-atoll');
+
+  assert.deepEqual(resolveBoatDestinationFromText('sail to the desert oasis', 'lighthouse-port'), {
+    action: 'sail',
+    destinationId: 'oasis-dunes',
+  });
+  assert.deepEqual(resolveBoatDestinationFromText('boat to tropical lagoon', 'lighthouse-port'), {
+    action: 'sail',
+    destinationId: 'coral-lagoon',
+  });
+  assert.deepEqual(resolveBoatDestinationFromText('sail to citrus harbor gardens', 'lighthouse-port'), {
+    action: 'sail',
+    destinationId: 'citrus-harbor',
+  });
+  assert.deepEqual(resolveBoatDestinationFromText('sail to northern frost hearth stove', 'lighthouse-port'), {
+    action: 'sail',
+    destinationId: 'frost-hearth',
+  });
 
   const returnPhrases = [
     'return to mainland',

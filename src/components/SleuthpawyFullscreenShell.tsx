@@ -138,6 +138,8 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   const missShuffleTimerRef = useRef<number | null>(null);
   const pointerDownActiveRef = useRef(false);
   const lastTapMsRef = useRef(0);
+  const enteringDoorIdRef = useRef<SleuthpawyWingId | null>(null);
+  const hubExitCooldownUntilRef = useRef(0);
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const joystickCenterRef = useRef<{ x: number; y: number } | null>(null);
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number }>({
@@ -329,18 +331,30 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   );
 
   const enterRoom = useCallback((nextId: SleuthpawyRoomId) => {
+    if (nextId === 'hub') {
+      enteringDoorIdRef.current = null;
+      hubExitCooldownUntilRef.current = Date.now() + 650;
+    }
     setRoomId(nextId);
   }, []);
 
   const handleSelectHubWing = useCallback(
     (wingId: SleuthpawyWingId, openCinema?: boolean) => {
+      // One-shot transition guard & exit cooldown to prevent double-fires or re-entry loops
+      if (enteringDoorIdRef.current !== null || Date.now() < hubExitCooldownUntilRef.current) {
+        return;
+      }
+      enteringDoorIdRef.current = wingId;
       playCubeTapPop(progress.soundEnabled, wingId === 'forge' ? 1 : wingId === 'contrast' ? 2 : 3);
       if (openCinema) {
         enterRoom('cinema-pov');
         return;
       }
       const wing = SLEUTHPAWY_HUB_WINGS.find((w) => w.id === wingId);
-      if (!wing || !wing.entryRoomId) return;
+      if (!wing || !wing.entryRoomId) {
+        enteringDoorIdRef.current = null;
+        return;
+      }
       enterRoom(wing.entryRoomId);
     },
     [enterRoom, progress.soundEnabled]
@@ -491,7 +505,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
 
   const handleMagnetHint = useCallback(() => {
     if (!activeRoom) {
-      showToast('Walk or tap an archway to enter a wing.', 2200);
+      showToast('Walk into any glowing doorway to enter automatically.', 2200);
       return;
     }
     if (activeRoom.mechanic === 'cinema-pov') {

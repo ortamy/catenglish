@@ -24,6 +24,8 @@ import type { Lesson, UserProgress } from '../types/learning';
 import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
 import { First60sExperience } from './First60sExperience';
+import { GameModePortrait3D } from './GameModePortrait3D';
+import type { GameModeId } from '../engine/gamesCatalog';
 import { MysteryDropBanner } from './MysteryDropBanner';
 import { FooterNavDestination, SiteFooter } from './SiteFooter';
 import type { AppTab } from './TopNav';
@@ -294,7 +296,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {LANDING_MODE_TEASERS.map((mode) => {
-              const Icon = mode.icon;
+              const portraitModeId: GameModeId = mode.id === 'puzzles' ? 'lab' : (mode.id as GameModeId);
               return (
                 <button
                   key={mode.id}
@@ -304,11 +306,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   className="group rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div
-                      className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${mode.accent}`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
+                    <GameModePortrait3D
+                      modeId={portraitModeId}
+                      sizeClassName="w-12 h-12 rounded-xl"
+                      iconClassName="w-6 h-6"
+                      reducedMotion={progress.reducedMotion}
+                    />
                     <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
                       {mode.level}
                     </span>

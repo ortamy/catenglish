@@ -5,6 +5,11 @@ import type {
   MorphKind,
   RootFamilySpec,
 } from '../types/dictionary';
+import { BASE_POS_SHIFTS_PATCH, WAVE2_ROOT_FAMILIES } from './dictionaryAtlasWave2Helper';
+import { DICTIONARY_ENTRIES_WAVE2_A } from './dictionaryAtlasWave2A';
+import { DICTIONARY_ENTRIES_WAVE2_B } from './dictionaryAtlasWave2B';
+import { DICTIONARY_ENTRIES_WAVE2_C } from './dictionaryAtlasWave2C';
+import { DICTIONARY_ENTRIES_WAVE2_D } from './dictionaryAtlasWave2D';
 
 function m(
   id: string,
@@ -201,9 +206,10 @@ export const DICTIONARY_ROOT_FAMILIES: RootFamilySpec[] = [
       es: 'Del latín ducere («guiar, conducir»). Introducir a alguien en un grupo (introduce), sacar fruto hacia adelante (productive) o deducir una pista (deduce).',
     },
   },
+  ...WAVE2_ROOT_FAMILIES,
 ];
 
-export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
+const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
   // =========================================================================
   // FAMILY 1: spect / spec ("to look, watch")
   // =========================================================================
@@ -6063,4 +6069,17 @@ export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
     tags: ['idiom', 'c2', 'debate', 'steel-manning', 'formal'],
   },
 ];
+
+export const DICTIONARY_ENTRIES: DictionaryEntry[] = [
+  ...BASE_DICTIONARY_ENTRIES.map((entry) =>
+    entry.posShifts && entry.posShifts.length > 0
+      ? entry
+      : { ...entry, posShifts: BASE_POS_SHIFTS_PATCH[entry.id] ?? [{ word: entry.lemma, partOfSpeech: entry.partOfSpeech, meaning: entry.coreMeaning }] }
+  ),
+  ...DICTIONARY_ENTRIES_WAVE2_A,
+  ...DICTIONARY_ENTRIES_WAVE2_B,
+  ...DICTIONARY_ENTRIES_WAVE2_C,
+  ...DICTIONARY_ENTRIES_WAVE2_D,
+];
+
 

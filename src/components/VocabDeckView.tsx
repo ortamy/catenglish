@@ -49,6 +49,7 @@ import {
   VocabCardEntry,
   VocabSrsRating,
 } from '../types/learning';
+import { InteractiveText } from './InteractiveText';
 
 type DeckFilterMode = 'due' | 'unlocked' | 'all';
 type CefrBucket = 'all' | 'A1-A2' | 'B1-B2' | 'C1-C2';
@@ -97,7 +98,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   onOpenDictionary,
   onOpenWorldBridge,
 }) => {
-  const { t } = useI18n();
+  const { scaffolding, t } = useI18n();
   const [loadedCatalog, setLoadedCatalog] = useState<VocabCardEntry[] | null>(
     () => catalog ?? peekVocabDeckCatalog()
   );
@@ -641,16 +642,32 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                 <div>
                   <p className="font-semibold">
                     <span className="text-amber-800 dark:text-amber-300 mr-1.5">3D Physics Cue:</span>
-                    {activeCard.entry.physicsCue}
+                    <InteractiveText
+                      as="span"
+                      text={activeCard.entry.physicsCue}
+                      highlightTerms={[activeCard.entry.word]}
+                      track={progress.track}
+                      showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                      onSpeak={(word) => onSpeak(word)}
+                    />
                   </p>
-                  {progress.showRussian && activeCard.entry.ruPhysicsCue && (
+                  {!scaffolding.englishImmersionOnly && progress.showRussian && activeCard.entry.ruPhysicsCue && (
                     <p className="text-[11px] text-amber-900 dark:text-amber-300 italic mt-0.5">
                       {activeCard.entry.ruPhysicsCue}
                     </p>
                   )}
                 </div>
               ) : (
-                <p className="font-medium">{activeCard.entry.memoryNote}</p>
+                <p className="font-medium">
+                  <InteractiveText
+                    as="span"
+                    text={activeCard.entry.memoryNote}
+                    highlightTerms={[activeCard.entry.word]}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => onSpeak(word)}
+                  />
+                </p>
               )}
               {activeCard.entry.vectorFormula && (
                 <p className="font-mono text-[11px] font-semibold bg-white/90 dark:bg-[var(--surface-card-alpha)] border border-amber-200 dark:border-amber-800/70 rounded-md px-2 py-1 inline-block text-slate-900 dark:text-[var(--text-primary)]">
@@ -660,7 +677,13 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
               {activeCard.entry.contrastPair && (
                 <p className="text-[11px] text-amber-900 dark:text-amber-300">
                   <span className="font-bold">Contrast: </span>
-                  {activeCard.entry.contrastPair}
+                  <InteractiveText
+                    as="span"
+                    text={activeCard.entry.contrastPair}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => onSpeak(word)}
+                  />
                 </p>
               )}
             </div>
@@ -894,9 +917,23 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   </button>
                 </div>
                 <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-[var(--text-primary)] leading-relaxed">
-                  “{contextPrompt.sentenceDisplay}”
+                  “
+                  <InteractiveText
+                    as="span"
+                    text={contextPrompt.sentenceDisplay}
+                    sentenceRu={
+                      !scaffolding.englishImmersionOnly && progress.showRussian
+                        ? contextPrompt.ruPrompt
+                        : undefined
+                    }
+                    highlightTerms={[activeCard.entry.word]}
+                    track={progress.track}
+                    showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                    onSpeak={(word) => onSpeak(word)}
+                  />
+                  ”
                 </p>
-                {progress.showRussian && (
+                {!scaffolding.englishImmersionOnly && progress.showRussian && (
                   <p className="text-xs text-emerald-800 dark:text-emerald-300">{contextPrompt.ruPrompt}</p>
                 )}
               </div>
@@ -953,9 +990,21 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                       {quizOutcome === 'correct' ? 'Spot on!' : 'Review again soon'}
                     </p>
                     <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
-                      {contextPrompt.explanation}
+                      <InteractiveText
+                        as="span"
+                        text={contextPrompt.explanation}
+                        sentenceRu={
+                          !scaffolding.englishImmersionOnly && progress.showRussian
+                            ? contextPrompt.ruExplanation
+                            : undefined
+                        }
+                        highlightTerms={[activeCard.entry.word]}
+                        track={progress.track}
+                        showRussian={!scaffolding.englishImmersionOnly && progress.showRussian}
+                        onSpeak={(word) => onSpeak(word)}
+                      />
                     </p>
-                    {progress.showRussian && (
+                    {!scaffolding.englishImmersionOnly && progress.showRussian && (
                       <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
                         RU: {contextPrompt.ruExplanation}
                       </p>

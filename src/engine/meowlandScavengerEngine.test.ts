@@ -6,6 +6,7 @@ import {
   getLocationPhysicsLayout,
   GRAND_WORLD_SPEC,
 } from './catTownWorld.ts';
+import { MEOWLAND_ARCHIPELAGO_ISLANDS } from './meowlandArchipelagoEngine.ts';
 import { MEOWLAND_ITEMS } from './meowlandInventoryEngine.ts';
 import {
   getFavoriteItemLabel,
@@ -107,11 +108,19 @@ test('findNearestUnfoundTrinket and getCompassBearingHint guide players accurate
 });
 
 test('all NPC dialogue profiles reference valid hotspots, items, and 2-choice roleplay tips', () => {
-  const validHotspotIds = new Set(GRAND_WORLD_SPEC.hotspots.map((h) => h.id));
+  const validHotspotIds = new Set([
+    ...GRAND_WORLD_SPEC.hotspots.map((h) => h.id),
+    ...MEOWLAND_ARCHIPELAGO_ISLANDS.flatMap((island) =>
+      island.npcs.map((npc) => npc.hotspotId)
+    ),
+  ]);
   const validItemIds = new Set(MEOWLAND_ITEMS.map((i) => i.id));
 
   for (const [hsId, profile] of Object.entries(MEOWLAND_NPC_PROFILES)) {
-    assert.ok(validHotspotIds.has(hsId), `Profile ${hsId} must exist in GRAND_WORLD_SPEC.hotspots`);
+    assert.ok(
+      validHotspotIds.has(hsId),
+      `Profile ${hsId} must exist in GRAND_WORLD_SPEC.hotspots or MEOWLAND_ARCHIPELAGO_ISLANDS.npcs`
+    );
     assert.ok(
       validItemIds.has(profile.favoriteItemId),
       `Profile ${hsId} favoriteItemId "${profile.favoriteItemId}" invalid`
