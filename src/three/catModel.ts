@@ -2764,9 +2764,12 @@ export function buildCatRig(
     newSetParts.sleeves.directorVestSleeveR,
     newSetParts.sleeves.bumblebeeSweaterSleeveR
   );
-  // Paw cuffs (pairs stay together on bodyPivot at arm-local coordinates, mirroring the
-  // original cuffs' standalone placement used by the isolated thumbnail renderer).
-  Object.values(newSetParts.pawCuffs).forEach((pair) => bodyPivot.add(pair.group));
+  // Paw cuffs attach to the arms themselves (leftArm / rightArm), exactly like the
+  // original 'paw-cuffs' and 'pastel-cuffs', and toggle their own meshes.
+  Object.values(newSetParts.pawCuffs).forEach((pair) => {
+    leftArm.add(pair.left);
+    rightArm.add(pair.right);
+  });
 
   const syncAccessories = new THREE.Group();
   syncAccessories.add(bowTieGroup);
@@ -3012,11 +3015,17 @@ export function buildCatRig(
     p.body.rainyUmbrella.visible = on('rainy-umbrella');
     p.body.beeWings.visible = on('bumblebee-wings');
     // Paw cuffs
-    p.pawCuffs.baristaCuffs.group.visible = on('barista-cuffs');
-    p.pawCuffs.botanistGloves.group.visible = on('botanist-gloves');
-    p.pawCuffs.courierCuffs.group.visible = on('courier-cuffs');
-    p.pawCuffs.rainyCuffs.group.visible = on('rainy-cuffs');
-    p.pawCuffs.directorCuffs.group.visible = on('director-cuffs');
+    for (const [cuffId, pair] of [
+      ['barista-cuffs', p.pawCuffs.baristaCuffs],
+      ['botanist-gloves', p.pawCuffs.botanistGloves],
+      ['courier-cuffs', p.pawCuffs.courierCuffs],
+      ['rainy-cuffs', p.pawCuffs.rainyCuffs],
+      ['director-cuffs', p.pawCuffs.directorCuffs],
+    ] as const) {
+      const onCuff = on(cuffId);
+      pair.left.visible = onCuff;
+      pair.right.visible = onCuff;
+    }
   };
 
   return {

@@ -215,18 +215,26 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
   loupeCord.position.set(-0.16, -0.115, 0.45);
   botanistLoupe.add(loupeRing, loupeGlass, loupeHandle, loupeCord);
 
-  // 63. Raincloud Hood with Ears — glossy storm-blue hood, cream chin trim, ear pockets
+  // Hood shell: a vertical ring dome covering back and sides with a 105° face opening
+  // centered on +Z (forward), so eyes, glasses and loupe stay fully visible.
+  // three.js sphere: x=-r cos(phi), z=r sin(phi). Forward (+Z) is phi = PI/2.
+  const buildHoodDomeGeo = (radius: number, yScale: number, zScale: number, openHalfAngle = 0.92) => {
+    const phiLen = Math.PI * 2 - openHalfAngle * 2;
+    const phiStart = Math.PI / 2 + openHalfAngle;
+    const dome = new THREE.SphereGeometry(radius, 28, 16, phiStart, phiLen);
+    dome.scale(1.14, yScale, zScale * 1.02);
+    return trackGeo(dome);
+  };
+  const hoodDomeGeo = buildHoodDomeGeo(0.53, 0.97, 1.03);
+
+  // 63. Raincloud Hood with Ears — glossy storm-blue hood with an open face window, cream ear lining
   const rainyHood = hidden();
   rainyHood.position.set(0, 0.02, -0.04);
-  const hoodCrown = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.5, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.55)),
-    mats.rainyHoodMat
-  );
-  hoodCrown.scale.set(1.14, 1.02, 1.02);
-  hoodCrown.position.y = 0.06;
+  const hoodCrown = new THREE.Mesh(hoodDomeGeo, mats.rainyHoodMat);
+  hoodCrown.position.set(0, 0.07, 0.03);
   hoodCrown.castShadow = true;
   const hoodBack = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.44, 22, 16)), mats.rainyHoodMat);
-  hoodBack.position.set(0, 0.06, -0.1);
+  hoodBack.position.set(0, 0.12, -0.12);
   hoodBack.scale.set(1.06, 1.0, 0.72);
   const hoodEarL = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.12, 0.3, 14)), mats.rainyHoodMat);
   hoodEarL.position.set(-0.31, 0.5, -0.02);
@@ -263,14 +271,11 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
   // 65. Bumblebee Hood with Antennae — sunny-yellow hood, ear pockets, striped band, antennae
   const bumblebeeHood = hidden();
   bumblebeeHood.position.set(0, 0.02, -0.03);
-  const beeHoodCrown = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.47, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.56)),
-    mats.beeYellowMat
-  );
-  beeHoodCrown.scale.set(1.12, 1.0, 1.0);
-  beeHoodCrown.position.y = 0.05;
+  const beeHoodCrown = new THREE.Mesh(trackGeo(buildHoodDomeGeo(0.5, 0.95, 0.97)), mats.beeYellowMat);
+  beeHoodCrown.position.set(0, 0.07, 0.03);
+  beeHoodCrown.castShadow = true;
   const beeHoodBack = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.44, 22, 16)), mats.beeYellowMat);
-  beeHoodBack.position.set(0, 0.05, -0.14);
+  beeHoodBack.position.set(0, 0.12, -0.12);
   beeHoodBack.scale.set(1.02, 0.95, 0.66);
   const beeHoodStripe = new THREE.Mesh(
     trackGeo(new THREE.TorusGeometry(0.45, 0.034, 10, 28)),
@@ -719,8 +724,8 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
 
   // 78. Stacks of Books Quiver — three leather-bound books with gilded spines + ribbon bookmark
   const librarianBookstack = hidden();
-  librarianBookstack.position.set(0, 0.58, -0.44);
-  // Sits on the back anchor, clear of the head and the tail sweep (z <= -0.28).
+  librarianBookstack.position.set(0, 0.58, -0.54);
+  // Sits behind the back anchor, clear of the torso back (~z -0.43), head and tail sweep.
   const bookSpecs: Array<{
     w: number;
     h: number;
@@ -760,7 +765,7 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
 
   // 79. Crossbody Parcel Satchel — tan mail satchel with stone flap, twin buckles, airmail stripe
   const courierSatchel = hidden();
-  courierSatchel.position.set(0, 0.5, -0.47);
+  courierSatchel.position.set(0, 0.5, -0.49);
   const satchelBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.44, 0.36, 0.18)), mats.courierCanvasMat);
   satchelBody.castShadow = true;
   const satchelFlap = new THREE.Mesh(
@@ -794,9 +799,10 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
     satchelStrapR
   );
 
-  // 80. Pocket Umbrella Charm — folded lemon-yellow umbrella strapped diagonally across the back
+  // 80. Pocket Umbrella Charm — folded lemon-yellow umbrella tucked diagonally on the back
+  // Strap removed: on the torso the torus loop sat inside the body; the clasp tie holds it visually.
   const rainyUmbrella = hidden();
-  rainyUmbrella.position.set(-0.24, 0.46, -0.42);
+  rainyUmbrella.position.set(-0.26, 0.5, -0.5);
   rainyUmbrella.rotation.set(0.22, 0, -0.5);
   rainyUmbrella.scale.set(0.86, 0.86, 0.86); // folded umbrella stays within the back silhouette
   const umbrellaCanopy = new THREE.Mesh(
@@ -815,15 +821,14 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
   );
   umbrellaHandle.position.set(0.05, 0.24, 0);
   umbrellaHandle.rotation.z = -0.4;
-  const umbrellaStrap = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.42, 0.024, 8, 28)), mats.directorClapperMat);
-  umbrellaStrap.rotation.set(Math.PI / 2, 0, 0.55);
-  umbrellaStrap.position.set(-0.1, 0.62, 0.02);
-  rainyUmbrella.add(umbrellaCanopy, umbrellaTie, umbrellaShaft, umbrellaHandle, umbrellaStrap);
+  rainyUmbrella.add(umbrellaCanopy, umbrellaTie, umbrellaShaft, umbrellaHandle);
 
   // 81. Translucent Bee Wings — upper + lower translucent wings with amber veins
   const beeWings = hidden();
-  beeWings.position.set(0, 0.68, -0.38);
-  beeWings.scale.set(0.92, 0.92, 0.92); // keeps wing tips inside the torso half-width
+  // Wing roots sit behind the torso back (torso back ~z -0.43 at y 0.5..0.8),
+  // panels fan outward and slightly back, well clear of the skull and tail.
+  beeWings.position.set(0, 0.68, -0.46);
+  beeWings.scale.set(0.9, 0.9, 0.9);
   const beeUpperShape = new THREE.Shape();
   beeUpperShape.moveTo(0, 0);
   beeUpperShape.bezierCurveTo(0.1, 0.24, 0.36, 0.36, 0.44, 0.18);
@@ -865,7 +870,7 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
     upper.add(upperPanel, upperVein);
 
     const lower = new THREE.Group();
-    lower.position.set(side * 0.07, -0.12, -0.02);
+    lower.position.set(side * 0.07, -0.02, -0.02);
     lower.rotation.y = side === 1 ? -0.62 : Math.PI + 0.62;
     lower.rotation.z = -0.22;
     const lowerPanel = new THREE.Mesh(beeLowerWingGeo, mats.beeWingMat);
@@ -885,7 +890,7 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
     accentMat: THREE.Material,
     variant: 'fold' | 'glove' | 'strap' | 'rubber' | 'director'
   ): THREE.Group => {
-    const g = hidden();
+    const g = new THREE.Group();
     g.position.set(0, -0.14, 0.05);
     g.rotation.set(-0.2, 0, 0.0);
     const band = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.118, 0.132, 0.11, 20)), cuffMat);
@@ -944,7 +949,10 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
     return g;
   };
 
-  const makePawPair = (
+  // Paw cuffs live on leftArm / rightArm (arm-local coords, same convention as the
+  // original 'paw-cuffs' and 'pastel-cuffs'). Pair.group is only a transparent holder
+  // kept in the parts tree for the isolated thumbnail renderer, which reparents it.
+  const makePawCuffs = (
     cuffMat: THREE.Material,
     trimMat: THREE.Material,
     accentMat: THREE.Material,
@@ -953,20 +961,21 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
     const group = hidden();
     const left = buildPawCuff(cuffMat, trimMat, accentMat, variant);
     const right = buildPawCuff(cuffMat, trimMat, accentMat, variant);
+    left.visible = true;
+    right.visible = true;
     left.position.set(-0.04, -0.14, 0.05);
     left.rotation.set(-0.2, 0, 0.25);
     right.position.set(0.04, -0.14, 0.05);
     right.rotation.set(-0.2, 0, -0.25);
-    group.add(left, right);
     return { group, left, right };
   };
 
   const pawCuffs = {
-    baristaCuffs: makePawPair(mats.baristaButterCuffMat, mats.baristaCreamMat, mats.woodWarm, 'fold'),
-    botanistGloves: makePawPair(mats.botanistGloveMat, mats.botanistMossMat, mats.brassGold, 'glove'),
-    courierCuffs: makePawPair(mats.crimsonCrestMat, mats.courierCapMat, mats.brassGold, 'strap'),
-    rainyCuffs: makePawPair(mats.rainyRubberMat, mats.directorClapperMat, mats.beeYellowMat, 'rubber'),
-    directorCuffs: makePawPair(mats.cuffCreamMat, mats.directorClapperMat, mats.brassGold, 'director'),
+    baristaCuffs: makePawCuffs(mats.baristaButterCuffMat, mats.baristaCreamMat, mats.woodWarm, 'fold'),
+    botanistGloves: makePawCuffs(mats.botanistGloveMat, mats.botanistMossMat, mats.brassGold, 'glove'),
+    courierCuffs: makePawCuffs(mats.crimsonCrestMat, mats.courierCapMat, mats.brassGold, 'strap'),
+    rainyCuffs: makePawCuffs(mats.rainyRubberMat, mats.directorClapperMat, mats.beeYellowMat, 'rubber'),
+    directorCuffs: makePawCuffs(mats.cuffCreamMat, mats.directorClapperMat, mats.brassGold, 'director'),
   };
 
   return {

@@ -221,13 +221,17 @@ export function buildIsolatedOutfitObject(
     rightCuff.rotation.set(0.18, 0, -0.2);
     container.add(leftCuff, rightCuff);
   } else if (NEW_SET_PAW_CUFF_IDS.has(id)) {
-    // New themed cuffs: each pair lives on bodyPivot at arm-local coords → stand alone.
+    // New themed cuffs: pair.left/right live on leftArm/rightArm in the full rig;
+    // reparent them into the thumbnail container so the pair can be framed standalone.
     const pair = rig.newSetParts.pawCuffs[NEW_SET_PAW_CUFF_KEY[id as NewSetPawCuffId]];
     pair.group.visible = true;
     pair.left.visible = true;
     pair.right.visible = true;
-    pair.group.position.set(0, 0.9, 0);
-    container.add(pair.group);
+    pair.left.position.set(-0.2, 0, 0);
+    pair.left.rotation.set(0.18, 0, 0.2);
+    pair.right.position.set(0.2, 0, 0);
+    pair.right.rotation.set(0.18, 0, -0.2);
+    container.add(pair.left, pair.right);
   } else { 
     const groupByOutfit: Partial<Record<CatOutfitId, THREE.Object3D>> = {
       'star-crown': rig.starCrownGroup,
