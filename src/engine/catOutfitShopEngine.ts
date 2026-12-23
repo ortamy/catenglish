@@ -1329,6 +1329,39 @@ export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
 
 const VALID_OUTFIT_ID_SET = new Set<string>(CAT_OUTFIT_CATALOG.map((o) => o.id));
 
+/**
+ * The 7 themed boutique sets added on top of the original 5 curated sets.
+ * They are premium cosmetics sold through the shop only: mystery crate rolls,
+ * referral gifts and Meowland chest drops must not include them, otherwise the
+ * bundle price (and the shop purchase) would be bypassed by free drops.
+ */
+export const BOUTIQUE_OUTFIT_SET_ITEM_IDS: ReadonlySet<string> = new Set(
+  CAT_OUTFIT_SETS.filter((s) =>
+    [
+      'bakery-barista-set',
+      'botanist-greenhouse-set',
+      'night-owl-librarian-set',
+      'retro-courier-set',
+      'rainy-day-commuter-set',
+      'cinema-director-set',
+      'bumblebee-cat-set',
+    ].includes(s.id)
+  ).flatMap((s) => s.itemIds)
+);
+
+export function isBoutiqueOutfitSetItem(id: string): boolean {
+  return BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(id);
+}
+
+/**
+ * Catalog slice eligible for free mystery drops (social crates, referral gifts,
+ * Meowland chests). Milestone exclusives and boutique set pieces are excluded;
+ * everything else in the original catalog keeps its historic drop behaviour.
+ */
+export const MYSTERY_DROP_ELIGIBLE_CATALOG: ReadonlyArray<CatOutfitItem> = CAT_OUTFIT_CATALOG.filter(
+  (item) => item.source !== 'milestone' && !BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id)
+);
+
 export function isValidCatOutfitId(id: string): id is CatOutfitId {
   return VALID_OUTFIT_ID_SET.has(id);
 }

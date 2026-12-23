@@ -719,7 +719,8 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
 
   // 78. Stacks of Books Quiver — three leather-bound books with gilded spines + ribbon bookmark
   const librarianBookstack = hidden();
-  librarianBookstack.position.set(0, 0.58, -0.42);
+  librarianBookstack.position.set(0, 0.58, -0.44);
+  // Sits on the back anchor, clear of the head and the tail sweep (z <= -0.28).
   const bookSpecs: Array<{
     w: number;
     h: number;
@@ -795,8 +796,9 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
 
   // 80. Pocket Umbrella Charm — folded lemon-yellow umbrella strapped diagonally across the back
   const rainyUmbrella = hidden();
-  rainyUmbrella.position.set(0.12, 0.62, -0.42);
+  rainyUmbrella.position.set(-0.24, 0.46, -0.42);
   rainyUmbrella.rotation.set(0.22, 0, -0.5);
+  rainyUmbrella.scale.set(0.86, 0.86, 0.86); // folded umbrella stays within the back silhouette
   const umbrellaCanopy = new THREE.Mesh(
     trackGeo(new THREE.CylinderGeometry(0.06, 0.085, 0.5, 10)),
     mats.beeYellowMat
@@ -820,7 +822,8 @@ export function buildNewOutfitSetParts(input: NewOutfitSetPartsInput): NewOutfit
 
   // 81. Translucent Bee Wings — upper + lower translucent wings with amber veins
   const beeWings = hidden();
-  beeWings.position.set(0, 0.66, -0.36);
+  beeWings.position.set(0, 0.68, -0.38);
+  beeWings.scale.set(0.92, 0.92, 0.92); // keeps wing tips inside the torso half-width
   const beeUpperShape = new THREE.Shape();
   beeUpperShape.moveTo(0, 0);
   beeUpperShape.bezierCurveTo(0.1, 0.24, 0.36, 0.36, 0.44, 0.18);

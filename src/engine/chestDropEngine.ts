@@ -8,7 +8,7 @@ import type {
   UserProgress,
 } from '../types/learning.ts';
 import {
-  CAT_OUTFIT_CATALOG,
+  MYSTERY_DROP_ELIGIBLE_CATALOG,
   type CatOutfitItem,
   RARITY_META,
   RARITY_ORDER,
@@ -266,8 +266,9 @@ export function isOutfitUnlockedByMilestone(
 }
 
 export function getChestEligibleItems(rarity?: CatItemRarity): CatOutfitItem[] {
-  return CAT_OUTFIT_CATALOG.filter(
-    (item) => item.source !== 'milestone' && (rarity ? item.rarity === rarity : true)
+  // Milestone exclusives and the 7 boutique sets (shop-only bundles) never drop from chests.
+  return MYSTERY_DROP_ELIGIBLE_CATALOG.filter((item) =>
+    rarity ? item.rarity === rarity : true
   );
 }
 
@@ -318,7 +319,7 @@ export function rollChestReward(
   const pool = getChestEligibleItems(rolledRarity);
   const fallbackPool = pool.length > 0 ? pool : getChestEligibleItems();
   const clampedItemRng = Math.min(Math.max(0, rng()), 0.9999999);
-  const item = fallbackPool[Math.floor(clampedItemRng * fallbackPool.length)] ?? CAT_OUTFIT_CATALOG[0];
+  const item = fallbackPool[Math.floor(clampedItemRng * fallbackPool.length)] ?? MYSTERY_DROP_ELIGIBLE_CATALOG[0];
 
   const ownedSet = new Set(ownedOutfitIds);
   const duplicateConverted = ownedSet.has(item.id);
