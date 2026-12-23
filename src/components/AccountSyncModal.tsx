@@ -5,7 +5,6 @@ import {
   Cloud,
   Eye,
   EyeOff,
-  Gift,
   KeyRound,
   LogIn,
   LogOut,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
 import { sanitizeNickname } from '../engine/multiplayerEngine';
+import { GiftIcon3D } from './GiftIcon3D';
 import { QUIET_BACKDROP_PRESET, QUIET_DIALOG_PRESET } from '../engine/quietMotion';
 import { REFERRAL_NEWCOMER_COINS, normalizeReferralCode } from '../engine/socialGrowthEngine';
 import { UserProgress } from '../types/learning';
@@ -549,7 +549,10 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
                     {t('auth.referralLabel', { coins: REFERRAL_NEWCOMER_COINS })}
                   </label>
                   <div className="relative">
-                    <Gift className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <GiftIcon3D
+                      size="xs"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2"
+                    />
                     <input
                       id="account-referral-input"
                       data-testid="account-referral-input"

@@ -7,7 +7,6 @@ import {
   Coins,
   Crown,
   Filter,
-  Gift,
   Heart,
   Home,
   Lock,
@@ -83,6 +82,7 @@ import {
 import { LinkedAccountSummary } from '../types/multiplayer';
 import type { LegalDocTab } from '../types/platega';
 import { useI18n } from '../context/I18nContext';
+import { GiftIcon3D } from './GiftIcon3D';
 import { Interactive3DItemPreview } from './Interactive3DItemPreview';
 import { PlategaTariffsSection } from './PlategaTariffsSection';
 import { TronCheckoutModal } from './TronCheckoutModal';
@@ -1050,7 +1050,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+                    <GiftIcon3D size="xs" />
                     <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-[var(--text-primary)]">
                       {t('shop.pendingChestsTitle', { count: pendingMilestoneChests.length })}
                     </h2>
@@ -1428,7 +1428,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             data-testid={`shop-outfit-chest-hint-${item.id}`}
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-800 dark:text-purple-300 whitespace-nowrap shrink-0"
                           >
-                            <Gift className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                            <GiftIcon3D size="xs" />
                             {t('shop.unlockChestHint')}
                           </span>
                         ) : (
@@ -2216,7 +2216,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5 min-w-0">
-                <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                <GiftIcon3D size="sm" className="mt-0.5" />
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {t('shop.inviteLinkTitle')}

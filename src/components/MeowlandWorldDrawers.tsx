@@ -69,6 +69,7 @@ import type {
   MultiplayerPlayerState,
   PlacedWorldProp,
 } from '../types/multiplayer';
+import { GiftIcon3D } from './GiftIcon3D';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandMinimap } from './MeowlandMinimap';
 
@@ -562,7 +563,11 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                           : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
                       }`}
                     >
-                      <span>{item.icon}</span>
+                      {item.id === 'ribbon-gift' ? (
+                        <GiftIcon3D size="xs" />
+                      ) : (
+                        <span>{item.icon}</span>
+                      )}
                       <span>{item.shortLabel}</span>
                       <span
                         className={`text-[10px] tabular-nums ${
@@ -642,7 +647,12 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
-                          {item.icon} {item.name} · {item.cefr}
+                          {item.id === 'ribbon-gift' ? (
+                            <GiftIcon3D size="xs" className="inline-flex align-middle mr-1" />
+                          ) : (
+                            <>{item.icon} </>
+                          )}
+                          {item.name} · {item.cefr}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] truncate">
                           {item.interactionLabel} · {count} owned

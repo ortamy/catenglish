@@ -6,7 +6,6 @@ import {
   Coins,
   Copy,
   ExternalLink,
-  Gift,
   Handshake,
   Link2,
   Loader2,
@@ -43,6 +42,8 @@ import type { ClaimSocialCrateServerResponse } from '../types/growth';
 import type { CatOutfitId, UserProgress } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
+import { GiftIcon3D } from './GiftIcon3D';
+import { InviteCatChest3D } from './InviteCatChest3D';
 
 type InviteSubTab = 'referrals' | 'partners';
 
@@ -68,52 +69,6 @@ interface InviteEarnViewProps {
   onOpenAccountSync?: (prefillReferralCode?: string) => void;
   onBack?: () => void;
 }
-
-const CatMouseHeaderAccent: React.FC = () => (
-  <svg
-    viewBox="0 0 96 44"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="w-20 h-9 sm:w-24 sm:h-11 shrink-0 select-none pointer-events-none"
-  >
-    {/* Subtle playful cat silhouette peeking beside a tiny amber gift mouse */}
-    <path
-      d="M14 38V24L12 12L22 18C25.5 16.5 31.5 16.5 35 18L45 12L43 24V38"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-emerald-700/80"
-    />
-    <circle cx="23.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <circle cx="33.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <path
-      d="M26.5 28L28.5 30L30.5 28"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-amber-600"
-    />
-    <path
-      d="M57 34C57 28 63 24 70 24C75.5 24 80 27.5 80 32V34H57Z"
-      fill="#FCD34D"
-      fillOpacity="0.65"
-      stroke="#B45309"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <circle cx="66" cy="23" r="4" fill="#FDE68A" stroke="#B45309" strokeWidth="1.6" />
-    <circle cx="72" cy="29" r="1.2" fill="#78350F" />
-    <path
-      d="M80 33C84 33 86 29 89 31"
-      stroke="#B45309"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    />
-  </svg>
-);
 
 export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
   progress,
@@ -451,7 +406,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
 
       {/* Header */}
       <section className="rounded-3xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-br from-amber-50/70 via-white to-emerald-50/70 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="flex flex-row items-start justify-between gap-3 sm:gap-4">
           <div className="space-y-2 min-w-0">
             {onBack && (
               <button
@@ -465,8 +420,8 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
               </button>
             )}
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-400 text-slate-950 dark:text-[var(--text-primary)] flex items-center justify-center shrink-0">
-                <Gift className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 flex items-center justify-center shrink-0">
+                <GiftIcon3D size="sm" />
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
                 {t('invite.title')}
@@ -480,8 +435,8 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             </p>
           </div>
 
-          <div className="hidden sm:flex items-center justify-end shrink-0">
-            <CatMouseHeaderAccent />
+          <div className="flex items-center justify-end shrink-0 -my-1 sm:-my-2">
+            <InviteCatChest3D className="w-24 h-24 sm:w-36 sm:h-32" />
           </div>
         </div>
 
@@ -774,7 +729,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
               className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+                <GiftIcon3D size="xs" />
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   {t('earn.howTitle')}
                 </h2>
@@ -1041,7 +996,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <Gift className="w-4 h-4" />
+                        <GiftIcon3D size="xs" />
                         <span>{t('social.unlockBtn')}</span>
                       </>
                     )}
