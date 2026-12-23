@@ -388,7 +388,7 @@ export const PurrchatExperience: React.FC<PurrchatExperienceProps> = ({
           {stageFallback ? (
             <div
               data-testid="purrchat-static-fallback"
-              className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#f3ebe0] to-[#e4d5c3] dark:from-slate-900 dark:to-slate-950 text-slate-800 dark:text-slate-100"
+              className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#efe3d0] dark:bg-slate-900 text-slate-800 dark:text-slate-100"
             >
               <Armchair className="w-10 h-10 text-emerald-700 dark:text-emerald-400 mb-2" />
               <p className="font-display text-base font-bold">Meowchat · Cozy Lounge</p>

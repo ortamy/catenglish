@@ -1393,8 +1393,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       <div
                         className={`w-full h-full flex flex-col items-center justify-center p-5 text-center ${
                           isDarkScene
-                            ? 'bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-slate-100'
-                            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] text-slate-800 dark:text-[var(--text-primary)]'
+                            ? 'bg-slate-800 text-slate-100'
+                            : 'bg-[#eef4f0] text-slate-800 dark:bg-slate-800 dark:text-[var(--text-primary)]'
                         }`}
                       >
                         <MapPin
@@ -1420,7 +1420,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     </div>
 
                     {/* Bottom Scrim & Clean Overlay Metadata */}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent px-4 pt-8 pb-3 flex items-center justify-between gap-2">
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-slate-950/75 px-4 pt-8 pb-3 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-xs font-bold text-white truncate">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/40"

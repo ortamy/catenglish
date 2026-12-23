@@ -100,7 +100,7 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#38BDF8',
     chestBodyHex: '#A9D6F5',
     chestTrimHex: '#38BDF8',
-    cardFrameClass: 'border-sky-300/90 dark:border-sky-700/80 bg-gradient-to-b from-sky-50/45 via-white to-white dark:from-sky-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-sky-300/90 dark:border-sky-700/80 bg-white dark:bg-[var(--surface-card)]',
     badgeClass:
       'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
     duplicateCoins: 26,
@@ -115,7 +115,7 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#C084FC',
     chestBodyHex: '#D8C2F8',
     chestTrimHex: '#C084FC',
-    cardFrameClass: 'border-purple-300/90 dark:border-purple-700/80 bg-gradient-to-b from-purple-50/45 via-white to-white dark:from-purple-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-purple-300/90 dark:border-purple-700/80 bg-white dark:bg-[var(--surface-card)]',
     badgeClass:
       'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
     duplicateCoins: 40,
@@ -130,7 +130,7 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#FBBF24',
     chestBodyHex: '#F7DF9C',
     chestTrimHex: '#F59E0B',
-    cardFrameClass: 'border-amber-300 dark:border-amber-600/80 bg-gradient-to-b from-amber-50/65 via-white to-white dark:from-amber-950/25 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-amber-300 dark:border-amber-600/80 bg-white dark:bg-[var(--surface-card)]',
     badgeClass:
       'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700',
     duplicateCoins: 65,

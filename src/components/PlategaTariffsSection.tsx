@@ -345,7 +345,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
               >
                 <div className="space-y-3">
                   {/* Interactive 3D Open Treasure Chest Stage */}
-                  <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#f3efe4] via-[#faf6ec] to-[#ece4d0] overflow-hidden">
+                  <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f3efe4] overflow-hidden">
                     <Interactive3DItemPreview
                       descriptor={{ kind: 'pack', id: tariff.id }}
                       accentHex="#F59E0B"

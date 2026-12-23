@@ -1098,7 +1098,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       } overflow-hidden bg-slate-100 dark:bg-[var(--stage-backdrop)] select-none`}
     >
       {webglFallback || staticSceneMode ? (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-emerald-50 dark:from-emerald-950/50 to-slate-100 dark:to-[var(--surface-muted)]">
+        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-emerald-50 dark:bg-[var(--surface-muted)]">
           <Cat className="w-10 h-10 text-emerald-600 mb-2" />
           <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{roomTitle}</p>
           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1">

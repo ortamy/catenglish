@@ -1,9 +1,10 @@
 import React from 'react';
-import { Gift, Sparkles, UserPlus, X } from 'lucide-react';
+import { Sparkles, UserPlus, X } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
 import { CAT_OUTFIT_CATALOG } from '../engine/catOutfitShopEngine';
 import { RARITY_LABELS } from '../engine/socialGrowthEngine';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
+import { InlineGift3D } from './GiftIcon3D';
 import type { MysteryDropRecord } from '../types/growth';
 
 interface MysteryDropBannerProps {
@@ -53,7 +54,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
               className="w-full h-full object-contain p-1"
             />
           ) : (
-            <Gift className="w-6 h-6 text-emerald-600" />
+            <InlineGift3D />
           )}
         </div>
 

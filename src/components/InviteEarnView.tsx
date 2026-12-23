@@ -6,7 +6,6 @@ import {
   Coins,
   Copy,
   ExternalLink,
-  Gift,
   Handshake,
   Link2,
   Loader2,
@@ -42,6 +41,8 @@ import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
 import type { ClaimSocialCrateServerResponse } from '../types/growth';
 import type { CatOutfitId, UserProgress } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
+import { GiftIcon3D, InlineGift3D } from './GiftIcon3D';
+import { ChestCatHero3D } from './ChestCatHero3D';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
 
 type InviteSubTab = 'referrals' | 'partners';
@@ -68,52 +69,6 @@ interface InviteEarnViewProps {
   onOpenAccountSync?: (prefillReferralCode?: string) => void;
   onBack?: () => void;
 }
-
-const CatMouseHeaderAccent: React.FC = () => (
-  <svg
-    viewBox="0 0 96 44"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="w-20 h-9 sm:w-24 sm:h-11 shrink-0 select-none pointer-events-none"
-  >
-    {/* Subtle playful cat silhouette peeking beside a tiny amber gift mouse */}
-    <path
-      d="M14 38V24L12 12L22 18C25.5 16.5 31.5 16.5 35 18L45 12L43 24V38"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-emerald-700/80"
-    />
-    <circle cx="23.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <circle cx="33.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <path
-      d="M26.5 28L28.5 30L30.5 28"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-amber-600"
-    />
-    <path
-      d="M57 34C57 28 63 24 70 24C75.5 24 80 27.5 80 32V34H57Z"
-      fill="#FCD34D"
-      fillOpacity="0.65"
-      stroke="#B45309"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <circle cx="66" cy="23" r="4" fill="#FDE68A" stroke="#B45309" strokeWidth="1.6" />
-    <circle cx="72" cy="29" r="1.2" fill="#78350F" />
-    <path
-      d="M80 33C84 33 86 29 89 31"
-      stroke="#B45309"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    />
-  </svg>
-);
 
 export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
   progress,
@@ -434,7 +389,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
   return (
     <div
       data-testid="invite-earn-view"
-      className="max-w-5xl mx-auto space-y-5 sm:space-y-6"
+      className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4 pb-2"
     >
       {/* Toast Notification */}
       {toastMessage && (
@@ -450,9 +405,12 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
       )}
 
       {/* Header */}
-      <section className="rounded-3xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-br from-amber-50/70 via-white to-emerald-50/70 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-2 min-w-0">
+      <section
+        data-testid="invite-hero"
+        className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0 flex-1">
             {onBack && (
               <button
                 type="button"
@@ -465,14 +423,20 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
               </button>
             )}
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-400 text-slate-950 dark:text-[var(--text-primary)] flex items-center justify-center shrink-0">
-                <Gift className="w-5 h-5" />
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
+              <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/70 flex items-center justify-center shrink-0">
+                <GiftIcon3D
+                  size="md"
+                  animated
+                  reducedMotion={Boolean(progress.reducedMotion)}
+                  staticSceneMode={Boolean(progress.staticSceneMode)}
+                  testId="invite-header-gift-3d"
+                />
+              </span>
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
                 {t('invite.title')}
               </h1>
             </div>
-            <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+            <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] max-w-2xl leading-snug">
               {t('invite.subtitle')}
             </p>
             <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)]">
@@ -480,8 +444,18 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             </p>
           </div>
 
-          <div className="hidden sm:flex items-center justify-end shrink-0">
-            <CatMouseHeaderAccent />
+          <div
+            data-testid="invite-chest-cat-3d-wrap"
+            className="order-first sm:order-none shrink-0 self-center sm:self-auto w-full sm:w-[212px] h-[168px] sm:h-[176px]"
+          >
+            <React.Suspense
+              fallback={<div className="w-full h-full rounded-2xl bg-[#e6efea] dark:bg-[var(--stage-backdrop)]" aria-hidden="true" />}
+            >
+              <ChestCatHero3D
+                reducedMotion={Boolean(progress.reducedMotion)}
+                staticSceneMode={Boolean(progress.staticSceneMode)}
+              />
+            </React.Suspense>
           </div>
         </div>
 
@@ -490,7 +464,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           role="tablist"
           aria-label={t('invite.title')}
           onKeyDown={handleSubTabKeyDown}
-          className="grid grid-cols-2 w-full sm:w-fit p-1 rounded-2xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200/80 dark:border-[var(--border-hairline)] gap-1"
+          className="grid grid-cols-2 w-full sm:w-fit p-1 rounded-xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200/80 dark:border-[var(--border-hairline)] gap-1"
         >
           <button
             ref={referralsTabRef}
@@ -538,27 +512,27 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           id="invite-panel-referrals"
           role="tabpanel"
           aria-labelledby="invite-tab-referrals"
-          className="space-y-5"
+          className="space-y-3.5"
         >
           {/* Current Coin Balance (in-system only) */}
           <section
             data-testid="earn-current-balance"
-            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-amber-200/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="bg-white dark:bg-[var(--surface-card)] rounded-xl border border-amber-200/90 p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <Coins className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)]">
+                <p className="text-[11px] font-semibold text-slate-600 dark:text-[var(--text-muted)]">
                   {t('earn.balanceLabel')}
                 </p>
-                <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums leading-tight">
+                <p className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums leading-tight">
                   {progress.coins}
                 </p>
               </div>
             </div>
-            <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] max-w-sm">
+            <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] max-w-sm sm:text-right">
               {t('earn.balanceHint')}
             </p>
           </section>
@@ -630,50 +604,54 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           )}
 
           {/* Side-by-side Invite Link + Share Your Cat */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div
+            data-testid="invite-share-row"
+            className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch"
+          >
             {/* Left Card: Your Gift Invite Link */}
             <section
               data-testid="invite-gift-link-card"
-              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-4"
+              className="h-full min-w-0 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 flex flex-col gap-3"
             >
-              <div className="space-y-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Link2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                  {t('invite.giftLinkTitle')}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-snug">
+                {t('invite.giftLinkDesc')}
+              </p>
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-3 py-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
-                      {t('invite.giftLinkTitle')}
-                    </h2>
-                  </div>
-                  <span className="text-xs font-mono font-bold text-slate-700 dark:text-[var(--text-secondary)] bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-lg px-2 py-0.5 tabular-nums">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] truncate">
+                    {t('invite.personalCodeLabel')}
+                  </span>
+                  <span
+                    data-testid="invite-referral-code-chip"
+                    className="text-xs font-mono font-bold text-slate-800 dark:text-[var(--text-primary)] bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-md px-1.5 py-0.5 tabular-nums shrink-0"
+                  >
                     {referralCode}
                   </span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
-                  {t('invite.giftLinkDesc')}
+                <p
+                  data-testid="invite-share-url-text"
+                  className="text-xs font-mono text-slate-800 dark:text-[var(--text-primary)] break-all leading-snug"
+                >
+                  {shareUrl}
                 </p>
-                <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-3 py-2.5">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
-                    {t('invite.personalCodeLabel')}: {referralCode}
-                  </p>
-                  <p
-                    data-testid="invite-share-url-text"
-                    className="text-xs font-mono text-slate-800 dark:text-[var(--text-primary)] break-all mt-0.5"
-                  >
-                    {shareUrl}
-                  </p>
-                </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="mt-auto flex flex-col sm:flex-row gap-2">
                 <button
                   type="button"
                   data-testid="copy-referral-link-btn"
                   onClick={handleCopyInviteLink}
-                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-200 to-emerald-300 hover:from-amber-400 hover:to-emerald-400 text-slate-950 dark:text-[var(--text-primary)] text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   {copiedLink ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-900 dark:text-emerald-300 shrink-0" />
+                      <Check className="w-4 h-4 text-white shrink-0" />
                       <span>{t('invite.copiedToast')}</span>
                     </>
                   ) : (
@@ -687,7 +665,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                   type="button"
                   data-testid="copy-referral-code-btn"
                   onClick={handleCopyReferralCode}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   {copiedCode ? (
                     <>
@@ -705,14 +683,18 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             </section>
 
             {/* Right Card: Share Your Cat */}
-            <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center gap-2">
+            <section
+              data-testid="invite-share-card-block"
+              className="h-full min-w-0 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 flex flex-col gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
                 <Share2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                   {t('shareCard.title')}
                 </h2>
               </div>
               <ShareCatCardPanel
+                hideOwnHeader
                 progress={progress}
                 shareUrl={shareUrl}
                 nickname={linkedAccount?.nickname}
@@ -731,7 +713,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <section
               data-testid="earn-invite-status-list"
-              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2"
             >
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -771,10 +753,10 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
 
             <section
               data-testid="earn-how-to-list"
-              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3"
+              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-2"
             >
               <div className="flex items-center gap-2">
-                <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+                <InlineGift3D />
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
                   {t('earn.howTitle')}
                 </h2>
@@ -889,7 +871,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           {/* Vertical 3-Step Social Quest */}
           <section
             data-testid="invite-social-quest-section"
-            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4"
+            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3"
           >
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
               <div>
@@ -1041,7 +1023,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <Gift className="w-4 h-4" />
+                        <InlineGift3D />
                         <span>{t('social.unlockBtn')}</span>
                       </>
                     )}
@@ -1098,7 +1080,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           id="invite-panel-partners"
           role="tabpanel"
           aria-labelledby="invite-tab-partners"
-          className="space-y-5"
+          className="space-y-3.5"
         >
           {/* Who it fits */}
           <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">

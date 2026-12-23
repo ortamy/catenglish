@@ -242,7 +242,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               type="button"
               data-testid="landing-hero-cta"
               onClick={() => handleOpenDashboardCta('hero')}
-              className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="catenglish-cta-gradient inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full text-white font-semibold shadow-sm text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <span>{dashboardCtaLabel}</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -274,7 +274,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       >
         <motion.div
           {...motionBlock(0)}
-          className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+          className="max-w-4xl mx-auto px-5 sm:px-8 py-10 sm:py-12"
         >
           <div className="text-center max-w-xl mx-auto">
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
@@ -282,7 +282,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
           </div>
 
-          <div className="mt-10 sm:mt-12 grid grid-cols-1 md:grid-cols-[320px_1fr] gap-8 sm:gap-12 items-center">
+          <div className="mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-[320px_1fr] gap-5 sm:gap-8 items-center">
             <div
               data-testid="landing-demo-3d-stage"
               className="w-full h-[250px] sm:h-[280px]"
@@ -402,7 +402,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
         <motion.div
           {...motionBlock(0)}
-          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-12"
         >
           <div className="text-center max-w-2xl mx-auto">
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
@@ -446,7 +446,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
         <motion.div
           {...motionBlock(0)}
-          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-12"
         >
           <div className="max-w-2xl">
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
@@ -454,7 +454,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </h2>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             {LANDING_THREE_GAMES.map((card, idx) => (
               <motion.button
                 key={card.id}
@@ -466,7 +466,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 onFocus={() => setHoveredCardId(card.id)}
                 onBlur={() => setHoveredCardId((prev) => (prev === card.id ? null : prev))}
                 {...motionBlock(idx * 0.05)}
-                className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] hover:border-emerald-500/70 dark:hover:border-emerald-500/60 p-6 sm:p-7 flex flex-col justify-between transition-colors cursor-pointer min-h-[220px]"
+                className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] hover:border-emerald-500/70 dark:hover:border-emerald-500/60 p-5 flex flex-col justify-between transition-colors cursor-pointer min-h-[196px]"
               >
                 <div>
                   <GameModePortrait3D
@@ -504,19 +504,19 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
         <motion.div
           {...motionBlock(0)}
-          className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+          className="max-w-4xl mx-auto px-5 sm:px-8 py-10 sm:py-12"
         >
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance max-w-xl">
             Five minutes a day is enough to start
           </h2>
 
-          <ol className="mt-10 divide-y divide-slate-200 dark:divide-[var(--border-hairline)] border-y border-slate-200 dark:border-[var(--border-hairline)]">
+          <ol className="mt-6 divide-y divide-slate-200 dark:divide-[var(--border-hairline)] border-y border-slate-200 dark:border-[var(--border-hairline)]">
             {[
               { step: '01', title: 'One short lesson' },
               { step: '02', title: 'Three words to your Word Deck' },
               { step: '03', title: 'One phrase spoken aloud' },
             ].map((item) => (
-              <li key={item.step} className="py-5 sm:py-6 flex items-baseline gap-5 sm:gap-8">
+              <li key={item.step} className="py-3.5 sm:py-4 flex items-baseline gap-5 sm:gap-8">
                 <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                   {item.step}
                 </span>
@@ -534,7 +534,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <button
               type="button"
               onClick={() => handleOpenDashboardCta('five-min')}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="catenglish-cta-gradient inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full text-white font-semibold shadow-sm text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <span>{dashboardCtaLabel}</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -547,14 +547,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
         <motion.div
           {...motionBlock(0)}
-          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-10 sm:py-12"
         >
           <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
             Built for two beginnings
           </h2>
 
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-7 sm:p-8">
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-5 sm:p-6">
               <p className="font-mono text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 Kids &amp; parents
               </p>
@@ -566,7 +566,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-7 sm:p-8">
+            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-5 sm:p-6">
               <p className="font-mono text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 Adults
               </p>
@@ -584,7 +584,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       {/* ═══ 6. FINAL CTA + SHARED PRODUCT FOOTER ═══ */}
       <section
         data-testid="landing-final-cta-section"
-        className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)] pt-20 sm:pt-24 pb-24 sm:pb-28"
+        className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)] pt-10 sm:pt-12 pb-10 sm:pb-12"
       >
         <motion.div
           {...motionBlock(0)}
@@ -604,7 +604,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               type="button"
               data-testid="landing-final-cta"
               onClick={() => handleOpenDashboardCta('final')}
-              className="inline-flex items-center justify-center gap-2 h-13 px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 cursor-pointer"
+              className="catenglish-cta-gradient inline-flex items-center justify-center gap-2 h-13 px-8 rounded-full text-white font-semibold shadow-sm text-base tracking-tight leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 cursor-pointer"
             >
               <span>{dashboardCtaLabel}</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />

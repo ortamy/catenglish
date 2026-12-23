@@ -67,7 +67,9 @@ test('CatBadgeEmblem loads 3D medallions lazily without inline 2D SVG badge illu
   assert.match(emblemSrc, /import\('\.\.\/three\/badgeMedallion3D'\)/);
   assert.equal(/renderBadgeIllustration|<svg/i.test(emblemSrc), false);
   assert.match(emblemSrc, /rounded-full overflow-hidden/);
-  assert.match(emblemSrc, /from-slate-600 via-slate-700 to-slate-800/);
+  // Flat studio rule: the locked medallion shell is a solid slate surface (no gradient).
+  assert.match(emblemSrc, /bg-slate-700/);
+  assert.equal(/bg-gradient-to-br/.test(emblemSrc), false);
 
   for (const requiredTestId of [
     'badges-gallery',

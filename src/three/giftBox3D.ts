@@ -2,10 +2,33 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createSafeWebGLRenderer, probeWebGLCapability } from './webglLifecycle';
 
+export type GiftIconTone = 'emerald' | 'amber' | 'purple';
+
+export interface GiftTonePalette {
+  lid: number;
+  lidSide: number;
+  ribbon: number;
+  knot: number;
+  emblem: number;
+}
+
+/** Shared header palette for the 3D gift icon (emerald), plus amber + purple accents. */
+export const GIFT_ICON_TONES: Record<GiftIconTone, GiftTonePalette> = {
+  emerald: { lid: 0x6ee7b7, lidSide: 0x34d399, ribbon: 0xf59e0b, knot: 0xfbbf24, emblem: 0x047857 },
+  amber: { lid: 0xfcd34d, lidSide: 0xf59e0b, ribbon: 0xb45309, knot: 0xfde68a, emblem: 0x78350f },
+  purple: { lid: 0xc084fc, lidSide: 0x9333ea, ribbon: 0xe9d5ff, knot: 0xf5f3ff, emblem: 0x5b21b6 },
+};
+
+export function resolveGiftTone(tone?: string | null): GiftTonePalette {
+  if (tone === 'amber' || tone === 'purple') return GIFT_ICON_TONES[tone];
+  return GIFT_ICON_TONES.emerald;
+}
+
 export interface GiftTargetRegistration {
   id: number;
   canvas: HTMLCanvasElement;
   cssSize: number;
+  tone?: GiftIconTone;
   hovered: boolean;
   reducedMotion: boolean;
   staticSceneMode: boolean;
@@ -30,6 +53,7 @@ interface GiftEntry extends GiftTargetRegistration {
   hoverBlend: number;
   hasInitialFrame: boolean;
   dirty: boolean;
+  tone?: GiftIconTone;
 }
 
 interface BuiltGiftScene {
@@ -37,6 +61,7 @@ interface BuiltGiftScene {
   camera: THREE.PerspectiveCamera;
   root: THREE.Group;
   lidGroup: THREE.Group;
+  applyTone: (tone?: string | null) => void;
   dispose: () => void;
 }
 
@@ -182,6 +207,16 @@ function buildGiftScene(envTexture: THREE.Texture | null): BuiltGiftScene {
     })
   );
 
+  // Side band of the lid (darker tone for a crisp two-tone bevel read at 20px).
+  const lidSideMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      roughness: 0.36,
+      metalness: 0.1,
+      envMapIntensity: 0.9,
+    })
+  );
+
   // Brushed amber-gold ribbon & sculpted bow.
   const ribbonMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -204,6 +239,33 @@ function buildGiftScene(envTexture: THREE.Texture | null): BuiltGiftScene {
       envMapIntensity: 1.35,
     })
   );
+
+  // Front gift-tag medallion (round emblem with a tiny cat-ear notch).
+  const tagMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x047857,
+      roughness: 0.32,
+      metalness: 0.3,
+      emissive: 0x064e3b,
+      emissiveIntensity: 0.2,
+      envMapIntensity: 1.1,
+    })
+  );
+
+  const medalGroup = new THREE.Group();
+  medalGroup.position.set(0, -0.03, 0.71);
+  root.add(medalGroup);
+  const medalGeo = trackGeo(new THREE.CircleGeometry(0.2, 28));
+  const medal = new THREE.Mesh(medalGeo, tagMat);
+  medalGroup.add(medal);
+  const earGeo = trackGeo(new THREE.CircleGeometry(0.075, 16));
+  const earL = new THREE.Mesh(earGeo, tagMat);
+  earL.position.set(-0.115, 0.155, -0.002);
+  earL.rotation.z = 0.5;
+  const earR = new THREE.Mesh(earGeo, tagMat);
+  earR.position.set(0.115, 0.155, -0.002);
+  earR.rotation.z = -0.5;
+  medalGroup.add(earL, earR);
 
   // Base box
   const baseGeo = trackGeo(createRoundedBoxGeometry(1.36, 1.02, 1.36, 0.14, 0.05));
@@ -241,6 +303,10 @@ function buildGiftScene(envTexture: THREE.Texture | null): BuiltGiftScene {
   const lidGeo = trackGeo(createRoundedBoxGeometry(1.52, 0.34, 1.52, 0.14, 0.045));
   const lidMesh = new THREE.Mesh(lidGeo, lidMat);
   lidGroup.add(lidMesh);
+  const lidBandGeo = trackGeo(new THREE.BoxGeometry(1.535, 0.085, 1.535));
+  const lidBand = new THREE.Mesh(lidBandGeo, lidSideMat);
+  lidBand.position.y = -0.07;
+  lidGroup.add(lidBand);
 
   // Cross ribbons wrapping lid
   const lidRibbonXGeo = trackGeo(new THREE.BoxGeometry(1.56, 0.365, 0.31));
@@ -294,7 +360,19 @@ function buildGiftScene(envTexture: THREE.Texture | null): BuiltGiftScene {
     scene.clear();
   };
 
-  return { scene, camera, root, lidGroup, dispose };
+  const applyTone = (toneName?: string | null) => {
+    const pal = resolveGiftTone(toneName);
+    lidMat.color.setHex(pal.lid);
+    lidSideMat.color.setHex(pal.lidSide);
+    ribbonMat.color.setHex(pal.ribbon);
+    knotMat.color.setHex(pal.knot);
+    tagMat.color.setHex(pal.emblem);
+    medal.visible = true;
+    earL.visible = true;
+    earR.visible = true;
+  };
+
+  return { scene, camera, root, lidGroup, dispose, applyTone };
 }
 
 /**
@@ -314,12 +392,14 @@ export class GiftBoxPool {
   private isSoftwareGl = false;
   private visibilityBound = false;
   private currentRenderPx = 0;
+  private appliedTone: string = 'emerald';
 
   register(reg: GiftTargetRegistration): () => void {
     const entry: GiftEntry = {
       ...reg,
       visible: reg.visible ?? true,
       ctx2d: reg.canvas.getContext('2d'),
+      tone: reg.tone ?? 'emerald',
       hoverBlend: reg.hovered ? 1 : 0,
       hasInitialFrame: false,
       dirty: true,
@@ -343,7 +423,7 @@ export class GiftBoxPool {
     patch: Partial<
       Pick<
         GiftTargetRegistration,
-        'cssSize' | 'hovered' | 'reducedMotion' | 'staticSceneMode' | 'visible'
+        'cssSize' | 'hovered' | 'reducedMotion' | 'staticSceneMode' | 'visible' | 'tone'
       >
     >
   ): void {
@@ -369,6 +449,13 @@ export class GiftBoxPool {
     }
     if (patch.staticSceneMode !== undefined && patch.staticSceneMode !== entry.staticSceneMode) {
       entry.staticSceneMode = patch.staticSceneMode;
+      needsImmediateFrame = true;
+    }
+    if (patch.hovered !== undefined && patch.hovered !== entry.hovered && entry.staticSceneMode) {
+      needsImmediateFrame = true;
+    }
+    if (patch.tone !== undefined && patch.tone !== entry.tone) {
+      entry.tone = patch.tone;
       needsImmediateFrame = true;
     }
     if (patch.visible !== undefined && patch.visible !== entry.visible) {
@@ -410,6 +497,12 @@ export class GiftBoxPool {
     this.disposeAllResources();
     this.elapsedSec = 0;
     this.lastTickMs = 0;
+  }
+
+  /** True when the pool can paint a 3D frame (animated or single static snapshot). */
+  getRenderable(): boolean {
+    if (this.webglBroken || this.contextLost || typeof document === 'undefined') return false;
+    return this.ensureRenderer();
   }
 
   private ensureRenderer(): boolean {
@@ -514,9 +607,11 @@ export class GiftBoxPool {
     if (typeof document !== 'undefined' && document.hidden) return false;
     if (this.contextLost || this.webglBroken || this.isSoftwareGl) return false;
     for (const entry of this.entries.values()) {
-      if (entry.visible && !entry.reducedMotion && !entry.staticSceneMode) {
-        return true;
-      }
+      if (!entry.visible || entry.reducedMotion) continue;
+      // Continuously animated icons (heads-up CTA, animated prop) keep the loop alive;
+      // static icons only wake it while their hover lift is settling.
+      if (!entry.staticSceneMode) return true;
+      if (entry.hovered || entry.dirty) return true;
     }
     return false;
   }
@@ -540,7 +635,16 @@ export class GiftBoxPool {
 
   private tick = (nowMs: number) => {
     this.rafId = null;
-    if (!this.shouldAnimate() || !this.ensureRenderer()) return;
+    if (!this.ensureRenderer()) return;
+    if (!this.shouldAnimate()) {
+      // Software GL: paint one static 3D frame per visible icon, then idle (no rAF loop).
+      if (this.isSoftwareGl) {
+        for (const entry of this.entries.values()) {
+          if (!entry.hasInitialFrame && entry.visible) this.renderEntry(entry);
+        }
+      }
+      return;
+    }
 
     const dt =
       this.lastTickMs > 0 ? Math.min(0.05, Math.max(0.001, (nowMs - this.lastTickMs) / 1000)) : 0.016;
@@ -549,16 +653,18 @@ export class GiftBoxPool {
 
     for (const entry of this.entries.values()) {
       if (!entry.visible) continue;
-      if (entry.reducedMotion || entry.staticSceneMode) {
+      if (entry.reducedMotion) {
         if (entry.dirty) this.renderEntry(entry);
         continue;
       }
       const targetHover = entry.hovered ? 1 : 0;
-      const lerpFactor = 1 - Math.exp(-dt * 11);
-      entry.hoverBlend += (targetHover - entry.hoverBlend) * lerpFactor;
-      if (Math.abs(targetHover - entry.hoverBlend) < 0.003) {
-        entry.hoverBlend = targetHover;
+      const continuous = !entry.staticSceneMode && !this.isSoftwareGl;
+      if (!continuous && !entry.dirty && !entry.hovered && entry.hoverBlend === 0) {
+        continue; // static icon at rest: nothing to repaint
       }
+      entry.hoverBlend += (targetHover - entry.hoverBlend) * (1 - Math.exp(-dt * 11));
+      if (!entry.hovered && entry.hoverBlend < 0.004) entry.hoverBlend = 0;
+      if (entry.hovered && entry.hoverBlend > 0.996) entry.hoverBlend = 1;
       this.renderEntry(entry);
     }
 
@@ -601,6 +707,10 @@ export class GiftBoxPool {
     root.scale.setScalar(pose.scale);
     lidGroup.position.y = 0.58 + pose.lidLiftY;
     lidGroup.rotation.z = pose.lidTiltZ;
+    if (this.appliedTone !== (entry.tone ?? 'emerald')) {
+      this.appliedTone = entry.tone ?? 'emerald';
+      this.giftScene.applyTone(entry.tone);
+    }
 
     try {
       this.renderer.clear();

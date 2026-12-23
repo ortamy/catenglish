@@ -119,7 +119,7 @@ export const MeowhubCinemaHub: React.FC<MeowhubCinemaHubProps> = ({
         {fallbackActive ? (
           <div
             data-testid="meowhub-cinema-static-fallback"
-            className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-8 bg-gradient-to-b from-[#090D16] via-[#121827] to-[#1D0F18] overflow-y-auto"
+            className="w-full h-full flex flex-col items-center justify-center p-4 sm:p-8 bg-[#0e1422] overflow-y-auto"
           >
             <div className="max-w-3xl w-full space-y-5">
               <div className="text-center space-y-1">

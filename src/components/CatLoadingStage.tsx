@@ -264,12 +264,11 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
       shadowCanvas.height = 128;
       const sCtx = shadowCanvas.getContext('2d');
       if (sCtx) {
-        const grad = sCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
-        grad.addColorStop(0, 'rgba(30, 58, 50, 0.34)');
-        grad.addColorStop(0.55, 'rgba(30, 58, 50, 0.14)');
-        grad.addColorStop(1, 'rgba(30, 58, 50, 0)');
-        sCtx.fillStyle = grad;
-        sCtx.fillRect(0, 0, 128, 128);
+        // Flat soft contact pad (no gradient): rounded square with even alpha.
+        sCtx.fillStyle = 'rgba(30, 58, 50, 0.16)';
+        sCtx.beginPath();
+        sCtx.roundRect(26, 26, 76, 76, 26);
+        sCtx.fill();
       }
       const shadowTex = trackTex(new THREE.CanvasTexture(shadowCanvas));
       shadowTex.colorSpace = THREE.SRGBColorSpace;
@@ -904,10 +903,7 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
       onClick={handlePlayfulTap}
       onKeyDown={handleKeyDown}
       className="fixed inset-0 z-50 w-full h-[100dvh] overflow-hidden select-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
-      style={{
-        background:
-          'radial-gradient(circle at 50% 44%, #fffef8 0%, #f2f8f4 48%, #e4f1ea 100%)',
-      }}
+      style={{ backgroundColor: '#f2f8f4' }}
     >
       {/* Sole 3D Three.js Stage Container */}
       <div

@@ -24,6 +24,9 @@ export interface CatRig {
   rightEye: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
+  /** Inner arm meshes (child groups) so gestures can re-pose them in arm-local space. */
+  leftArmMesh: THREE.Mesh;
+  rightArmMesh: THREE.Mesh;
   tailPivot: THREE.Group;
   professorGroup: THREE.Group;
   headphonesGroup: THREE.Group;
@@ -3038,6 +3041,8 @@ export function buildCatRig(
     rightEye,
     leftArm,
     rightArm,
+    leftArmMesh,
+    rightArmMesh,
     tailPivot,
     professorGroup: profProxy,
     headphonesGroup,

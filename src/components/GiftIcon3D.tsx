@@ -4,7 +4,11 @@ export type GiftIconSize = 'xs' | 'sm' | 'md' | 'lg';
 
 interface GiftIcon3DProps {
   size?: GiftIconSize;
+  /** Visual accent of the 3D box (defaults to emerald lid + amber ribbon gift). */
+  tone?: 'emerald' | 'amber' | 'purple';
   hovered?: boolean;
+  /** Opt into the rAF loop (e.g. the header hero gift). Default is a single static 3D frame. */
+  animated?: boolean;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
   className?: string;
@@ -109,7 +113,9 @@ const CssFallbackGiftCube: React.FC<{ sizePx: number }> = ({ sizePx }) => {
 
 export const GiftIcon3D: React.FC<GiftIcon3DProps> = ({
   size = 'lg',
+  tone = 'emerald',
   hovered = false,
+  animated = false,
   reducedMotion = false,
   staticSceneMode = false,
   className = '',
@@ -157,13 +163,20 @@ export const GiftIcon3D: React.FC<GiftIcon3DProps> = ({
         if (cancelled) return;
         const pool = mod.getSharedGiftBoxPool();
         poolRef.current = pool;
+        // Static-first: paint one on-demand 3D frame and register as non-animated.
+        // Only when the pool can animate (hardware WebGL, motion allowed) do we
+        // opt this icon into the rAF loop; this keeps a page with many gift icons
+        // at a single static render each until one is hovered or animated.
+        const canAnimate =
+          (hoveredRef.current || animated) && pool.getRenderable() && !reducedRef.current && !staticRef.current;
         unregister = pool.register({
           id: instanceId,
           canvas,
           cssSize: measureCssSize(),
           hovered: hoveredRef.current,
-          reducedMotion: reducedRef.current,
-          staticSceneMode: staticRef.current,
+          tone,
+          reducedMotion: !canAnimate || reducedRef.current,
+          staticSceneMode: !canAnimate || staticRef.current,
           visible: currentVisible,
           onReady: () => {
             if (!cancelled) {
@@ -217,10 +230,11 @@ export const GiftIcon3D: React.FC<GiftIcon3DProps> = ({
   useEffect(() => {
     poolRef.current?.update(instanceId, {
       hovered,
+      tone,
       reducedMotion: effectiveReducedMotion,
-      staticSceneMode,
+      staticSceneMode: staticSceneMode || !animated,
     });
-  }, [instanceId, hovered, effectiveReducedMotion, staticSceneMode]);
+  }, [instanceId, hovered, effectiveReducedMotion, staticSceneMode, tone, animated]);
 
   return (
     <span
@@ -244,3 +258,55 @@ export const GiftIcon3D: React.FC<GiftIcon3DProps> = ({
     </span>
   );
 };
+
+/**
+ * Inline 3D-style wrapped gift (isometric CSS cuboid, zero SVG, zero WebGL).
+ * Used inside small chrome (text inputs, pill buttons) where a pooled WebGL
+ * icon would add a canvas context for a 16-20px glyph. Matches the header
+ * gift palette: emerald lid, warm ivory body, amber ribbon and bow.
+ */
+export const InlineGift3D: React.FC<{ className?: string; testId?: string }> = ({
+  className = '',
+  testId,
+}) => (
+  <span
+    data-testid={testId}
+    data-gift-3d="inline"
+    aria-hidden="true"
+    className={`relative inline-block w-4 h-4 shrink-0 select-none pointer-events-none ${className}`}
+    style={{ perspective: '48px' }}
+  >
+    <span
+      className="absolute inset-0 block"
+      style={{
+        transformStyle: 'preserve-3d',
+        transform: 'rotateX(-24deg) rotateY(32deg)',
+      }}
+    >
+      <span
+        className="absolute left-1/2 top-1/2 block rounded-[2px] bg-emerald-400 border-t border-emerald-200"
+        style={{ width: 10, height: 10, marginLeft: -5, marginTop: -5, transform: 'translateZ(5px) rotateX(90deg)' }}
+      />
+      <span
+        className="absolute left-1/2 top-1/2 block rounded-[2px] bg-emerald-500"
+        style={{ width: 10, height: 10, marginLeft: -5, marginTop: -5, transform: 'translateZ(5px)' }}
+      >
+        <span className="absolute inset-y-0 left-1/2 -ml-[1.5px] w-[3px] bg-amber-400" />
+      </span>
+      <span
+        className="absolute left-1/2 top-1/2 block rounded-[2px] bg-emerald-700"
+        style={{ width: 10, height: 10, marginLeft: -5, marginTop: -5, transform: 'rotateY(90deg) translateZ(5px)' }}
+      >
+        <span className="absolute inset-y-0 left-1/2 -ml-[1.5px] w-[3px] bg-amber-500" />
+      </span>
+      <span
+        className="absolute left-1/2 top-1/2 block rounded-[2px] bg-amber-300"
+        style={{ width: 4, height: 7, marginLeft: -2, marginTop: -12, transform: 'translateZ(5px) rotate(-18deg)' }}
+      />
+      <span
+        className="absolute left-1/2 top-1/2 block rounded-[2px] bg-amber-400"
+        style={{ width: 4, height: 7, marginLeft: -2, marginTop: -12, transform: 'translateZ(5px) rotate(18deg)' }}
+      />
+    </span>
+  </span>
+);

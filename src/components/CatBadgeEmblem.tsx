@@ -344,8 +344,8 @@ export const CatBadgeEmblem: React.FC<CatBadgeEmblemProps> = ({
         SIZE_CLASS_MAP[size]
       } ${
         unlocked
-          ? 'bg-gradient-to-br from-emerald-50 dark:from-emerald-950/50 via-teal-50/90 to-amber-50/85 ring-1 ring-inset ring-emerald-500/15'
-          : 'bg-gradient-to-br from-slate-600 via-slate-700 to-slate-800 shadow-inner'
+          ? 'bg-emerald-50 dark:bg-emerald-950/60 ring-1 ring-inset ring-emerald-500/15'
+          : 'bg-slate-700'
       } ${
         isInteractive
           ? 'cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 touch-none'
@@ -357,8 +357,8 @@ export const CatBadgeEmblem: React.FC<CatBadgeEmblemProps> = ({
         aria-hidden="true"
         className={`absolute inset-0 rounded-full flex items-center justify-center transition-opacity duration-200 ${
           unlocked
-            ? 'bg-gradient-to-br from-emerald-50 dark:from-emerald-950/50 via-amber-50 to-emerald-100 dark:to-emerald-900/55 text-emerald-700 dark:text-emerald-400'
-            : 'bg-gradient-to-br from-slate-600 via-slate-700 to-slate-800 text-slate-200'
+            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
+            : 'bg-slate-700 text-slate-200'
         } ${showCanvas ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
       >
         <FallbackIcon className={FALLBACK_ICON_CLASS_MAP[size]} />

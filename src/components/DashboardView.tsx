@@ -1197,7 +1197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           }}
           onFocus={() => setEarnCardPaused(true)}
           onBlur={() => setEarnCardPaused(false)}
-          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-500/30 bg-emerald-700 dark:bg-[#161c24] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 overflow-hidden"
+          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-500/30 bg-emerald-700 dark:bg-[#161c24] px-3.5 py-2 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 overflow-hidden"
         >
           <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
             <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
@@ -1224,7 +1224,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               data-testid="dashboard-open-invite-btn"
               onClick={() => onSelectTab('invite')}
-              className="w-full sm:w-auto h-10 px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="w-full sm:w-auto catenglish-cta-gradient h-10 px-4 rounded-xl text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>{t('dashboard.referEarnCardCta')}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />

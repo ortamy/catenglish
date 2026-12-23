@@ -98,7 +98,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
     <footer
       data-testid={variant === 'landing' ? 'landing-site-footer' : 'app-site-footer'}
       className={`relative overflow-x-clip border-t-2 border-[#6ED3A7] bg-[#0f1419] text-slate-300 ${
-        variant === 'app' ? 'mt-16 sm:mt-24 pb-20 md:pb-4' : 'mt-0 pb-6 md:pb-4'
+        variant === 'app' ? 'mt-10 sm:mt-12 pb-20 md:pb-4' : 'mt-0 pb-6 md:pb-4'
       }`}
     >
       {showMascot && (
@@ -123,7 +123,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
           <div data-testid="footer-brand-block" className="space-y-4">
             <div className="inline-flex items-center gap-2.5">
               <CatBrandMark className="w-7 h-7 shrink-0" />
-              <span className="font-display font-semibold text-lg tracking-tight text-white whitespace-nowrap">
+              <span className="catenglish-footer-wordmark font-display font-semibold text-lg tracking-tight whitespace-nowrap">
                 Catenglish
               </span>
             </div>
@@ -137,7 +137,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                 type="button"
                 data-testid="footer-warmup-cta"
                 onClick={() => handleNavAction('warmup')}
-                className={`w-full md:w-auto h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm sm:text-[15px] inline-flex items-center justify-center gap-2 leading-none whitespace-nowrap box-border transition-colors cursor-pointer ${focusRingClass}`}
+                className={`w-full md:w-auto catenglish-cta-gradient h-10 px-4 rounded-xl text-white font-semibold shadow-sm text-sm sm:text-[15px] inline-flex items-center justify-center gap-2 leading-none whitespace-nowrap box-border transition-colors cursor-pointer ${focusRingClass}`}
               >
                 <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('footer.ctaWarmup')}</span>

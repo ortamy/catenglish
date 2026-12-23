@@ -83,6 +83,7 @@ import {
 import { LinkedAccountSummary } from '../types/multiplayer';
 import type { LegalDocTab } from '../types/platega';
 import { useI18n } from '../context/I18nContext';
+import { GiftIcon3D, InlineGift3D } from './GiftIcon3D';
 import { Interactive3DItemPreview } from './Interactive3DItemPreview';
 import { PlategaTariffsSection } from './PlategaTariffsSection';
 import { TronCheckoutModal } from './TronCheckoutModal';
@@ -1045,12 +1046,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {pendingMilestoneChests.length > 0 && onOpenPendingChest && (
             <div
               data-testid="shop-pending-chests-section"
-              className="rounded-2xl border border-amber-300/90 dark:border-amber-700/70 bg-gradient-to-r from-amber-50/80 via-white to-purple-50/70 dark:from-amber-950/30 dark:via-[var(--surface-card)] dark:to-purple-950/25 p-4 space-y-3"
+              className="rounded-2xl border border-amber-300/90 dark:border-amber-700/70 bg-white dark:bg-[var(--surface-card)] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+                    <InlineGift3D />
                     <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-[var(--text-primary)]">
                       {t('shop.pendingChestsTitle', { count: pendingMilestoneChests.length })}
                     </h2>
@@ -1145,7 +1146,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row gap-3.5">
-                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] shrink-0 overflow-hidden relative">
+                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] shrink-0 overflow-hidden relative">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'set', id: set.id }}
                             persona={activePersona}
@@ -1354,7 +1355,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-44 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-44 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'outfit', id: item.id }}
                             accentHex={item.accentHex}
@@ -1428,7 +1429,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             data-testid={`shop-outfit-chest-hint-${item.id}`}
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-800 dark:text-purple-300 whitespace-nowrap shrink-0"
                           >
-                            <Gift className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                            <InlineGift3D />
                             {t('shop.unlockChestHint')}
                           </span>
                         ) : (
@@ -1518,7 +1519,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'toy', id: toy.id }}
                             accentHex={toy.accentHex}
@@ -1631,7 +1632,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'emote', id: emote.id }}
                             persona={activePersona}
@@ -1737,7 +1738,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'wish', id: wish.id }}
                             accentHex={wish.accentHex}
@@ -1857,7 +1858,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'state', id: st.id }}
                             persona={activePersona}
@@ -1964,7 +1965,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'decor', id: decor.id }}
                             accentHex={decor.accentHex}
@@ -2085,7 +2086,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'crypto', id: item.id }}
                             accentHex={item.accentHex}
@@ -2213,10 +2214,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {onOpenInviteEarn && (
             <div
               data-testid="shop-invite-link-plaque"
-              className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-white dark:bg-[var(--surface-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5 min-w-0">
-                <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                <GiftIcon3D size="md" reducedMotion={Boolean(progress.reducedMotion)} staticSceneMode={Boolean(progress.staticSceneMode)} />
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
                     {t('shop.inviteLinkTitle')}
@@ -2483,7 +2484,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 </div>
 
                 <div className={`rounded-xl border p-3.5 space-y-2.5 ${itemMeta.cardFrameClass}`}>
-                  <div className="relative h-36 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                  <div className="relative h-36 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#e6efea] dark:bg-[var(--stage-backdrop)] overflow-hidden">
                     <Interactive3DItemPreview
                       descriptor={{ kind: 'outfit', id: roll.item.id }}
                       accentHex={roll.item.accentHex}

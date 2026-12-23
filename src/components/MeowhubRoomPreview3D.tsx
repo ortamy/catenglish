@@ -176,8 +176,8 @@ export const MeowhubRoomPreview3D: React.FC<MeowhubRoomPreview3DProps> = ({
       <div
         className={`absolute inset-0 flex flex-col items-center justify-center p-5 text-center transition-opacity duration-300 ${
           isDarkScene
-            ? 'bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-slate-100'
-            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] text-slate-800 dark:text-[var(--text-primary)]'
+            ? 'bg-slate-800 text-slate-100'
+            : 'bg-[#eef4f0] text-slate-800 dark:bg-slate-800 dark:text-[var(--text-primary)]'
         } ${ready && !fallbackActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
       >
         <MapPin
