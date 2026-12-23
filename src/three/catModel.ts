@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { shouldShowPinkSignatureBow } from '../engine/catOutfitShopEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { CatMaterialLibrary } from './catMaterials';
+import { buildNewOutfitSetParts, type NewOutfitSetParts } from './newOutfitSetsParts';
 
 export type CatVariant = 'primary' | 'companionA' | 'companionB';
 
@@ -92,6 +93,8 @@ export interface CatRig {
   b1SovereignCoatGroup: THREE.Group;
   b1SovereignCoatSleeveL: THREE.Group;
   b1SovereignCoatSleeveR: THREE.Group;
+  /** 7 new themed sets (Bakery Barista, Botanist, Night Owl, Courier, Rainy Day, Cinema Director, Bumblebee). */
+  newSetParts: NewOutfitSetParts;
   pinkBlushGroup: THREE.Group;
   pinkBowGroup: THREE.Group;
   eyelashGroup: THREE.Group;
@@ -2733,6 +2736,41 @@ export function buildCatRig(
   leftArm.add(b1SovereignCoatSleeveL);
   rightArm.add(b1SovereignCoatSleeveR);
 
+  // 59-82. Seven themed shop sets (4 pieces each): build once, wire into head/body/arms below
+  const newSetParts = buildNewOutfitSetParts({
+    mats,
+    trackGeo,
+    buildBeretAssembly,
+    createTailoredCoatShellGeo,
+    buildArmSleeve,
+  });
+  Object.values(newSetParts.head).forEach((g) => headGroup.add(g));
+  Object.values(newSetParts.body).forEach((g) => bodyPivot.add(g));
+  leftArm.add(
+    newSetParts.sleeves.baristaApronSleeveL,
+    newSetParts.sleeves.botanistJacketSleeveL,
+    newSetParts.sleeves.librarianCardiganSleeveL,
+    newSetParts.sleeves.courierWindbreakerSleeveL,
+    newSetParts.sleeves.rainySlickerSleeveL,
+    newSetParts.sleeves.directorVestSleeveL,
+    newSetParts.sleeves.bumblebeeSweaterSleeveL
+  );
+  rightArm.add(
+    newSetParts.sleeves.baristaApronSleeveR,
+    newSetParts.sleeves.botanistJacketSleeveR,
+    newSetParts.sleeves.librarianCardiganSleeveR,
+    newSetParts.sleeves.courierWindbreakerSleeveR,
+    newSetParts.sleeves.rainySlickerSleeveR,
+    newSetParts.sleeves.directorVestSleeveR,
+    newSetParts.sleeves.bumblebeeSweaterSleeveR
+  );
+  // Paw cuffs attach to the arms themselves (leftArm / rightArm), exactly like the
+  // original 'paw-cuffs' and 'pastel-cuffs', and toggle their own meshes.
+  Object.values(newSetParts.pawCuffs).forEach((pair) => {
+    leftArm.add(pair.left);
+    rightArm.add(pair.right);
+  });
+
   const syncAccessories = new THREE.Group();
   syncAccessories.add(bowTieGroup);
   bodyPivot.add(syncAccessories);
@@ -2784,6 +2822,8 @@ export function buildCatRig(
     const hasCustomNeckwear =
       variant === 'primary' &&
       (equippedSet.has('mint-scarf') ||
+        equippedSet.has('librarian-tassel-scarf') ||
+        equippedSet.has('bumblebee-collar') ||
         equippedSet.has('prism-scarf') ||
         equippedSet.has('dapper-bowtie') ||
         equippedSet.has('spiked-collar') ||
@@ -2922,6 +2962,70 @@ export function buildCatRig(
       variant === 'primary' && equippedSet.has('pastel-cuffs');
     pastelCuffsLeftGroup.visible = showPastelCuffs;
     pastelCuffsRightGroup.visible = showPastelCuffs;
+
+    // ===== 7 new themed sets (24 single pieces) =====
+    const main = variant === 'primary';
+    const on = (id: string) => main && equippedSet.has(id as CatOutfitId);
+    const p = newSetParts;
+    // Head pieces
+    p.head.baristaBeret.visible = on('barista-beret') && !showHat;
+    p.head.botanistHat.visible = on('botanist-hat') && !showHat;
+    p.head.courierCap.visible = on('courier-cap') && !showHat;
+    p.head.directorBeret.visible = on('director-beret') && !showHat;
+    p.head.rainyHood.visible = on('rainy-hood') && !showHat;
+    p.head.bumblebeeHood.visible = on('bumblebee-hood') && !showHat;
+    p.head.librarianGlasses.visible = on('librarian-glasses');
+    p.head.botanistLoupe.visible = on('botanist-loupe');
+    // Tops (shell + synced sleeves)
+    const showBaristaApron = on('barista-apron');
+    p.body.baristaApron.visible = showBaristaApron;
+    p.sleeves.baristaApronSleeveL.visible = showBaristaApron;
+    p.sleeves.baristaApronSleeveR.visible = showBaristaApron;
+    const showBotanistJacket = on('botanist-jacket');
+    p.body.botanistJacket.visible = showBotanistJacket;
+    p.sleeves.botanistJacketSleeveL.visible = showBotanistJacket;
+    p.sleeves.botanistJacketSleeveR.visible = showBotanistJacket;
+    const showLibrarianCardigan = on('librarian-cardigan');
+    p.body.librarianCardigan.visible = showLibrarianCardigan;
+    p.sleeves.librarianCardiganSleeveL.visible = showLibrarianCardigan;
+    p.sleeves.librarianCardiganSleeveR.visible = showLibrarianCardigan;
+    const showCourierWindbreaker = on('courier-windbreaker');
+    p.body.courierWindbreaker.visible = showCourierWindbreaker;
+    p.sleeves.courierWindbreakerSleeveL.visible = showCourierWindbreaker;
+    p.sleeves.courierWindbreakerSleeveR.visible = showCourierWindbreaker;
+    const showRainySlicker = on('rainy-slicker');
+    p.body.rainySlicker.visible = showRainySlicker;
+    p.sleeves.rainySlickerSleeveL.visible = showRainySlicker;
+    p.sleeves.rainySlickerSleeveR.visible = showRainySlicker;
+    const showDirectorVest = on('director-vest');
+    p.body.directorVest.visible = showDirectorVest;
+    p.sleeves.directorVestSleeveL.visible = showDirectorVest;
+    p.sleeves.directorVestSleeveR.visible = showDirectorVest;
+    const showBeeSweater = on('bumblebee-sweater');
+    p.body.bumblebeeSweater.visible = showBeeSweater;
+    p.sleeves.bumblebeeSweaterSleeveL.visible = showBeeSweater;
+    p.sleeves.bumblebeeSweaterSleeveR.visible = showBeeSweater;
+    // Neck & back pieces
+    p.body.baristaWhisk.visible = on('barista-whisk');
+    p.body.librarianScarf.visible = on('librarian-tassel-scarf');
+    p.body.directorClapper.visible = on('director-clapper');
+    p.body.beeCollar.visible = on('bumblebee-collar');
+    p.body.librarianBookstack.visible = on('librarian-bookstack');
+    p.body.courierSatchel.visible = on('courier-satchel');
+    p.body.rainyUmbrella.visible = on('rainy-umbrella');
+    p.body.beeWings.visible = on('bumblebee-wings');
+    // Paw cuffs
+    for (const [cuffId, pair] of [
+      ['barista-cuffs', p.pawCuffs.baristaCuffs],
+      ['botanist-gloves', p.pawCuffs.botanistGloves],
+      ['courier-cuffs', p.pawCuffs.courierCuffs],
+      ['rainy-cuffs', p.pawCuffs.rainyCuffs],
+      ['director-cuffs', p.pawCuffs.directorCuffs],
+    ] as const) {
+      const onCuff = on(cuffId);
+      pair.left.visible = onCuff;
+      pair.right.visible = onCuff;
+    }
   };
 
   return {
@@ -3003,6 +3107,7 @@ export function buildCatRig(
     b1SovereignCoatGroup,
     b1SovereignCoatSleeveL,
     b1SovereignCoatSleeveR,
+    newSetParts,
     pinkBlushGroup,
     pinkBowGroup,
     eyelashGroup,

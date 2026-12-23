@@ -3,6 +3,7 @@ import {
   type CatOutfitItem,
   INITIAL_COINS,
   isValidCatOutfitId,
+  MYSTERY_DROP_ELIGIBLE_CATALOG,
   resolveEffectiveEquippedOutfits,
 } from './catOutfitShopEngine.ts';
 import type {
@@ -253,8 +254,9 @@ export function rollWeightedMysteryOutfit(
   allAlreadyOwned: boolean;
 } | null {
   const ownedSet = new Set(ownedOutfitIds);
-  const unowned = CAT_OUTFIT_CATALOG.filter((item) => !ownedSet.has(item.id));
-  const pool = unowned.length > 0 ? unowned : CAT_OUTFIT_CATALOG;
+  const dropPool = MYSTERY_DROP_ELIGIBLE_CATALOG;
+  const unowned = dropPool.filter((item) => !ownedSet.has(item.id));
+  const pool = unowned.length > 0 ? unowned : dropPool;
   if (pool.length === 0) return null;
 
   const weighted = pool.map((item) => {

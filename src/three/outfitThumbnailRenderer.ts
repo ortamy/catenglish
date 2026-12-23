@@ -9,6 +9,7 @@ import {
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
+import type { NewOutfitSetParts } from './newOutfitSetsParts';
 import { createSafeWebGLRenderer } from './webglLifecycle';
 
 export interface OutfitThumbnailSpec {
@@ -75,6 +76,35 @@ export const OUTFIT_THUMBNAIL_SPECS: Record<CatOutfitId, OutfitThumbnailSpec> = 
   'a1-aurora-crown': { id: 'a1-aurora-crown', yaw: 0.36, pitch: 0.24, fitPadding: 1.16 },
   'a2-celestial-cape': { id: 'a2-celestial-cape', yaw: Math.PI - 0.5, pitch: 0.2, fitPadding: 1.14 },
   'b1-sovereign-coat': { id: 'b1-sovereign-coat', yaw: 0.42, pitch: 0.16, fitPadding: 1.16 },
+  // 7 new themed sets
+  'barista-beret': { id: 'barista-beret', yaw: -0.42, pitch: 0.24, fitPadding: 1.16 },
+  'barista-apron': { id: 'barista-apron', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'barista-whisk': { id: 'barista-whisk', yaw: 0.38, pitch: 0.16, fitPadding: 1.15 },
+  'barista-cuffs': { id: 'barista-cuffs', yaw: 0.36, pitch: 0.24, fitPadding: 1.2 },
+  'botanist-hat': { id: 'botanist-hat', yaw: 0.44, pitch: 0.24, fitPadding: 1.2 },
+  'botanist-jacket': { id: 'botanist-jacket', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'botanist-loupe': { id: 'botanist-loupe', yaw: 0.3, pitch: 0.14, fitPadding: 1.18 },
+  'botanist-gloves': { id: 'botanist-gloves', yaw: 0.36, pitch: 0.24, fitPadding: 1.2 },
+  'librarian-cardigan': { id: 'librarian-cardigan', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'librarian-glasses': { id: 'librarian-glasses', yaw: 0.26, pitch: 0.12, fitPadding: 1.18 },
+  'librarian-tassel-scarf': { id: 'librarian-tassel-scarf', yaw: 0.36, pitch: 0.2, fitPadding: 1.16 },
+  'librarian-bookstack': { id: 'librarian-bookstack', yaw: Math.PI - 0.5, pitch: 0.2, fitPadding: 1.15 },
+  'courier-cap': { id: 'courier-cap', yaw: 0.46, pitch: 0.2, fitPadding: 1.16 },
+  'courier-windbreaker': { id: 'courier-windbreaker', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'courier-satchel': { id: 'courier-satchel', yaw: Math.PI - 0.52, pitch: 0.2, fitPadding: 1.15 },
+  'courier-cuffs': { id: 'courier-cuffs', yaw: 0.36, pitch: 0.24, fitPadding: 1.2 },
+  'rainy-hood': { id: 'rainy-hood', yaw: 0.44, pitch: 0.16, fitPadding: 1.2 },
+  'rainy-slicker': { id: 'rainy-slicker', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'rainy-umbrella': { id: 'rainy-umbrella', yaw: Math.PI - 0.46, pitch: 0.2, fitPadding: 1.14 },
+  'rainy-cuffs': { id: 'rainy-cuffs', yaw: 0.36, pitch: 0.24, fitPadding: 1.2 },
+  'director-beret': { id: 'director-beret', yaw: 0.44, pitch: 0.24, fitPadding: 1.16 },
+  'director-vest': { id: 'director-vest', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'director-clapper': { id: 'director-clapper', yaw: 0.36, pitch: 0.16, fitPadding: 1.15 },
+  'director-cuffs': { id: 'director-cuffs', yaw: 0.36, pitch: 0.24, fitPadding: 1.2 },
+  'bumblebee-hood': { id: 'bumblebee-hood', yaw: 0.46, pitch: 0.16, fitPadding: 1.24 },
+  'bumblebee-sweater': { id: 'bumblebee-sweater', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'bumblebee-collar': { id: 'bumblebee-collar', yaw: 0.34, pitch: 0.22, fitPadding: 1.18 },
+  'bumblebee-wings': { id: 'bumblebee-wings', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.14 },
 };
 
 export const PERSONA_THUMBNAIL_SPECS: Record<CatPersonaId, PersonaThumbnailSpec> = {
@@ -89,6 +119,55 @@ export interface ShopThumbnailSet {
 }
 
 let cachedThumbnails: ShopThumbnailSet | null = null;
+
+const NEW_SET_PAW_CUFF_KEY = {
+  'barista-cuffs': 'baristaCuffs',
+  'botanist-gloves': 'botanistGloves',
+  'courier-cuffs': 'courierCuffs',
+  'rainy-cuffs': 'rainyCuffs',
+  'director-cuffs': 'directorCuffs',
+} as const;
+type NewSetPawCuffId = keyof typeof NEW_SET_PAW_CUFF_KEY;
+const NEW_SET_PAW_CUFF_IDS = new Set<CatOutfitId>(Object.keys(NEW_SET_PAW_CUFF_KEY) as NewSetPawCuffId[]);
+
+const NEW_SET_PART_KEY: Partial<Record<CatOutfitId, readonly ['head' | 'body', keyof NewOutfitSetParts['head'] | keyof NewOutfitSetParts['body']]>> = {
+  'barista-beret': ['head', 'baristaBeret'],
+  'barista-apron': ['body', 'baristaApron'],
+  'barista-whisk': ['body', 'baristaWhisk'],
+  'botanist-hat': ['head', 'botanistHat'],
+  'botanist-jacket': ['body', 'botanistJacket'],
+  'botanist-loupe': ['head', 'botanistLoupe'],
+  'librarian-cardigan': ['body', 'librarianCardigan'],
+  'librarian-glasses': ['head', 'librarianGlasses'],
+  'librarian-tassel-scarf': ['body', 'librarianScarf'],
+  'librarian-bookstack': ['body', 'librarianBookstack'],
+  'courier-cap': ['head', 'courierCap'],
+  'courier-windbreaker': ['body', 'courierWindbreaker'],
+  'courier-satchel': ['body', 'courierSatchel'],
+  'rainy-hood': ['head', 'rainyHood'],
+  'rainy-slicker': ['body', 'rainySlicker'],
+  'rainy-umbrella': ['body', 'rainyUmbrella'],
+  'director-beret': ['head', 'directorBeret'],
+  'director-vest': ['body', 'directorVest'],
+  'director-clapper': ['body', 'directorClapper'],
+  'bumblebee-hood': ['head', 'bumblebeeHood'],
+  'bumblebee-sweater': ['body', 'bumblebeeSweater'],
+  'bumblebee-collar': ['body', 'beeCollar'],
+  'bumblebee-wings': ['body', 'beeWings'],
+};
+
+function resolveNewSetPart(
+  parts: NewOutfitSetParts,
+  id: CatOutfitId
+): THREE.Object3D | undefined {
+  const entry = NEW_SET_PART_KEY[id];
+  if (!entry) return undefined;
+  const [where, key] = entry;
+  if (where === 'head') {
+    return parts.head[key as keyof NewOutfitSetParts['head']];
+  }
+  return parts.body[key as keyof NewOutfitSetParts['body']];
+}
 
 export function buildIsolatedOutfitObject(
   id: CatOutfitId,
@@ -141,7 +220,19 @@ export function buildIsolatedOutfitObject(
     rightCuff.position.set(0.18, 0, 0);
     rightCuff.rotation.set(0.18, 0, -0.2);
     container.add(leftCuff, rightCuff);
-  } else {
+  } else if (NEW_SET_PAW_CUFF_IDS.has(id)) {
+    // New themed cuffs: pair.left/right live on leftArm/rightArm in the full rig;
+    // reparent them into the thumbnail container so the pair can be framed standalone.
+    const pair = rig.newSetParts.pawCuffs[NEW_SET_PAW_CUFF_KEY[id as NewSetPawCuffId]];
+    pair.group.visible = true;
+    pair.left.visible = true;
+    pair.right.visible = true;
+    pair.left.position.set(-0.2, 0, 0);
+    pair.left.rotation.set(0.18, 0, 0.2);
+    pair.right.position.set(0.2, 0, 0);
+    pair.right.rotation.set(0.18, 0, -0.2);
+    container.add(pair.left, pair.right);
+  } else { 
     const groupByOutfit: Partial<Record<CatOutfitId, THREE.Object3D>> = {
       'star-crown': rig.starCrownGroup,
       'wizard-hat': rig.wizardHatGroup,
@@ -192,12 +283,27 @@ export function buildIsolatedOutfitObject(
     if (id === 'propeller-beanie') {
       rig.propellerRotor.rotation.y = 0.55;
     }
-    const part = groupByOutfit[id];
+    const newPart = resolveNewSetPart(rig.newSetParts, id);
+    const part = newPart ?? groupByOutfit[id];
     if (part) {
       part.visible = true;
       container.add(part);
     }
-    if (id === 'pastel-cardigan') {
+    if (id === 'barista-apron') {
+      attachSleevePair(rig.newSetParts.sleeves.baristaApronSleeveL, rig.newSetParts.sleeves.baristaApronSleeveR);
+    } else if (id === 'botanist-jacket') {
+      attachSleevePair(rig.newSetParts.sleeves.botanistJacketSleeveL, rig.newSetParts.sleeves.botanistJacketSleeveR);
+    } else if (id === 'librarian-cardigan') {
+      attachSleevePair(rig.newSetParts.sleeves.librarianCardiganSleeveL, rig.newSetParts.sleeves.librarianCardiganSleeveR);
+    } else if (id === 'courier-windbreaker') {
+      attachSleevePair(rig.newSetParts.sleeves.courierWindbreakerSleeveL, rig.newSetParts.sleeves.courierWindbreakerSleeveR);
+    } else if (id === 'rainy-slicker') {
+      attachSleevePair(rig.newSetParts.sleeves.rainySlickerSleeveL, rig.newSetParts.sleeves.rainySlickerSleeveR);
+    } else if (id === 'director-vest') {
+      attachSleevePair(rig.newSetParts.sleeves.directorVestSleeveL, rig.newSetParts.sleeves.directorVestSleeveR);
+    } else if (id === 'bumblebee-sweater') {
+      attachSleevePair(rig.newSetParts.sleeves.bumblebeeSweaterSleeveL, rig.newSetParts.sleeves.bumblebeeSweaterSleeveR);
+    } else if (id === 'pastel-cardigan') {
       attachSleevePair(rig.pastelCardiganSleeveL, rig.pastelCardiganSleeveR);
     } else if (id === 'scholar-blazer') {
       attachSleevePair(rig.scholarBlazerSleeveL, rig.scholarBlazerSleeveR);

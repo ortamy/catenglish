@@ -22,7 +22,14 @@ export type CatOutfitSetId =
   | 'scholar-blazer-set'
   | 'harbor-sailor-set'
   | 'mountain-explorer-set'
-  | 'detective-trench-set';
+  | 'detective-trench-set'
+  | 'bakery-barista-set'
+  | 'botanist-greenhouse-set'
+  | 'night-owl-librarian-set'
+  | 'retro-courier-set'
+  | 'rainy-day-commuter-set'
+  | 'cinema-director-set'
+  | 'bumblebee-cat-set';
 
 export interface CatOutfitUnlockCondition {
   kind: 'cefr-level';
@@ -807,6 +814,406 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     accentHex: '#D97706',
     keepsPinkBowVisible: true,
   },
+  // ===== New themed sets (7 sets x 4 pieces, one piece per slot) =====
+  // Bakery Barista Set
+  {
+    id: 'barista-beret',
+    name: 'Bakery Barista Beret',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 30,
+    description:
+      'Soft cream baker beret with a fluted corduroy band and a tiny golden-outlined caramel rosette pin.',
+    ruDescription: 'Кремовый берет пекаря с ребристым кантом и значком-карамелью.',
+    accentHex: '#B48455',
+    keepsPinkBowVisible: true,
+    setId: 'bakery-barista-set',
+  },
+  {
+    id: 'barista-apron',
+    name: 'Cream Bistro Apron',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 45,
+    description:
+      'Oat-cream canvas barista apron with a forward cargo pocket, stitched waist ties, and rolled shoulder straps.',
+    ruDescription: 'Кремовый холщовый фартук бариста с большим карманом, завязками и мягкими бретелями.',
+    accentHex: '#E7D3B0',
+    keepsPinkBowVisible: true,
+    setId: 'bakery-barista-set',
+  },
+  {
+    id: 'barista-whisk',
+    name: 'Balloon Whisk & Cup',
+    slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
+    price: 25,
+    description:
+      'Polished steel balloon whisk tucked beside a mini latte cup on a cross-body baking strap.',
+    ruDescription: 'Венчик из блестящей стали и маленькая чашка латте на плечевом ремешке.',
+    accentHex: '#C8D3DD',
+    keepsPinkBowVisible: true,
+    setId: 'bakery-barista-set',
+  },
+  {
+    id: 'barista-cuffs',
+    name: 'Baker Folded Cuffs',
+    slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
+    price: 20,
+    description:
+      'Double-folded butter-cream linen cuffs with tiny cinnamon-button studs on both forepaws.',
+    ruDescription: 'Мягкие двойные манжеты цвета топлёного крема с пуговками-корицей.',
+    accentHex: '#F5E6CC',
+    keepsPinkBowVisible: true,
+    setId: 'bakery-barista-set',
+  },
+  // Botanist Greenhouse Set
+  {
+    id: 'botanist-hat',
+    name: 'Woven Straw Gardener Hat',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 35,
+    description:
+      'Wide woven straw sun hat with a braided olive ribbon, airy crown, and a tiny brass leaf pin.',
+    ruDescription: 'Плетёная соломенная шляпа с оливковой лентой, лёгкой тульей и латунным листиком.',
+    accentHex: '#D9B77A',
+    keepsPinkBowVisible: true,
+    setId: 'botanist-greenhouse-set',
+  },
+  {
+    id: 'botanist-jacket',
+    name: 'Greenhouse Olive Jacket',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 55,
+    description:
+      'Olive duck-canvas garden jacket with a moss knit collar, two seed pockets, and rolled sleeves.',
+    ruDescription: 'Оливковая садовая куртка из плотного хлопка с моховым воротником и карманами для семян.',
+    accentHex: '#6B8E23',
+    keepsPinkBowVisible: true,
+    setId: 'botanist-greenhouse-set',
+  },
+  {
+    id: 'botanist-loupe',
+    name: 'Brass Plant Loupe',
+    slot: 'face',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 35,
+    description:
+      'Brass-framed plant loupe hanging on a sage cord, with a crystal lens for inspecting sprouting leaves.',
+    ruDescription: 'Лупа в латунной оправе на шнурке цвета шалфея для разглядывания листочков.',
+    accentHex: '#B7791F',
+    keepsPinkBowVisible: true,
+    setId: 'botanist-greenhouse-set',
+  },
+  {
+    id: 'botanist-gloves',
+    name: 'Leaf-Green Gardening Gloves',
+    slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
+    price: 20,
+    description:
+      'Leaf-green canvas gardening gauntlets with darker thumb welts and a stitched seed tag ring.',
+    ruDescription: 'Салатовые садовые перчатки с тёмной отделкой по краям и биркой для семян.',
+    accentHex: '#4D7C0F',
+    keepsPinkBowVisible: true,
+    setId: 'botanist-greenhouse-set',
+  },
+  // Night Owl Librarian Set
+  {
+    id: 'librarian-cardigan',
+    name: 'Night Owl Knit Cardigan',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 55,
+    description:
+      'Midnight-navy cable-knit cardigan with a lavender ribbed placket, deep patch pockets, and horn buttons.',
+    ruDescription: 'Тёмно-синий вязаный кардиган с лавандовой планкой, глубокими карманами и пуговицами.',
+    accentHex: '#312E81',
+    keepsPinkBowVisible: true,
+    setId: 'night-owl-librarian-set',
+  },
+  {
+    id: 'librarian-glasses',
+    name: 'Round Reading Spectacles',
+    slot: 'face',
+    rarity: 'common',
+    source: 'shop',
+    price: 25,
+    description:
+      'Thin gold round reading lenses with lavender-tinted glass and neat librarian chains on the temples.',
+    ruDescription: 'Круглые очки-кругляши в тонкой золотой оправе с лавандовыми линзами.',
+    accentHex: '#9333EA',
+    keepsPinkBowVisible: true,
+    setId: 'night-owl-librarian-set',
+  },
+  {
+    id: 'librarian-tassel-scarf',
+    name: 'Bookmark Tassel Scarf',
+    slot: 'neck',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 30,
+    description:
+      'Velvet bookmark-style neck ribbon in plum with long golden tassel ends and a small embossed owl clasp.',
+    ruDescription: 'Лента-закладка цвета сливы с золотыми кисточками и застёжкой-совой.',
+    accentHex: '#6B21A8',
+    keepsPinkBowVisible: true,
+    setId: 'night-owl-librarian-set',
+  },
+  {
+    id: 'librarian-bookstack',
+    name: 'Stacks of Books Quiver',
+    slot: 'back',
+    rarity: 'rare',
+    source: 'shop',
+    price: 45,
+    description:
+      'Leaning tower of three leather-bound books with gilded spines and a bookmark ribbon strapped to the back.',
+    ruDescription: 'Стопка из трёх кожаных книг с золотыми корешками и закладками за спиной.',
+    accentHex: '#7C2D12',
+    keepsPinkBowVisible: true,
+    setId: 'night-owl-librarian-set',
+  },
+  // Retro Courier Set
+  {
+    id: 'courier-cap',
+    name: 'Retro Courier Cap',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 30,
+    description:
+      'Sky-blue retro cycling cap with a curved short visor, cream piping, and a tiny winged-post patch.',
+    ruDescription: 'Голубая ретро-кепка курьера с коротким козырьком, светлым кантом и нашивкой Почты.',
+    accentHex: '#7DD3FC',
+    keepsPinkBowVisible: true,
+    setId: 'retro-courier-set',
+  },
+  {
+    id: 'courier-windbreaker',
+    name: 'Peach Pastel Windbreaker',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 50,
+    description:
+      'Pastel peach-and-sky windbreaker with a zip placket, snap collar, reflective stripes, and roomy sleeves.',
+    ruDescription: 'Ветровка пастельного персиково-голубого цвета на молнии со светоотражающей полосой.',
+    accentHex: '#FDBA74',
+    keepsPinkBowVisible: true,
+    setId: 'retro-courier-set',
+  },
+  {
+    id: 'courier-satchel',
+    name: 'Crossbody Parcel Satchel',
+    slot: 'back',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 40,
+    description:
+      'Tan canvas mail satchel worn across the shoulder with twin buckles, stitched flap, and an airmail stripe.',
+    ruDescription: 'Почтовая сумка цвета охры через плечо с двумя пряжками и авиационной полосой.',
+    accentHex: '#C2410C',
+    keepsPinkBowVisible: true,
+    setId: 'retro-courier-set',
+  },
+  {
+    id: 'courier-cuffs',
+    name: 'Retro Couriers Straps',
+    slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
+    price: 20,
+    description:
+      'Twin ribbed cuff straps in coral and sky with a small buckle loop for high-speed deliveries.',
+    ruDescription: 'Парные манжеты-фиксаторы кораллового и небесного цвета с маленькими пряжками.',
+    accentHex: '#F87171',
+    keepsPinkBowVisible: true,
+    setId: 'retro-courier-set',
+  },
+  // Rainy Day Commuter Set
+  {
+    id: 'rainy-hood',
+    name: 'Raincloud Hood with Ears',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 35,
+    description:
+      'Glossy storm-blue rain hood with plush-lined chin strap and tiny rounded ear pockets that frame the cat’s ears.',
+    ruDescription: 'Синий дождевой капюшон с ушками и мягкой подкладкой, не скрывающий кошачьих ушек.',
+    accentHex: '#1E40AF',
+    keepsPinkBowVisible: true,
+    setId: 'rainy-day-commuter-set',
+  },
+  {
+    id: 'rainy-slicker',
+    name: 'Storm Commuter Slicker',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 50,
+    description:
+      'Mist-blue rain slicker with a wide storm placket, sealed snap pockets, reflective hem, and droplet sheen.',
+    ruDescription: 'Дождевик небесно-серого цвета с широкой планкой, кнопками, светящимся кантом и водоотталкивающим блеском.',
+    accentHex: '#38BDF8',
+    keepsPinkBowVisible: true,
+    setId: 'rainy-day-commuter-set',
+  },
+  {
+    id: 'rainy-umbrella',
+    name: 'Pocket Umbrella Charm',
+    slot: 'back',
+    rarity: 'common',
+    source: 'shop',
+    price: 25,
+    description:
+      'Folded lemon-yellow pocket umbrella strapped diagonally across the back with a curved wooden handle.',
+    ruDescription: 'Сложенный лимонный зонтик-аксессуар за спиной с изогнутой деревянной ручкой.',
+    accentHex: '#FDE047',
+    keepsPinkBowVisible: true,
+    setId: 'rainy-day-commuter-set',
+  },
+  {
+    id: 'rainy-cuffs',
+    name: 'Rubber Rain Cuffs',
+    slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
+    price: 20,
+    description:
+      'Splash-proof rubber storm cuffs in cool grey with yellow snap tabs and a glittering water-resistant finish.',
+    ruDescription: 'Резиновые дождевые манжеты с жёлтыми кнопками и блестящим водостойким покрытием.',
+    accentHex: '#64748B',
+    keepsPinkBowVisible: true,
+    setId: 'rainy-day-commuter-set',
+  },
+  // Cinema Director Set
+  {
+    id: 'director-beret',
+    name: 'Director Notebook Beret',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 35,
+    description:
+      'Slate-indigo director beret with a crimson band, a small brass clapboard pin, and a jaunty studio tilt.',
+    ruDescription: 'Сине-серый берет режиссёра с алым кантом и латунным значком-хлопушкой.',
+    accentHex: '#4C1D95',
+    keepsPinkBowVisible: true,
+    setId: 'cinema-director-set',
+  },
+  {
+    id: 'director-vest',
+    name: 'Director Utility Vest',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 55,
+    description:
+      'Charcoal utility vest with four bellows pockets, brass snap buttons, a slate lining, and rolled shoulder seams.',
+    ruDescription: 'Утилитарный жилет режиссёра с четырьмя накладными карманами, латунными кнопками и подкладкой.',
+    accentHex: '#1F2937',
+    keepsPinkBowVisible: true,
+    setId: 'cinema-director-set',
+  },
+  {
+    id: 'director-clapper',
+    name: 'Clapperboard & Megaphone',
+    slot: 'neck',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 35,
+    description:
+      'Black-and-white striped director clapperboard on a crossbody strap with a brass speaker-megaphone charm.',
+    ruDescription: 'Хлопушка в чёрно-белую полоску на ремне с латунным рупором-подвеской.',
+    accentHex: '#111827',
+    keepsPinkBowVisible: true,
+    setId: 'cinema-director-set',
+  },
+  {
+    id: 'director-cuffs',
+    name: 'Director Cuff Braces',
+    slot: 'paws',
+    rarity: 'common',
+    source: 'shop',
+    price: 20,
+    description:
+      'Crisp white directors cuffs with black clapperboard stripes and gold button studs on both paws.',
+    ruDescription: 'Белые манжеты режиссёра с чёрной полосой и золотыми пуговками на обеих лапках.',
+    accentHex: '#F8FAFC',
+    keepsPinkBowVisible: true,
+    setId: 'cinema-director-set',
+  },
+  // Bumblebee Cat Set
+  {
+    id: 'bumblebee-hood',
+    name: 'Bumblebee Hood with Antennae',
+    slot: 'head',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 40,
+    description:
+      'Sunny-yellow hood with two springy black-tipped antennae and open ear pockets so the cat’s own ears stay visible.',
+    ruDescription: 'Жёлтый капюшон-пчёлка с двумя усиками на пружинках и открытыми ушками котика.',
+    accentHex: '#FACC15',
+    keepsPinkBowVisible: true,
+    setId: 'bumblebee-cat-set',
+  },
+  {
+    id: 'bumblebee-sweater',
+    name: 'Bumblebee Striped Sweater',
+    slot: 'top',
+    rarity: 'rare',
+    source: 'shop',
+    price: 50,
+    description:
+      'Soft bee-yellow knit sweater with bold charcoal stripes, ribbed hem, and buzzy little wrist bands.',
+    ruDescription: 'Мягкий жёлто-чёрный полосатый свитер с рубчатой резинкой и манжетками.',
+    accentHex: '#FDE047',
+    keepsPinkBowVisible: true,
+    setId: 'bumblebee-cat-set',
+  },
+  {
+    id: 'bumblebee-collar',
+    name: 'Fluffy Bumblebee Collar',
+    slot: 'neck',
+    rarity: 'common',
+    source: 'shop',
+    price: 35,
+    description:
+      'Fluffy cotton-white cloud collar with a tiny embroidered honeybee brooch at the throat.',
+    ruDescription: 'Пушистый белый воротник-облако с маленькой вышитой пчёлкой у горлышка.',
+    accentHex: '#FFFFFF',
+    keepsPinkBowVisible: true,
+    setId: 'bumblebee-cat-set',
+  },
+  {
+    id: 'bumblebee-wings',
+    name: 'Translucent Bee Wings',
+    slot: 'back',
+    rarity: 'rare',
+    source: 'shop',
+    price: 45,
+    description:
+      'Pair of delicate translucent wings with amber veins and soft glow, perched above the tail like a real bumblebee.',
+    ruDescription: 'Полупрозрачные крылышки пчёлки с янтарными прожилками и мягким свечением за спиной.',
+    accentHex: '#A5F3FC',
+    keepsPinkBowVisible: true,
+    setId: 'bumblebee-cat-set',
+  },
 ];
 
 export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
@@ -855,9 +1262,105 @@ export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
     discountPercent: 20,
     itemIds: ['detective-cap', 'detective-trench', 'detective-loupe', 'paw-cuffs'],
   },
+  {
+    id: 'bakery-barista-set',
+    name: 'Bakery Barista Set',
+    subtitle: 'Cream baker beret, cargo-pocket apron, steel whisk & latte strap, butter-cream cuffs.',
+    ruSubtitle: 'Кремовый берет пекаря, фартук с карманом, венчик с чашкой и мягкие манжеты.',
+    accentHex: '#B48455',
+    discountPercent: 20,
+    itemIds: ['barista-beret', 'barista-apron', 'barista-whisk', 'barista-cuffs'],
+  },
+  {
+    id: 'botanist-greenhouse-set',
+    name: 'Botanist Greenhouse Set',
+    subtitle: 'Woven straw sun hat, olive canvas jacket, brass plant loupe & leaf-green gardening gloves.',
+    ruSubtitle: 'Соломенная шляпа, оливковая куртка, латунная лупа и садовые перчатки.',
+    accentHex: '#6B8E23',
+    discountPercent: 20,
+    itemIds: ['botanist-hat', 'botanist-jacket', 'botanist-loupe', 'botanist-gloves'],
+  },
+  {
+    id: 'night-owl-librarian-set',
+    name: 'Night Owl Librarian Set',
+    subtitle: 'Midnight-navy knit cardigan, round gold spectacles, bookmark-tassel scarf & a stack of books.',
+    ruSubtitle: 'Тёмно-синий кардиган, круглые очки, шарф-закладка с кисточкой и стопка книг.',
+    accentHex: '#6B21A8',
+    discountPercent: 20,
+    itemIds: ['librarian-cardigan', 'librarian-glasses', 'librarian-tassel-scarf', 'librarian-bookstack'],
+  },
+  {
+    id: 'retro-courier-set',
+    name: 'Retro Courier Set',
+    subtitle: 'Sky-blue courier cap, peach pastel windbreaker, crossbody parcel satchel & retro cuff straps.',
+    ruSubtitle: 'Ретро-кепка курьера, персиковая ветровка, почтовая сумка через плечо и манжеты-фиксаторы.',
+    accentHex: '#F59E0B',
+    discountPercent: 20,
+    itemIds: ['courier-cap', 'courier-windbreaker', 'courier-satchel', 'courier-cuffs'],
+  },
+  {
+    id: 'rainy-day-commuter-set',
+    name: 'Rainy Day Commuter Set',
+    subtitle: 'Glossy rain hood with ears, storm-blue slicker, folded umbrella charm & rubber rain cuffs.',
+    ruSubtitle: 'Капюшон с ушками, плащ-дождевик, зонтик-аксессуар и резиновые манжеты.',
+    accentHex: '#38BDF8',
+    discountPercent: 20,
+    itemIds: ['rainy-hood', 'rainy-slicker', 'rainy-umbrella', 'rainy-cuffs'],
+  },
+  {
+    id: 'cinema-director-set',
+    name: 'Cinema Director Set',
+    subtitle: 'Indigo director beret, pocketed utility vest, clapperboard strap & crisp white cuffs.',
+    ruSubtitle: 'Берет режиссёра, жилет с карманами, хлопушка на ремне и белые манжеты.',
+    accentHex: '#4C1D95',
+    discountPercent: 20,
+    itemIds: ['director-beret', 'director-vest', 'director-clapper', 'director-cuffs'],
+  },
+  {
+    id: 'bumblebee-cat-set',
+    name: 'Bumblebee Cat Set',
+    subtitle: 'Sunny hood with antennae, striped bee sweater, fluffy white collar & translucent wings.',
+    ruSubtitle: 'Жёлтый капюшон с усиками, полосатый свитер, белый пушистый воротник и полупрозрачные крылышки.',
+    accentHex: '#FACC15',
+    discountPercent: 20,
+    itemIds: ['bumblebee-hood', 'bumblebee-sweater', 'bumblebee-collar', 'bumblebee-wings'],
+  },
 ];
 
 const VALID_OUTFIT_ID_SET = new Set<string>(CAT_OUTFIT_CATALOG.map((o) => o.id));
+
+/**
+ * The 7 themed boutique sets added on top of the original 5 curated sets.
+ * They are premium cosmetics sold through the shop only: mystery crate rolls,
+ * referral gifts and Meowland chest drops must not include them, otherwise the
+ * bundle price (and the shop purchase) would be bypassed by free drops.
+ */
+export const BOUTIQUE_OUTFIT_SET_ITEM_IDS: ReadonlySet<string> = new Set(
+  CAT_OUTFIT_SETS.filter((s) =>
+    [
+      'bakery-barista-set',
+      'botanist-greenhouse-set',
+      'night-owl-librarian-set',
+      'retro-courier-set',
+      'rainy-day-commuter-set',
+      'cinema-director-set',
+      'bumblebee-cat-set',
+    ].includes(s.id)
+  ).flatMap((s) => s.itemIds)
+);
+
+export function isBoutiqueOutfitSetItem(id: string): boolean {
+  return BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(id);
+}
+
+/**
+ * Catalog slice eligible for free mystery drops (social crates, referral gifts,
+ * Meowland chests). Milestone exclusives and boutique set pieces are excluded;
+ * everything else in the original catalog keeps its historic drop behaviour.
+ */
+export const MYSTERY_DROP_ELIGIBLE_CATALOG: ReadonlyArray<CatOutfitItem> = CAT_OUTFIT_CATALOG.filter(
+  (item) => item.source !== 'milestone' && !BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id)
+);
 
 export function isValidCatOutfitId(id: string): id is CatOutfitId {
   return VALID_OUTFIT_ID_SET.has(id);

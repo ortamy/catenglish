@@ -119,6 +119,29 @@ export interface CatMaterialLibrary {
   celestialPeriwinkleMat: THREE.MeshStandardMaterial;
   celestialCapeMat: THREE.MeshPhysicalMaterial;
   sovereignIvoryMat: THREE.MeshPhysicalMaterial;
+  baristaCreamMat: THREE.MeshPhysicalMaterial;
+  baristaBeretMat: THREE.MeshPhysicalMaterial;
+  baristaButterCuffMat: THREE.MeshPhysicalMaterial;
+  botanistStrawMat: THREE.MeshPhysicalMaterial;
+  botanistOliveMat: THREE.MeshPhysicalMaterial;
+  botanistMossMat: THREE.MeshPhysicalMaterial;
+  botanistGloveMat: THREE.MeshPhysicalMaterial;
+  librarianKnitMat: THREE.MeshPhysicalMaterial;
+  librarianLavenderMat: THREE.MeshPhysicalMaterial;
+  librarianBookMat: THREE.MeshPhysicalMaterial;
+  courierCapMat: THREE.MeshPhysicalMaterial;
+  courierWindbreakerMat: THREE.MeshPhysicalMaterial;
+  courierCanvasMat: THREE.MeshPhysicalMaterial;
+  rainyHoodMat: THREE.MeshPhysicalMaterial;
+  rainySlickerMat: THREE.MeshPhysicalMaterial;
+  rainyRubberMat: THREE.MeshStandardMaterial;
+  directorBeretMat: THREE.MeshStandardMaterial;
+  directorVestMat: THREE.MeshPhysicalMaterial;
+  directorClapperMat: THREE.MeshStandardMaterial;
+  beeYellowMat: THREE.MeshPhysicalMaterial;
+  beeStripeKnitMat: THREE.MeshPhysicalMaterial;
+  beeFluffMat: THREE.MeshPhysicalMaterial;
+  beeWingMat: THREE.MeshStandardMaterial;
   updateTimeDisplay: (kind: 'month' | 'day' | 'clock', label: string) => void;
   updateWordBlocks: (labels: string[]) => void;
   updateClauseBridge: (labels: [string, string, string?]) => void;
@@ -615,6 +638,111 @@ function createNavyWoolTexture(maxAniso: number): THREE.CanvasTexture {
   return tex;
 }
 
+function createStrawWeaveTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#D9B77A';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 16) {
+    for (let x = 0; x < 128; x += 32) {
+      const offset = (y / 16) % 2 === 0 ? 0 : 16;
+      ctx.fillStyle = 'rgba(120, 80, 30, 0.28)';
+      ctx.fillRect(x + offset, y, 28, 3);
+      ctx.fillStyle = 'rgba(255, 240, 200, 0.35)';
+      ctx.fillRect(x + offset + 4, y + 6, 20, 4);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createLavenderCableKnitTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#312E81';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillStyle = 'rgba(196, 181, 253, 0.26)';
+    ctx.fillRect(x + 4, 0, 9, 256);
+    ctx.fillStyle = 'rgba(10, 10, 40, 0.35)';
+    ctx.fillRect(x + 20, 0, 7, 256);
+  }
+  ctx.strokeStyle = 'rgba(221, 214, 254, 0.32)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 256; y += 22) {
+    for (let x = 0; x < 256; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y);
+      ctx.lineTo(x + 16, y + 11);
+      ctx.lineTo(x + 26, y);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createBeeStripeTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#FDE047';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 24; y < 256; y += 64) {
+    ctx.fillStyle = '#1F2937';
+    ctx.fillRect(0, y, 256, 30);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.fillRect(0, y + 4, 256, 4);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.6, 1.6);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createBeeWingTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 128, 128);
+  grad.addColorStop(0, 'rgba(224, 242, 254, 0.92)');
+  grad.addColorStop(0.55, 'rgba(165, 243, 252, 0.55)');
+  grad.addColorStop(1, 'rgba(254, 240, 138, 0.35)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(180, 120, 20, 0.55)';
+  ctx.lineWidth = 3;
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 64);
+    ctx.quadraticCurveTo(60, i * 24, 128, i * 27);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibrary {
   const whiteboardTex = createWhiteboardTexture(maxAnisotropy);
   const busSignTex = createBusSignTexture(maxAnisotropy);
@@ -627,6 +755,10 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
   const necktieStripeTex = createNecktieStripeTexture(maxAnisotropy);
   const tweedPlaidTex = createTweedPlaidTexture(maxAnisotropy);
   const navyWoolTex = createNavyWoolTexture(maxAnisotropy);
+  const strawWeaveTex = createStrawWeaveTexture(maxAnisotropy);
+  const lavenderKnitTex = createLavenderCableKnitTexture(maxAnisotropy);
+  const beeStripeTex = createBeeStripeTexture(maxAnisotropy);
+  const beeWingTex = createBeeWingTexture(maxAnisotropy);
 
   const timeCanvas = document.createElement('canvas');
   timeCanvas.width = 256;
@@ -1574,6 +1706,197 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     side: THREE.DoubleSide,
   });
 
+  // ===== New themed outfit sets materials (7 sets x 4 pieces) =====
+  const baristaCreamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe7d3b0,
+    roughness: 0.86,
+    metalness: 0.01,
+    sheen: 0.5,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xfff7ed),
+    side: THREE.DoubleSide,
+  });
+  const baristaBeretMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf3e2c7,
+    roughness: 0.88,
+    metalness: 0.01,
+    sheen: 0.55,
+    sheenRoughness: 0.74,
+    sheenColor: new THREE.Color(0xfffbeb),
+  });
+  const baristaButterCuffMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf5e6cc,
+    roughness: 0.8,
+    metalness: 0.01,
+    sheen: 0.45,
+    sheenRoughness: 0.7,
+    side: THREE.DoubleSide,
+  });
+  const botanistStrawMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: strawWeaveTex,
+    roughness: 0.82,
+    metalness: 0.02,
+    sheen: 0.4,
+    sheenRoughness: 0.7,
+  });
+  const botanistOliveMat = new THREE.MeshPhysicalMaterial({
+    color: 0x6b8e23,
+    roughness: 0.82,
+    metalness: 0.02,
+    sheen: 0.45,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xd9f99d),
+    side: THREE.DoubleSide,
+  });
+  const botanistMossMat = new THREE.MeshPhysicalMaterial({
+    color: 0x4d7c0f,
+    roughness: 0.86,
+    metalness: 0.02,
+    sheen: 0.5,
+    sheenRoughness: 0.74,
+    sheenColor: new THREE.Color(0xbbf7d0),
+    side: THREE.DoubleSide,
+  });
+  const botanistGloveMat = new THREE.MeshPhysicalMaterial({
+    color: 0x84cc16,
+    roughness: 0.78,
+    metalness: 0.02,
+    sheen: 0.4,
+    sheenRoughness: 0.7,
+  });
+  const librarianKnitMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: lavenderKnitTex,
+    roughness: 0.9,
+    metalness: 0.01,
+    sheen: 0.58,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0xe0e7ff),
+    side: THREE.DoubleSide,
+  });
+  const librarianLavenderMat = new THREE.MeshPhysicalMaterial({
+    color: 0xa78bfa,
+    roughness: 0.72,
+    metalness: 0.02,
+    sheen: 0.5,
+    sheenRoughness: 0.66,
+    sheenColor: new THREE.Color(0xf5f3ff),
+    side: THREE.DoubleSide,
+  });
+  const librarianBookMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7c2d12,
+    roughness: 0.7,
+    metalness: 0.04,
+    sheen: 0.3,
+    sheenRoughness: 0.6,
+  });
+  const courierCapMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7dd3fc,
+    roughness: 0.74,
+    metalness: 0.02,
+    sheen: 0.42,
+    sheenRoughness: 0.7,
+  });
+  const courierWindbreakerMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfdba74,
+    roughness: 0.52,
+    metalness: 0.04,
+    sheen: 0.55,
+    sheenRoughness: 0.46,
+    sheenColor: new THREE.Color(0xfff7ed),
+    side: THREE.DoubleSide,
+  });
+  const courierCanvasMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc2410c,
+    roughness: 0.82,
+    metalness: 0.02,
+    sheen: 0.35,
+    sheenRoughness: 0.74,
+  });
+  const rainyHoodMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1e40af,
+    roughness: 0.34,
+    metalness: 0.06,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.24,
+    sheen: 0.3,
+    sheenRoughness: 0.4,
+  });
+  const rainySlickerMat = new THREE.MeshPhysicalMaterial({
+    color: 0x38bdf8,
+    roughness: 0.36,
+    metalness: 0.05,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.28,
+    side: THREE.DoubleSide,
+  });
+  const rainyRubberMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    roughness: 0.28,
+    metalness: 0.08,
+    emissive: 0x0f172a,
+    emissiveIntensity: 0.06,
+  });
+  const directorBeretMat = new THREE.MeshStandardMaterial({
+    color: 0x4c1d95,
+    roughness: 0.8,
+    metalness: 0.02,
+  });
+  const directorVestMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1f2937,
+    roughness: 0.82,
+    metalness: 0.03,
+    sheen: 0.4,
+    sheenRoughness: 0.7,
+    sheenColor: new THREE.Color(0x94a3b8),
+    side: THREE.DoubleSide,
+  });
+  const directorClapperMat = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.6,
+    metalness: 0.05,
+  });
+  const beeYellowMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfde047,
+    roughness: 0.78,
+    metalness: 0.01,
+    sheen: 0.5,
+    sheenRoughness: 0.7,
+    sheenColor: new THREE.Color(0xfff9c4),
+    side: THREE.DoubleSide,
+  });
+  const beeStripeKnitMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: beeStripeTex,
+    roughness: 0.88,
+    metalness: 0.01,
+    sheen: 0.55,
+    sheenRoughness: 0.76,
+    sheenColor: new THREE.Color(0xfffde7),
+    side: THREE.DoubleSide,
+  });
+  const beeFluffMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.96,
+    metalness: 0,
+    sheen: 0.85,
+    sheenRoughness: 0.9,
+    sheenColor: new THREE.Color(0xffffff),
+  });
+  const beeWingMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: beeWingTex,
+    roughness: 0.2,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    emissive: 0x7dd3fc,
+    emissiveIntensity: 0.14,
+  });
+
   const allMaterials = [
     furWhite,
     furNavy,
@@ -1693,6 +2016,29 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     celestialPeriwinkleMat,
     celestialCapeMat,
     sovereignIvoryMat,
+    baristaCreamMat,
+    baristaBeretMat,
+    baristaButterCuffMat,
+    botanistStrawMat,
+    botanistOliveMat,
+    botanistMossMat,
+    botanistGloveMat,
+    librarianKnitMat,
+    librarianLavenderMat,
+    librarianBookMat,
+    courierCapMat,
+    courierWindbreakerMat,
+    courierCanvasMat,
+    rainyHoodMat,
+    rainySlickerMat,
+    rainyRubberMat,
+    directorBeretMat,
+    directorVestMat,
+    directorClapperMat,
+    beeYellowMat,
+    beeStripeKnitMat,
+    beeFluffMat,
+    beeWingMat,
   ];
   const allTextures = [
     whiteboardTex,
@@ -1706,6 +2052,10 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     necktieStripeTex,
     tweedPlaidTex,
     navyWoolTex,
+    strawWeaveTex,
+    lavenderKnitTex,
+    beeStripeTex,
+    beeWingTex,
     timeTex,
     wordBlockTex,
     clauseBridgeTex,
@@ -1830,6 +2180,29 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     celestialPeriwinkleMat,
     celestialCapeMat,
     sovereignIvoryMat,
+    baristaCreamMat,
+    baristaBeretMat,
+    baristaButterCuffMat,
+    botanistStrawMat,
+    botanistOliveMat,
+    botanistMossMat,
+    botanistGloveMat,
+    librarianKnitMat,
+    librarianLavenderMat,
+    librarianBookMat,
+    courierCapMat,
+    courierWindbreakerMat,
+    courierCanvasMat,
+    rainyHoodMat,
+    rainySlickerMat,
+    rainyRubberMat,
+    directorBeretMat,
+    directorVestMat,
+    directorClapperMat,
+    beeYellowMat,
+    beeStripeKnitMat,
+    beeFluffMat,
+    beeWingMat,
     updateTimeDisplay,
     updateWordBlocks,
     updateClauseBridge,

@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CAT_OUTFIT_CATALOG } from './catOutfitShopEngine.ts';
+import {
+  BOUTIQUE_OUTFIT_SET_ITEM_IDS,
+  CAT_OUTFIT_CATALOG,
+  MYSTERY_DROP_ELIGIBLE_CATALOG,
+} from './catOutfitShopEngine.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { ServerAccountStore } from './serverAccountStore.ts';
 import {
@@ -35,8 +39,10 @@ test('rollWeightedMysteryOutfit respects rarity tiers and excludes owned outfits
   assert.equal(getOutfitRarity(epicItem.id), 'epic');
   assert.equal(getOutfitRarity(legendaryItem.id), 'legendary');
 
-  const alreadyOwned = CAT_OUTFIT_CATALOG.slice(0, -2).map((o) => o.id);
-  const expectedRemaining = new Set(CAT_OUTFIT_CATALOG.slice(-2).map((o) => o.id));
+  // Only the original drop-eligible catalog participates in mystery rolls:
+  // the 7 boutique sets and milestone items are excluded from free drops.
+  const alreadyOwned = MYSTERY_DROP_ELIGIBLE_CATALOG.slice(0, -2).map((o) => o.id);
+  const expectedRemaining = new Set(MYSTERY_DROP_ELIGIBLE_CATALOG.slice(-2).map((o) => o.id));
 
   for (const r of [0, 0.25, 0.5, 0.85, 0.99]) {
     const roll = rollWeightedMysteryOutfit(alreadyOwned, () => r);
@@ -47,11 +53,25 @@ test('rollWeightedMysteryOutfit respects rarity tiers and excludes owned outfits
   }
 
   // When every catalog item is owned, falls back cleanly with allAlreadyOwned = true
-  const fullCatalogOwned = CAT_OUTFIT_CATALOG.map((o) => o.id);
+  const fullCatalogOwned = MYSTERY_DROP_ELIGIBLE_CATALOG.map((o) => o.id);
   const fallbackRoll = rollWeightedMysteryOutfit(fullCatalogOwned, () => 0.4);
   assert.ok(fallbackRoll);
   assert.equal(fallbackRoll.allAlreadyOwned, true);
-  assert.equal(fallbackRoll.poolSize, CAT_OUTFIT_CATALOG.length);
+  assert.equal(fallbackRoll.poolSize, MYSTERY_DROP_ELIGIBLE_CATALOG.length);
+
+  // Exhaustive sweep: none of the 28 boutique set pieces may ever be rolled, even with a huge RNG grid.
+  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 28);
+  for (let i = 0; i < 400; i++) {
+    const roll = rollWeightedMysteryOutfit([], () => i / 400);
+    assert.ok(roll);
+    assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(roll.outfit.id), false, `Boutique item ${roll.outfit.id} leaked into mystery drop`);
+    assert.notEqual(roll.outfit.source, 'milestone');
+  }
+  for (const owned of [CAT_OUTFIT_CATALOG.map((o) => o.id), []]) {
+    const roll = rollWeightedMysteryOutfit(owned, () => 0.5);
+    assert.ok(roll);
+    assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(roll.outfit.id), false);
+  }
 });
 
 test('applyReferralGiftDropInProgress awards unowned outfit, +15 coins, and prevents double claims or self-referral', () => {

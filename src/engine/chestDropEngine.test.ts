@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CURRICULUM_LESSON_SUMMARIES } from '../data/curriculumIndex.ts';
-import { RARITY_META } from './catOutfitShopEngine.ts';
+import { BOUTIQUE_OUTFIT_SET_ITEM_IDS, RARITY_META } from './catOutfitShopEngine.ts';
 import {
   CEFR_LEGENDARY_OUTFIT_MAP,
   CHEST_DROP_TABLES,
@@ -40,6 +40,16 @@ test('chest drop pools exclude CEFR milestone exclusives and honor weighted rari
   assert.ok(eligible.length > 0);
   for (const item of eligible) {
     assert.notEqual(item.source, 'milestone');
+    assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id), false, `Boutique item ${item.id} leaked into chest pool`);
+  }
+  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 28);
+
+  // Exhaustive sweep over every rarity bucket and RNG value: no chest ever yields a boutique set piece.
+  for (const kind of ['common', 'rare', 'mythic', 'legendary'] as const) {
+    for (let i = 0; i < 100; i++) {
+      const roll = rollChestReward([], kind, () => i / 100);
+      assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(roll.item.id), false, `Chest ${kind} dropped boutique item ${roll.item.id}`);
+    }
   }
 
   for (const kind of ['common', 'rare', 'mythic', 'legendary'] as const) {
