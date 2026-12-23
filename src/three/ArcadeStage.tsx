@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
@@ -198,17 +199,16 @@ export const ArcadeStage: React.FC<ArcadeStageProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        alpha: false,
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'default',
+      alpha: false,
+    });
+    if (!safeRenderer) {
       setWebglFallback(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;

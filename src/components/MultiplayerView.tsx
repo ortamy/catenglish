@@ -70,8 +70,11 @@ import {
   SPEAKING_ROUND_XP_REWARD,
 } from '../engine/speakingClubCatalog';
 import {
+  buildLocalAiCompanionBot,
   buildOptimisticRoomSummary,
   buildOptimisticSelfPlayer,
+  LOCAL_AI_BOT_PLAYER_ID,
+  MATCHMAKING_WAIT_TIMEOUT_MS,
   pickDirectClubRoom,
   resolveMeowhubEscapeAction,
 } from '../engine/meowhubCinemaEngine';
@@ -313,6 +316,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     'idle' | 'connecting' | 'connected' | 'reconnecting'
   >('idle');
   const [roomError, setRoomError] = useState<string | null>(null);
+  const [matchmakingTimedOut, setMatchmakingTimedOut] = useState(false);
+  const [localBotActive, setLocalBotActive] = useState(false);
 
   // Chat & moderation
   const [chatInput, setChatInput] = useState('');
@@ -511,6 +516,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           setSelfPlayerId(event.selfPlayerId);
           setActiveRoom(event.room);
           setPlayers(event.players);
+          if (event.players.length >= 2) {
+            setMatchmakingTimedOut(false);
+            setLocalBotActive(false);
+          }
           setChatHistory(dedupeChatHistory(event.chatHistory));
           setActivity(event.activity);
           const resolvedTheme =
@@ -521,19 +530,24 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             rewardedSpeakingRoundsRef.current.clear();
             setSpeakingRoundToast(null);
             setSelectedQuizOption(null);
+            setMatchmakingTimedOut(false);
+            setLocalBotActive(false);
           }
           break;
         }
         case 'player:joined': {
           setActiveRoom(event.room);
+          setMatchmakingTimedOut(false);
+          setLocalBotActive(false);
           setPlayers((prev) => {
-            const exists = prev.some((p) => p.playerId === event.player.playerId);
+            const withoutBot = prev.filter((p) => p.playerId !== LOCAL_AI_BOT_PLAYER_ID);
+            const exists = withoutBot.some((p) => p.playerId === event.player.playerId);
             if (exists) {
-              return prev.map((p) =>
+              return withoutBot.map((p) =>
                 p.playerId === event.player.playerId ? event.player : p
               );
             }
-            return [...prev, event.player];
+            return [...withoutBot, event.player];
           });
           break;
         }
@@ -933,9 +947,71 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     setPlayers([]);
     setChatHistory([]);
     setActivity(null);
+    setMatchmakingTimedOut(false);
+    setLocalBotActive(false);
     setConnectionState('idle');
     fetchRooms();
   }, [detachSocket, sendWs, fetchRooms]);
+
+  const realPlayerCount = useMemo(
+    () => players.filter((p) => p.playerId !== LOCAL_AI_BOT_PLAYER_ID).length,
+    [players]
+  );
+
+  // Trigger a gentle AI practice bot prompt if connection stalls or room stays solo past wait timeout
+  useEffect(() => {
+    if (!activeRoom || localBotActive || realPlayerCount >= 2) {
+      if (realPlayerCount >= 2) {
+        setMatchmakingTimedOut(false);
+      }
+      return;
+    }
+    const waiting =
+      connectionState === 'connecting' ||
+      connectionState === 'reconnecting' ||
+      (connectionState === 'connected' && realPlayerCount <= 1);
+    if (!waiting) return;
+    const timerId = window.setTimeout(() => {
+      setMatchmakingTimedOut(true);
+    }, MATCHMAKING_WAIT_TIMEOUT_MS);
+    return () => window.clearTimeout(timerId);
+  }, [activeRoom, connectionState, localBotActive, realPlayerCount]);
+
+  const handleToggleLocalBot = useCallback(() => {
+    if (!activeRoom) return;
+    if (localBotActive) {
+      setLocalBotActive(false);
+      setPlayers((prev) => prev.filter((p) => p.playerId !== LOCAL_AI_BOT_PLAYER_ID));
+      return;
+    }
+    const bot = buildLocalAiCompanionBot(activeRoom);
+    const now = Date.now();
+    const greeting = t('meowhub.botJoinedNotice');
+    setLocalBotActive(true);
+    setMatchmakingTimedOut(false);
+    setPlayers((prev) => [
+      ...prev.filter((p) => p.playerId !== LOCAL_AI_BOT_PLAYER_ID),
+      bot,
+    ]);
+    setChatHistory((prev) =>
+      appendDedupedChatMessage(prev, {
+        id: `bot-greet-${now}`,
+        roomId: activeRoom.roomId,
+        playerId: LOCAL_AI_BOT_PLAYER_ID,
+        nickname: bot.nickname,
+        tagSuffix: bot.tagSuffix,
+        catPersona: bot.catPersona,
+        text: greeting,
+        kind: 'ai-cohost',
+        createdAt: now,
+      })
+    );
+    setChatBubblesByPlayer((prev) => ({
+      ...prev,
+      [LOCAL_AI_BOT_PLAYER_ID]: { text: greeting, expiresAt: now + 6500 },
+    }));
+    onMeow();
+  }, [activeRoom, localBotActive, onMeow, t]);
 
   useEffect(() => {
     intentionalLeaveRef.current = false;
@@ -1592,6 +1668,27 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             }}
             className="rounded-none border-0"
           />
+
+          {/* Matchmaking Wait Timeout / AI Companion Bot Prompt */}
+          {(matchmakingTimedOut || localBotActive) && (
+            <div
+              data-testid="meowhub-bot-backfill-banner"
+              className="absolute top-[74px] sm:top-[68px] left-2.5 z-20 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#090D16]/86 backdrop-blur-md border border-indigo-400/50 text-xs text-slate-100 shadow-lg"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="truncate max-w-[200px] sm:max-w-[260px]">
+                {localBotActive ? 'Milo AI' : t('meowhub.botWaitPrompt')}
+              </span>
+              <button
+                type="button"
+                data-testid="meowhub-add-ai-bot-btn"
+                onClick={handleToggleLocalBot}
+                className="min-h-[28px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap shrink-0"
+              >
+                {localBotActive ? t('meowhub.removeBot') : t('meowhub.addBot')}
+              </button>
+            </div>
+          )}
 
           {/* Compact Collapsible Top Overlay Bar */}
           {hudCollapsed ? (
@@ -2589,6 +2686,26 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               {connectionState === 'reconnecting' && (
                 <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/45 border border-amber-300 dark:border-amber-700/70 text-xs font-bold text-amber-900 dark:text-amber-300">
                   {t('meowhub.reconnecting')}
+                </div>
+              )}
+
+              {(matchmakingTimedOut || localBotActive) && (
+                <div
+                  data-testid="meowhub-bot-backfill-banner-split"
+                  className={`absolute ${connectionState === 'reconnecting' ? 'top-12' : 'top-3'} left-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-indigo-200 dark:border-indigo-700/70 shadow-md text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)]`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
+                  <span className="truncate max-w-[190px] sm:max-w-[260px]">
+                    {localBotActive ? 'Milo AI' : t('meowhub.botWaitPrompt')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="meowhub-add-ai-bot-btn"
+                    onClick={handleToggleLocalBot}
+                    className="min-h-[28px] px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap shrink-0"
+                  >
+                    {localBotActive ? t('meowhub.removeBot') : t('meowhub.addBot')}
+                  </button>
                 </div>
               )}
 

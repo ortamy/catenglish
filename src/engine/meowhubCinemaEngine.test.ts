@@ -3,10 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  buildLocalAiCompanionBot,
   buildOptimisticRoomSummary,
   buildOptimisticSelfPlayer,
   evaluateCinemaHubCameraPose,
   getMeowhubCinemaPhysicsLayout,
+  LOCAL_AI_BOT_PLAYER_ID,
+  MATCHMAKING_WAIT_TIMEOUT_MS,
   MEOWHUB_CINEMA_BOUNDS,
   MEOWHUB_CINEMA_PORTALS,
   MEOWHUB_CINEMA_SPAWN,
@@ -193,4 +196,46 @@ test('Meowhub Cinema Hub camera, WebGL lifecycle, direct-entry contracts, and fo
   const mpStageSrc = readProjectFile('src/three/CatMultiplayerStage.tsx');
   assert.ok(mpStageSrc.includes('visibilitychange'));
   assert.ok(mpStageSrc.includes('staticSceneMode'));
+});
+
+test('backlog safeguards: AI bot backfill, portrait pause, audio unlock, payment timeouts, outfit aura, and share QR', () => {
+  const obsRoom = buildOptimisticRoomSummary(
+    { roomId: 'observatory-club', themeId: 'starlight-observatory' },
+    []
+  );
+  const bot = buildLocalAiCompanionBot(obsRoom, 1000);
+  assert.equal(bot.playerId, LOCAL_AI_BOT_PLAYER_ID);
+  assert.equal(bot.tagSuffix, 'BOT');
+  assert.equal(bot.pos.y, 0);
+  assert.ok(MATCHMAKING_WAIT_TIMEOUT_MS >= 4000 && MATCHMAKING_WAIT_TIMEOUT_MS <= 15000);
+
+  const mpSrc = readProjectFile('src/components/MultiplayerView.tsx');
+  assert.ok(mpSrc.includes('meowhub-add-ai-bot-btn'));
+  assert.ok(mpSrc.includes('MATCHMAKING_WAIT_TIMEOUT_MS'));
+
+  const portraitSrc = readProjectFile('src/components/GameModePortrait3D.tsx');
+  assert.ok(portraitSrc.includes('IntersectionObserver'));
+
+  const portraitEngineSrc = readProjectFile('src/three/gameModePortraitEngine.ts');
+  assert.ok(portraitEngineSrc.includes('visible?: boolean'));
+
+  const mainSrc = readProjectFile('src/main.tsx');
+  assert.ok(mainSrc.includes('installGlobalAudioUnlock'));
+
+  const tronSrc = readProjectFile('src/components/TronCheckoutModal.tsx');
+  assert.ok(tronSrc.includes('AbortController'));
+  assert.ok(tronSrc.includes('tron-slow-network-notice'));
+
+  const plategaSrc = readProjectFile('src/components/PlategaTariffsSection.tsx');
+  assert.ok(plategaSrc.includes('AbortController'));
+  assert.ok(plategaSrc.includes('platega-timeout-notice'));
+
+  const shareSrc = readProjectFile('src/components/ShareCatCardPanel.tsx');
+  assert.ok(shareSrc.includes('generateQrCodeMatrix'));
+  assert.ok(shareSrc.includes('share-card-qr-svg'));
+
+  const catStageSrc = readProjectFile('src/three/CatStage.tsx');
+  assert.ok(catStageSrc.includes('RarityOutfitAura'));
+  assert.ok(catStageSrc.includes('raritySparkGeo.dispose()'));
+  assert.ok(catStageSrc.includes('raritySparkMat.dispose()'));
 });

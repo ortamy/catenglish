@@ -74,7 +74,7 @@ interface VocabDeckViewProps {
 const SOURCE_LABELS: Record<'mistake' | 'lesson' | 'detective' | 'saved', string> = {
   mistake: 'Challenging · Missed in lesson',
   lesson: 'From completed lesson',
-  detective: 'From Sleuthpawy',
+  detective: 'From Meowsleuth',
   saved: 'Saved to deck',
 };
 
@@ -1278,7 +1278,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   Your Vocabulary Deck grows as you learn
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
-                  Complete lessons, solve Sleuthpawy cases, or miss tricky questions to extract challenging words automatically. Want to start practicing right away?
+                  Complete lessons, solve Meowsleuth cases, or miss tricky questions to extract challenging words automatically. Want to start practicing right away?
                 </p>
               </div>
 

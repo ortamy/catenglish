@@ -12,16 +12,16 @@ const MOTIF_ACCENTS: Record<
   DictionaryVisualMotif,
   { stroke: string; fillSoft: string; chipBg: string }
 > = {
-  'lens-beam': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70' },
-  'speech-wave': { stroke: '#0369a1', fillSoft: '#e0f2fe', chipBg: 'bg-sky-50/70 dark:bg-sky-950/40' },
-  'send-arc': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
-  'carry-bridge': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70' },
-  'step-yield': { stroke: '#047857', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
-  'arch-build': { stroke: '#4338ca', fillSoft: '#e0e7ff', chipBg: 'bg-indigo-50/70' },
-  'vector-path': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-emerald-950/40' },
-  'polarity-flip': { stroke: '#b45309', fillSoft: '#fef3c7', chipBg: 'bg-amber-50/70 dark:bg-amber-950/40' },
-  'shield-cushion': { stroke: '#6d28d9', fillSoft: '#ede9fe', chipBg: 'bg-violet-50/70 dark:bg-violet-950/40' },
-  'idiom-spark': { stroke: '#be185d', fillSoft: '#fce7f3', chipBg: 'bg-pink-50/70' },
+  'lens-beam': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70 dark:bg-[#172124]' },
+  'speech-wave': { stroke: '#0369a1', fillSoft: '#e0f2fe', chipBg: 'bg-sky-50/70 dark:bg-[#17212a]' },
+  'send-arc': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-[#152220]' },
+  'carry-bridge': { stroke: '#0f766e', fillSoft: '#ccfbf1', chipBg: 'bg-teal-50/70 dark:bg-[#172124]' },
+  'step-yield': { stroke: '#047857', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-[#152220]' },
+  'arch-build': { stroke: '#4338ca', fillSoft: '#e0e7ff', chipBg: 'bg-indigo-50/70 dark:bg-[#1b1f2c]' },
+  'vector-path': { stroke: '#059669', fillSoft: '#d1fae5', chipBg: 'bg-emerald-50/70 dark:bg-[#152220]' },
+  'polarity-flip': { stroke: '#b45309', fillSoft: '#fef3c7', chipBg: 'bg-amber-50/70 dark:bg-[#221f19]' },
+  'shield-cushion': { stroke: '#6d28d9', fillSoft: '#ede9fe', chipBg: 'bg-violet-50/70 dark:bg-[#1e1b29]' },
+  'idiom-spark': { stroke: '#be185d', fillSoft: '#fce7f3', chipBg: 'bg-pink-50/70 dark:bg-[#241b22]' },
 };
 
 function renderMotifDiagram(motif: DictionaryVisualMotif, stroke: string, fillSoft: string) {

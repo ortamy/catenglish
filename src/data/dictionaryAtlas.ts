@@ -246,9 +246,9 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       es: 'inspeccionar, examinar con detalle',
     },
     etymologyHook: {
-      en: 'Point your gaze (spect) straight inside (in-) an open suitcase or room—just like Sleuthpawy checking paw prints.',
-      ru: 'Направь взгляд (spect) прямо внутрь (in-) чемодана или комнаты — прямо как кот-детектив в Sleuthpawy.',
-      es: 'Dirige la mirada (spect) hacia dentro (in-) de una maleta o habitación, como el detective en Sleuthpawy.',
+      en: 'Point your gaze (spect) straight inside (in-) an open suitcase or room—just like Meowsleuth checking paw prints.',
+      ru: 'Направь взгляд (spect) прямо внутрь (in-) чемодана или комнаты — прямо как кот-детектив в Meowsleuth.',
+      es: 'Dirige la mirada (spect) hacia dentro (in-) de una maleta o habitación, como el detective en Meowsleuth.',
     },
     nuanceContrast: {
       compareWord: 'look at',
@@ -269,7 +269,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'The detective cat knelt to inspect the dusty footprint beside the doorway.',
         iPlusOneFocus: 'inspect + [target object]',
-        contextLabel: { en: 'Sleuthpawy clue scene', ru: 'Сцена улик Sleuthpawy', es: 'Escena de pistas' },
+        contextLabel: { en: 'Meowsleuth clue scene', ru: 'Сцена улик Meowsleuth', es: 'Escena de pistas' },
         translations: {
           ru: 'Кот-детектив присел, чтобы внимательно осмотреть пыльный след у двери.',
           es: 'El gato detective se agachó para inspeccionar la huella polvorienta junto a la puerta.',
@@ -302,7 +302,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Open Sleuthpawy', ru: 'Открыть Sleuthpawy', es: 'Abrir Sleuthpawy' },
+        label: { en: 'Open Meowsleuth', ru: 'Открыть Meowsleuth', es: 'Abrir Meowsleuth' },
         detail: 'Morphology clue scenes',
         navTab: 'detective',
       },
@@ -501,7 +501,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'lab',
-        label: { en: 'Tinkerdeny Lab', ru: 'Лаборатория Tinkerdeny', es: 'Laboratorio Tinkerdeny' },
+        label: { en: 'Meowlab Lab', ru: 'Лаборатория Meowlab', es: 'Laboratorio Meowlab' },
         detail: 'Perspective verbs & camera angles',
         navTab: 'lab',
       },
@@ -703,7 +703,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Root Family in Sleuthpawy', ru: 'Семья корня в Sleuthpawy', es: 'Familia en Sleuthpawy' },
+        label: { en: 'Root Family in Meowsleuth', ru: 'Семья корня в Meowsleuth', es: 'Familia en Meowsleuth' },
         detail: 'Connects to unpredictable',
         navTab: 'detective',
       },
@@ -815,7 +815,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Solve Case in Sleuthpawy', ru: 'Дело в Sleuthpawy', es: 'Caso en Sleuthpawy' },
+        label: { en: 'Solve Case in Meowsleuth', ru: 'Дело в Meowsleuth', es: 'Caso en Meowsleuth' },
         detail: 'B2 · 4-block word puzzle',
         navTab: 'detective',
       },
@@ -1205,7 +1205,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'talk',
-        label: { en: 'Practice in Purrchat', ru: 'Диалог в Purrchat', es: 'Practicar en Purrchat' },
+        label: { en: 'Practice in Meowchat', ru: 'Диалог в Meowchat', es: 'Practicar en Meowchat' },
         detail: 'Natural conversation framing',
         navTab: 'talk',
       },
@@ -1692,7 +1692,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'lab',
-        label: { en: 'Physics Puzzles', ru: 'Физика Tinkerdeny', es: 'Física Tinkerdeny' },
+        label: { en: 'Meowphysics', ru: 'Физика Meowlab', es: 'Física Meowlab' },
         detail: 'Surface contact & support',
         navTab: 'lab',
       },
@@ -1855,7 +1855,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'With calm timing, the cat succeeded in leaping cleanly over the fence.',
         iPlusOneFocus: 'succeeded in + -ing',
-        contextLabel: { en: 'Physics Puzzles A2–B1', ru: 'Головоломки физики', es: 'Puzles de física' },
+        contextLabel: { en: 'Meowphysics A2–B1', ru: 'Головоломки физики', es: 'Puzles de física' },
         translations: {
           ru: 'Благодаря спокойному расчёту кот сумел чисто перепрыгнуть через забор.',
           es: 'Con buen ritmo, el gato logró saltar limpiamente por encima de la valla.',
@@ -1888,7 +1888,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'lab',
-        label: { en: 'Physics Puzzles', ru: 'Пазлы Tinkerdeny', es: 'Puzles Tinkerdeny' },
+        label: { en: 'Meowphysics', ru: 'Пазлы Meowlab', es: 'Puzles Meowlab' },
         detail: 'Arc & landing mastery',
         navTab: 'lab',
       },
@@ -2267,7 +2267,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Clear instructions let learners assemble word blocks without guesswork.',
         iPlusOneFocus: 'clear instructions (noun shift)',
-        contextLabel: { en: 'Sleuthpawy cues', ru: 'Подсказки Sleuthpawy', es: 'Pistas Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth cues', ru: 'Подсказки Meowsleuth', es: 'Pistas Meowsleuth' },
         translations: {
           ru: 'Чёткие инструкции позволяют ученикам собирать блоки слов без догадок наугад.',
           es: 'Las instrucciones claras permiten unir bloques de palabras sin adivinar a ciegas.',
@@ -2363,7 +2363,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Try to structure your reply with one clear claim followed by a concrete example.',
         iPlusOneFocus: 'structure [noun] with [pattern]',
-        contextLabel: { en: 'Purrchat coaching', ru: 'Совет Purrchat', es: 'Consejo en Purrchat' },
+        contextLabel: { en: 'Meowchat coaching', ru: 'Совет Meowchat', es: 'Consejo en Meowchat' },
         translations: {
           ru: 'Постарайтесь выстроить ответ с одним ясным тезисом и конкретным примером.',
           es: 'Procura estructurar tu respuesta con una idea clara seguida de un ejemplo concreto.',
@@ -2387,7 +2387,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'lab',
-        label: { en: 'Tinkerdeny Lab', ru: 'Лаборатория Tinkerdeny', es: 'Laboratorio Tinkerdeny' },
+        label: { en: 'Meowlab Lab', ru: 'Лаборатория Meowlab', es: 'Laboratorio Meowlab' },
         detail: 'Domino sentence structure',
         navTab: 'lab',
       },
@@ -2458,7 +2458,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Sleuths tried to reconstruct the cat’s route from paw prints across the pier.',
         iPlusOneFocus: 'reconstruct + [path/event] from [clues]',
-        contextLabel: { en: 'Sleuthpawy mystery', ru: 'Расследование Sleuthpawy', es: 'Misterio en Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth mystery', ru: 'Расследование Meowsleuth', es: 'Misterio en Meowsleuth' },
         translations: {
           ru: 'Детективы попытались восстановить маршрут кота по следам лап на пирсе.',
           es: 'Los investigadores trataron de reconstruir la ruta del gato por sus huellas en el muelle.',
@@ -2491,7 +2491,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Sleuthpawy Castle', ru: 'Замок Sleuthpawy', es: 'Castillo Sleuthpawy' },
+        label: { en: 'Meowsleuth Castle', ru: 'Замок Meowsleuth', es: 'Castillo Meowsleuth' },
         detail: 'Piece together word clues',
         navTab: 'detective',
       },
@@ -3032,7 +3032,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'It took two tries to figure out why the fountain gate stayed locked.',
         iPlusOneFocus: 'figure out why + clause',
-        contextLabel: { en: 'Sleuthpawy riddle', ru: 'Загадка Sleuthpawy', es: 'Acertijo Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth riddle', ru: 'Загадка Meowsleuth', es: 'Acertijo Meowsleuth' },
         translations: {
           ru: 'Понадобились две попытки, чтобы разобраться, почему ворота у фонтана оставались заперты.',
           es: 'Costó dos intentos descubrir por qué la verja de la fuente seguía cerrada.',
@@ -3128,7 +3128,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'The sleepy cat seemed unhappy about the sudden rainstorm.',
         iPlusOneFocus: 'unhappy about + [situation]',
-        contextLabel: { en: 'Sleuthpawy Case 1', ru: 'Дело №1 Sleuthpawy', es: 'Caso 1 Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth Case 1', ru: 'Дело №1 Meowsleuth', es: 'Caso 1 Meowsleuth' },
         translations: {
           ru: 'Сонный кот выглядел недовольным из-за внезапного ливня.',
           es: 'El gato somnoliento parecía descontento con la tormenta repentina.',
@@ -3161,7 +3161,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Solve in Sleuthpawy', ru: 'Решить в Sleuthpawy', es: 'Resolver en Sleuthpawy' },
+        label: { en: 'Solve in Meowsleuth', ru: 'Решить в Meowsleuth', es: 'Resolver en Meowsleuth' },
         detail: 'Case: wd-unhappy',
         navTab: 'detective',
       },
@@ -3224,7 +3224,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Reread the riddle twice when a sneaky prefix hides inside a word.',
         iPlusOneFocus: 'reread + [object] twice',
-        contextLabel: { en: 'Sleuthpawy Case 2', ru: 'Дело №2 Sleuthpawy', es: 'Caso 2 Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth Case 2', ru: 'Дело №2 Meowsleuth', es: 'Caso 2 Meowsleuth' },
         translations: {
           ru: 'Перечитай загадку дважды, когда внутри слова прячется хитрая приставка.',
           es: 'Relee el acertijo dos veces cuando un prefijo travieso se esconda en una palabra.',
@@ -3257,7 +3257,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Solve in Sleuthpawy', ru: 'Решить в Sleuthpawy', es: 'Resolver en Sleuthpawy' },
+        label: { en: 'Solve in Meowsleuth', ru: 'Решить в Meowsleuth', es: 'Resolver en Meowsleuth' },
         detail: 'Case: wd-reread',
         navTab: 'detective',
       },
@@ -3562,7 +3562,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       },
       {
         mode: 'detective',
-        label: { en: 'Sleuthpawy C1', ru: 'Sleuthpawy C1', es: 'Sleuthpawy C1' },
+        label: { en: 'Meowsleuth C1', ru: 'Meowsleuth C1', es: 'Meowsleuth C1' },
         detail: 'Case: wd-mitigate',
         navTab: 'detective',
       },
@@ -5278,7 +5278,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'Keeping a spark of curiosity turns tough grammar puzzles into miniature mysteries.',
         iPlusOneFocus: 'spark of curiosity',
-        contextLabel: { en: 'Sleuthpawy mindset', ru: 'Настрой Sleuthpawy', es: 'Actitud Sleuthpawy' },
+        contextLabel: { en: 'Meowsleuth mindset', ru: 'Настрой Meowsleuth', es: 'Actitud Meowsleuth' },
         translations: {
           ru: 'Искра любознательности превращает сложную грамматику в увлекательные мини-загадки.',
           es: 'Conservar una chispa de curiosidad convierte la gramática difícil en pequeños misterios.',
@@ -5302,7 +5302,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Sleuthpawy Case', ru: 'Дело в Sleuthpawy', es: 'Caso en Sleuthpawy' },
+        label: { en: 'Meowsleuth Case', ru: 'Дело в Meowsleuth', es: 'Caso en Meowsleuth' },
         detail: 'Suffix -ity investigation',
         navTab: 'detective',
       },
@@ -5365,7 +5365,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
         ru: 'Классика детективных загадок: «What can we deduce from these clues?»',
         es: 'Verbo clave en misterio y lectura: «What can we deduce from this clue?»',
       },
-      exampleA: 'From the wet paw prints, Sleuthpawy deduced the cat had just crossed the pier.',
+      exampleA: 'From the wet paw prints, Meowsleuth deduced the cat had just crossed the pier.',
       exampleB: 'Without checking the shelf, she merely assumed the key was missing.',
     },
     examples: [
@@ -5381,7 +5381,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
       {
         sentence: 'From two empty teacup saucers, the inspector deduced who had arrived early.',
         iPlusOneFocus: 'deduce [who/what] from [clues]',
-        contextLabel: { en: 'Sleuthpawy investigation', ru: 'Расследование Sleuthpawy', es: 'Investigación' },
+        contextLabel: { en: 'Meowsleuth investigation', ru: 'Расследование Meowsleuth', es: 'Investigación' },
         translations: {
           ru: 'По двум пустым блюдцам инспектор вычислил, кто пришёл пораньше.',
           es: 'Por los dos platillos vacíos, el inspector dedujo quién había llegado antes.',
@@ -5405,7 +5405,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'detective',
-        label: { en: 'Sleuthpawy Mystery', ru: 'Тайна Sleuthpawy', es: 'Misterio Sleuthpawy' },
+        label: { en: 'Meowsleuth Mystery', ru: 'Тайна Meowsleuth', es: 'Misterio Meowsleuth' },
         detail: 'Deduce roots & cases',
         navTab: 'detective',
       },
@@ -5877,7 +5877,7 @@ const BASE_DICTIONARY_ENTRIES: DictionaryEntry[] = [
     worldConnections: [
       {
         mode: 'lab',
-        label: { en: 'Tinkerdeny Workshop', ru: 'Мастерская Tinkerdeny', es: 'Taller Tinkerdeny' },
+        label: { en: 'Meowlab Workshop', ru: 'Мастерская Meowlab', es: 'Taller Meowlab' },
         detail: 'Exact word mechanics',
         navTab: 'lab',
       },

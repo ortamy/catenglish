@@ -5,6 +5,7 @@ import { buildCatRig, CatRig } from '../three/catModel';
 import {
   createManagedRenderLoop,
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
 } from '../three/webglLifecycle';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
@@ -52,14 +53,12 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer | null = null;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      alpha: true,
+      powerPreference: 'default',
+    });
+    if (!renderer) {
       setWebglUnavailable(true);
       return;
     }

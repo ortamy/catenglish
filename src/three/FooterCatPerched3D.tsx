@@ -22,7 +22,7 @@ import {
 } from '../engine/footerMascotSeasonalEngine';
 import type { SeasonId } from '../engine/seasonalThemeEngine';
 
-import { detectSoftwareWebGL } from './webglLifecycle';
+import { createSafeWebGLRenderer, detectSoftwareWebGL } from './webglLifecycle';
 
 interface FooterCatPerched3DProps {
   brandActive?: boolean;
@@ -399,7 +399,9 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
 
     let frameId = 0;
     let timeoutId = 0;
+    let bootStarted = false;
     let isInViewport = true;
+    let bootObs: IntersectionObserver | null = null;
     let intersectionObs: IntersectionObserver | null = null;
     let resizeObs: ResizeObserver | null = null;
 
@@ -432,13 +434,15 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
       if (cancelled || !canvasHost) return;
 
       const isSoftwareGl = detectSoftwareWebGL();
-      try {
-        renderer = new THREEMod.WebGLRenderer({
+      renderer = createSafeWebGLRenderer(
+        {
           antialias: !isSoftwareGl,
           alpha: true,
-          powerPreference: 'high-performance',
-        });
-      } catch {
+          powerPreference: 'default',
+        },
+        THREEMod
+      );
+      if (!renderer) {
         setWebglFailed(true);
         return;
       }
@@ -854,21 +858,48 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
     };
 
     let teardownListeners: (() => void) | undefined;
-    boot()
-      .then((teardown) => {
-        teardownListeners = teardown;
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setWebglFailed(true);
-        }
-      });
+    const triggerBoot = () => {
+      if (bootStarted || cancelled) return;
+      bootStarted = true;
+      bootObs?.disconnect();
+      bootObs = null;
+      boot()
+        .then((teardown) => {
+          teardownListeners = teardown;
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setWebglFailed(true);
+          }
+        });
+    };
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const rect = host.getBoundingClientRect();
+      const viewH = window.innerHeight || 900;
+      if (rect.top <= viewH + 240 && rect.bottom >= -240) {
+        triggerBoot();
+      } else {
+        bootObs = new IntersectionObserver(
+          (entries) => {
+            if (entries[0]?.isIntersecting) {
+              triggerBoot();
+            }
+          },
+          { rootMargin: '240px 0px', threshold: 0.01 }
+        );
+        bootObs.observe(host);
+      }
+    } else {
+      triggerBoot();
+    }
 
     return () => {
       cancelled = true;
       renderOnceRef.current = null;
       cleanupHandles();
       teardownListeners?.();
+      bootObs?.disconnect();
       intersectionObs?.disconnect();
       resizeObs?.disconnect();
       seasonalDispose?.();

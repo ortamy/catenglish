@@ -192,7 +192,7 @@ const ROWS_B: readonly CompactRow[] = [
     'lovely', 'adjective', 'Warm, charming, and pleasant.', 'talk'],
   ['want', 'want', '/wɒnt/', 'verb', 'A1', 'core-a1', 'vector-path',
     'To wish or desire to have or do something.', 'хотеть', 'querer', 'need',
-    'Do you want another round of Sleuthpawy?', 'Хочешь ещё один раунд Sleuthpawy?', '¿Quieres otra ronda de Sleuthpawy?',
+    'Do you want another round of Meowsleuth?', 'Хочешь ещё один раунд Meowsleuth?', '¿Quieres otra ronda de Meowsleuth?',
     'I want to visit every lighthouse island.', 'Я хочу посетить каждый остров с маяком.', 'Quiero visitar cada isla del faro.',
     'want', 'noun', 'A strong desire or lack of something.', 'talk'],
   ['need', 'need', '/niːd/', 'verb', 'A1', 'core-a1', 'arch-build',

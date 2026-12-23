@@ -19,7 +19,7 @@ import {
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
-import { detectSoftwareWebGL } from './webglLifecycle';
+import { createSafeWebGLRenderer, detectSoftwareWebGL } from './webglLifecycle';
 
 export interface DoorHubStageDoorInput {
   id: string;
@@ -200,16 +200,15 @@ export const DoorHub3DStage: React.FC<DoorHub3DStageProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'default',
+    });
+    if (!safeRenderer) {
       propsRef.current.onWebglUnavailable?.();
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 520;

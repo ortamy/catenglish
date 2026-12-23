@@ -137,7 +137,7 @@ export function buildDoorHubDoorsForMode(
       {
         id: 'puzzles',
         ...right,
-        title: 'Physics Puzzles',
+        title: 'Meowphysics',
         subtitle: 'Trajectory arcs',
         progressBadge: `${solvedPuzzles}/10`,
         accentColor: '#10B981',

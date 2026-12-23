@@ -54,7 +54,8 @@ test('giftBox3D pool implements visibility, context loss/restore, software GL, a
   assert.ok(source.includes('reducedMotion'), 'Pool must respect reducedMotion');
   assert.ok(source.includes('RoomEnvironment'), 'Pool should reuse RoomEnvironment lighting');
   assert.ok(source.includes('disposeAllResources'), 'Pool must dispose all resources when idle');
-  assert.ok(source.includes('SwiftShader'), 'Pool must detect software WebGL renderers');
+  assert.ok(source.includes('probeWebGLCapability'), 'Pool must detect software WebGL renderers via webglLifecycle');
+  assert.ok(readProjectFile('src/three/webglLifecycle.ts').includes('SwiftShader'), 'webglLifecycle must detect SwiftShader software WebGL renderers');
 });
 
 test('DashboardView Refer & Earn banner is solid emerald green with 3D gift and no via-white fade', () => {
@@ -66,7 +67,7 @@ test('DashboardView Refer & Earn banner is solid emerald green with 3D gift and 
   const snippet = source.slice(start, end);
 
   assert.ok(snippet.includes('bg-emerald-700'), 'Banner must use solid deep emerald background');
-  assert.ok(snippet.includes('dark:bg-emerald-900'), 'Banner must use solid deep emerald in dark mode');
+  assert.ok(snippet.includes('dark:bg-[#161c24]'), 'Banner must use calm solid dark surface in dark mode');
   assert.ok(!snippet.includes('via-white'), 'Banner must not include washed-out via-white gradient');
   assert.ok(!snippet.includes('<svg'), 'Banner must not contain legacy inline 2D gift SVG');
   assert.ok(!snippet.includes('<Gift '), 'Banner CTA must not duplicate 2D Gift icon');

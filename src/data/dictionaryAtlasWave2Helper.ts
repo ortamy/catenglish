@@ -107,10 +107,10 @@ export const WAVE2_ROOT_FAMILIES: RootFamilySpec[] = [
 
 const WORLD_LABEL: Record<DictionaryWorldMode, { en: string; ru: string; es: string; detail: string }> = {
   town: { en: 'Meowland', ru: 'Meowland', es: 'Meowland', detail: 'Explore in Meowland districts' },
-  detective: { en: 'Sleuthpawy', ru: 'Sleuthpawy', es: 'Sleuthpawy', detail: 'Use in Sleuthpawy clue cases' },
+  detective: { en: 'Meowsleuth', ru: 'Meowsleuth', es: 'Meowsleuth', detail: 'Use in Meowsleuth clue cases' },
   lab: { en: 'Cat Lab', ru: 'Cat Lab', es: 'Cat Lab', detail: 'Test physics cues in Cat Lab' },
   cinema: { en: 'Meowscreeny', ru: 'Meowscreeny', es: 'Meowscreeny', detail: 'Watch in Meowscreeny scenes' },
-  talk: { en: 'Purrchat', ru: 'Purrchat', es: 'Purrchat', detail: 'Practice aloud in Purrchat' },
+  talk: { en: 'Meowchat', ru: 'Meowchat', es: 'Meowchat', detail: 'Practice aloud in Meowchat' },
   multiplayer: { en: 'Meowhub', ru: 'Meowhub', es: 'Meowhub', detail: 'Play in Meowhub rooms' },
   vocab: { en: 'Vocab Deck', ru: 'Колода', es: 'Mazo', detail: 'Review in spaced-repetition deck' },
 };

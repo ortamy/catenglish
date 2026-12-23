@@ -1,7 +1,10 @@
+import { DE_TRANSLATIONS } from './locales/de.ts';
 import { EN_TRANSLATIONS } from './locales/en.ts';
 import type { UiDictionary, UiTranslationKey } from './locales/en.ts';
 import { ES_TRANSLATIONS } from './locales/es.ts';
+import { FR_TRANSLATIONS } from './locales/fr.ts';
 import { RU_TRANSLATIONS } from './locales/ru.ts';
+import { TR_TRANSLATIONS } from './locales/tr.ts';
 import type {
   FutureLocaleHint,
   LocaleDescriptor,
@@ -88,6 +91,11 @@ export function registerLocaleDictionary(
     ...entries,
   };
 }
+
+// Pre-register extensible UI chrome packs with automatic English fallback
+registerLocaleDictionary('fr', FR_TRANSLATIONS);
+registerLocaleDictionary('de', DE_TRANSLATIONS);
+registerLocaleDictionary('tr', TR_TRANSLATIONS);
 
 export function isValidUiLocale(value: unknown): value is UiLocale {
   return value === 'en' || value === 'ru' || value === 'es';

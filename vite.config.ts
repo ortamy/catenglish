@@ -103,31 +103,35 @@ export default defineConfig(() => {
       rolldownOptions: {
         output: {
           manualChunks(id: string) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('/three/') || id.includes('\\three\\')) {
+            const norm = id.replace(/\\/g, '/');
+            if (
+              norm.includes('/src/data/dictionaryAtlas')
+            ) {
+              return 'data-dictionary-atlas';
+            }
+            if (norm.includes('/src/data/curriculumIndex')) {
+              return 'data-curriculum-index';
+            }
+            if (!norm.includes('node_modules')) return undefined;
+            if (norm.includes('/three/')) {
               return 'vendor-three';
             }
             if (
-              id.includes('/recharts/') ||
-              id.includes('\\recharts\\') ||
-              id.includes('/d3-') ||
-              id.includes('\\d3-') ||
-              id.includes('/d3/') ||
-              id.includes('\\d3\\')
+              norm.includes('/recharts/') ||
+              norm.includes('/d3-') ||
+              norm.includes('/d3/')
             ) {
               return 'vendor-charts';
             }
-            if (id.includes('/lucide-react/') || id.includes('\\lucide-react\\')) {
+            if (norm.includes('/lucide-react/')) {
               return 'vendor-icons';
             }
-            if (id.includes('/motion/') || id.includes('\\motion\\') || id.includes('/framer-motion/')) {
+            if (norm.includes('/motion/') || norm.includes('/framer-motion/')) {
               return 'vendor-motion';
             }
             if (
-              id.includes('/react/') ||
-              id.includes('\\react\\') ||
-              id.includes('/react-dom/') ||
-              id.includes('\\react-dom\\')
+              norm.includes('/react/') ||
+              norm.includes('/react-dom/')
             ) {
               return 'vendor-react';
             }

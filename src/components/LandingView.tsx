@@ -1,34 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
-  BookOpen,
-  Box,
-  Clapperboard,
-  Clock,
-  Compass,
-  Layers,
-  MessageCircle,
-  Play,
-  Search,
-  Sparkles,
-  Trophy,
-  Users,
-  Zap,
+  Check,
+  Volume2,
 } from 'lucide-react';
-import { DASHBOARD_LESSON_STUBS } from '../data/curriculumIndex';
 import { useI18n } from '../context/I18nContext';
+import type { GameModeId } from '../engine/gamesCatalog';
+import { trackProductEvent } from '../engine/productAnalytics';
+import { QUIET_EASE, QUIET_IN_VIEW_VIEWPORT } from '../engine/quietMotion';
 import type { CalibrationTrackLevel } from '../engine/retentionEngine';
-import type { UiTranslationKey } from '../i18n';
+import { FIRST_60S_PROMPTS_BY_LEVEL } from '../engine/retentionEngine';
+import type { UiLocale } from '../i18n/types';
 import type { MysteryDropRecord } from '../types/growth';
-import type { Lesson, UserProgress } from '../types/learning';
+import type { CatDecorId, CatOutfitId, Lesson, UserProgress } from '../types/learning';
 import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
-import { First60sExperience } from './First60sExperience';
+import { FinalCtaCatSketch3D } from '../three/FinalCtaCatSketch3D';
 import { GameModePortrait3D } from './GameModePortrait3D';
-import type { GameModeId } from '../engine/gamesCatalog';
-import { MysteryDropBanner } from './MysteryDropBanner';
-import { FooterNavDestination, SiteFooter } from './SiteFooter';
+import { IslandChain3D } from './IslandChain3D';
+import { MeowlandCatParade3D } from './MeowlandCatParade3D';
+import { Skeleton } from './Skeleton';
+import { SiteFooter, type FooterNavDestination } from './SiteFooter';
 import type { AppTab } from './TopNav';
+
+const CatStageLazy = React.lazy(() =>
+  import('../three/CatStage').then((mod) => ({ default: mod.CatStage }))
+);
 
 interface LandingViewProps {
   progress: UserProgress;
@@ -48,400 +46,595 @@ interface LandingViewProps {
   onFooterNavigate?: (destination: FooterNavDestination) => void;
   onOpenTariffs?: () => void;
   onOpenLegalDoc?: (tab: LegalDocTab) => void;
+  onSelectUiLocale?: (locale: UiLocale) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious') => void;
   onSpeak: (text: string) => void;
 }
 
-type LandingModeTeaser = {
-  id: AppTab | 'puzzles';
-  name: string;
-  level: string;
-  subtitleKey: UiTranslationKey;
-  accent: string;
-  icon: React.FC<{ className?: string }>;
-};
+const DEMO_PHRASE = 'The cat is in the box';
+const DEMO_CAT_IN_BOX_SCENE = FIRST_60S_PROMPTS_BY_LEVEL.A1[0].scene;
+const EMPTY_LANDING_OUTFITS: CatOutfitId[] = [];
+const EMPTY_LANDING_DECOR: CatDecorId[] = [];
 
-const LANDING_MODE_TEASERS: LandingModeTeaser[] = [
-  {
-    id: 'multiplayer',
-    name: 'Meowhub',
-    level: 'A1–C2',
-    subtitleKey: 'footer.sub.multiplayer',
-    accent: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70',
-    icon: Users,
-  },
-  {
-    id: 'town',
-    name: 'Meowland',
-    level: 'A1–B2',
-    subtitleKey: 'footer.sub.town',
-    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
-    icon: Compass,
-  },
+interface LandingGameCard {
+  id: AppTab;
+  modeId: GameModeId;
+  actionTitle: string;
+  modeName: string;
+  hint: string;
+}
+
+const LANDING_THREE_GAMES: readonly LandingGameCard[] = [
   {
     id: 'talk',
-    name: 'Purrchat',
-    level: 'A1–C2',
-    subtitleKey: 'footer.sub.talk',
-    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
-    icon: MessageCircle,
-  },
-  {
-    id: 'lab',
-    name: 'Tinkerdeny',
-    level: 'A1–B2',
-    subtitleKey: 'footer.sub.lab',
-    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
-    icon: Box,
-  },
-  {
-    id: 'detective',
-    name: 'Sleuthpawy',
-    level: 'A2–C1',
-    subtitleKey: 'footer.sub.detective',
-    accent: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70',
-    icon: Search,
+    modeId: 'talk',
+    actionTitle: 'Talk to a cat',
+    modeName: 'Meowchat',
+    hint: 'Short everyday replies in a cozy café with gentle corrections.',
   },
   {
     id: 'alphabet',
-    name: 'Meowbloxy',
-    level: 'Pre-A1–A1',
-    subtitleKey: 'footer.sub.alphabet',
-    accent: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70',
-    icon: Sparkles,
+    modeId: 'alphabet',
+    actionTitle: 'Build words from letters',
+    modeName: 'Meowbloxy',
+    hint: 'Snap letter blocks together to spell and hear real English words.',
   },
   {
-    id: 'cinema',
-    name: 'Meowscreeny',
-    level: 'A2–B2',
-    subtitleKey: 'footer.sub.cinema',
-    accent: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70',
-    icon: Clapperboard,
+    id: 'detective',
+    modeId: 'detective',
+    actionTitle: 'Solve clues in English',
+    modeName: 'Meowsleuth',
+    hint: 'Read simple scene notes and spot the right detail to crack the case.',
   },
-  {
-    id: 'gambit',
-    name: 'Meowclawy',
-    level: 'B1–C2',
-    subtitleKey: 'footer.sub.gambit',
-    accent: 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/70',
-    icon: Zap,
-  },
-  {
-    id: 'meowthon',
-    name: 'Meowthon',
-    level: 'A1–C2',
-    subtitleKey: 'footer.sub.meowthon',
-    accent: 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800/70',
-    icon: Trophy,
-  },
-  {
-    id: 'puzzles',
-    name: 'Physics Puzzles',
-    level: 'A1–B2',
-    subtitleKey: 'footer.sub.puzzles',
-    accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70',
-    icon: Layers,
-  },
+];
+
+interface IslandStep {
+  level: string;
+  label: string;
+}
+
+const ISLAND_CHAIN: readonly IslandStep[] = [
+  { level: 'A1', label: 'Port' },
+  { level: 'A2', label: 'Cove' },
+  { level: 'B1', label: 'Tropics' },
+  { level: 'B2', label: 'North' },
+  { level: 'C1', label: 'Volcano' },
+  { level: 'C2', label: 'Horizon' },
 ];
 
 export const LandingView: React.FC<LandingViewProps> = ({
   progress,
-  activeMysteryDrop,
-  onDismissMysteryDrop,
   onOpenAccountSync,
   onOpenHome,
-  onOpenQuickSetup,
   onSkipToDashboard,
-  onCompleteWarmup,
-  onStartLesson,
-  onOpenPuzzles,
   onFooterNavigate,
   onOpenTariffs,
   onOpenLegalDoc,
+  onSelectUiLocale,
+  onMeow,
+  onSpeak,
 }) => {
-  const { t } = useI18n();
-  const [selectedLevel, setSelectedLevel] = useState<CalibrationTrackLevel>(
-    progress.preferredCefrLevel === 'B1+' ? 'B1-B2' : 'A1'
-  );
+  const { locale } = useI18n();
+  const demoSectionRef = useRef<HTMLElement | null>(null);
+  const scrollTrackedRef = useRef(false);
 
-  const recommendedLessons = useMemo(() => {
-    const matches =
-      selectedLevel === 'A1'
-        ? DASHBOARD_LESSON_STUBS.filter((l) => l.estimatedLevel === 'A1')
-        : DASHBOARD_LESSON_STUBS.filter(
-            (l) => l.estimatedLevel === 'B1' || l.estimatedLevel === 'B2'
-          );
-    return (matches.length > 0 ? matches : DASHBOARD_LESSON_STUBS).slice(0, 3);
-  }, [selectedLevel]);
+  const [hasListened, setHasListened] = useState(false);
+  const [phraseInput, setPhraseInput] = useState('');
+  const [phraseCompleted, setPhraseCompleted] = useState(false);
+  const [phraseHint, setPhraseHint] = useState<string | null>(null);
+  const [stageReplayNonce, setStageReplayNonce] = useState(0);
+  const [stageReactionNonce, setStageReactionNonce] = useState(0);
+  const [hoveredCardId, setHoveredCardId] = useState<AppTab | null>(null);
 
-  const handleModeSelect = (id: LandingModeTeaser['id']) => {
-    if (id === 'puzzles') {
-      if (onOpenPuzzles) {
-        onOpenPuzzles();
-      } else if (onFooterNavigate) {
-        onFooterNavigate('puzzles');
-      } else {
-        onOpenHome('lab');
-      }
-      return;
-    }
-    onOpenHome(id);
-  };
+  const isReturning =
+    progress.xp > 0 ||
+    Object.values(progress.lessonRecords ?? {}).some((record) => record.completedCount > 0) ||
+    Boolean(progress.onboardingConfirmed);
 
-  const handlePrimaryWarmupCta = () => {
-    if (onOpenQuickSetup) {
-      onOpenQuickSetup();
-      return;
-    }
-    onOpenHome('dashboard');
-  };
+  const dashboardCtaLabel = isReturning ? 'Continue learning' : 'Open Dashboard';
+  const disableMotion = Boolean(progress.reducedMotion || progress.staticSceneMode);
 
-  const handleSkipLanding = () => {
+  useEffect(() => {
+    const node = demoSectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry?.isIntersecting && !scrollTrackedRef.current) {
+          scrollTrackedRef.current = true;
+          trackProductEvent('scroll_to_demo', { section: 'demo' });
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleOpenDashboardCta = (source: 'hero' | 'demo' | 'five-min' | 'final') => {
+    trackProductEvent('hero_cta_click', {
+      source,
+      returning: isReturning,
+    });
     if (onSkipToDashboard) {
       onSkipToDashboard();
-      return;
+    } else {
+      onOpenHome('dashboard');
     }
-    onOpenHome('dashboard');
   };
 
-  const handleWarmupComplete = (payload: {
-    calibratedLevel: CalibrationTrackLevel;
-    selectedPromptsCount: number;
-    skipped: boolean;
-  }) => {
-    if (onCompleteWarmup) {
-      onCompleteWarmup(payload);
+  const handleListenDemo = () => {
+    setHasListened(true);
+    setPhraseHint(null);
+    setStageReplayNonce((prev) => prev + 1);
+    trackProductEvent('demo_start', { phrase: 'cat-in-box' });
+    onSpeak(DEMO_PHRASE);
+  };
+
+  const handleCheckPhrase = (event: React.FormEvent) => {
+    event.preventDefault();
+    const normalized = phraseInput
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!normalized) {
+      setPhraseHint('Type or repeat: The cat is in the box');
       return;
     }
-    onOpenHome('dashboard');
+
+    if (normalized === 'the cat is in the box' || normalized.includes('in the box')) {
+      setPhraseCompleted(true);
+      setHasListened(true);
+      setPhraseHint(null);
+      setStageReactionNonce((prev) => prev + 1);
+      onMeow('happy');
+      trackProductEvent('demo_phrase_completed', { phrase: 'cat-in-box' });
+      return;
+    }
+
+    setPhraseHint('Almost — try: The cat is in the box');
   };
+
+  const motionBlock = (delaySec = 0) =>
+    disableMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 12 },
+          whileInView: { opacity: 1, y: 0 },
+          viewport: QUIET_IN_VIEW_VIEWPORT,
+          transition: {
+            type: 'tween' as const,
+            duration: 0.28,
+            delay: delaySec,
+            ease: QUIET_EASE,
+          },
+        };
 
   return (
     <div
+      className="min-h-screen bg-[#f8faf9] dark:bg-[var(--surface-canvas)] text-slate-900 dark:text-[var(--text-primary)] overflow-x-hidden"
       data-testid="landing-view"
-      className="min-h-screen bg-[#f8faf9] dark:bg-[var(--surface-canvas)] text-slate-900 dark:text-[var(--text-primary)] overflow-x-clip flex flex-col"
     >
-      {/* Minimal First-Screen Header */}
-      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 dark:bg-[var(--stage-control-bg)] border-b border-slate-200/90 dark:border-[var(--border-hairline)]">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
-          >
-            <CatBrandMark className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
-            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
-              {t('brand.name')}
+      {/* ═══ HERO (100dvh, strictly single focus + live 3D Meowland parade) ═══ */}
+      <section className="relative min-h-[100dvh] flex flex-col justify-between bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
+        {/* Minimal corner wordmark — no navigation menu, no header CTA */}
+        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7">
+          <div className="inline-flex items-center gap-2.5">
+            <CatBrandMark className="w-7 h-7 shrink-0" />
+            <span className="font-display font-semibold text-base sm:text-lg tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              Catenglish
             </span>
-          </button>
+          </div>
+        </header>
 
-          <button
-            type="button"
-            data-testid="landing-header-warmup-btn"
-            onClick={handlePrimaryWarmupCta}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-          >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{t('footer.ctaWarmup')}</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+        {/* Single-focus center statement */}
+        <div className="relative z-10 w-full max-w-3xl mx-auto px-5 sm:px-8 py-10 sm:py-12 text-center my-auto">
+          <h1 className="font-display font-bold text-slate-900 dark:text-slate-50 tracking-tight text-balance leading-[1.06] text-[clamp(2.35rem,5.2vw,4rem)]">
+            English you can see.
+            <br />
+            Words you can use.
+          </h1>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-8 space-y-10 sm:space-y-12">
-        {activeMysteryDrop && onDismissMysteryDrop && (
-          <MysteryDropBanner
-            drop={activeMysteryDrop}
-            incomingRefCode={progress.socialGrowth?.incomingRefCode}
-            referredByCode={progress.socialGrowth?.referredByCode}
-            showRussian={progress.showRussian}
-            onDismiss={onDismissMysteryDrop}
-            onOpenOutfitShop={() => onOpenHome('shop')}
-            onOpenAccountSync={() =>
-              onOpenAccountSync?.(progress.socialGrowth?.incomingRefCode ?? undefined)
-            }
-          />
-        )}
-
-        {/* 1. Hero: Interactive 3D Warm-Up Scene ONLY (Single header CTA replaces hero duplication) */}
-        <First60sExperience
-          progress={progress}
-          variant="hero"
-          controlledLevel={selectedLevel}
-          onLevelChange={setSelectedLevel}
-          onPrimaryCtaClick={handlePrimaryWarmupCta}
-          onSkipToDashboard={handleSkipLanding}
-          onComplete={handleWarmupComplete}
-        />
-
-        {/* 2. Teasers for all 8 Playable Modes + Physics Puzzles */}
-        <section
-          id="worlds"
-          aria-labelledby="landing-modes-heading"
-          data-testid="landing-modes-grid"
-          className="space-y-5"
-        >
-          <div className="max-w-2xl space-y-1.5">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-              {t('landing.modesEyebrow')}
-            </p>
-            <h2
-              id="landing-modes-heading"
-              className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]"
+          <div className="mt-8 sm:mt-10 flex justify-center">
+            <button
+              type="button"
+              data-testid="landing-hero-cta"
+              onClick={() => handleOpenDashboardCta('hero')}
+              className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              {t('landing.modesTitle')}
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('landing.modesSubtitle')}</p>
+              <span>{dashboardCtaLabel}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {LANDING_MODE_TEASERS.map((mode) => {
-              const portraitModeId: GameModeId = mode.id === 'puzzles' ? 'lab' : (mode.id as GameModeId);
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  data-testid={`landing-mode-${mode.id}`}
-                  onClick={() => handleModeSelect(mode.id)}
-                  className="group rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 sm:p-5 text-left flex flex-col justify-between gap-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <GameModePortrait3D
-                      modeId={portraitModeId}
-                      sizeClassName="w-12 h-12 rounded-xl"
-                      iconClassName="w-6 h-6"
-                      reducedMotion={progress.reducedMotion}
-                    />
-                    <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
-                      {mode.level}
-                    </span>
-                  </div>
+          <p className="mt-5 text-sm text-slate-600 dark:text-slate-400 tracking-normal">
+            311 lessons · A1 to C2 · 5 minutes a day
+          </p>
+        </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] group-hover:text-emerald-700 transition-colors">
-                        {mode.name}
-                      </h3>
-                      <ArrowRight className="w-4 h-4 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 group-hover:translate-x-0.5 transition-all shrink-0" />
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-snug">
-                      {t(mode.subtitleKey)}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        {/* Bottom 3D Meowland cat parade reusing canonical Catenglish 3D rigs */}
+        <div className="relative z-0 w-full mt-2">
+          <MeowlandCatParade3D
+            size="hero"
+            plainCats={true}
+            reducedMotion={progress.reducedMotion}
+            staticSceneMode={progress.staticSceneMode}
+          />
+        </div>
+      </section>
 
-        {/* 3. Up to 3 Recommended Lessons Matched to Selected Level */}
-        <section
-          aria-labelledby="landing-recommended-heading"
-          data-testid="landing-recommended-lessons"
-          className="space-y-5"
+      {/* ═══ 1. SEE IT. HEAR IT. SAY IT. (Single default A1 3D scene) ═══ */}
+      <section
+        id="landing-demo-section"
+        ref={demoSectionRef}
+        data-testid="landing-demo-section"
+        className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]"
+      >
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-            <div className="space-y-1">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                {t('landing.recommendedEyebrow', {
-                  level: selectedLevel === 'A1' ? 'A1' : 'B1–B2',
-                })}
-              </p>
-              <h2
-                id="landing-recommended-heading"
-                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]"
-              >
-                {t('landing.recommendedTitle')}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('landing.recommendedSubtitle')}</p>
-            </div>
+          <div className="text-center max-w-xl mx-auto">
+            <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+              See it. Hear it. Say it.
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {recommendedLessons.map((lesson, idx) => (
-              <article
-                key={lesson.id}
-                data-testid={`landing-recommended-lesson-${idx}`}
-                className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-5 flex flex-col justify-between gap-4 hover:border-emerald-300 transition-colors"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                      <BookOpen className="w-3.5 h-3.5" />
-                      {lesson.levelLabel ?? lesson.estimatedLevel}
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums">
-                      <Clock className="w-3 h-3" />
-                      {lesson.estimatedMinutes} min
-                    </span>
-                  </div>
+          <div className="mt-10 sm:mt-12 grid grid-cols-1 md:grid-cols-[320px_1fr] gap-8 sm:gap-12 items-center">
+            <div
+              data-testid="landing-demo-3d-stage"
+              className="w-full h-[250px] sm:h-[280px]"
+            >
+              <Suspense fallback={<Skeleton variant="scene3d" className="w-full h-full bg-transparent" />}>
+                <CatStageLazy
+                  scene={DEMO_CAT_IN_BOX_SCENE}
+                  professorAccessories={false}
+                  catPersona="classic"
+                  equippedOutfits={EMPTY_LANDING_OUTFITS}
+                  activeToyId={null}
+                  equippedDecorIds={EMPTY_LANDING_DECOR}
+                  frameless={true}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  preferStatic3DFrame={true}
+                  deferUntilViewport={true}
+                  hideActionLabel={true}
+                  hideTopLabel={true}
+                  hideBottomCaption={true}
+                  replayNonce={stageReplayNonce}
+                  reactionNonce={stageReactionNonce}
+                  reactionType="celebrate"
+                  onCatTap={() => {
+                    setStageReactionNonce((prev) => prev + 1);
+                    onMeow('friendly');
+                  }}
+                  className="w-full h-full"
+                />
+              </Suspense>
+            </div>
 
-                  <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
-                    {String(lesson.order).padStart(2, '0')}. {lesson.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">
-                    {lesson.subtitle}
+            <div className="space-y-5 text-center md:text-left">
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    A1 · Everyday phrase
+                  </p>
+                  <p className="mt-2 font-display font-semibold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-slate-50">
+                    {DEMO_PHRASE}
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)]">
-                    {lesson.estimatedLevel} · 3D Lesson
-                  </span>
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
                   <button
                     type="button"
-                    data-testid={`landing-lesson-cta-${idx}`}
-                    onClick={() => {
-                      if (onStartLesson) {
-                        onStartLesson(lesson);
-                      } else {
-                        onOpenHome('learn');
-                      }
-                    }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                    data-testid="landing-demo-listen-btn"
+                    onClick={handleListenDemo}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white font-medium text-sm leading-none whitespace-nowrap shrink-0 box-border transition-colors cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    Start Lesson
+                    <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Listen</span>
                   </button>
                 </div>
-              </article>
+
+                <form onSubmit={handleCheckPhrase} className="space-y-2.5">
+                  <label htmlFor="landing-demo-input" className="block text-sm text-slate-600 dark:text-slate-400">
+                    Repeat the phrase in English
+                  </label>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <input
+                      id="landing-demo-input"
+                      data-testid="landing-demo-input"
+                      type="text"
+                      value={phraseInput}
+                      onChange={(e) => {
+                        setPhraseInput(e.target.value);
+                        if (phraseHint) setPhraseHint(null);
+                      }}
+                      placeholder={DEMO_PHRASE}
+                      autoComplete="off"
+                      className="flex-1 min-w-0 h-10 px-4 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm box-border focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      data-testid="landing-demo-check-btn"
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm leading-none whitespace-nowrap shrink-0 box-border transition-colors cursor-pointer"
+                    >
+                      {phraseCompleted ? (
+                        <>
+                          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Done</span>
+                        </>
+                      ) : (
+                        <span>Check</span>
+                      )}
+                    </button>
+                  </div>
+                  {phraseHint && (
+                    <p className="text-sm text-amber-700 dark:text-amber-400">{phraseHint}</p>
+                  )}
+                  {phraseCompleted && (
+                    <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                      Nice work — you just saw it, heard it, and used it.
+                    </p>
+                  )}
+                </form>
+
+                {hasListened && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      data-testid="landing-demo-more-btn"
+                      onClick={() => handleOpenDashboardCta('demo')}
+                      className="inline-flex items-center gap-1.5 h-9 text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 leading-none whitespace-nowrap box-border cursor-pointer"
+                    >
+                      <span>Try more scenes</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ═══ 2. GROW FROM ISLAND TO ISLAND (3D Archipelago A1 → C2) ═══ */}
+      <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+        >
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+              Grow from island to island
+            </h2>
+            <p className="mt-4 text-base text-slate-600 dark:text-slate-400 text-balance">
+              New places open when your English grows, from the first port to northern and volcanic islands.
+            </p>
+          </div>
+
+          <div className="mt-10">
+            <IslandChain3D
+              reducedMotion={progress.reducedMotion}
+              staticSceneMode={progress.staticSceneMode}
+            />
+          </div>
+
+          <div
+            data-testid="landing-island-labels"
+            className="mt-6 grid grid-cols-6 gap-1 sm:gap-2 text-center"
+          >
+            {ISLAND_CHAIN.map((island) => (
+              <div
+                key={island.level}
+                data-testid={`landing-island-step-${island.level}`}
+                className="min-w-0 flex flex-col items-center"
+              >
+                <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {island.level}
+                </span>
+                <span className="mt-0.5 text-[11px] sm:text-sm font-medium text-slate-800 dark:text-slate-200 leading-tight">
+                  {island.label}
+                </span>
+              </div>
             ))}
           </div>
-        </section>
-      </main>
+        </motion.div>
+      </section>
 
-      {/* Preserved Dark Footer */}
+      {/* ═══ 3. PLAY TALKS. GAMES TEACH. (Strictly 3 verb-led cards with 3D cat portraits) ═══ */}
+      <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+        >
+          <div className="max-w-2xl">
+            <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+              Play talks. Games teach.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
+            {LANDING_THREE_GAMES.map((card, idx) => (
+              <motion.button
+                key={card.id}
+                type="button"
+                data-testid={`landing-game-card-${card.id}`}
+                onClick={() => onOpenHome(card.id)}
+                onMouseEnter={() => setHoveredCardId(card.id)}
+                onMouseLeave={() => setHoveredCardId((prev) => (prev === card.id ? null : prev))}
+                onFocus={() => setHoveredCardId(card.id)}
+                onBlur={() => setHoveredCardId((prev) => (prev === card.id ? null : prev))}
+                {...motionBlock(idx * 0.05)}
+                className="group text-left rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] hover:border-emerald-500/70 dark:hover:border-emerald-500/60 p-6 sm:p-7 flex flex-col justify-between transition-colors cursor-pointer min-h-[220px]"
+              >
+                <div>
+                  <GameModePortrait3D
+                    modeId={card.modeId}
+                    sizeClassName="w-16 h-16 rounded-2xl"
+                    iconClassName="w-6 h-6"
+                    hovered={hoveredCardId === card.id}
+                    reducedMotion={disableMotion}
+                    hideHalo={true}
+                    plainCat={true}
+                    frameOverrideClassName="bg-slate-100 dark:bg-[#1c242e] border border-slate-200 dark:border-[var(--border-hairline)]"
+                    testId={`landing-mode-portrait-3d-${card.id}`}
+                  />
+                  <h3 className="mt-5 font-display font-semibold text-xl tracking-tight text-slate-900 dark:text-slate-50">
+                    {card.actionTitle}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {card.modeName}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {card.hint}
+                  </p>
+                </div>
+                <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
+                  <span>Open</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ═══ 4. FIVE MINUTES A DAY IS ENOUGH TO START ═══ */}
+      <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+        >
+          <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance max-w-xl">
+            Five minutes a day is enough to start
+          </h2>
+
+          <ol className="mt-10 divide-y divide-slate-200 dark:divide-[var(--border-hairline)] border-y border-slate-200 dark:border-[var(--border-hairline)]">
+            {[
+              { step: '01', title: 'One short lesson' },
+              { step: '02', title: 'Three words to your Word Deck' },
+              { step: '03', title: 'One phrase spoken aloud' },
+            ].map((item) => (
+              <li key={item.step} className="py-5 sm:py-6 flex items-baseline gap-5 sm:gap-8">
+                <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                  {item.step}
+                </span>
+                <span className="font-display font-medium text-lg sm:text-xl text-slate-900 dark:text-slate-100">
+                  {item.title}
+                </span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
+              Guest progress stays saved right on this device. Sign in whenever you want to keep it synced across all your devices.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleOpenDashboardCta('five-min')}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <span>{dashboardCtaLabel}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ═══ 5. BUILT FOR TWO BEGINNINGS ═══ */}
+      <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
+        >
+          <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+            Built for two beginnings
+          </h2>
+
+          <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-7 sm:p-8">
+              <p className="font-mono text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Kids &amp; parents
+              </p>
+              <h3 className="mt-3 font-display font-semibold text-2xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+                For kids, a world to return to after school
+              </h3>
+              <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+                Clear visual scenes, friendly cats, and bite-sized sessions that turn daily practice into a calm habit without noisy pressure.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-subtle)] p-7 sm:p-8">
+              <p className="font-mono text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Adults
+              </p>
+              <h3 className="mt-3 font-display font-semibold text-2xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+                For adults starting over, phrases before tables
+              </h3>
+              <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+                See the sentence in context, listen to natural speech, and say it out loud before worrying about heavy grammar rules.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ═══ 6. FINAL CTA + SHARED PRODUCT FOOTER ═══ */}
+      <section
+        data-testid="landing-final-cta-section"
+        className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)] pt-20 sm:pt-24 pb-24 sm:pb-28"
+      >
+        <motion.div
+          {...motionBlock(0)}
+          className="max-w-3xl mx-auto px-5 sm:px-8 text-center"
+        >
+          <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
+            Your cat is already running
+          </h2>
+        </motion.div>
+
+        <div className="mt-4 sm:mt-6">
+          <FinalCtaCatSketch3D
+            reducedMotion={progress.reducedMotion}
+            staticSceneMode={progress.staticSceneMode}
+          >
+            <button
+              type="button"
+              data-testid="landing-final-cta"
+              onClick={() => handleOpenDashboardCta('final')}
+              className="inline-flex items-center justify-center gap-2 h-13 px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 cursor-pointer"
+            >
+              <span>{dashboardCtaLabel}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+          </FinalCtaCatSketch3D>
+        </div>
+
+        <p className="mt-2 text-center font-mono text-xs text-slate-500 dark:text-slate-400">
+          A1–C2
+        </p>
+      </section>
+
       <SiteFooter
         variant="landing"
+        showMascot={true}
         reducedMotion={progress.reducedMotion}
         staticSceneMode={progress.staticSceneMode}
+        uiLocale={locale}
+        onSelectUiLocale={onSelectUiLocale}
+        onOpenAccountSync={onOpenAccountSync ? () => onOpenAccountSync() : undefined}
         onOpenLegalDoc={(tab) => onOpenLegalDoc?.(tab)}
-        onOpenTariffs={() => {
-          if (onOpenTariffs) {
-            onOpenTariffs();
-          } else {
-            onOpenHome('shop');
-          }
-        }}
-        onOpenLanding={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onOpenTariffs={() => onOpenTariffs?.()}
         onNavigate={(dest) => {
           if (onFooterNavigate) {
             onFooterNavigate(dest);
-            return;
+          } else if (dest === 'warmup') {
+            handleOpenDashboardCta('final');
+          } else {
+            onOpenHome(dest === 'vocab' || dest === 'puzzles' ? 'dashboard' : dest);
           }
-          if (dest === 'warmup') {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-          if (dest === 'vocab') {
-            onOpenHome('learn');
-            return;
-          }
-          if (dest === 'puzzles') {
-            onOpenHome('lab');
-            return;
-          }
-          onOpenHome(dest);
         }}
       />
     </div>

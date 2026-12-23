@@ -50,10 +50,32 @@ class NeuralTtsService {
   private warmupTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private playbackCtx: AudioContext | null = null;
   private activeSource: AudioBufferSourceNode | null = null;
+  private playbackUnlocked = false;
 
   public getStatus = (): NeuralTtsStatusSnapshot => this.status;
 
   public getSettings = (): TtsSettings => this.settings;
+
+  public isPlaybackUnlocked = (): boolean => this.playbackUnlocked;
+
+  /**
+   * Resumes the Web Audio playback context and primes SpeechSynthesis on the
+   * first user gesture (critical for iOS Safari autoplay policies).
+   */
+  public unlockPlayback = (): void => {
+    this.playbackUnlocked = true;
+    const ctx = this.getPlaybackContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch {
+        // Ignore restricted environments
+      }
+    }
+  };
 
   public isSpeechSupported = (): boolean => {
     if (typeof window === 'undefined') return false;

@@ -125,7 +125,7 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
           <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
-                Sleuthpawy
+                Meowsleuth
               </h1>
               <span
                 data-testid="sleuthpawy-rating-badge"
@@ -189,7 +189,7 @@ export const SleuthpawyIntroView: React.FC<SleuthpawyIntroViewProps> = ({
       </section>
 
       {/* 3 Feature Highlights */}
-      <section aria-label="Sleuthpawy highlights" className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+      <section aria-label="Meowsleuth highlights" className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {FEATURE_HIGHLIGHTS.map((item) => {
           const Icon = item.icon;
           return (

@@ -120,10 +120,11 @@ test('Purrchat camera framing lifts both seated cats in In-World mode and covers
   assert.ok(PURRCHAT_MODE_SPECS.quiz.label === 'Quick Quiz');
 });
 
-test('Purrchat UI branding stays strictly Purrchat across catalog, views, locales, and stage contracts', () => {
+test('Meowchat UI branding stays strictly Meowchat across catalog, views, locales, and stage contracts', () => {
   const catalogSrc = readProjectFile('src/engine/gamesCatalog.ts');
-  assert.ok(catalogSrc.includes("title: 'Purrchat'"), 'GAME_MODES must name Purrchat strictly');
+  assert.ok(catalogSrc.includes("title: 'Meowchat'"), 'GAME_MODES must name Meowchat strictly');
   assert.ok(!catalogSrc.includes("title: 'PurrChat'"));
+  assert.ok(!catalogSrc.includes("title: 'Purrchat'"));
 
   const stageSrc = readProjectFile('src/three/PurrchatLoungeStage.tsx');
   assert.ok(stageSrc.includes('visibilitychange'), 'Stage must pause on document.hidden');
@@ -160,6 +161,8 @@ test('Purrchat UI branding stays strictly Purrchat across catalog, views, locale
     'src/config/legalAndModerationConfig.ts',
   ];
   for (const file of uiFiles) {
-    assert.ok(!readProjectFile(file).includes('PurrChat'), `${file} must not contain legacy PurrChat casing`);
+    const content = readProjectFile(file);
+    assert.ok(!content.includes('PurrChat'), `${file} must not contain legacy PurrChat casing`);
+    assert.ok(!/\bPurrchat\b/.test(content), `${file} must not contain legacy Purrchat name`);
   }
 });

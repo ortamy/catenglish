@@ -77,10 +77,10 @@ test('hasCompletedFirstLearningAction distinguishes fresh guest state from first
 test('all 9 game modes preserve fun names with plain-language taglines and zero-free fresh summaries', () => {
   const expectedTitles = [
     'Meowland',
-    'Purrchat',
+    'Meowchat',
     'Meowhub',
-    'Tinkerdeny',
-    'Sleuthpawy',
+    'Meowlab',
+    'Meowsleuth',
     'Meowbloxy',
     'Meowscreeny',
     'Meowclawy',
@@ -198,18 +198,132 @@ test('first-party funnel analytics emits required events with version, commit, a
   }
 });
 
-test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referral gating, age outcomes, and A1 hints stay intact', () => {
+test('UI source contracts: single-focus 3D-only landing, referral gating, age outcomes, and A1 hints stay intact', () => {
   const landingSrc = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/LandingView.tsx'),
     'utf8'
   );
-  assert.ok(landingSrc.includes('<First60sExperience'));
-  assert.ok(landingSrc.includes('variant="hero"'));
-  assert.ok(landingSrc.includes('LANDING_MODE_TEASERS'));
-  assert.ok(landingSrc.includes('Physics Puzzles'));
-  assert.ok(landingSrc.includes('DASHBOARD_LESSON_STUBS'));
+  // Single-focus landing with canonical 3D scenes (zero 2D world/character SVG illustrations)
+  assert.ok(landingSrc.includes('English you can see.'));
+  assert.ok(landingSrc.includes('Words you can use.'));
+  assert.ok(landingSrc.includes('311 lessons · A1 to C2 · 5 minutes a day'));
+  assert.ok(landingSrc.includes('data-testid="landing-hero-cta"'));
+  assert.ok(landingSrc.includes('<MeowlandCatParade3D'));
+  assert.ok(landingSrc.includes('<FinalCtaCatSketch3D'));
+  assert.ok(!landingSrc.includes('size="compact"'));
+  assert.ok(landingSrc.includes('<CatStageLazy'));
+  assert.ok(landingSrc.includes('frameless={true}'));
+  assert.ok(landingSrc.includes('professorAccessories={false}'));
+  assert.ok(landingSrc.includes('catPersona="classic"'));
+  assert.ok(landingSrc.includes('equippedOutfits={EMPTY_LANDING_OUTFITS}'));
+  assert.ok(landingSrc.includes('plainCats={true}'));
+  assert.ok(landingSrc.includes('plainCat={true}'));
+  assert.ok(landingSrc.includes('preferStatic3DFrame={true}'));
+  assert.ok(landingSrc.includes('<IslandChain3D'));
+  assert.ok(landingSrc.includes('<GameModePortrait3D'));
+  assert.ok(landingSrc.includes('See it. Hear it. Say it.'));
+  assert.ok(landingSrc.includes('The cat is in the box'));
+  assert.ok(landingSrc.includes('Grow from island to island'));
+  assert.ok(landingSrc.includes('Play talks. Games teach.'));
+  assert.ok(landingSrc.includes('Five minutes a day is enough to start'));
+  assert.ok(landingSrc.includes('Built for two beginnings'));
+  assert.ok(landingSrc.includes('Your cat is already running'));
+  assert.ok(landingSrc.includes('<SiteFooter'));
+  assert.ok(landingSrc.includes('variant="landing"'));
+
+  // Final CTA closeup 3D sketch: classic uncostumed cat, clickable CTA overlay, pause/visibility/reduced-motion safety
+  const finalSketchSrc = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/three/FinalCtaCatSketch3D.tsx'),
+    'utf8'
+  );
+  assert.ok(finalSketchSrc.includes("persona: 'classic'"));
+  assert.ok(finalSketchSrc.includes('equippedOutfits: []'));
+  assert.ok(finalSketchSrc.includes('pointer-events-none'));
+  assert.ok(finalSketchSrc.includes('pointer-events-auto'));
+  assert.ok(finalSketchSrc.includes('IntersectionObserver'));
+  assert.ok(finalSketchSrc.includes('visibilitychange'));
+  assert.ok(finalSketchSrc.includes('webglcontextlost'));
+  assert.ok(finalSketchSrc.includes('webglcontextrestored'));
+  assert.ok(finalSketchSrc.includes('prefers-reduced-motion: reduce'));
+  assert.ok(finalSketchSrc.includes('final-cta-sketch-fallback'));
+
+  // CatStage frameless mode strips white backdrop/floor/overlays and 2D fallback
+  const catStageSrc = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/three/CatStage.tsx'),
+    'utf8'
+  );
+  assert.ok(catStageSrc.includes('frameless = false'));
+  assert.ok(catStageSrc.includes('alpha: frameless'));
+  assert.ok(catStageSrc.includes('diorama.backdrops.root.visible = !frameless'));
+  assert.ok(catStageSrc.includes('cat-3d-frameless-fallback'));
+  assert.ok(catStageSrc.includes('{!frameless && ('));
+
+  // Landing funnel analytics events
+  assert.ok(landingSrc.includes("trackProductEvent('hero_cta_click'"));
+  assert.ok(landingSrc.includes("trackProductEvent('scroll_to_demo'"));
+  assert.ok(landingSrc.includes("trackProductEvent('demo_start'"));
+  assert.ok(landingSrc.includes("trackProductEvent('demo_phrase_completed'"));
+
+  // Stripped clutter & zero 2D world/character illustrations
+  assert.ok(!landingSrc.includes('<First60sExperience'));
+  assert.ok(!landingSrc.includes('MeowlandCatParade2D'));
+  assert.ok(!landingSrc.includes('CatInBoxSvg'));
+  assert.ok(!landingSrc.includes('IslandSvg'));
+  assert.ok(!landingSrc.includes('DASHBOARD_LESSON_STUBS'));
+  assert.ok(!landingSrc.includes('landing-recommended-'));
   assert.ok(!landingSrc.includes('landing-hero-explore-town'));
   assert.ok(!landingSrc.includes('landing-header-games'));
+  assert.ok(!landingSrc.includes('landing-minimal-footer'));
+
+  // 3D parade guards: canonical rigs, visibilitychange, IntersectionObserver, context-loss recovery, static 3D reduced-motion frame
+  const paradeSrc = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/MeowlandCatParade3D.tsx'),
+    'utf8'
+  );
+  assert.ok(paradeSrc.includes('buildCatRig'));
+  assert.ok(paradeSrc.includes('createCatMaterialLibrary'));
+  assert.ok(paradeSrc.includes('createRoomEnvironmentTexture'));
+  assert.ok(paradeSrc.includes('visibilitychange'));
+  assert.ok(paradeSrc.includes('IntersectionObserver'));
+  assert.ok(paradeSrc.includes('webglcontextlost'));
+  assert.ok(paradeSrc.includes('webglcontextrestored'));
+  assert.ok(paradeSrc.includes('prefers-reduced-motion: reduce'));
+  assert.ok(paradeSrc.includes('aria-hidden="true"'));
+  assert.ok(paradeSrc.includes('meowland-parade-fallback'));
+  assert.ok(paradeSrc.includes('meowland-parade-placeholder'));
+
+  // 3D island chain guards: continuous A1–C2 progression (6 islands)
+  assert.ok(landingSrc.includes('grid-cols-6'));
+  for (const [level, label] of [
+    ['A1', 'Port'],
+    ['A2', 'Cove'],
+    ['B1', 'Tropics'],
+    ['B2', 'North'],
+    ['C1', 'Volcano'],
+    ['C2', 'Horizon'],
+  ] as const) {
+    assert.ok(
+      landingSrc.includes(`{ level: '${level}', label: '${label}' }`),
+      `LandingView ISLAND_CHAIN must include ${level} ${label}`
+    );
+  }
+  const islandsSrc = fs.readFileSync(
+    path.join(WORKSPACE_ROOT, 'src/components/IslandChain3D.tsx'),
+    'utf8'
+  );
+  assert.ok(islandsSrc.includes('1. A1 Port'));
+  assert.ok(islandsSrc.includes('2. A2 Cove'));
+  assert.ok(islandsSrc.includes('3. B1 Tropics'));
+  assert.ok(islandsSrc.includes('4. B2 North'));
+  assert.ok(islandsSrc.includes('5. C1 Volcano'));
+  assert.ok(islandsSrc.includes('6. C2 Horizon'));
+  assert.ok(islandsSrc.includes('xs = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]'));
+  assert.ok(islandsSrc.includes('visibilitychange'));
+  assert.ok(islandsSrc.includes('IntersectionObserver'));
+  assert.ok(islandsSrc.includes('webglcontextlost'));
+  assert.ok(islandsSrc.includes('webglcontextrestored'));
+  assert.ok(islandsSrc.includes('prefers-reduced-motion: reduce'));
+  assert.ok(islandsSrc.includes('island-chain-fallback'));
 
   const first60sSrc = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/First60sExperience.tsx'),
@@ -217,7 +331,6 @@ test('UI source contracts: first-screen packaging, IN vs ON hero warm-up, referr
   );
   assert.ok(first60sSrc.includes('first60s-ru-hint'));
   assert.ok(first60sSrc.includes('first60s-slowmo-toggle'));
-  assert.ok(landingSrc.includes("t('footer.ctaWarmup')"));
   assert.ok(first60sSrc.includes("t('landing.skipToDashboard')"));
   assert.ok(first60sSrc.includes("trackProductEvent('warmup_started'"));
   assert.ok(first60sSrc.includes("trackProductEvent('warmup_completed'"));

@@ -256,7 +256,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
             className="min-h-[36px] px-2 py-1 rounded-xl text-xs font-bold text-slate-800 dark:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Tinkerdeny</span>
+            <span className="hidden sm:inline">Meowlab</span>
           </button>
           <span className="hidden md:inline text-slate-300 select-none shrink-0" aria-hidden="true">
             /
@@ -274,7 +274,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
         {/* Center: Mode Switcher (Verb Lab / Arcade Mode / Physics Puzzles) */}
         <div
           role="tablist"
-          aria-label="Tinkerdeny workspace mode"
+          aria-label="Meowlab workspace mode"
           className="flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] overflow-x-auto no-scrollbar min-w-0"
         >
           <button
@@ -317,7 +317,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                 : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
             }`}
           >
-            Physics Puzzles
+            Meowphysics
           </button>
         </div>
 
@@ -507,7 +507,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                         <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
                           <div
                             role="tablist"
-                            aria-label="Filter Tinkerdeny verbs"
+                            aria-label="Filter Meowlab verbs"
                             className="flex items-center gap-0.5 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl overflow-x-auto no-scrollbar shrink-0"
                           >
                             {LAB_CATEGORY_OPTIONS.map((opt) => {

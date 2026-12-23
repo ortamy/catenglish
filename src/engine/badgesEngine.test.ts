@@ -132,6 +132,6 @@ test('computeBadgesGalleryState and filterBadgesGalleryItems compute totals and 
 
   const sleuthItem = gallery.items.find((i) => i.badge.id === 'word-detective');
   assert.ok(sleuthItem);
-  assert.equal(sleuthItem.badge.title, 'Sleuthpawy');
-  assert.match(sleuthItem.ctaLabel, /Sleuthpawy/);
+  assert.equal(sleuthItem.badge.title, 'Meowsleuth');
+  assert.match(sleuthItem.ctaLabel, /Meowsleuth/);
 });

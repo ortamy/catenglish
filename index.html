@@ -13,6 +13,55 @@
     <meta name="theme-color" content="#f8faf9" />
     <script>
       (function () {
+        // 1. Ensure window.fetch has a setter so extensions (e.g. captcha/request interceptors)
+        // monkey-patching fetch don't throw "Cannot set property fetch of #<Window> which has only a getter"
+        try {
+          var desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          if (!desc) {
+            var proto = Object.getPrototypeOf(window);
+            while (proto && !desc) {
+              desc = Object.getOwnPropertyDescriptor(proto, 'fetch');
+              if (desc) break;
+              proto = Object.getPrototypeOf(proto);
+            }
+          }
+          if (desc && desc.configurable && desc.get && !desc.set) {
+            var _activeFetch = window.fetch;
+            Object.defineProperty(window, 'fetch', {
+              get: function () {
+                return _activeFetch;
+              },
+              set: function (fn) {
+                _activeFetch = fn;
+              },
+              configurable: true,
+              enumerable: true,
+            });
+          }
+        } catch (_) {}
+
+        // 2. Suppress unhandled errors originating from chrome-extension scripts
+        try {
+          window.addEventListener(
+            'error',
+            function (e) {
+              if (
+                e &&
+                e.filename &&
+                typeof e.filename === 'string' &&
+                e.filename.indexOf('chrome-extension://') !== -1
+              ) {
+                e.preventDefault();
+                if (typeof e.stopImmediatePropagation === 'function') {
+                  e.stopImmediatePropagation();
+                }
+              }
+            },
+            true
+          );
+        } catch (_) {}
+
+        // 3. Theme initialization
         try {
           var t = window.localStorage.getItem('catenglish_ui_theme_v1');
           var isDark = t === 'dark';

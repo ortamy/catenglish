@@ -5,6 +5,7 @@ import type { SpeakingClubThemeId } from '../types/multiplayer';
 import { createCatMaterialLibrary, type CatMaterialLibrary } from './catMaterials';
 import { buildCatRig, type CatRig } from './catModel';
 import { buildMeowhubBreakoutEnvironment, type MeowhubBreakoutEnvironment } from './meowhubProps';
+import { createSafeWebGLRenderer, probeWebGLCapability } from './webglLifecycle';
 import {
   evaluateMeowhubRoomPreviewFrame,
   type PreviewHostPose,
@@ -80,30 +81,11 @@ class SharedMeowhubRoomPreviewPool {
   private lastTickMs = performance.now();
   private visibilityListenerBound = false;
 
-  private probeCapability(): { supported: boolean; isSoftwareGl: boolean } {
-    if (typeof document === 'undefined') return { supported: false, isSoftwareGl: true };
-    try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-      if (!gl) return { supported: false, isSoftwareGl: true };
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param) ?? '');
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return {
-        supported: true,
-        isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
-      };
-    } catch {
-      return { supported: false, isSoftwareGl: true };
-    }
-  }
-
   private ensureRenderer(): boolean {
     if (this.webglBroken || this.contextLost) return false;
     if (this.renderer) return true;
 
-    const cap = this.probeCapability();
+    const cap = probeWebGLCapability();
     if (!cap.supported) {
       this.webglBroken = true;
       return false;
@@ -111,12 +93,16 @@ class SharedMeowhubRoomPreviewPool {
     this.isSoftwareGl = cap.isSoftwareGl;
 
     try {
-      const renderer = new THREE.WebGLRenderer({
+      const renderer = createSafeWebGLRenderer({
         antialias: !cap.isSoftwareGl,
         alpha: false,
         preserveDrawingBuffer: true,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
       });
+      if (!renderer) {
+        this.webglBroken = true;
+        return false;
+      }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled = false;
@@ -536,9 +522,7 @@ class SharedMeowhubRoomPreviewPool {
         'webglcontextrestored',
         this.handleContextRestored
       );
-      const gl = this.renderer.getContext();
       this.renderer.dispose();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
       this.renderer = null;
     }
   }

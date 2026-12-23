@@ -283,7 +283,7 @@ test('savePhraseToVocabDeckInProgress attaches Cozy Lounge memory anchor', () =>
   const { cards } = extractVocabularyDeck(result.nextProgress, VOCAB_DECK_CATALOG, today);
   const savedCard = cards.find((c) => c.entry.id === result.cardId);
   assert.ok(savedCard?.isUnlocked);
-  assert.equal(savedCard?.memoryAnchor?.originLabel, 'Purrchat · Cozy Lounge');
+  assert.equal(savedCard?.memoryAnchor?.originLabel, 'Meowchat · Cozy Lounge');
 });
 
 test('completeCinemaEpisodeInProgress awards +25 XP and +10 Coins once per episode', () => {

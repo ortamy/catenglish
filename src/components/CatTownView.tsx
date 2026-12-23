@@ -649,7 +649,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevOverflow === 'hidden' ? '' : prevOverflow;
     };
   }, [activeLocationSpec, isFullscreen]);
 

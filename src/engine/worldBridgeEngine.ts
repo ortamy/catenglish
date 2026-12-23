@@ -153,7 +153,7 @@ export function getWorldBridgesForLesson(lesson: Lesson): WorldBridgeTarget[] {
   bridges.push({
     kind: 'detective',
     id: `bridge-detective-${matchedCase.id}`,
-    label: 'Sleuthpawy Case',
+    label: 'Meowsleuth Case',
     title: `Inspect "${matchedCase.word}"`,
     subtitle: matchedCase.clueStrategyLabel,
     levelLabel: matchedCase.level,
@@ -251,7 +251,7 @@ export function getBridgeTargetFromMemoryAnchor(
       id: `anchor-detective-${anchor.caseId}`,
       label: 'Reopen Case',
       title: anchor.originLabel,
-      subtitle: anchor.originDetail ?? 'Sleuthpawy',
+      subtitle: anchor.originDetail ?? 'Meowsleuth',
       levelLabel: 'A2–C2',
       caseId: anchor.caseId,
     };

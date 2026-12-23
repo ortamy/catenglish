@@ -9,6 +9,7 @@ import {
 import { computeLevelFromXp } from '../engine/progressEngine';
 import { ARCHIPELAGO_TOTAL_BEACONS } from '../engine/meowlandArchipelagoEngine';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
+import { generateQrCodeMatrix } from '../utils/qrCodeMatrix';
 import type { UserProgress } from '../types/learning';
 
 interface ShareCatCardPanelProps {
@@ -17,6 +18,39 @@ interface ShareCatCardPanelProps {
   nickname?: string;
   onCaptionCopied?: () => void;
   onPngDownloaded?: () => void;
+}
+
+/**
+ * Ensures QR payload fits within ISO/IEC 18004 Version 4-L (<= 78 UTF-8 bytes)
+ * while preserving referral/gift query parameters.
+ */
+export function buildCompactShareQrUrl(shareUrl: string): string {
+  const trimmed = shareUrl.trim();
+  const enc = new TextEncoder();
+  if (enc.encode(trimmed).length <= 78) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    const keep = new URLSearchParams();
+    for (const key of ['ref', 'gift', 'invite', 'r']) {
+      const val = parsed.searchParams.get(key);
+      if (val) keep.set(key, val);
+    }
+    const qs = keep.toString();
+    const compact = `${parsed.origin}${qs ? `/?${qs}` : '/'}`;
+    if (enc.encode(compact).length <= 78) return compact;
+    if (enc.encode(parsed.origin).length <= 78) return parsed.origin;
+  } catch {
+    // Fall through to safe truncation
+  }
+  return trimmed.slice(0, 72);
+}
+
+function tryBuildQrMatrix(shareUrl: string) {
+  try {
+    return generateQrCodeMatrix(buildCompactShareQrUrl(shareUrl));
+  } catch {
+    return null;
+  }
 }
 
 export function buildCatShareCaption(params: {
@@ -141,10 +175,15 @@ export function renderCatShareCardToCanvas(
   ctx.font = '600 22px system-ui, -apple-system, sans-serif';
   ctx.fillText(lookSummary.slice(0, 74), 88, 456);
 
-  // Right Studio Emblem Circle
+  // Right Studio Emblem Circle (shifted slightly up when QR code is rendered below)
+  const qr = tryBuildQrMatrix(params.shareUrl);
+  const emblemY = qr ? 222 : 295;
+  const emblemOuterR = qr ? 96 : 130;
+  const emblemInnerR = qr ? 58 : 76;
+
   ctx.fillStyle = '#eef4f0';
   ctx.beginPath();
-  ctx.arc(980, 295, 130, 0, Math.PI * 2);
+  ctx.arc(980, emblemY, emblemOuterR, 0, Math.PI * 2);
   ctx.fill();
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#6ed3a7';
@@ -152,13 +191,42 @@ export function renderCatShareCardToCanvas(
 
   ctx.fillStyle = params.accentHex || '#10b981';
   ctx.beginPath();
-  ctx.arc(980, 295, 76, 0, Math.PI * 2);
+  ctx.arc(980, emblemY, emblemInnerR, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px system-ui, -apple-system, sans-serif';
+  ctx.font = qr
+    ? 'bold 32px system-ui, -apple-system, sans-serif'
+    : 'bold 42px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`Lv.${params.level}`, 980, 310);
+  ctx.fillText(`Lv.${params.level}`, 980, emblemY + (qr ? 12 : 15));
   ctx.textAlign = 'left';
+
+  if (qr) {
+    const qrBoxSize = 138;
+    const qrX = 980 - qrBoxSize / 2;
+    const qrY = 336;
+    const pad = 10;
+    const cell = (qrBoxSize - pad * 2) / qr.size;
+    ctx.fillStyle = '#ffffff';
+    drawRoundedRectPath(ctx, qrX, qrY, qrBoxSize, qrBoxSize, 12);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < qr.size; r++) {
+      for (let c = 0; c < qr.size; c++) {
+        if (qr.modules[r][c]) {
+          ctx.fillRect(
+            qrX + pad + c * cell,
+            qrY + pad + r * cell,
+            Math.ceil(cell * 10) / 10,
+            Math.ceil(cell * 10) / 10
+          );
+        }
+      }
+    }
+  }
 
   // Footer gift link strip
   ctx.fillStyle = '#0f172a';
@@ -210,6 +278,8 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
       }),
     [activePersona.name, beaconsLit, equippedNames.length, levelInfo.level, progress.streakDays, progress.xp, shareUrl]
   );
+
+  const qrMatrix = useMemo(() => tryBuildQrMatrix(shareUrl), [shareUrl]);
 
   const handleDownloadPng = () => {
     const canvas = canvasRef.current ?? document.createElement('canvas');
@@ -334,16 +404,49 @@ export const ShareCatCardPanel: React.FC<ShareCatCardPanelProps> = ({
         </div>
       </div>
 
-      {equippedNames.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70">
-          {equippedNames.slice(0, 5).map((name) => (
-            <span
-              key={name}
-              className="px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-950 dark:text-emerald-300"
+      {(equippedNames.length > 0 || qrMatrix) && (
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {equippedNames.slice(0, 5).map((name) => (
+              <span
+                key={name}
+                className="px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-950 dark:text-emerald-300"
+              >
+                {name}
+              </span>
+            ))}
+          </div>
+          {qrMatrix && (
+            <div
+              className="shrink-0 p-1 rounded-lg bg-white border border-slate-200 shadow-xs"
+              title={buildCompactShareQrUrl(shareUrl)}
             >
-              {name}
-            </span>
-          ))}
+              <svg
+                data-testid="share-card-qr-svg"
+                viewBox={`0 0 ${qrMatrix.size + 4} ${qrMatrix.size + 4}`}
+                className="w-14 h-14 block"
+                role="img"
+                aria-label="Invite link QR code"
+                shapeRendering="crispEdges"
+              >
+                <rect width={qrMatrix.size + 4} height={qrMatrix.size + 4} fill="#ffffff" />
+                {qrMatrix.modules.map((row, r) =>
+                  row.map((dark, c) =>
+                    dark ? (
+                      <rect
+                        key={`${r}-${c}`}
+                        x={c + 2}
+                        y={r + 2}
+                        width={1}
+                        height={1}
+                        fill="#0f172a"
+                      />
+                    ) : null
+                  )
+                )}
+              </svg>
+            </div>
+          )}
         </div>
       )}
     </div>

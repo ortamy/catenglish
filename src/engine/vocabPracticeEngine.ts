@@ -332,7 +332,7 @@ export function buildClueDecodePrompt(
         mood: 'curious',
         wordBlocksLabels: blocks.map((b) => b.text).slice(0, 3),
         accessibleText: `Cat detective inspects blocks for ${card.entry.word}.`,
-        caption: `${card.entry.word} · Sleuthpawy Clue Decode`,
+        caption: `${card.entry.word} · Meowsleuth Clue Decode`,
       },
       speakText: `${card.entry.word}. ${matchedCase.sentence}`,
     };

@@ -40,7 +40,7 @@ test('src/index.css configures Tailwind v4 dark variant, CSS variables, color-sc
   assert.ok(css.includes('color-scheme: light;'));
   assert.ok(css.includes('color-scheme: dark;'));
   assert.ok(css.includes('--surface-canvas: #f8faf9;'));
-  assert.ok(css.includes('--surface-canvas: #0b0d10;'));
+  assert.ok(css.includes('--surface-canvas: #0f1419;'));
   assert.ok(css.includes('--border-hairline:'));
   assert.ok(css.includes('data-theme-switching="true"'));
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));

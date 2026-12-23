@@ -10,6 +10,9 @@ interface GameModePortrait3DProps {
   hovered?: boolean;
   reducedMotion?: boolean;
   className?: string;
+  frameOverrideClassName?: string;
+  hideHalo?: boolean;
+  plainCat?: boolean;
   testId?: string;
 }
 
@@ -50,6 +53,9 @@ export const GameModePortrait3D: React.FC<GameModePortrait3DProps> = ({
   hovered = false,
   reducedMotion = false,
   className = '',
+  frameOverrideClassName,
+  hideHalo = false,
+  plainCat = false,
   testId,
 }) => {
   const spec = GAME_MODE_PORTRAIT_SPECS[modeId];
@@ -81,58 +87,106 @@ export const GameModePortrait3D: React.FC<GameModePortrait3DProps> = ({
     if (!host || !canvas) return;
 
     let cancelled = false;
+    let bootStarted = false;
     let unregister: (() => void) | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let bootObserver: IntersectionObserver | null = null;
+    let intersectionObserver: IntersectionObserver | null = null;
+    let currentVisible = true;
 
     const measureCssSize = () =>
       Math.max(48, Math.round(host.clientWidth || host.clientHeight || 64));
 
-    loadPortraitEngine()
-      .then((mod) => {
-        if (cancelled) return;
-        const pool = mod.getSharedGameModePortraitPool();
-        poolRef.current = pool;
-        unregister = pool.register({
-          id: instanceId,
-          modeId,
-          canvas,
-          cssSize: measureCssSize(),
-          hovered: hoveredRef.current,
-          reducedMotion: reducedRef.current,
-          onReady: () => {
-            if (!cancelled) {
-              setFallbackActive(false);
-              setReady(true);
-            }
-          },
-          onContextLost: () => {
-            if (!cancelled) {
-              setReady(false);
-              setFallbackActive(true);
-            }
-          },
-        });
+    const startPortrait = () => {
+      if (bootStarted || cancelled) return;
+      bootStarted = true;
+      bootObserver?.disconnect();
+      bootObserver = null;
 
-        if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => {
-            pool.update(instanceId, { cssSize: measureCssSize() });
+      loadPortraitEngine()
+        .then((mod) => {
+          if (cancelled) return;
+          const pool = mod.getSharedGameModePortraitPool();
+          poolRef.current = pool;
+          unregister = pool.register({
+            id: instanceId,
+            modeId,
+            canvas,
+            cssSize: measureCssSize(),
+            hovered: hoveredRef.current,
+            reducedMotion: reducedRef.current,
+            visible: currentVisible,
+            plainCat,
+            onReady: () => {
+              if (!cancelled) {
+                setFallbackActive(false);
+                setReady(true);
+              }
+            },
+            onContextLost: () => {
+              if (!cancelled) {
+                setReady(false);
+                setFallbackActive(true);
+              }
+            },
           });
-          resizeObserver.observe(host);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setFallbackActive(true);
-        }
-      });
+
+          if (typeof ResizeObserver !== 'undefined') {
+            resizeObserver = new ResizeObserver(() => {
+              pool.update(instanceId, { cssSize: measureCssSize() });
+            });
+            resizeObserver.observe(host);
+          }
+
+          if (typeof IntersectionObserver !== 'undefined') {
+            intersectionObserver = new IntersectionObserver(
+              (entries) => {
+                const first = entries[0];
+                if (!first) return;
+                currentVisible = first.isIntersecting;
+                pool.update(instanceId, { visible: currentVisible });
+              },
+              { rootMargin: '80px' }
+            );
+            intersectionObserver.observe(host);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setFallbackActive(true);
+          }
+        });
+    };
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const rect = host.getBoundingClientRect();
+      const viewH = window.innerHeight || 900;
+      if (rect.top <= viewH + 240 && rect.bottom >= -240) {
+        startPortrait();
+      } else {
+        bootObserver = new IntersectionObserver(
+          (entries) => {
+            if (entries[0]?.isIntersecting) {
+              startPortrait();
+            }
+          },
+          { rootMargin: '240px' }
+        );
+        bootObserver.observe(host);
+      }
+    } else {
+      startPortrait();
+    }
 
     return () => {
       cancelled = true;
+      bootObserver?.disconnect();
+      intersectionObserver?.disconnect();
       resizeObserver?.disconnect();
       unregister?.();
       poolRef.current = null;
     };
-  }, [instanceId, modeId]);
+  }, [instanceId, modeId, plainCat]);
 
   useEffect(() => {
     poolRef.current?.update(instanceId, {
@@ -147,13 +201,17 @@ export const GameModePortrait3D: React.FC<GameModePortrait3DProps> = ({
       data-testid={testId ?? `mode-portrait-3d-${modeId}`}
       data-portrait-ready={ready ? 'true' : 'false'}
       aria-hidden="true"
-      className={`relative overflow-hidden flex items-center justify-center shrink-0 select-none ${spec.frameClassName} ${sizeClassName} ${className}`}
+      className={`relative overflow-hidden flex items-center justify-center shrink-0 select-none ${
+        frameOverrideClassName ?? spec.frameClassName
+      } ${sizeClassName} ${className}`}
     >
       {/* Subtle studio halo ring behind portrait */}
-      <div
-        className="pointer-events-none absolute inset-1.5 rounded-full bg-white/55 blur-[1px]"
-        aria-hidden="true"
-      />
+      {!hideHalo && (
+        <div
+          className="pointer-events-none absolute inset-1.5 rounded-full bg-white/55 blur-[1px]"
+          aria-hidden="true"
+        />
+      )}
 
       {/* Fallback vector icon when WebGL is loading, disabled, or context is lost */}
       <div

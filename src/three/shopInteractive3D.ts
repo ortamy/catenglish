@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRoomEnvironmentTexture } from './webglLifecycle';
+import { createRoomEnvironmentTexture, createSafeWebGLRenderer } from './webglLifecycle';
 import { CAT_OUTFIT_SETS, type CatOutfitSetId } from '../engine/catOutfitShopEngine';
 import type {
   CatDecorId,
@@ -1125,12 +1125,16 @@ class ShopInteractive3DPool {
     if (this.renderer && this.scene && this.camera && this.mats) return true;
 
     try {
-      const renderer = new THREE.WebGLRenderer({
+      const renderer = createSafeWebGLRenderer({
         antialias: true,
         alpha: true,
         preserveDrawingBuffer: false,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
       });
+      if (!renderer) {
+        this.webglFailed = true;
+        return false;
+      }
       renderer.setSize(PREVIEW_WIDTH, PREVIEW_HEIGHT, false);
       renderer.setPixelRatio(1);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1332,9 +1336,7 @@ class ShopInteractive3DPool {
     this.envTex = null;
     if (this.renderer) {
       try {
-        const gl = this.renderer.getContext();
         this.renderer.dispose();
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
       } catch {
         // Ignore teardown errors
       }

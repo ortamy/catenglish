@@ -39,7 +39,9 @@ export type EconomyRewardKind =
   | 'first-60s-welcome'
   | 'quick-session-daily'
   | 'daily-micro-challenge'
-  | 'gift-drop-welcome';
+  | 'gift-drop-welcome'
+  | 'meowbound-spin-earned'
+  | 'meowbound-run-payout';
 
 export interface EconomyRewardSpec {
   kind: EconomyRewardKind;
@@ -115,6 +117,38 @@ export function resolveAuthoritativeRewardSpec(
         kind,
         coins: 15,
         xp: 0,
+        category: 'vocabulary',
+      },
+    };
+  }
+
+  if (kind === 'meowbound-spin-earned') {
+    if (!cleanId.startsWith('meowbound-spin:')) {
+      return { ok: false, error: 'Invalid claimId for earned Meowbound spin.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: cleanId,
+      spec: {
+        kind,
+        coins: 0, // Spins are earned from 3 hint-free answers, never bought with money/coins
+        xp: 0,
+        category: 'vocabulary',
+      },
+    };
+  }
+
+  if (kind === 'meowbound-run-payout') {
+    if (!cleanId.startsWith('meowbound-run:')) {
+      return { ok: false, error: 'Invalid claimId for Meowbound run payout.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: cleanId,
+      spec: {
+        kind,
+        coins: 10, // Capped earned run bonus; Purrstone/Star Shards tracked separately
+        xp: 15,
         category: 'vocabulary',
       },
     };

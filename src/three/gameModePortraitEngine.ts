@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { GameModeId } from '../engine/gamesCatalog';
+import { createSafeWebGLRenderer, probeWebGLCapability } from './webglLifecycle';
 import { createCatMaterialLibrary, type CatMaterialLibrary } from './catMaterials';
 import { buildCatRig, type CatRig } from './catModel';
 import {
@@ -16,6 +17,8 @@ export interface PortraitTargetRegistration {
   cssSize: number;
   hovered: boolean;
   reducedMotion: boolean;
+  visible?: boolean;
+  plainCat?: boolean;
   onReady?: () => void;
   onContextLost?: () => void;
 }
@@ -24,6 +27,7 @@ interface PortraitEntry extends PortraitTargetRegistration {
   ctx2d: CanvasRenderingContext2D | null;
   hoverBlend: number;
   dirty: boolean;
+  visible: boolean;
 }
 
 interface BuiltPortraitProp {
@@ -719,7 +723,7 @@ function buildPortraitProp(modeId: GameModeId): BuiltPortraitProp {
 
 class SharedGameModePortraitPool {
   private entries = new Map<number, PortraitEntry>();
-  private scenes = new Map<GameModeId, BuiltPortraitScene>();
+  private scenes = new Map<string, BuiltPortraitScene>();
   private renderer: THREE.WebGLRenderer | null = null;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private mats: CatMaterialLibrary | null = null;
@@ -732,30 +736,11 @@ class SharedGameModePortraitPool {
   private lastTickMs = performance.now();
   private visibilityListenerBound = false;
 
-  private probeCapability(): { supported: boolean; isSoftwareGl: boolean } {
-    if (typeof document === 'undefined') return { supported: false, isSoftwareGl: true };
-    try {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
-      if (!gl) return { supported: false, isSoftwareGl: true };
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param) ?? '');
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return {
-        supported: true,
-        isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
-      };
-    } catch {
-      return { supported: false, isSoftwareGl: true };
-    }
-  }
-
   private ensureRenderer(): boolean {
     if (this.webglBroken || this.contextLost) return false;
     if (this.renderer) return true;
 
-    const cap = this.probeCapability();
+    const cap = probeWebGLCapability();
     if (!cap.supported) {
       this.webglBroken = true;
       return false;
@@ -763,12 +748,16 @@ class SharedGameModePortraitPool {
     this.isSoftwareGl = cap.isSoftwareGl;
 
     try {
-      const renderer = new THREE.WebGLRenderer({
+      const renderer = createSafeWebGLRenderer({
         antialias: !cap.isSoftwareGl,
         alpha: true,
         preserveDrawingBuffer: true,
-        powerPreference: 'high-performance',
+        powerPreference: 'default',
       });
+      if (!renderer) {
+        this.webglBroken = true;
+        return false;
+      }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -823,8 +812,9 @@ class SharedGameModePortraitPool {
     }
   };
 
-  private getOrBuildScene(modeId: GameModeId): BuiltPortraitScene | null {
-    const existing = this.scenes.get(modeId);
+  private getOrBuildScene(modeId: GameModeId, plainCat = false): BuiltPortraitScene | null {
+    const cacheKey = `${modeId}:${plainCat ? 'plain' : 'styled'}`;
+    const existing = this.scenes.get(cacheKey);
     if (existing) return existing;
     if (!this.mats || !this.envRT) return null;
 
@@ -845,8 +835,8 @@ class SharedGameModePortraitPool {
     rig.highlightRing.visible = false;
     rig.pointerStick.visible = false;
     rig.applyAppearance({
-      persona: spec.persona,
-      equippedOutfits: spec.outfits,
+      persona: plainCat ? 'classic' : spec.persona,
+      equippedOutfits: plainCat ? [] : spec.outfits,
     });
     scene.add(rig.root);
 
@@ -869,7 +859,7 @@ class SharedGameModePortraitPool {
         prop.dispose();
       },
     };
-    this.scenes.set(modeId, built);
+    this.scenes.set(cacheKey, built);
     return built;
   }
 
@@ -925,8 +915,12 @@ class SharedGameModePortraitPool {
     if (this.frameId || this.afterDrawTimeoutId || this.entries.size === 0) return;
     if (typeof document !== 'undefined' && document.hidden) return;
 
-    const anyAnimated = Array.from(this.entries.values()).some((e) => !e.reducedMotion);
-    const anyDirty = Array.from(this.entries.values()).some((e) => e.dirty);
+    const anyAnimated = Array.from(this.entries.values()).some(
+      (e) => e.visible && !e.reducedMotion
+    );
+    const anyDirty = Array.from(this.entries.values()).some(
+      (e) => e.visible && e.dirty
+    );
     if (!anyAnimated && !anyDirty) return;
 
     if (this.isSoftwareGl && !immediate) {
@@ -983,6 +977,10 @@ class SharedGameModePortraitPool {
     let needsMoreFrames = false;
 
     for (const entry of this.entries.values()) {
+      if (!entry.visible) {
+        continue;
+      }
+
       const targetHover = entry.hovered && !entry.reducedMotion ? 1 : 0;
       const hoverDelta = targetHover - entry.hoverBlend;
       if (Math.abs(hoverDelta) > 0.002) {
@@ -995,7 +993,7 @@ class SharedGameModePortraitPool {
         continue;
       }
 
-      const built = this.getOrBuildScene(entry.modeId);
+      const built = this.getOrBuildScene(entry.modeId, Boolean(entry.plainCat));
       if (!built) continue;
 
       const cssSize = Math.max(48, Math.min(160, Math.round(entry.cssSize || 64)));
@@ -1055,6 +1053,7 @@ class SharedGameModePortraitPool {
       ctx2d: existing?.ctx2d ?? reg.canvas.getContext('2d'),
       hoverBlend: existing?.hoverBlend ?? (reg.hovered ? 1 : 0),
       dirty: true,
+      visible: reg.visible ?? true,
     };
     this.entries.set(reg.id, entry);
 
@@ -1075,7 +1074,10 @@ class SharedGameModePortraitPool {
     };
   }
 
-  public update(id: number, patch: Partial<Pick<PortraitTargetRegistration, 'hovered' | 'reducedMotion' | 'cssSize'>>) {
+  public update(
+    id: number,
+    patch: Partial<Pick<PortraitTargetRegistration, 'hovered' | 'reducedMotion' | 'cssSize' | 'visible'>>
+  ) {
     const entry = this.entries.get(id);
     if (!entry) return;
     let changed = false;
@@ -1090,6 +1092,12 @@ class SharedGameModePortraitPool {
     if (patch.cssSize !== undefined && Math.abs(patch.cssSize - entry.cssSize) > 1) {
       entry.cssSize = patch.cssSize;
       changed = true;
+    }
+    if (patch.visible !== undefined && patch.visible !== entry.visible) {
+      entry.visible = patch.visible;
+      if (patch.visible) {
+        changed = true;
+      }
     }
     if (changed) {
       entry.dirty = true;
@@ -1115,9 +1123,7 @@ class SharedGameModePortraitPool {
         'webglcontextrestored',
         this.handleContextRestored
       );
-      const gl = this.renderer.getContext();
       this.renderer.dispose();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
       this.renderer = null;
     }
   }

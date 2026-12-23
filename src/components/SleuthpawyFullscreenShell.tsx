@@ -196,7 +196,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevOverflow === 'hidden' ? '' : prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [onExit]);
@@ -585,7 +585,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
 
   const hudTitle = activeRoom
     ? `${activeRoom.roomLabel} · ${activeRoom.wordTitle}`
-    : `Sleuthpawy Hub · ${solvedCanonicalCount}/${SLEUTHPAWY_CANONICAL_CASE_COUNT}`;
+    : `Meowsleuth Hub · ${solvedCanonicalCount}/${SLEUTHPAWY_CANONICAL_CASE_COUNT}`;
 
   return (
     <div
@@ -604,7 +604,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
               type="button"
               data-testid="sleuthpawy-hub-btn"
               onClick={() => enterRoom('hub')}
-              aria-label="Back to Sleuthpawy Hub"
+              aria-label="Back to Meowsleuth Hub"
               className="min-w-[36px] min-h-[36px] px-2 rounded-lg border border-slate-700 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />

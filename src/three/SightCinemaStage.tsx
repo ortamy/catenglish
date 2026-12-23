@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
@@ -694,11 +695,12 @@ export const SightCinemaStage: React.FC<SightCinemaStageProps> = ({
     // Detect software WebGL renderer (SwiftShader / llvmpipe / WARP) for pacing & DPR only
     const isSoftwareGl = detectSoftwareWebGL();
 
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeWebGLRenderer({
       antialias: !isSoftwareGl,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
+    if (!renderer) return;
     const initW = Math.max(320, container.clientWidth || 1280);
     const initH = Math.max(240, container.clientHeight || 720);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));

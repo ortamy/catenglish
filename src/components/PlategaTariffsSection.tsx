@@ -68,9 +68,11 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   const [stubResult, setStubResult] = useState<PlategaCreatePaymentResponse | null>(null);
   const [gatewayStatus, setGatewayStatus] = useState<PlategaGatewayStatus>('pre_moderation');
   const [moderationCode, setModerationCode] = useState<string | null>(PLATEGA_MODERATION_CODE);
+  const [submitTimedOut, setSubmitTimedOut] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
+    const statusTimeoutId = window.setTimeout(() => controller.abort(), 6000);
     fetch('/api/platega/status', { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) return null;
@@ -92,10 +94,16 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         }
       })
       .catch(() => {
-        // Keep fail-closed pre_moderation state when status endpoint is unavailable
+        // Keep fail-closed pre_moderation state when status endpoint is unavailable or timed out
+      })
+      .finally(() => {
+        window.clearTimeout(statusTimeoutId);
       });
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(statusTimeoutId);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -140,6 +148,13 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
     }
 
     setIsSubmitting(true);
+    setSubmitTimedOut(false);
+    const submitController = new AbortController();
+    let didTimeOut = false;
+    const submitTimeoutId = window.setTimeout(() => {
+      didTimeOut = true;
+      submitController.abort();
+    }, 12_000);
     try {
       const originUrl =
         typeof window !== 'undefined' ? window.location.origin : 'https://catenglish.app';
@@ -152,6 +167,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
           playerId,
           returnUrl: `${originUrl}/?tab=shop&payment=return`,
         }),
+        signal: submitController.signal,
       });
 
       const contentType = response.headers.get('content-type') || '';
@@ -207,9 +223,13 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         originUrl,
         moderationCode,
       });
+      if (didTimeOut) {
+        setSubmitTimedOut(true);
+      }
       setGatewayStatus('pre_moderation');
       setStubResult(fallbackStub);
     } finally {
+      window.clearTimeout(submitTimeoutId);
       setIsSubmitting(false);
     }
   };
@@ -559,6 +579,18 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                       ? t('platega.noticeTitleActivation')
                       : t('platega.noticeTitleModeration')}
                   </p>
+                  {submitTimedOut && (
+                    <p
+                      data-testid="platega-timeout-notice"
+                      className="text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                    >
+                      {showRu
+                        ? 'Сервер оплаты не ответил вовремя (12 с) — показан безопасный локальный статус. Оплата не списана.'
+                        : locale === 'es'
+                          ? 'El servidor de pago tardó demasiado (12 s): se muestra el estado local seguro. No se realizó ningún cobro.'
+                          : 'Payment server timed out (12s) — showing fail-closed local status. No charge was made.'}
+                    </p>
+                  )}
                   <p className="leading-relaxed text-amber-900 dark:text-amber-300">
                     {resolveLocalizedPlategaStatusMessage(stubResult, effectiveNoticeLocale)}
                   </p>

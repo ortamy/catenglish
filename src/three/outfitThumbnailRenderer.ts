@@ -9,6 +9,7 @@ import {
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
+import { createSafeWebGLRenderer } from './webglLifecycle';
 
 export interface OutfitThumbnailSpec {
   id: CatOutfitId;
@@ -284,14 +285,13 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
   let envTex: THREE.Texture | null = null;
   let mats: ReturnType<typeof createCatMaterialLibrary> | null = null;
 
-  try {
-    renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: true,
-      powerPreference: 'high-performance',
-    });
-  } catch {
+  renderer = createSafeWebGLRenderer({
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: true,
+    powerPreference: 'default',
+  });
+  if (!renderer) {
     return { outfits: {}, personas: {} };
   }
 
@@ -398,9 +398,7 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     envTex?.dispose();
     pmrem?.dispose();
     if (renderer) {
-      const gl = renderer.getContext();
       renderer.dispose();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   }
 }

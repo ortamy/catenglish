@@ -15,7 +15,7 @@ import { buildCatRig } from './catModel';
 import { buildDioramaProps } from './dioramaProps';
 import { resolveCompanionPoses, resolveStageMotion } from './sceneMotion';
 import { StaticSceneFallback } from './StaticSceneFallback';
-import { detectSoftwareWebGL } from './webglLifecycle';
+import { createSafeWebGLRenderer, detectSoftwareWebGL } from './webglLifecycle';
 
 interface CatGambitStageProps {
   scene: SceneSpec;
@@ -178,18 +178,17 @@ export const CatGambitStage: React.FC<CatGambitStageProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: false,
-        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
-        preserveDrawingBuffer: isSoftwareGl,
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      alpha: false,
+      powerPreference: 'default',
+      preserveDrawingBuffer: isSoftwareGl,
+    });
+    if (!safeRenderer) {
       setWebglFallback(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);

@@ -267,6 +267,37 @@ export function buildOptimisticSelfPlayer(params: {
   };
 }
 
+export const MATCHMAKING_WAIT_TIMEOUT_MS = 8000;
+export const LOCAL_AI_BOT_PLAYER_ID = 'bot-milo-companion';
+
+export function buildLocalAiCompanionBot(
+  room: MultiplayerRoomSummary,
+  nowMs: number = Date.now()
+): MultiplayerPlayerState {
+  const spec =
+    SPEAKING_CLUB_ROOMS.find((r) => r.themeId === room.themeId) ??
+    SPEAKING_CLUB_ROOMS[0];
+  return {
+    playerId: LOCAL_AI_BOT_PLAYER_ID,
+    nickname: 'Milo AI',
+    tagSuffix: 'BOT',
+    catPersona: spec.coHosts[0]?.catPersona ?? 'pink-teacher',
+    equippedOutfits: ['dapper-bowtie'],
+    professorAccessories: true,
+    isAccountLinked: false,
+    pos: {
+      x: spec.spawn.position.x + 1.45,
+      y: spec.spawn.position.y,
+      z: spec.spawn.position.z - 0.55,
+    },
+    yaw: spec.spawn.yaw - 0.45,
+    action: 'wave',
+    emoteUntilMs: nowMs + 3200,
+    score: 0,
+    joinedAt: nowMs,
+  };
+}
+
 export function resolveMeowhubEscapeAction(params: {
   blockerOpen: boolean;
   roomsDrawerOpen: boolean;

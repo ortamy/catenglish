@@ -103,9 +103,9 @@ export const TERMS_OF_USE_SECTIONS: LegalDocumentSection[] = [
     headingRu: '1. Предмет соглашения и бесплатный доступ',
     headingEn: '1. Scope & Free Educational Core',
     bodyRu:
-      'Настоящее Пользовательское соглашение регулирует использование веб-платформы Catenglish. Весь учебный контент (уроки A1–C2, алфавит, словарь, Meowland, Purrchat, Sleuthpawy и мини-игры) доступен бесплатно. Доступные в магазине пакеты монет (Coins) предназначены исключительно для добровольного приобретения цифровых косметических предметов для 3D-кота (костюмы, аксессуары и декор).',
+      'Настоящее Пользовательское соглашение регулирует использование веб-платформы Catenglish. Весь учебный контент (уроки A1–C2, алфавит, словарь, Meowland, Meowchat, Meowsleuth и мини-игры) доступен бесплатно. Доступные в магазине пакеты монет (Coins) предназначены исключительно для добровольного приобретения цифровых косметических предметов для 3D-кота (костюмы, аксессуары и декор).',
     bodyEn:
-      'These Terms govern your use of Catenglish. All educational content (A1–C2 lessons, vocabulary deck, Meowland, Purrchat, Sleuthpawy, and mini-games) remains free. Optional Wardrobe Coin packs purchasable in RUB unlock purely cosmetic 3D outfits and decorative items.',
+      'These Terms govern your use of Catenglish. All educational content (A1–C2 lessons, vocabulary deck, Meowland, Meowchat, Meowsleuth, and mini-games) remains free. Optional Wardrobe Coin packs purchasable in RUB unlock purely cosmetic 3D outfits and decorative items.',
   },
   {
     headingRu: '2. Тарифы, лимит 10 000 RUB и порядок оплаты',

@@ -111,8 +111,10 @@ test('App wraps root in MotionConfig with data-motion and preserves forbidden zo
   const quickSessionSource = readProjectFile('src/components/QuickSessionModal.tsx');
   assert.ok(!quickSessionSource.includes('QUIET_DIALOG_PRESET'), 'QuickSessionModal wraps CatStage and must not apply scale transform');
 
+  const topNavSource = readProjectFile('src/components/TopNav.tsx');
+  assert.ok(topNavSource.includes('role="dialog"'), 'TopNav drawer must preserve role="dialog"');
+
   const modalFiles = [
-    'src/components/TopNav.tsx',
     'src/components/SettingsModal.tsx',
     'src/components/AccountSyncModal.tsx',
     'src/components/LegalDocsModal.tsx',

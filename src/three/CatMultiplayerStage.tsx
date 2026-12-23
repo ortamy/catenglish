@@ -39,7 +39,7 @@ import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig, CatVariant } from './catModel';
 import { buildCatTownEnvironment } from './catTownProps';
 import { buildMeowhubBreakoutEnvironment } from './meowhubProps';
-import { detectSoftwareWebGL } from './webglLifecycle';
+import { createSafeWebGLRenderer, detectSoftwareWebGL } from './webglLifecycle';
 
 interface ChatBubbleSnapshot {
   text: string;
@@ -310,17 +310,16 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     stateRef.current.localAction = 'idle';
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        alpha: false,
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'default',
+      alpha: false,
+    });
+    if (!safeRenderer) {
       setWebglFallback(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);

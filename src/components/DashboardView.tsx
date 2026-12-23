@@ -456,18 +456,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             data-testid="dashboard-create-account-btn"
             onClick={() => onOpenAccountSync(undefined, 'link')}
-            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="w-full sm:w-auto h-10 px-3.5 rounded-xl border border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border"
           >
-            <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+            <UserPlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {t('common.createAccount')}
           </button>
           <button
             type="button"
             data-testid="dashboard-login-btn"
             onClick={() => onOpenAccountSync(undefined, 'login')}
-            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="w-full sm:w-auto h-10 px-3.5 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border"
           >
-            <LogIn className="w-3.5 h-3.5 text-emerald-600" />
+            <LogIn className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             {t('common.logIn')}
           </button>
           <button
@@ -476,7 +476,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={handleDismissAuthPrompt}
             aria-label={t('common.close')}
             title={t('common.close')}
-            className="min-h-[38px] min-w-[38px] rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center transition-colors shrink-0"
+            className="h-10 w-10 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center leading-none box-border transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -620,7 +620,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={() => onSetDailyGoal(goal)}
                 aria-pressed={active}
-                className={`min-h-[30px] px-2.5 text-xs font-semibold rounded-md tabular-nums whitespace-nowrap transition-colors ${
+                className={`h-8 px-2.5 text-xs font-semibold rounded-md inline-flex items-center justify-center leading-none tabular-nums whitespace-nowrap box-border transition-colors ${
                   active
                     ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
                     : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -740,7 +740,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
         >
           <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-between gap-2">
-            <span>Sleuthpawy</span>
+            <span>Meowsleuth</span>
             <Search className="w-4 h-4 text-emerald-600 shrink-0" />
           </span>
           <div className="mt-2">
@@ -813,7 +813,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         type="button"
         data-testid="dashboard-quick-link-games"
         onClick={() => onSelectTab('games')}
-        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+        className="h-10 px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
       >
         <Gamepad2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
         {t('nav.games')}
@@ -822,7 +822,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         type="button"
         data-testid="dashboard-quick-link-lessons"
         onClick={() => onOpenLessonsAtLevel('all')}
-        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+        className="h-10 px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
       >
         <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
         {t('nav.lessons')}
@@ -831,7 +831,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         type="button"
         data-testid="dashboard-quick-link-deck"
         onClick={onOpenVocabDeck}
-        className="min-h-[40px] px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+        className="h-10 px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
       >
         <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
         {t('dashboard.vocabDeck')}
@@ -923,7 +923,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Purrchat</p>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowchat</p>
             <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
               {getGameModeSpec('talk').tagline}
             </p>
@@ -943,7 +943,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 shrink-0 transition-colors" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Tinkerdeny</p>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowlab</p>
             <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
               {getGameModeSpec('lab').tagline}
             </p>
@@ -969,7 +969,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Sleuthpawy</p>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowsleuth</p>
             <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
               {getGameModeSpec('detective').tagline}
             </p>
@@ -1081,7 +1081,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
           <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Physics Puzzles</p>
+            <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">Meowphysics</p>
             <p className="text-[11px] text-slate-600 dark:text-[var(--text-muted)] mt-0.5 line-clamp-2 leading-snug">
               Launch the cat across 10 slow-mo arc challenges
             </p>
@@ -1164,7 +1164,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               data-testid="dashboard-replay-first60s"
               onClick={onReplayFirst60s}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-300 whitespace-nowrap transition-colors"
+              className="h-9 px-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-300 inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
             >
               {t('first60s.replayTrigger')}
             </button>
@@ -1174,7 +1174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               data-testid="dashboard-reopen-onboarding"
               onClick={onReopenOnboarding}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap transition-colors"
+              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
             >
               {t('dashboard.changeTrackLevel')}
             </button>
@@ -1197,7 +1197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           }}
           onFocus={() => setEarnCardPaused(true)}
           onBlur={() => setEarnCardPaused(false)}
-          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-700/80 bg-emerald-700 dark:bg-emerald-900 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm overflow-hidden"
+          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-500/30 bg-emerald-700 dark:bg-[#161c24] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 overflow-hidden"
         >
           <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
             <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
@@ -1210,10 +1210,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               />
             </div>
             <div className="space-y-0.5 min-w-0 flex-1">
-              <h2 className="font-display text-base font-bold text-white truncate">
+              <h2 className="font-display text-base font-bold text-white dark:text-slate-100 truncate">
                 {t('dashboard.referEarnCardTitle')}
               </h2>
-              <p className="text-xs sm:text-sm text-emerald-50 leading-snug">
+              <p className="text-xs sm:text-sm text-emerald-50 dark:text-slate-300 leading-snug">
                 {t('dashboard.referEarnCardBody')}
               </p>
             </div>
@@ -1224,7 +1224,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               data-testid="dashboard-open-invite-btn"
               onClick={() => onSelectTab('invite')}
-              className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="w-full sm:w-auto h-10 px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>{t('dashboard.referEarnCardCta')}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1235,7 +1235,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={handleDismissEarnCard}
               aria-label={t('common.close')}
               title={t('common.close')}
-              className="absolute top-2.5 right-2.5 sm:static min-h-[44px] min-w-[44px] rounded-xl text-emerald-50 hover:text-white hover:bg-emerald-800 dark:hover:bg-emerald-800/80 inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0"
+              className="absolute top-2.5 right-2.5 sm:static h-10 w-10 rounded-xl text-emerald-50 hover:text-white hover:bg-emerald-800 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center leading-none box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1368,8 +1368,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 data-testid={`recommended-lesson-card-${idx}`}
                 className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors ${
                   isTopPick
-                    ? 'bg-emerald-50/20 border-emerald-300 dark:border-emerald-700/80'
-                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:border-slate-300'
+                    ? 'bg-emerald-50/25 dark:bg-[#172227] border-emerald-300 dark:border-emerald-500/35'
+                    : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:border-slate-300 dark:hover:border-[var(--border-strong)]'
                 }`}
               >
                 <div>
@@ -1422,13 +1422,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     data-testid={`recommended-lesson-cta-${idx}`}
                     onClick={() => onStartLesson(item.lesson)}
-                    className={`min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                       isTopPick
                         ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                         : 'border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)]'
                     }`}
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                     {item.ctaLabel}
                   </button>
                 </div>
@@ -1472,7 +1472,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-selected={practiceTab === 'spatial'}
               data-testid="daily-practice-tab-spatial"
               onClick={() => setPracticeTab('spatial')}
-              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+              className={`h-9 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors ${
                 practiceTab === 'spatial'
                   ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                   : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -1486,7 +1486,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-selected={practiceTab === 'quick-check'}
               data-testid="daily-practice-tab-quick-check"
               onClick={() => setPracticeTab('quick-check')}
-              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+              className={`h-9 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors ${
                 practiceTab === 'quick-check'
                   ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                   : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -1500,7 +1500,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-selected={practiceTab === 'nugget'}
               data-testid="daily-practice-tab-nugget"
               onClick={() => setPracticeTab('nugget')}
-              className={`min-h-[40px] px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap text-center transition-colors ${
+              className={`h-9 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors ${
                 practiceTab === 'nugget'
                   ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                   : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -1541,9 +1541,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 data-testid="spatial-quiz-randomize"
                 onClick={handleNextSpatialScene}
-                className="w-full sm:w-auto min-h-[40px] sm:min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="w-full sm:w-auto h-9 sm:h-10 px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors"
               >
-                <Shuffle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                <Shuffle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                 New Random Scene
               </button>
             </div>

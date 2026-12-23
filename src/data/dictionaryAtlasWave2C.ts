@@ -377,7 +377,7 @@ const ROWS_C: readonly CompactRow[] = [
     'inevitably', 'adverb', 'In a way that cannot be avoided.', 'vocab'],
   ['meticulous', 'meticulous', '/məˈtɪkjʊləs/', 'adjective', 'C2', 'precision-nuance', 'lens-beam',
     'Showing extreme care and precision for tiny details.', 'скрупулёзный, педантичный', 'meticuloso', 'careless',
-    'Sleuthpawy kept meticulous notes on every footprint.', 'Sleuthpawy вёл скрупулёзные заметки по каждому следу.', 'Sleuthpawy llevó notas meticulosas de cada huella.',
+    'Meowsleuth kept meticulous notes on every footprint.', 'Meowsleuth вёл скрупулёзные заметки по каждому следу.', 'Meowsleuth llevó notas meticulosas de cada huella.',
     'Meticulous planning kept the harbor festival smooth.', 'Тщательное планирование сделало праздник безупречным.', 'Una planificación meticulosa aseguró el éxito.',
     'meticulously', 'adverb', 'With painstaking attention to detail.', 'detective'],
   ['candid', 'candid', '/ˈkændɪd/', 'adjective', 'C1', 'precision-nuance', 'speech-wave',

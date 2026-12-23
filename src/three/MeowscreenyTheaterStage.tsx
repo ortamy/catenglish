@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
@@ -427,10 +428,11 @@ export const MeowscreenyTheaterStage: React.FC<MeowscreenyTheaterStageProps> = (
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
 
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeWebGLRenderer({
       antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
+    if (!renderer) return;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;

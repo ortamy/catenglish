@@ -1678,7 +1678,7 @@ const SINGLE_ROWS: RawEntry[] = [
   ['statement', 'B1', 'noun', '/ˈsteɪtmənt/', 'утверждение, высказывание', 'A clear declarative sentence expressing a fact or opinion.', 'A normal sentence sharing a fact, not a question!', 'Turn this statement into a polite question.'],
   ['boundary', 'B2', 'noun', '/ˈbaʊndəri/', 'граница, предел', 'A line or edge marking where one zone ends and another begins.', 'The outer fence line between two spaces!', 'Step cleanly across the courtyard boundary.'],
   ['upstairs', 'A2', 'adverb / adjective', '/ˌʌpˈsteərz/', 'наверху, на верхнем этаже', 'On or moving up to an upper floor of a building.', 'Up the stairs on a higher floor!', 'The quiet reading nook is upstairs.'],
-  ['case', 'A2', 'noun', '/keɪs/', 'случай, дело; футляр', 'A specific situation, a detective mystery, or a protective box.', 'A real situation — or a mystery clue file!', 'Open the next detective case at Sleuthpawy.'],
+  ['case', 'A2', 'noun', '/keɪs/', 'случай, дело; футляр', 'A specific situation, a detective mystery, or a protective box.', 'A real situation — or a mystery clue file!', 'Open the next detective case at Meowsleuth.'],
   ['fill', 'A1', 'verb', '/fɪl/', 'заполнять, наполнять', 'To put enough material or words inside a space until it is full.', 'To top up a cup or drop a word in a blank!', 'Fill the gap with the best verb form.'],
   ['whom', 'B2', 'pronoun', '/huːm/', 'кого, кому (формальный)', 'Formal object form of "who", used when the person receives the action.', 'The polite object version of "who"!', 'To whom did you mail that bright postcard?'],
   ['coordinate', 'B2', 'noun / verb', '/kəʊˈɔːrdɪneɪt/', 'координата; согласовывать', 'A precise numeric position in 3D space, or organizing parts together smoothly.', 'An exact X/Y/Z map spot!', 'Check the landing coordinate on the map.'],
@@ -2192,7 +2192,7 @@ export const WORD_GLOSSARY_RU: Record<string, string> = {
   june: 'июнь',
   catenglish: 'Catenglish',
   meowland: 'Мяуленд',
-  sleuthpawy: 'Sleuthpawy',
+  sleuthpawy: 'Meowsleuth',
   meowscreeny: 'Meowscreeny',
   // Common pronouns & function words for cleaner context synthesis
   i: 'я',

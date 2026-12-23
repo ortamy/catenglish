@@ -27,6 +27,7 @@ type ThreeLoaderModules = [
   {
     RoomEnvironment: typeof import('three/addons/environments/RoomEnvironment.js').RoomEnvironment;
   },
+  typeof import('../three/webglLifecycle'),
 ];
 
 let cachedThreeLoaderModules: Promise<ThreeLoaderModules> | null = null;
@@ -36,27 +37,10 @@ function loadThreeModules(): Promise<ThreeLoaderModules> {
     cachedThreeLoaderModules = Promise.all([
       import('three'),
       import('three/addons/environments/RoomEnvironment.js'),
+      import('../three/webglLifecycle'),
     ]);
   }
   return cachedThreeLoaderModules;
-}
-
-function probeWebGLCapability(): { supported: boolean; isSoftwareGl: boolean } {
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (!gl) return { supported: false, isSoftwareGl: true };
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return {
-      supported: true,
-      isSoftwareGl: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu),
-    };
-  } catch {
-    return { supported: false, isSoftwareGl: true };
-  }
 }
 
 function usePrefersReducedMotion(override?: boolean): boolean {
@@ -147,12 +131,6 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
     const host = canvasHostRef.current;
     if (!host) return;
 
-    const capability = probeWebGLCapability();
-    if (!capability.supported) {
-      setWebglReady(false);
-      return;
-    }
-
     let cancelled = false;
     let frameId = 0;
     let renderer: THREE_NS.WebGLRenderer | null = null;
@@ -193,19 +171,32 @@ export const CatLoadingStage: React.FC<CatLoadingStageProps> = ({
     let removeResize: (() => void) | null = null;
 
     async function mountThreeStage() {
-      const [THREE, { RoomEnvironment }] = await loadThreeModules();
+      const [THREE, { RoomEnvironment }, lifecycle] = await loadThreeModules();
 
       if (cancelled || !host) return;
+
+      const capability = lifecycle.probeWebGLCapability();
+      if (!capability.supported) {
+        setWebglReady(false);
+        return;
+      }
 
       const isSoftwareGl = capability.isSoftwareGl;
       const width = Math.max(host.clientWidth || window.innerWidth, 1);
       const height = Math.max(host.clientHeight || window.innerHeight, 1);
 
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
+      renderer = lifecycle.createSafeWebGLRenderer(
+        {
+          antialias: !isSoftwareGl,
+          alpha: true,
+          powerPreference: 'default',
+        },
+        THREE
+      );
+      if (!renderer) {
+        setWebglReady(false);
+        return;
+      }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;

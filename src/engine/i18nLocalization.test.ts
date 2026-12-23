@@ -225,3 +225,12 @@ test('target English curriculum exercises remain strictly in English regardless 
     }
   }
 });
+
+test('registered fr, de, and tr locale packs resolve core labels and fall back cleanly to English', () => {
+  assert.notEqual(translate('fr', 'nav.dashboard'), 'nav.dashboard');
+  assert.notEqual(translate('de', 'nav.dashboard'), 'nav.dashboard');
+  assert.notEqual(translate('tr', 'nav.dashboard'), 'nav.dashboard');
+  assert.equal(translate('fr', 'meowhub.reconnecting'), translate('en', 'meowhub.reconnecting'));
+  assert.equal(translate('de', 'meowhub.reconnecting'), translate('en', 'meowhub.reconnecting'));
+  assert.equal(translate('tr', 'meowhub.reconnecting'), translate('en', 'meowhub.reconnecting'));
+});

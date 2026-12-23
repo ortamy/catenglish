@@ -305,7 +305,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     source: 'shop',
     price: 35,
     description:
-      'Checkered tweed detective cap with twin curved visors and tied ear flaps for Sleuthpawy cases.',
+      'Checkered tweed detective cap with twin curved visors and tied ear flaps for Meowsleuth cases.',
     ruDescription: 'Твидовая клетчатая кепка сыщика с двумя козырьками и завязками.',
     accentHex: '#78350F',
     keepsPinkBowVisible: true,
@@ -848,7 +848,7 @@ export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
   },
   {
     id: 'detective-trench-set',
-    name: 'Sleuthpawy Detective Set',
+    name: 'Meowsleuth Detective Set',
     subtitle: 'Checkered deerstalker cap, belted trench coat, brass loupe & tailored cuffs.',
     ruSubtitle: 'Твидовая кепка сыщика, тренчкот с поясом, лупа и манжеты.',
     accentHex: '#B45309',

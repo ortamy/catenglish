@@ -3,9 +3,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
+import {
+  advanceFixedTimestep,
+  createFixedTimestepState,
+  resetFixedTimestepAccumulator,
+  setFixedTimestepScale,
+} from './fixedTimestep';
 import { Cat, Crosshair, Gauge, Maximize2, Minimize2, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   computeSlowMoTelemetry,
@@ -23,7 +30,8 @@ import {
   WordAssemblyMode,
   WordAssemblyPlan,
 } from '../engine/wordAssemblyEngine';
-import { CatDecorId, CatOutfitId, CatPersonaId, CatToyId, SceneSpec } from '../types/learning';
+import { CatDecorId, CatItemRarity, CatOutfitId, CatPersonaId, CatToyId, SceneSpec } from '../types/learning';
+import { CAT_OUTFIT_CATALOG, RARITY_META } from '../engine/catOutfitShopEngine';
 import { computeTiredPosture, shouldShowLowBatteryIndicator } from './catEnergyState';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
@@ -86,6 +94,8 @@ interface CatStageProps {
   replayNonce?: number;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
+  preferStatic3DFrame?: boolean;
+  deferUntilViewport?: boolean;
   hideActionLabel?: boolean;
   hideTopLabel?: boolean;
   hideBottomCaption?: boolean;
@@ -108,6 +118,7 @@ interface CatStageProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   fullscreenTestId?: string;
+  frameless?: boolean;
   className?: string;
 }
 
@@ -194,6 +205,8 @@ export const CatStage: React.FC<CatStageProps> = ({
   replayNonce = 0,
   reducedMotion = false,
   staticSceneMode = false,
+  preferStatic3DFrame = false,
+  deferUntilViewport = false,
   hideActionLabel = false,
   hideTopLabel = false,
   hideBottomCaption = false,
@@ -216,11 +229,13 @@ export const CatStage: React.FC<CatStageProps> = ({
   isFullscreen: controlledFullscreen,
   onToggleFullscreen,
   fullscreenTestId,
+  frameless = false,
   className = '',
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const thinkingBubbleRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [viewportReady, setViewportReady] = useState(!deferUntilViewport);
   const [localFullscreen, setLocalFullscreen] = useState(false);
   const [osReducedMotion, setOsReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -237,8 +252,12 @@ export const CatStage: React.FC<CatStageProps> = ({
     return () => mq.removeEventListener('change', handleChange);
   }, []);
 
-  const effectiveReducedMotion = Boolean(reducedMotion || osReducedMotion);
-  const effectiveStaticMode = Boolean(staticSceneMode || osReducedMotion);
+  const effectiveReducedMotion = Boolean(
+    reducedMotion || osReducedMotion || (preferStatic3DFrame && staticSceneMode)
+  );
+  const effectiveStaticMode = preferStatic3DFrame
+    ? false
+    : Boolean(staticSceneMode || osReducedMotion);
 
   const isControlledFullscreen = typeof onToggleFullscreen === 'function';
   const effectiveFullscreen = isControlledFullscreen
@@ -560,22 +579,47 @@ export const CatStage: React.FC<CatStageProps> = ({
   ]);
 
   useEffect(() => {
-    if (effectiveStaticMode) return;
+    if (!deferUntilViewport || viewportReady) return;
+    const el = mountRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setViewportReady(true);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const viewH = window.innerHeight || 900;
+    if (rect.top <= viewH + 240 && rect.bottom >= -240) {
+      setViewportReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          observer.disconnect();
+          setViewportReady(true);
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [deferUntilViewport, viewportReady]);
+
+  useEffect(() => {
+    if (effectiveStaticMode || !viewportReady) return;
     const container = mountRef.current;
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        alpha: false,
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'default',
+      alpha: frameless,
+    });
+    if (!safeRenderer) {
       setWebglFallback(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -583,6 +627,9 @@ export const CatStage: React.FC<CatStageProps> = ({
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    if (frameless) {
+      renderer.setClearColor(0x000000, 0);
+    }
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -596,8 +643,8 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     const threeScene = new THREE.Scene();
     const bgHex = 0xf4f7f5;
-    threeScene.background = new THREE.Color(bgHex);
-    threeScene.fog = new THREE.Fog(bgHex, 10, 22);
+    threeScene.background = frameless ? null : new THREE.Color(bgHex);
+    threeScene.fog = frameless ? null : new THREE.Fog(bgHex, 10, 22);
 
     const envTex = createRoomEnvironmentTexture(renderer);
     threeScene.environment = envTex;
@@ -668,6 +715,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
+    floor.visible = !frameless;
     threeScene.add(floor);
 
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
@@ -676,6 +724,49 @@ export const CatStage: React.FC<CatStageProps> = ({
     const companionA = buildCatRig(mats, 'companionA');
     const companionB = buildCatRig(mats, 'companionB');
     const diorama = buildDioramaProps(mats);
+    diorama.backdrops.root.visible = !frameless;
+
+    // Pre-allocated pooled aura sparkles for Rare / Mythic / Legendary equipped outfits
+    const AURA_PARTICLE_COUNT = 8;
+    const rarityAuraGroup = new THREE.Group();
+    rarityAuraGroup.name = 'RarityOutfitAura';
+    rarityAuraGroup.visible = false;
+    const raritySparkGeo = new THREE.OctahedronGeometry(0.052, 0);
+    const raritySparkMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.72,
+      roughness: 0.25,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const raritySparkMeshes: THREE.Mesh[] = [];
+    for (let i = 0; i < AURA_PARTICLE_COUNT; i++) {
+      const m = new THREE.Mesh(raritySparkGeo, raritySparkMat);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      rarityAuraGroup.add(m);
+      raritySparkMeshes.push(m);
+    }
+    primaryCat.root.add(rarityAuraGroup);
+    let activeAuraTier: CatItemRarity | null = null;
+    const resolveHighestAuraRarity = (outfits?: CatOutfitId[]): CatItemRarity | null => {
+      if (!outfits || outfits.length === 0) return null;
+      let best: CatItemRarity | null = null;
+      let bestOrder = 1; // Only rare (2), mythic (3), legendary (4) emit sparkles
+      for (let i = 0; i < outfits.length; i++) {
+        const id = outfits[i];
+        const item = CAT_OUTFIT_CATALOG.find((entry) => entry.id === id);
+        if (!item) continue;
+        const order = RARITY_META[item.rarity].order;
+        if (order > bestOrder) {
+          bestOrder = order;
+          best = item.rarity;
+        }
+      }
+      return best;
+    };
 
     // Pre-allocated Slow-Mo Physics Live Velocity Arrow & Trajectory Breadcrumbs
     const velocityGroup = new THREE.Group();
@@ -960,8 +1051,11 @@ export const CatStage: React.FC<CatStageProps> = ({
         : null;
     viewportObserver?.observe(container);
 
+    const timestepState = createFixedTimestepState(1);
+
     const onVisibilityChange = () => {
       isDocHidden = typeof document !== 'undefined' ? document.hidden : false;
+      resetFixedTimestepAccumulator(timestepState);
       if (isDocHidden) {
         pauseLoop();
       } else {
@@ -1128,12 +1222,23 @@ export const CatStage: React.FC<CatStageProps> = ({
     function tick() {
       if (disposed || !isInViewport || isDocHidden) return;
       const now = performance.now();
-      const rawDt = Math.min(0.08, (now - lastTime) / 1000);
+      const rawDt = Math.max(0, (now - lastTime) / 1000);
       lastTime = now;
 
       const s = stateRef.current;
-      const dt = s.paused ? 0 : rawDt * s.playbackRate;
-      elapsed += dt;
+      const safeScale = s.playbackRate === 0.5 || s.playbackRate === 0.25 ? s.playbackRate : 1;
+      setFixedTimestepScale(timestepState, safeScale);
+
+      let dt = 0;
+      if (!s.paused) {
+        const stepResult = advanceFixedTimestep(timestepState, rawDt, (fixedDt) => {
+          elapsed += fixedDt;
+        });
+        dt = stepResult.scaledStepDt > 0 ? stepResult.scaledStepDt : stepResult.clampedFrameDt * safeScale;
+        if (stepResult.steps === 0) {
+          elapsed += dt;
+        }
+      }
 
       const spec = s.sceneSpec;
       const activeWordPlan = s.wordPlan;
@@ -1156,12 +1261,19 @@ export const CatStage: React.FC<CatStageProps> = ({
       let assemblyPose: WordAssemblyFramePose | null = null;
       const isCozyLounge = !activeWordPlan && spec.sceneId === 'cozy-lounge';
       loungeLampLight.intensity = isCozyLounge ? 1.45 : 0;
-      const activeBg = isCozyLounge ? loungeBgColor : studioBgColor;
-      threeScene.background = activeBg;
-      if (threeScene.fog instanceof THREE.Fog) {
-        threeScene.fog.color.copy(activeBg);
+      if (frameless) {
+        threeScene.background = null;
+        threeScene.fog = null;
+        floor.visible = false;
+      } else {
+        const activeBg = isCozyLounge ? loungeBgColor : studioBgColor;
+        threeScene.background = activeBg;
+        if (threeScene.fog instanceof THREE.Fog) {
+          threeScene.fog.color.copy(activeBg);
+        }
+        floor.visible = true;
+        floorMat.color.copy(activeBg);
       }
-      floorMat.color.copy(activeBg);
 
       if (activeWordPlan) {
         diorama.root.visible = false;
@@ -1178,6 +1290,7 @@ export const CatStage: React.FC<CatStageProps> = ({
         wordAssemblyStage.root.visible = false;
         diorama.root.visible = true;
         diorama.applySceneSpec(spec);
+        diorama.backdrops.root.visible = !frameless;
         diorama.tickAnimation(elapsed, reduced, spec);
       }
 
@@ -1216,6 +1329,56 @@ export const CatStage: React.FC<CatStageProps> = ({
           (spec.sceneId === 'two-cats-exchange' && spec.action === 'giveObject'));
       primaryCat.pawBrushGroup.visible = isBrushingWithPaw;
       companionA.hatGroup.visible = false;
+
+      // Rare / Mythic / Legendary animated outfit aura (zero per-frame allocations)
+      const nextAuraTier = activeWordPlan ? null : resolveHighestAuraRarity(s.equippedOutfits);
+      if (nextAuraTier !== activeAuraTier) {
+        activeAuraTier = nextAuraTier;
+        if (nextAuraTier) {
+          const glowHex = RARITY_META[nextAuraTier].glowHex;
+          raritySparkMat.color.set(glowHex);
+          raritySparkMat.emissive.set(glowHex);
+          raritySparkMat.emissiveIntensity =
+            nextAuraTier === 'legendary' ? 1.05 : nextAuraTier === 'mythic' ? 0.88 : 0.68;
+          rarityAuraGroup.visible = true;
+        } else {
+          rarityAuraGroup.visible = false;
+        }
+      }
+      if (rarityAuraGroup.visible && nextAuraTier) {
+        const radius =
+          nextAuraTier === 'legendary' ? 1.05 : nextAuraTier === 'mythic' ? 0.96 : 0.88;
+        const speed =
+          reduced ? 0 : nextAuraTier === 'legendary' ? 1.15 : nextAuraTier === 'mythic' ? 0.95 : 0.72;
+        const baseY = 0.82;
+        const step = (Math.PI * 2) / AURA_PARTICLE_COUNT;
+        const count = nextAuraTier === 'rare' ? 6 : AURA_PARTICLE_COUNT;
+        for (let i = 0; i < AURA_PARTICLE_COUNT; i++) {
+          const m = raritySparkMeshes[i];
+          if (i >= count) {
+            m.visible = false;
+            continue;
+          }
+          m.visible = true;
+          const angle = i * step + elapsed * speed;
+          const bob = reduced ? 0 : Math.sin(elapsed * 2.2 + i * 1.1) * 0.14;
+          const scalePulse = reduced
+            ? 0.82
+            : 0.72 + Math.abs(Math.sin(elapsed * 2.8 + i * 0.9)) * 0.55;
+          m.position.set(
+            Math.cos(angle) * radius,
+            baseY + (i % 2 === 0 ? 0.12 : -0.08) + bob,
+            Math.sin(angle) * radius
+          );
+          m.scale.setScalar(
+            nextAuraTier === 'legendary' ? scalePulse * 1.18 : scalePulse
+          );
+          if (!reduced) {
+            m.rotation.y = elapsed * 2.0 + i;
+            m.rotation.x = elapsed * 1.3 + i * 0.5;
+          }
+        }
+      }
 
       // Companion cats visibility & positions (hidden in Word Assembly focus arena)
       const count = activeWordPlan ? 1 : spec.characterCount ?? 1;
@@ -1984,12 +2147,19 @@ export const CatStage: React.FC<CatStageProps> = ({
       );
       const isForcedLounge = !activeWordPlan && spec.sceneId === 'cozy-lounge';
       loungeLampLight.intensity = isForcedLounge ? 1.45 : 0;
-      const forcedBg = isForcedLounge ? loungeBgColor : studioBgColor;
-      threeScene.background = forcedBg;
-      if (threeScene.fog instanceof THREE.Fog) {
-        threeScene.fog.color.copy(forcedBg);
+      if (frameless) {
+        threeScene.background = null;
+        threeScene.fog = null;
+        floor.visible = false;
+      } else {
+        const forcedBg = isForcedLounge ? loungeBgColor : studioBgColor;
+        threeScene.background = forcedBg;
+        if (threeScene.fog instanceof THREE.Fog) {
+          threeScene.fog.color.copy(forcedBg);
+        }
+        floor.visible = true;
+        floorMat.color.copy(forcedBg);
       }
-      floorMat.color.copy(forcedBg);
 
       if (activeWordPlan) {
         diorama.root.visible = false;
@@ -2000,6 +2170,7 @@ export const CatStage: React.FC<CatStageProps> = ({
         wordAssemblyStage.root.visible = false;
         diorama.root.visible = true;
         diorama.applySceneSpec(spec);
+        diorama.backdrops.root.visible = !frameless;
         diorama.tickAnimation(elapsed, s.reducedMotion, spec);
         shopPropsStage.applyState(
           s.activeToyId,
@@ -2223,6 +2394,8 @@ export const CatStage: React.FC<CatStageProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       primaryCat.dispose();
+      raritySparkGeo.dispose();
+      raritySparkMat.dispose();
       companionA.dispose();
       companionB.dispose();
       diorama.dispose();
@@ -2243,7 +2416,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       envTex.dispose();
       renderer.dispose();
     };
-  }, [effectiveStaticMode]);
+  }, [effectiveStaticMode, viewportReady, frameless]);
 
   const handleResetView = () => {
     stateRef.current.cameraResetRequested = true;
@@ -2324,9 +2497,11 @@ export const CatStage: React.FC<CatStageProps> = ({
       data-word-assembly-total={wordPlan ? String(wordPlan.blocks.length) : undefined}
       className={`${
         !isControlledFullscreen && localFullscreen
-          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0'
-          : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] ${className}`
-      } overflow-hidden bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)] select-none`}
+          ? 'fixed inset-0 z-50 w-screen h-screen rounded-none border-0 bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)]'
+          : frameless
+            ? `relative w-full h-full rounded-none border-0 bg-transparent ${className}`
+            : `relative w-full h-full rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f4f7f5] dark:bg-[var(--stage-backdrop)] ${className}`
+      } overflow-hidden select-none`}
     >
       {/* Screen-reader live scene description */}
       <span className="sr-only" aria-live="polite">
@@ -2337,12 +2512,19 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       {!webglFallback && !effectiveStaticMode ? (
         <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      ) : frameless ? (
+        <div
+          data-testid="cat-3d-frameless-fallback"
+          role="img"
+          aria-label={sceneSpec.accessibleText}
+          className="w-full h-full bg-transparent"
+        />
       ) : (
         <StaticSceneFallback scene={sceneSpec} onReplay={onReplay} />
       )}
 
       {/* 3D-Projected Floating Thinking / Typing Bubble above active cat */}
-      {!webglFallback && !effectiveStaticMode && (
+      {!frameless && !webglFallback && !effectiveStaticMode && (
         <div
           ref={thinkingBubbleRef}
           data-testid="stage-thinking-bubble"
@@ -2375,6 +2557,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       )}
 
       {/* Top Header Overlay: Scene Label + Voice / Meow / Slow-Mo Physics / Replay / Center Cat / Full Screen */}
+      {!frameless && (
       <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
         {!hideTopLabel ? (
           <div className="inline-flex items-center rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 py-1.5 border border-slate-200 dark:border-[var(--border-hairline)] min-w-0">
@@ -2504,9 +2687,10 @@ export const CatStage: React.FC<CatStageProps> = ({
           </button>
         </div>
       </div>
+      )}
 
       {/* Bottom Interactive Caption, Word Assembly Bar & Unified Non-Intrusive Slow-Mo Physics Telemetry Strip */}
-      {!webglFallback && !effectiveStaticMode && (
+      {!frameless && !webglFallback && !effectiveStaticMode && (
         <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex flex-col items-center gap-1.5">
           {!isSlowMo && wordPlan && (() => {
             const targetCount =

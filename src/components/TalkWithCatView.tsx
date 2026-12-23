@@ -539,7 +539,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
             <div className="min-w-0">
               <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-2 truncate">
                 <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
-                <span className="truncate">Cozy Lounge · Purrchat</span>
+                <span className="truncate">Cozy Lounge · Meowchat</span>
               </h1>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 truncate">
                 {formatTalkDifficultyLabel(difficulty)} · {providerSummary}
@@ -722,7 +722,7 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
                             showRussian={progress.showRussian}
                             sourceContext={{
                               originMode: 'talk',
-                              originLabel: 'Purrchat · Cozy Lounge',
+                              originLabel: 'Meowchat · Cozy Lounge',
                               originDetail:
                                 focusMode === 'coach'
                                   ? 'Writing Coach'

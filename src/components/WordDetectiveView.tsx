@@ -141,7 +141,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   const detectiveSourceContext = useMemo(
     () => ({
       originMode: 'detective' as const,
-      originLabel: `Sleuthpawy · "${activeCase.word}"`,
+      originLabel: `Meowsleuth · "${activeCase.word}"`,
       originDetail: `${activeCase.clueStrategyLabel} · ${activeCase.level}`,
       visualTag: `${activeCase.clueStrategyLabel} · ${activeCase.word}`,
       caseId: activeCase.id,
@@ -424,7 +424,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               {progress.solvedDetectiveIds.length}/{WORD_DETECTIVE_CASES.length} cases solved
             </p>
             <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
-              Sleuthpawy
+              Meowsleuth
             </h1>
             <p className="hidden sm:block text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
               Spot word parts, sentence role, and context clues to decode unfamiliar words.
@@ -560,7 +560,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             </h2>
             <div
               role="tablist"
-              aria-label="Filter Sleuthpawy cases by level"
+              aria-label="Filter Meowsleuth cases by level"
               className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-[var(--surface-muted)] p-1 rounded-xl"
             >
               {(

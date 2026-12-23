@@ -20,7 +20,22 @@ export type FunnelAnalyticsEventName =
   | 'quicksetup_skipped'
   | 'boat_voyage_started'
   | 'boat_voyage_completed'
-  | 'boat_return_clicked';
+  | 'boat_return_clicked'
+  | 'lesson_task_correct'
+  | 'spin_earned'
+  | 'spin_used'
+  | 'line_match'
+  | 'nudge_used'
+  | 'blast_used'
+  | 'absorb_done'
+  | 'promotion_chosen'
+  | 'boss_result'
+  | 'session_length'
+  | 'purchase'
+  | 'hero_cta_click'
+  | 'scroll_to_demo'
+  | 'demo_start'
+  | 'demo_phrase_completed';
 
 export interface ProductAnalyticsEvent {
   name: FunnelAnalyticsEventName;
@@ -95,6 +110,16 @@ export function trackProductEvent(
           detail: event,
         })
       );
+      if (typeof fetch === 'function') {
+        void fetch('/api/analytics/event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: event.name, meta: event.meta }),
+          keepalive: true,
+        }).catch(() => {
+          // Non-blocking best-effort analytics sink
+        });
+      }
     } catch {
       // Non-blocking first-party event dispatch
     }

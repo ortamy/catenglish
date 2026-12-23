@@ -52,8 +52,8 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   },
   {
     id: 'word-detective',
-    title: 'Sleuthpawy',
-    description: 'Solve at least 3 Sleuthpawy mystery cases using clues.',
+    title: 'Meowsleuth',
+    description: 'Solve at least 3 Meowsleuth mystery cases using clues.',
     category: 'explorer',
     targetValue: 3,
   },

@@ -81,38 +81,38 @@ interface DictionaryViewProps {
 
 const MORPH_STYLE_BY_KIND: Record<MorphKind, string> = {
   prefix:
-    'border-amber-200 dark:border-amber-800/70 bg-gradient-to-br from-amber-50/90 to-orange-50/45 text-amber-950 dark:text-amber-300 hover:border-amber-400 hover:shadow-[0_10px_24px_-6px_rgba(245,158,11,0.34),0_0_0_1px_rgba(251,191,36,0.4)]',
+    'border-amber-300 bg-amber-50 text-amber-950 hover:border-amber-400 dark:border-amber-500/35 dark:bg-[#1e2124] dark:text-amber-100 dark:hover:border-amber-400/60',
   root:
-    'border-emerald-300 dark:border-emerald-700/80 bg-gradient-to-br from-emerald-50/90 to-teal-50/45 text-emerald-950 dark:text-emerald-300 hover:border-emerald-500 hover:shadow-[0_10px_24px_-6px_rgba(16,185,129,0.34),0_0_0_1px_rgba(52,211,153,0.45)]',
+    'border-emerald-300 bg-emerald-50 text-emerald-950 hover:border-emerald-400 dark:border-emerald-500/40 dark:bg-[#152420] dark:text-emerald-100 dark:hover:border-emerald-400/65',
   suffix:
-    'border-sky-200 dark:border-sky-800/70 bg-gradient-to-br from-sky-50/90 to-cyan-50/45 text-sky-950 hover:border-sky-400 hover:shadow-[0_10px_24px_-6px_rgba(14,165,233,0.34),0_0_0_1px_rgba(56,189,248,0.4)]',
+    'border-sky-300 bg-sky-50 text-sky-950 hover:border-sky-400 dark:border-sky-500/35 dark:bg-[#16212b] dark:text-sky-100 dark:hover:border-sky-400/60',
   particle:
-    'border-violet-200 dark:border-violet-800/70 bg-gradient-to-br from-violet-50/90 to-fuchsia-50/40 text-violet-950 hover:border-violet-400 hover:shadow-[0_10px_24px_-6px_rgba(139,92,246,0.32),0_0_0_1px_rgba(167,139,250,0.4)]',
+    'border-violet-300 bg-violet-50 text-violet-950 hover:border-violet-400 dark:border-violet-500/35 dark:bg-[#1d1c29] dark:text-violet-100 dark:hover:border-violet-400/60',
 };
 
 const MORPH_ACTIVE_RING: Record<MorphKind, string> = {
   prefix:
-    'ring-2 ring-amber-400/80 border-amber-500 from-amber-100/95 via-amber-50 to-white shadow-[0_12px_28px_-4px_rgba(245,158,11,0.48),0_0_22px_rgba(251,191,36,0.36)]',
+    'ring-1 ring-amber-500 border-amber-500 bg-amber-100 dark:bg-[#2a2722] dark:border-amber-400 dark:ring-amber-400/70',
   root:
-    'ring-2 ring-emerald-500/80 border-emerald-600 from-emerald-100/95 via-emerald-50 to-white shadow-[0_12px_28px_-4px_rgba(16,185,129,0.48),0_0_22px_rgba(110,211,167,0.45)]',
+    'ring-1 ring-emerald-600 border-emerald-600 bg-emerald-100 dark:bg-[#183029] dark:border-emerald-400 dark:ring-emerald-400/70',
   suffix:
-    'ring-2 ring-sky-400/80 border-sky-500 from-sky-100/95 via-sky-50 to-white shadow-[0_12px_28px_-4px_rgba(14,165,233,0.46),0_0_22px_rgba(56,189,248,0.38)]',
+    'ring-1 ring-sky-500 border-sky-500 bg-sky-100 dark:bg-[#192b3b] dark:border-sky-400 dark:ring-sky-400/70',
   particle:
-    'ring-2 ring-violet-400/80 border-violet-500 from-violet-100/95 via-violet-50 to-white shadow-[0_12px_28px_-4px_rgba(139,92,246,0.45),0_0_22px_rgba(167,139,250,0.38)]',
+    'ring-1 ring-violet-500 border-violet-500 bg-violet-100 dark:bg-[#252238] dark:border-violet-400 dark:ring-violet-400/70',
 };
 
 const MORPH_GLOW_OVERLAY: Record<MorphKind, string> = {
-  prefix: 'bg-radial from-amber-300/45 via-amber-200/15 to-transparent',
-  root: 'bg-radial from-emerald-300/45 via-emerald-200/15 to-transparent',
-  suffix: 'bg-radial from-sky-300/45 via-sky-200/15 to-transparent',
-  particle: 'bg-radial from-violet-300/45 via-violet-200/15 to-transparent',
+  prefix: 'bg-amber-500/[0.06] dark:bg-amber-400/[0.05]',
+  root: 'bg-emerald-500/[0.06] dark:bg-emerald-400/[0.06]',
+  suffix: 'bg-sky-500/[0.06] dark:bg-sky-400/[0.05]',
+  particle: 'bg-violet-500/[0.06] dark:bg-violet-400/[0.05]',
 };
 
 const MORPH_KIND_BADGE_ACTIVE: Record<MorphKind, string> = {
-  prefix: 'bg-amber-200/80 text-amber-950 dark:text-amber-300 opacity-100',
-  root: 'bg-emerald-200/80 text-emerald-950 dark:text-emerald-300 opacity-100',
-  suffix: 'bg-sky-200/80 text-sky-950 opacity-100',
-  particle: 'bg-violet-200/80 text-violet-950 opacity-100',
+  prefix: 'bg-amber-200 text-amber-950 dark:bg-amber-500/20 dark:text-amber-100 opacity-100',
+  root: 'bg-emerald-200 text-emerald-950 dark:bg-emerald-500/20 dark:text-emerald-100 opacity-100',
+  suffix: 'bg-sky-200 text-sky-950 dark:bg-sky-500/20 dark:text-sky-100 opacity-100',
+  particle: 'bg-violet-200 text-violet-950 dark:bg-violet-500/20 dark:text-violet-100 opacity-100',
 };
 
 const MORPH_SPRING = {
@@ -432,7 +432,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             type="button"
             data-testid="dictionary-open-vocab-deck-btn"
             onClick={onOpenVocabDeck}
-            className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
           >
             <Layers className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span>{t('dictionary.openDeck')}</span>
@@ -452,7 +452,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
           aria-selected={atlasMode === 'anatomy'}
           data-testid="dictionary-mode-anatomy-btn"
           onClick={() => setAtlasMode('anatomy')}
-          className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+          className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
             atlasMode === 'anatomy'
               ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
               : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -469,7 +469,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
           aria-selected={atlasMode === 'clusters'}
           data-testid="dictionary-mode-clusters-btn"
           onClick={() => setAtlasMode('clusters')}
-          className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+          className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
             atlasMode === 'clusters'
               ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
               : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -529,7 +529,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 setFilters((prev) => ({ ...prev, query: e.target.value }))
               }
               placeholder={t('dictionary.searchPlaceholder')}
-              className="w-full min-h-[44px] pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 box-border transition-colors"
             />
             {filters.query && (
               <button
@@ -537,7 +537,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 data-testid="dictionary-search-clear-btn"
                 onClick={() => setFilters((prev) => ({ ...prev, query: '' }))}
                 aria-label={t('common.clear')}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 flex items-center justify-center"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 inline-flex items-center justify-center leading-none box-border"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -552,7 +552,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               aria-expanded={filtersOpen}
               aria-controls="dictionary-filters-popover"
               onClick={() => setFiltersOpen((prev) => !prev)}
-              className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+              className={`w-full sm:w-auto h-10 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                 filtersOpen || activeFacetFilterCount > 0
                   ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
                   : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
@@ -601,9 +601,9 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                           type="button"
                           data-testid="dictionary-reset-filters-btn"
                           onClick={resetAllFilters}
-                          className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap"
+                          className="h-9 px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
+                          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                           <span>{t('dictionary.clearFilters')}</span>
                         </button>
                       )}
@@ -611,7 +611,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         type="button"
                         onClick={() => setFiltersOpen(false)}
                         aria-label="Close filters"
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-muted)]"
+                        className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-muted)] leading-none box-border"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -633,7 +633,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         data-testid="dictionary-cefr-all"
                         aria-pressed={filters.cefr === 'all'}
                         onClick={() => handleSelectCefrFilter('all')}
-                        className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                           filters.cefr === 'all'
                             ? 'bg-slate-900 dark:bg-emerald-600 text-white'
                             : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
@@ -650,7 +650,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             data-testid={`dictionary-cefr-${lvl}`}
                             aria-pressed={active}
                             onClick={() => handleSelectCefrFilter(lvl)}
-                            className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
+                            className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors ${
                               active
                                 ? 'bg-emerald-700 text-white'
                                 : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-200/70'
@@ -679,7 +679,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             world: e.target.value as DictionaryFilterState['world'],
                           }))
                         }
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] focus:outline-none focus:border-emerald-500"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] box-border focus:outline-none focus:border-emerald-500"
                       >
                         <option value="all">{t('dictionary.allWorlds')}</option>
                         {DICTIONARY_WORLD_OPTIONS.map((w) => (
@@ -699,7 +699,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         data-testid="dictionary-family-select"
                         value={filters.familyId}
                         onChange={(e) => handleSelectRootFamily(e.target.value)}
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] focus:outline-none focus:border-emerald-500"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] box-border focus:outline-none focus:border-emerald-500"
                       >
                         <option value="all">{t('dictionary.allRootFamilies')}</option>
                         {DICTIONARY_ROOT_FAMILIES.map((fam) => (
@@ -720,7 +720,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       onClick={() =>
                         setFilters((prev) => ({ ...prev, savedOnly: !prev.savedOnly }))
                       }
-                      className={`flex-1 min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                      className={`flex-1 h-10 px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors ${
                         filters.savedOnly
                           ? 'bg-emerald-600 border-emerald-600 text-white'
                           : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
@@ -737,7 +737,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       onClick={() =>
                         setFilters((prev) => ({ ...prev, idiomsOnly: !prev.idiomsOnly }))
                       }
-                      className={`flex-1 min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                      className={`flex-1 h-10 px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors ${
                         filters.idiomsOnly
                           ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
                           : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300'
@@ -788,20 +788,20 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               Active:
             </span>
             {filters.cefr !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>{filters.cefr}</span>
                 <button
                   type="button"
                   onClick={() => handleSelectCefrFilter('all')}
                   aria-label={`Remove level ${filters.cefr} filter`}
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {filters.world !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>
                   {DICTIONARY_WORLD_OPTIONS.find((w) => w.id === filters.world)?.label || filters.world}
                 </span>
@@ -809,14 +809,14 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   type="button"
                   onClick={() => setFilters((prev) => ({ ...prev, world: 'all' }))}
                   aria-label="Remove world filter"
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {filters.familyId !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>
                   Family: {DICTIONARY_ROOT_FAMILIES.find((f) => f.id === filters.familyId)?.rootLabel || filters.familyId}
                 </span>
@@ -824,46 +824,46 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   type="button"
                   onClick={() => handleSelectRootFamily('all')}
                   aria-label="Remove root family filter"
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {filters.morphKey !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>Morph: {filters.morphKey}</span>
                 <button
                   type="button"
                   onClick={() => setFilters((prev) => ({ ...prev, morphKey: 'all' }))}
                   aria-label="Remove morpheme filter"
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {filters.savedOnly && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>{t('dictionary.filterSaved')}</span>
                 <button
                   type="button"
                   onClick={() => setFilters((prev) => ({ ...prev, savedOnly: false }))}
                   aria-label="Remove saved words filter"
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
               </span>
             )}
             {filters.idiomsOnly && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs">
+              <span className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold text-xs leading-none whitespace-nowrap box-border">
                 <span>{t('dictionary.filterIdioms')}</span>
                 <button
                   type="button"
                   onClick={() => setFilters((prev) => ({ ...prev, idiomsOnly: false }))}
                   aria-label="Remove idioms filter"
-                  className="hover:text-emerald-950 dark:hover:text-white"
+                  className="hover:text-emerald-950 dark:hover:text-white inline-flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -872,7 +872,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             <button
               type="button"
               onClick={resetAllFilters}
-              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline ml-1"
+              className="h-8 px-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center justify-center leading-none whitespace-nowrap box-border"
             >
               {t('dictionary.clearFilters')}
             </button>
@@ -941,9 +941,9 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   type="button"
                   data-testid="dictionary-fallback-speak-btn"
                   onClick={() => handlePlayAudio(fallbackLookupEntry.word, false)}
-                  className="min-h-[40px] px-3.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="h-10 px-3.5 rounded-xl border border-[#6ED3A7] bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors"
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
                   {t('common.speak')}
                 </button>
                 <button
@@ -958,7 +958,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       visualTag: fallbackLookupEntry.partOfSpeech,
                     })
                   }
-                  className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  className={`h-10 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                     fallbackSaved
                       ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
                       : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
@@ -966,12 +966,12 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 >
                   {fallbackSaved ? (
                     <>
-                      <BookmarkCheck className="w-3.5 h-3.5" />
+                      <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
                       Saved
                     </>
                   ) : (
                     <>
-                      <Bookmark className="w-3.5 h-3.5" />
+                      <Bookmark className="w-3.5 h-3.5 shrink-0" />
                       Save
                     </>
                   )}
@@ -1028,17 +1028,17 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handlePlayAudio(fallbackLookupEntry.example, false)}
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                   >
-                    <Volume2 className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
+                    <Volume2 className="w-3 h-3 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>{t('audio.normalSpeed')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePlayAudio(fallbackLookupEntry.example, true)}
-                    className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                   >
-                    <Volume2 className="w-3 h-3 text-slate-600 dark:text-[var(--text-muted)]" />
+                    <Volume2 className="w-3 h-3 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                     <span>{t('audio.slowSpeed')}</span>
                   </button>
                 </div>
@@ -1062,17 +1062,17 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                 type="button"
                 data-testid="dictionary-empty-reset-btn"
                 onClick={resetAllFilters}
-                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors"
               >
                 {t('dictionary.clearFilters')}
               </button>
               <button
                 type="button"
                 onClick={onOpenVocabDeck}
-                className="min-h-[40px] px-4 rounded-xl text-emerald-700 dark:text-emerald-400 hover:underline text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="h-10 px-4 rounded-xl text-emerald-700 dark:text-emerald-400 hover:underline text-xs font-semibold inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap shrink-0 box-border"
               >
                 <span>{t('nav.vocabDeck')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           </section>
@@ -1248,7 +1248,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                     type="button"
                     data-testid="dictionary-speak-normal"
                     onClick={() => handlePlayAudio(activeEntry.word, false)}
-                    className="min-h-[38px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                    className="h-9 px-3 rounded-xl border border-[#6ED3A7] bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
                   >
                     <Volume2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('audio.normalSpeed')}</span>
@@ -1258,7 +1258,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                     type="button"
                     data-testid="dictionary-speak-slow"
                     onClick={() => handlePlayAudio(activeEntry.word, true)}
-                    className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
                   >
                     <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     <span>{t('audio.slowSpeed')}</span>
@@ -1269,7 +1269,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                     data-testid="dictionary-save-vocab-btn"
                     aria-pressed={activeSaved}
                     onClick={() => handleToggleSaveEntry(activeEntry)}
-                    className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    className={`h-9 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors ${
                       activeSaved
                         ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                         : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
@@ -1341,7 +1341,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                     data-testid="dictionary-quick-family-filter-btn"
                     aria-pressed={filters.familyId === activeEntry.familyId}
                     onClick={() => handleToggleQuickRootFamilyFilter(activeEntry.familyId)}
-                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors ${
                       filters.familyId === activeEntry.familyId
                         ? 'bg-emerald-700 border-emerald-700 text-white shadow-2xs'
                         : 'bg-white dark:bg-[var(--surface-card)] border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-300 hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60'
@@ -1382,10 +1382,10 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         transition={
                           progress.reducedMotion ? { duration: 0 } : MORPH_SPRING
                         }
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors cursor-pointer ${
                           isCurrent
                             ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white shadow-xs'
-                            : 'bg-white dark:bg-[var(--surface-card)] border-emerald-200/90 text-slate-800 dark:text-[var(--text-primary)] hover:border-emerald-500 hover:bg-emerald-50/80'
+                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-800 dark:text-[var(--text-primary)] hover:border-emerald-500 hover:bg-emerald-50/80 dark:hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <span>{member.word}</span>
@@ -1498,7 +1498,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md transition-colors duration-300 ${
                               isFilteredMorph
                                 ? MORPH_KIND_BADGE_ACTIVE[block.kind]
-                                : 'opacity-75'
+                                : 'text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {t(`dictionary.morphKind.${block.kind}`)}
@@ -1507,7 +1507,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         <p className="relative z-10 text-xs font-semibold mt-0.5 leading-snug">
                           {pickStudyCopy(block.literalMeaning)}
                         </p>
-                        <p className="relative z-10 text-[11px] opacity-80 mt-0.5 leading-snug">
+                        <p className="relative z-10 text-[11px] text-slate-700 dark:text-slate-300 mt-0.5 leading-snug">
                           {pickStudyCopy(block.functionNote)}
                         </p>
                       </motion.button>
@@ -1534,7 +1534,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       key={sib.id}
                       type="button"
                       onClick={() => handleJumpToEntry(sib)}
-                      className="min-h-[30px] px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-950 dark:text-emerald-300 font-semibold transition-colors"
+                      className="h-8 px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-950 dark:text-emerald-300 font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
                     >
                       {sib.word} ({sib.cefr})
                     </button>
@@ -1565,7 +1565,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             {/* Section 3: Watch Out / Nuance Contrast */}
             <section
               data-testid="dictionary-nuance-callout"
-              className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/45 p-3.5 sm:p-4 space-y-2.5"
+              className="rounded-xl border border-amber-200 dark:border-amber-500/25 bg-amber-50 dark:bg-[#1f1c18] p-3.5 sm:p-4 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-xs sm:text-sm font-bold text-amber-950 dark:text-amber-300 inline-flex items-center gap-1.5">
@@ -1651,18 +1651,18 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                             type="button"
                             data-testid={`dictionary-example-normal-${idx}`}
                             onClick={() => handlePlayAudio(ex.sentence, false)}
-                            className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1 whitespace-nowrap"
+                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                           >
-                            <Volume2 className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
+                            <Volume2 className="w-3 h-3 text-emerald-700 dark:text-emerald-400 shrink-0" />
                             <span>{t('audio.normalSpeed')}</span>
                           </button>
                           <button
                             type="button"
                             data-testid={`dictionary-example-slow-${idx}`}
                             onClick={() => handlePlayAudio(ex.sentence, true)}
-                            className="min-h-[30px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-1 whitespace-nowrap"
+                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-[11px] font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                           >
-                            <Volume2 className="w-3 h-3 text-slate-600 dark:text-[var(--text-muted)]" />
+                            <Volume2 className="w-3 h-3 text-slate-600 dark:text-[var(--text-muted)] shrink-0" />
                             <span>{t('audio.slowSpeed')}</span>
                           </button>
                         </div>
@@ -1750,7 +1750,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         type="button"
                         data-testid={`dictionary-family-jump-${sib.id}`}
                         onClick={() => handleJumpToEntry(sib)}
-                        className="min-h-[34px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/40 text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                        className="h-9 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-[var(--surface-hover)] text-xs font-semibold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors"
                       >
                         <span>{sib.word}</span>
                         <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
@@ -1776,7 +1776,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       type="button"
                       data-testid={`dictionary-world-link-${conn.mode}`}
                       onClick={() => handleNavigateWorld(conn.mode)}
-                      className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/40 text-left inline-flex items-center gap-2 transition-colors"
+                      className="min-h-[38px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-[var(--surface-hover)] text-left inline-flex items-center gap-2 transition-colors"
                     >
                       <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">
                         {pickLocalizedCopy(conn.label, locale)}

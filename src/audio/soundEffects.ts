@@ -29,6 +29,42 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+let globalAudioUnlockInstalled = false;
+
+export function unlockAudioContexts(): void {
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+  neuralTts.unlockPlayback();
+}
+
+export function isAudioAutoplayUnlocked(): boolean {
+  return neuralTts.isPlaybackUnlocked();
+}
+
+/**
+ * Installs idempotent capture-phase listeners on the first user gesture so Web
+ * Audio and SpeechSynthesis are unlocked cleanly on iOS Safari and mobile Chrome.
+ */
+export function installGlobalAudioUnlock(): () => void {
+  if (typeof window === 'undefined' || globalAudioUnlockInstalled) {
+    return () => {};
+  }
+  globalAudioUnlockInstalled = true;
+  const events: Array<keyof WindowEventMap> = ['pointerdown', 'touchstart', 'keydown'];
+  const cleanup = () => {
+    events.forEach((ev) => window.removeEventListener(ev, onGesture, true));
+    globalAudioUnlockInstalled = false;
+  };
+  const onGesture = () => {
+    unlockAudioContexts();
+    cleanup();
+  };
+  events.forEach((ev) => window.addEventListener(ev, onGesture, { capture: true, passive: true }));
+  return cleanup;
+}
+
 export function playTone(
   frequency: number,
   durationSec: number,

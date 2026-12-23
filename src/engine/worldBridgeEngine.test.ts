@@ -70,7 +70,7 @@ test('getBridgeTargetFromMemoryAnchor routes cinema, town, and detective anchors
 
   const detectiveBridge = getBridgeTargetFromMemoryAnchor({
     originMode: 'detective',
-    originLabel: 'Sleuthpawy · ostensibly',
+    originLabel: 'Meowsleuth · ostensibly',
     visualTag: 'C1 Clue',
     caseId: 'wd-ostensibly',
   });

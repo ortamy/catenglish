@@ -22,6 +22,7 @@ import {
 import { StaticSceneFallback } from './StaticSceneFallback';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
@@ -211,15 +212,13 @@ export const MeowthonRoomStage: React.FC<MeowthonRoomStageProps> = ({
     if (!container) return;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: false,
-        powerPreference: isSoftwareGl ? 'default' : 'high-performance',
-        preserveDrawingBuffer: isSoftwareGl,
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      alpha: false,
+      powerPreference: 'default',
+      preserveDrawingBuffer: isSoftwareGl,
+    });
+    if (!renderer) {
       setWebglFallback(true);
       return;
     }

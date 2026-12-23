@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   createRoomEnvironmentTexture,
+  createSafeWebGLRenderer,
   detectSoftwareWebGL,
   scheduleWebGLFrame,
 } from './webglLifecycle';
@@ -702,17 +703,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.lastPassedPortalId = null;
 
     const isSoftwareGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        alpha: false,
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'default',
+      alpha: false,
+    });
+    if (!safeRenderer) {
       setWebglFallback(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);

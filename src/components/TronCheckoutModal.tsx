@@ -57,9 +57,11 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   const [txidError, setTxidError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrScanLogged, setQrScanLogged] = useState(false);
+  const [slowNetworkNotice, setSlowNetworkNotice] = useState(false);
 
   const timersRef = useRef<number[]>([]);
   const verifyAbortRef = useRef<AbortController | null>(null);
+  const verifyTimedOutRef = useRef(false);
 
   const clearPendingTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -76,6 +78,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     setTxidError(null);
     setCopied(false);
     setQrScanLogged(false);
+    setSlowNetworkNotice(false);
+    verifyTimedOutRef.current = false;
     return clearPendingTimers;
   }, [item?.id, alreadyUnlocked]);
 
@@ -129,12 +133,27 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     }
 
     setTxidError(null);
+    setSlowNetworkNotice(false);
     setVerificationStatus('submitting');
     clearPendingTimers();
+    verifyTimedOutRef.current = false;
     setCheckoutState('Confirming');
 
     const controller = new AbortController();
     verifyAbortRef.current = controller;
+
+    const slowTimerId = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        setSlowNetworkNotice(true);
+      }
+    }, 4000);
+    const timeoutId = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        verifyTimedOutRef.current = true;
+        controller.abort();
+      }
+    }, 15_000);
+    timersRef.current.push(slowTimerId, timeoutId);
 
     trackingHooks?.onPaymentSubmitted?.(item, {
       txid: cleanTxid,
@@ -185,6 +204,14 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
       setCheckoutState('Unlocked');
       onUnlockItem(item, { txid: cleanTxid, simulated: false, verified: true });
     } catch (err) {
+      if (verifyTimedOutRef.current) {
+        setCheckoutState('Ready');
+        setVerificationStatus('network_unavailable');
+        setTxidError(
+          'TRON verification timed out after 15 seconds. Please check your connection and try again.'
+        );
+        return;
+      }
       if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
         return;
       }
@@ -194,6 +221,9 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
         'Unable to verify transaction on TRON right now. Please check your connection and try again.'
       );
     } finally {
+      window.clearTimeout(slowTimerId);
+      window.clearTimeout(timeoutId);
+      setSlowNetworkNotice(false);
       if (verifyAbortRef.current === controller) {
         verifyAbortRef.current = null;
       }
@@ -468,6 +498,16 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   placeholder="Paste 64-character TRON TXID hex hash (e.g. 9f2c...)"
                   className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs font-mono text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60"
                 />
+                {slowNetworkNotice && checkoutState === 'Confirming' && (
+                  <p
+                    role="status"
+                    data-testid="tron-slow-network-notice"
+                    className="text-xs text-amber-800 dark:text-amber-300 font-medium flex items-center gap-1.5"
+                  >
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>Still checking TRON network... Please keep this modal open.</span>
+                  </p>
+                )}
                 {txidError && (
                   <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium flex items-center gap-1.5">
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold uppercase whitespace-nowrap shrink-0">

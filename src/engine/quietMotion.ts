@@ -105,6 +105,19 @@ export const QUIET_CANVAS_SAFE_CARD_PRESET = {
   transition: QUIET_LIST_TRANSITION,
 } as const;
 
+export const QUIET_STAGGER_STEP = 0.04;
+
+export const QUIET_ENTER_EXIT_TOKENS = {
+  enterMs: 240,
+  exitMs: 160,
+  staggerMs: 40,
+} as const;
+
+export const QUIET_IN_VIEW_VIEWPORT = {
+  once: true,
+  amount: 0.15,
+} as const;
+
 export function resolveMotionConfigMode(
   reducedMotion?: boolean,
   staticSceneMode?: boolean

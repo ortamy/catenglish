@@ -114,7 +114,7 @@ export const GAME_MODES: GameModeSpec[] = [
   },
   {
     id: 'talk',
-    title: 'Purrchat',
+    title: 'Meowchat',
     tagline: 'Chat tasks that turn into actions.',
     overview:
       'Practice real conversations with a responsive 3D cat tutor, switch difficulty and focus modes, earn XP for target words, and save useful phrases straight to your Vocab Deck.',
@@ -194,10 +194,10 @@ export const GAME_MODES: GameModeSpec[] = [
   },
   {
     id: 'lab',
-    title: 'Tinkerdeny',
+    title: 'Meowlab',
     tagline: 'Test verbs, prepositions, and slow-mo jumps in 3D.',
     overview:
-      'Experiment directly with English spatial logic: preview cat action vectors in Verb Lab, drag 3D props freely in Arcade Mode, or tune launch arcs in Physics Puzzles.',
+      'Experiment directly with English spatial logic: preview cat action vectors in Verb Lab, drag 3D props freely in Arcade Mode, or tune launch arcs in Meowphysics.',
     category: 'labs',
     categoryLabel: '3D Sandbox & Physics',
     levelRange: 'A1–C2',
@@ -222,13 +222,13 @@ export const GAME_MODES: GameModeSpec[] = [
       },
       {
         id: 'puzzles',
-        title: '10 Physics Puzzles',
+        title: '10 Meowphysics',
         description:
           'Adjust angle, force, and Slow-Mo playback speed to help the cat land cleanly on targets.',
       },
     ],
     tips: [
-      'Switch anytime between Verb Lab, Arcade Mode, and Physics Puzzles using the mode bar.',
+      'Switch anytime between Verb Lab, Arcade Mode, and Meowphysics using the mode bar.',
       'Toggle 0.5x or 0.25x Slow-Mo to study exact jump arcs and collision boundaries.',
     ],
     subLaunchers: [
@@ -244,14 +244,14 @@ export const GAME_MODES: GameModeSpec[] = [
       },
       {
         id: 'puzzles',
-        label: 'Physics Puzzles',
+        label: 'Meowphysics',
         description: 'Solve 10 trajectory challenges',
       },
     ],
   },
   {
     id: 'detective',
-    title: 'Sleuthpawy',
+    title: 'Meowsleuth',
     tagline: 'Decode words by roots and clues.',
     overview:
       'Assemble 3D prefix, root, and suffix blocks to crack unfamiliar words and compare brick-yard and castle clue scenes across A1–C2 cases.',

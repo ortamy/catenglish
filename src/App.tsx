@@ -29,6 +29,7 @@ import {
 import type { SpeakOptions } from './audio/ttsVoices';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CatLoadingStage } from './components/CatLoadingStage';
+import { Skeleton } from './components/Skeleton';
 import { LegalDocsModal } from './components/LegalDocsModal';
 import { FooterNavDestination, SiteFooter } from './components/SiteFooter';
 import type { CatalogFilter } from './components/LearnView';
@@ -140,6 +141,9 @@ const VocabDeckView = lazyWithRetry(() =>
 );
 const WordDetectiveView = lazyWithRetry(() =>
   import('./components/WordDetectiveView').then((m) => ({ default: m.WordDetectiveView }))
+);
+const DesignSystemView = lazyWithRetry(() =>
+  import('./components/DesignSystemView').then((m) => ({ default: m.DesignSystemView }))
 );
 
 import { BADGE_DEFINITIONS } from './data/badges';
@@ -374,11 +378,19 @@ const ViewLoadingFallback: React.FC<{
   labelKey?: UiTranslationKey;
 }> = ({ label, labelKey }) => {
   const { t } = useI18n();
+  const is3d = labelKey === 'common.loading3d';
   return (
-    <CatLoadingStage
-      label={labelKey ? t(labelKey) : label}
-      testId="view-loading-fallback"
-    />
+    <div className="space-y-4">
+      <CatLoadingStage
+        label={labelKey ? t(labelKey) : label}
+        testId="view-loading-fallback"
+      />
+      <Skeleton
+        variant={is3d ? 'scene3d' : 'card'}
+        count={is3d ? 1 : 2}
+        className="max-w-4xl mx-auto"
+      />
+    </div>
   );
 };
 
@@ -2197,12 +2209,6 @@ export default function App() {
 
   const handleFooterNavigate = useCallback(
     (destination: FooterNavDestination) => {
-      if (destination === 'warmup' && showLanding) {
-        if (typeof window !== 'undefined') {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-        return;
-      }
       markLandingVisited();
       setShowLanding(false);
       if (destination === 'warmup') {
@@ -2577,6 +2583,7 @@ export default function App() {
                 onFooterNavigate={handleFooterNavigate}
                 onOpenTariffs={handleOpenRubTariffs}
                 onOpenLegalDoc={setLegalModalTab}
+                onSelectUiLocale={handleSelectUiLocale}
                 onMeow={handleMeow}
                 onSpeak={handleSpeak}
               />
@@ -2841,6 +2848,10 @@ export default function App() {
             onOpenVocabDeck={handleOpenVocabDeck}
             onSelectTab={handleTabSelect}
           />
+        ) : !activeLesson && !showVocabDeck && activeTab === 'design-system' ? (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <DesignSystemView onBack={() => handleTabSelect('dashboard')} />
+          </Suspense>
         ) : !activeLesson &&
           !showVocabDeck &&
           (activeTab === 'talk' ||

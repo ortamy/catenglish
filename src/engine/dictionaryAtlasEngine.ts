@@ -30,11 +30,11 @@ export const DICTIONARY_WORLD_OPTIONS: readonly {
   label: string;
 }[] = [
   { id: 'town', label: 'Meowland' },
-  { id: 'detective', label: 'Sleuthpawy' },
-  { id: 'lab', label: 'Tinkerdeny' },
+  { id: 'detective', label: 'Meowsleuth' },
+  { id: 'lab', label: 'Meowlab' },
   { id: 'cinema', label: 'Meowscreeny' },
   { id: 'multiplayer', label: 'Meowhub' },
-  { id: 'talk', label: 'Purrchat' },
+  { id: 'talk', label: 'Meowchat' },
   { id: 'vocab', label: 'Vocab Deck' },
 ];
 

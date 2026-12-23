@@ -5,6 +5,7 @@ import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
 import { buildDioramaProps } from './dioramaProps';
 import { getActionMotion, resolveCompanionPoses } from './sceneMotion';
+import { createSafeWebGLRenderer } from './webglLifecycle';
 
 let cachedCinemaThumbnails: Record<string, string> | null = null;
 
@@ -24,14 +25,13 @@ export function getCinemaThumbnailSet(shows: CinemaShow[]): Record<string, strin
   let primaryRig: ReturnType<typeof buildCatRig> | null = null;
   let friendRig: ReturnType<typeof buildCatRig> | null = null;
 
-  try {
-    renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: true,
-      powerPreference: 'high-performance',
-    });
-  } catch {
+  renderer = createSafeWebGLRenderer({
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'default',
+  });
+  if (!renderer) {
     return {};
   }
 
@@ -131,9 +131,7 @@ export function getCinemaThumbnailSet(shows: CinemaShow[]): Record<string, strin
     envTex?.dispose();
     pmrem?.dispose();
     if (renderer) {
-      const gl = renderer.getContext();
       renderer.dispose();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
   }
 }

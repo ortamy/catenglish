@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
@@ -75,7 +75,8 @@ export type AppTab =
   | 'shop'
   | 'invite'
   | 'progress'
-  | 'profile';
+  | 'profile'
+  | 'design-system';
 
 interface TopNavProps {
   activeTab: AppTab;
@@ -181,6 +182,19 @@ export const TopNav: React.FC<TopNavProps> = ({
     }
   }, [settingsOpen]);
 
+  // Always close drawer on browser history / hash / bfcache navigation
+  useEffect(() => {
+    const closeMenu = () => setMenuOpen(false);
+    window.addEventListener('popstate', closeMenu);
+    window.addEventListener('hashchange', closeMenu);
+    window.addEventListener('pageshow', closeMenu);
+    return () => {
+      window.removeEventListener('popstate', closeMenu);
+      window.removeEventListener('hashchange', closeMenu);
+      window.removeEventListener('pageshow', closeMenu);
+    };
+  }, []);
+
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -239,7 +253,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
-            className="flex items-center gap-2 sm:gap-2.5 text-left whitespace-nowrap shrink-0 min-h-[40px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
+            className="h-9 sm:h-10 inline-flex items-center gap-2 sm:gap-2.5 text-left leading-none whitespace-nowrap shrink-0 box-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 rounded-lg"
           >
             <CatBrandMark className="w-6 h-6 sm:w-8 sm:h-8 shrink-0" />
             <span className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
@@ -261,7 +275,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               }}
               aria-label={t('nav.streakTooltip')}
               title={t('nav.streakTooltip')}
-              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{showNumericStats ? `${streakDays}d` : t('nav.dayOneStart')}</span>
@@ -279,7 +293,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               }}
               aria-label={t('nav.xpTooltip')}
               title={t('nav.xpTooltip')}
-              className="h-9 sm:h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-900 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               {showNumericStats ? (
@@ -298,7 +312,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               onClick={() => closeAndRun(onOpenOutfitShop)}
               aria-label={t('nav.coinsTooltip')}
               title={t('nav.coinsTooltip')}
-              className="hidden sm:inline-flex h-11 px-2.5 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 text-xs font-bold items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              className="hidden sm:inline-flex h-9 sm:h-10 px-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 text-xs font-bold items-center justify-center gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               <span>{coins}</span>
@@ -313,7 +327,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               aria-current={activeTab === 'invite' ? 'page' : undefined}
               aria-label={`${t('nav.earnCoinsTooltip')} (${coins})`}
               title={t('nav.earnCoinsTooltip')}
-              className={`min-h-[44px] px-2.5 sm:px-3.5 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 tabular-nums whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 activeTab === 'invite'
                   ? 'border-emerald-900 bg-emerald-800 text-white dark:border-emerald-400 dark:bg-emerald-700'
                   : 'border-emerald-800 bg-emerald-700 hover:bg-emerald-800 text-white dark:border-emerald-700 dark:bg-emerald-800 dark:hover:bg-emerald-700'
@@ -340,7 +354,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               aria-haspopup="dialog"
               aria-label={menuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
               title={t('nav.menu')}
-              className={`min-h-[44px] min-w-[44px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`h-9 w-9 sm:h-10 sm:w-10 rounded-xl border inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 menuOpen
                   ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
                   : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
@@ -352,31 +366,34 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
       </header>
 
-      {/* Burger Navigation Menu Overlay & Panel (Desktop + Mobile) */}
-      <AnimatePresence>
-        {menuOpen && (
+      {/* Burger Navigation Menu Overlay & Panel (Desktop + Mobile) — unmounts immediately when closed so it never blocks content */}
+      {menuOpen && (
+        <motion.div
+          key="topnav-burger-backdrop"
+          data-testid="topnav-burger-backdrop"
+          initial={QUIET_BACKDROP_PRESET.initial}
+          animate={QUIET_BACKDROP_PRESET.animate}
+          transition={QUIET_BACKDROP_PRESET.transition}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setMenuOpen(false);
+              burgerBtnRef.current?.focus();
+            }
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/20"
+        >
           <motion.div
-            key="topnav-burger-backdrop"
-            data-testid="topnav-burger-backdrop"
-            {...QUIET_BACKDROP_PRESET}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setMenuOpen(false);
-                burgerBtnRef.current?.focus();
-              }
-            }}
-            className="fixed inset-0 z-50 bg-slate-900/20"
+            ref={menuPanelRef}
+            id="catenglish-burger-menu"
+            data-testid="topnav-burger-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Catenglish navigation menu"
+            initial={QUIET_MENU_PRESET.initial}
+            animate={QUIET_MENU_PRESET.animate}
+            transition={QUIET_MENU_PRESET.transition}
+            className="fixed top-2.5 right-2.5 sm:top-3.5 sm:right-6 z-50 w-[min(21.5rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-xl p-3 flex flex-col gap-2"
           >
-            <motion.div
-              ref={menuPanelRef}
-              id="catenglish-burger-menu"
-              data-testid="topnav-burger-menu"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Catenglish navigation menu"
-              {...QUIET_MENU_PRESET}
-              className="fixed top-2.5 right-2.5 sm:top-3.5 sm:right-6 z-50 w-[min(21.5rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-xl p-3 flex flex-col gap-2"
-            >
             {/* Menu Header */}
             <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-slate-100 dark:border-[var(--border-subtle)]">
               <div className="flex items-center gap-2 min-w-0">
@@ -593,10 +610,9 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </button>
               )}
             </div>
-            </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </motion.div>
+      )}
 
       {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Progress, Games) */}
       <div className="md:hidden">
@@ -619,6 +635,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   type="button"
                   data-testid={`mobile-nav-tab-${item.id}`}
                   onClick={() => {
+                    setMenuOpen(false);
                     if (item.id === 'deck') {
                       if (onOpenVocabDeck) {
                         onOpenVocabDeck();

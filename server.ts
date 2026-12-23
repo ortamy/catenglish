@@ -27,6 +27,11 @@ import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
 import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
 import type { EconomyRewardKind } from './src/engine/economySecurity.ts';
 import { sanitizeDiagnosticPayload } from './src/engine/errorDiagnostics.ts';
+import {
+  createInitialMeowboundRun,
+  resolveMeowboundSpin,
+  type MeowboundRunState,
+} from './src/engine/meowboundEngine.ts';
 import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
 import { createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
 import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
@@ -621,6 +626,89 @@ async function startServer() {
 
     console.warn('[Catenglish Client Diagnostic]', JSON.stringify(sanitized));
     res.json({ ok: true, accepted: true, event: sanitized });
+  });
+
+  // Bounded ephemeral ring buffer for product analytics (honest P0 sink until external BI DB is attached)
+  const serverAnalyticsBuffer: Array<{
+    name: string;
+    timestampIso: string;
+    meta?: Record<string, string | number | boolean>;
+  }> = [];
+  const meowboundRunStore = new Map<string, MeowboundRunState>();
+
+  app.post('/api/analytics/event', (req, res) => {
+    if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
+    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 48) : '';
+    if (!rawName || !/^[a-z0-9_]+$/.test(rawName)) {
+      res.status(400).json({ ok: false, error: 'Valid event name is required.' });
+      return;
+    }
+    const rawMeta = req.body?.meta;
+    const safeMeta: Record<string, string | number | boolean> = {};
+    if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
+      for (const [k, v] of Object.entries(rawMeta).slice(0, 12)) {
+        if (typeof v === 'string') safeMeta[k.slice(0, 32)] = v.slice(0, 80);
+        else if (typeof v === 'number' && Number.isFinite(v)) safeMeta[k.slice(0, 32)] = v;
+        else if (typeof v === 'boolean') safeMeta[k.slice(0, 32)] = v;
+      }
+    }
+    const entry = {
+      name: rawName,
+      timestampIso: new Date().toISOString(),
+      ...(Object.keys(safeMeta).length > 0 ? { meta: safeMeta } : {}),
+    };
+    serverAnalyticsBuffer.push(entry);
+    if (serverAnalyticsBuffer.length > 500) {
+      serverAnalyticsBuffer.splice(0, serverAnalyticsBuffer.length - 500);
+    }
+    res.json({ ok: true, storage: 'ephemeral-memory-ring', buffered: serverAnalyticsBuffer.length });
+  });
+
+  app.post('/api/meowbound/spin', (req, res) => {
+    if (!enforceIpRateLimit(economyRateLimiter, req, res)) return;
+    const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim().slice(0, 48) : '';
+    const dateIso =
+      typeof req.body?.dateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dateIso)
+        ? req.body.dateIso
+        : new Date().toISOString().slice(0, 10);
+    const runIndex =
+      typeof req.body?.runIndex === 'number' && Number.isFinite(req.body.runIndex)
+        ? Math.max(0, Math.floor(req.body.runIndex))
+        : 0;
+    const requestId =
+      typeof req.body?.requestId === 'string' ? req.body.requestId.trim().slice(0, 64) : '';
+    const level =
+      req.body?.level === 'A2' || req.body?.level === 'B1' ? req.body.level : 'A1';
+
+    if (!userId || !requestId) {
+      res.status(400).json({ ok: false, error: 'userId and requestId are required.' });
+      return;
+    }
+
+    const runKey = `${userId}:${dateIso}:${runIndex}`;
+    let runState = meowboundRunStore.get(runKey);
+    if (!runState) {
+      if (meowboundRunStore.size > 400) {
+        const oldestKey = meowboundRunStore.keys().next().value;
+        if (oldestKey) meowboundRunStore.delete(oldestKey);
+      }
+      runState = createInitialMeowboundRun({ userId, dateIso, runIndex, level });
+    }
+    const result = resolveMeowboundSpin(runState, requestId);
+    if (result.error) {
+      res.status(409).json({ ok: false, error: result.error, outcome: result.outcome });
+      return;
+    }
+    meowboundRunStore.set(runKey, result.nextState);
+    res.json({
+      ok: true,
+      replayed: result.replayed,
+      spinId: result.outcome.spinId,
+      outcome: result.outcome,
+      pityGuaranteedNext: result.nextState.pityGuaranteedNext,
+      consecutiveMisses: result.nextState.consecutiveMisses,
+      spinsRemaining: result.nextState.spinsRemaining,
+    });
   });
 
   app.post('/api/economy/claim-reward', async (req, res) => {

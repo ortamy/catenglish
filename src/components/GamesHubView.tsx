@@ -1,6 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Gamepad2, Star } from 'lucide-react';
+import { ArrowRight, Gamepad2, Sparkles, Star } from 'lucide-react';
+import { isMeowboundEnabled } from '../config/featureFlags';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { Skeleton } from './Skeleton';
+
+const MeowboundView = lazyWithRetry(() =>
+  import('./MeowboundView').then((m) => ({ default: m.MeowboundView }))
+);
 import {
   GAME_MODE_CATEGORIES,
   GameModeCategory,
@@ -28,6 +35,8 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
   const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<'all' | GameModeCategory>('all');
   const [hoveredModeId, setHoveredModeId] = useState<GameModeId | null>(null);
+  const [showMeowbound, setShowMeowbound] = useState(false);
+  const meowboundFlagOn = useMemo(() => isMeowboundEnabled(), []);
 
   const orderedModes = useMemo(() => getOrderedGameModes(progress), [progress]);
   const recommendedIds = useMemo(() => getRecommendedModeIds(progress), [progress]);
@@ -36,6 +45,14 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
     if (categoryFilter === 'all') return orderedModes;
     return orderedModes.filter((mode) => mode.category === categoryFilter);
   }, [categoryFilter, orderedModes]);
+
+  if (meowboundFlagOn && showMeowbound) {
+    return (
+      <Suspense fallback={<Skeleton variant="card" count={2} />}>
+        <MeowboundView progress={progress} onBack={() => setShowMeowbound(false)} />
+      </Suspense>
+    );
+  }
 
   return (
     <motion.div
@@ -81,7 +98,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                 type="button"
                 data-testid={`games-filter-${cat.id}`}
                 onClick={() => setCategoryFilter(cat.id)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                   active
                     ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                     : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -93,6 +110,30 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Optional feature-flagged Meowbound P0 entry (hidden by default when flag is off) */}
+      {meowboundFlagOn && (
+        <section
+          data-testid="games-meowbound-entry"
+          className="rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[var(--text-primary)]">{t('meowbound.title')}</p>
+              <p className="text-xs text-[var(--text-muted)]">{t('meowbound.subtitle')}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="games-open-meowbound-btn"
+            onClick={() => setShowMeowbound(true)}
+            className="h-10 px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border"
+          >
+            {t('common.open')}
+          </button>
+        </section>
+      )}
 
       {/* App Store-Style Mode Directory Grid */}
       <section
@@ -166,7 +207,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                   type="button"
                   data-testid={`games-open-${mode.id}`}
                   onClick={() => onSelectMode(mode.id)}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="w-full sm:w-auto h-10 px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                 >
                   <span>{t('common.open')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -183,7 +224,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
             type="button"
             data-testid="games-open-landing"
             onClick={onOpenLanding}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 transition-colors"
+            className="h-10 px-4 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors"
           >
             {t('nav.landingFull')}
           </button>

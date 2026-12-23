@@ -266,7 +266,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             type="button"
             data-testid="lessons-continue-cta"
             onClick={() => onStartLesson(continueTarget.lesson)}
-            className="w-full sm:w-auto min-h-[44px] px-4 sm:px-5 py-2 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            className="w-full sm:w-auto h-10 px-4 sm:px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 leading-none box-border transition-colors whitespace-nowrap shrink-0 shadow-xs"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />
             <span className="truncate max-w-[250px] sm:max-w-[290px]">
@@ -309,7 +309,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 }
               }}
               placeholder="Search titles, grammar topics, tags, or words inside lessons..."
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 transition-colors"
+              className="w-full h-10 pl-10 pr-10 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] focus:bg-white dark:focus:bg-[var(--surface-card)] text-base sm:text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 box-border transition-colors"
             />
             {hasSearch && (
               <button
@@ -320,7 +320,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search query"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 dark:hover:bg-[var(--surface-hover)]"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-800 dark:hover:text-[var(--text-primary)] hover:bg-slate-200/60 dark:hover:bg-[var(--surface-hover)] leading-none box-border"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -336,7 +336,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 aria-expanded={filtersOpen}
                 aria-controls="lessons-filters-popover"
                 onClick={() => setFiltersOpen((prev) => !prev)}
-                className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+                className={`w-full sm:w-auto h-10 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                   filtersOpen || activeFilterCount > 0
                     ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/60'
                     : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
@@ -381,9 +381,9 @@ export const LearnView: React.FC<LearnViewProps> = ({
                           type="button"
                           data-testid="popover-clear-filters-btn"
                           onClick={clearFacetFilters}
-                          className="min-h-[40px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap"
+                          className="h-9 px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap box-border"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
+                          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                           Clear
                         </button>
                       )}
@@ -391,7 +391,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         type="button"
                         onClick={() => setFiltersOpen(false)}
                         aria-label="Close filters"
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]"
+                        className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-[var(--text-subtle)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] leading-none box-border"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -429,7 +429,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                             data-testid={`level-filter-${tab.id}`}
                             aria-selected={active}
                             onClick={() => setFilter(tab.id)}
-                            className={`min-h-[40px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                            className={`h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 box-border transition-colors ${
                               active
                                 ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-xs'
                                 : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -466,7 +466,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                                 setRoadmapLevel('all');
                               }
                             }}
-                            className={`min-h-[40px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                            className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 border box-border transition-colors ${
                               active
                                 ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
                                 : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300 hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -499,7 +499,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                               data-testid={`completion-filter-${opt.id}`}
                               aria-pressed={active}
                               onClick={() => setCompletionFilter(opt.id)}
-                              className={`min-h-[40px] px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                              className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 border box-border transition-colors ${
                                 active
                                   ? 'bg-emerald-700 border-emerald-700 text-white'
                                   : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-600 dark:text-[var(--text-muted)] hover:border-slate-300 hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -523,7 +523,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setFiltersOpen(false)}
-                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                      className="w-full sm:w-auto h-9 px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
                     >
                       Done
                     </button>
@@ -535,7 +535,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
             <button
               type="submit"
               data-testid="lessons-search-submit-btn"
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              className="flex-1 sm:flex-initial h-10 px-4 rounded-xl border border-slate-900 dark:border-emerald-500 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors"
             >
               <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Search</span>
@@ -698,7 +698,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               <button
                 type="button"
                 onClick={() => setRoadmapLevel('all')}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
+                className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center leading-none tabular-nums whitespace-nowrap box-border transition-colors ${
                   roadmapLevel === 'all'
                     ? 'bg-slate-900 dark:bg-emerald-600 text-white'
                     : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
@@ -716,7 +716,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                     key={lvl}
                     type="button"
                     onClick={() => setRoadmapLevel(lvl)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${
+                    className={`h-9 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center leading-none tabular-nums whitespace-nowrap box-border transition-colors ${
                       active
                         ? 'bg-slate-900 dark:bg-emerald-600 text-white'
                         : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'

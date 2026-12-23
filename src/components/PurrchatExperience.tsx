@@ -225,7 +225,7 @@ export const PurrchatExperience: React.FC<PurrchatExperienceProps> = ({
             <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:block" />
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate leading-tight">
-                Purrchat
+                Meowchat
               </p>
               <p className="hidden md:block text-[10px] text-slate-500 dark:text-slate-400 truncate leading-tight">
                 {activeModeSpec.label}
@@ -237,7 +237,7 @@ export const PurrchatExperience: React.FC<PurrchatExperienceProps> = ({
         {/* Center Mode Switcher (desktop / sm+) */}
         <div
           role="group"
-          aria-label="Purrchat mode"
+          aria-label="Meowchat mode"
           className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shrink-0"
         >
           {MODE_ORDER.map((modeId) => {
@@ -391,7 +391,7 @@ export const PurrchatExperience: React.FC<PurrchatExperienceProps> = ({
               className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#f3ebe0] to-[#e4d5c3] dark:from-slate-900 dark:to-slate-950 text-slate-800 dark:text-slate-100"
             >
               <Armchair className="w-10 h-10 text-emerald-700 dark:text-emerald-400 mb-2" />
-              <p className="font-display text-base font-bold">Purrchat · Cozy Lounge</p>
+              <p className="font-display text-base font-bold">Meowchat · Cozy Lounge</p>
               <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xs mt-1">
                 {activeModeSpec.subtitle}
               </p>

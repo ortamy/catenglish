@@ -734,7 +734,7 @@ export function computeDailyGoalState(
     },
     {
       id: 'detective-clue',
-      label: 'Decode a Sleuthpawy mystery',
+      label: 'Decode a Meowsleuth mystery',
       detail: `${progress.solvedDetectiveIds.length} mysteries solved overall`,
       done: progress.solvedDetectiveIds.length > 0,
       actionLabel: 'Investigate',

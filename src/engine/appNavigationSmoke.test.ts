@@ -289,9 +289,9 @@ test('All 9 interactive mode titles stay unified across catalog, DashboardView, 
   const expectedTitles = [
     'Meowhub',
     'Meowland',
-    'Purrchat',
-    'Tinkerdeny',
-    'Sleuthpawy',
+    'Meowchat',
+    'Meowlab',
+    'Meowsleuth',
     'Meowbloxy',
     'Meowscreeny',
     'Meowclawy',
@@ -314,8 +314,16 @@ test('All 9 interactive mode titles stay unified across catalog, DashboardView, 
   for (const expected of expectedTitles) {
     assert.ok(dashboardSource.includes(expected), `DashboardView missing mode name: ${expected}`);
   }
-  for (const expected of ['Meowland', 'Meowhub', 'Purrchat', 'Sleuthpawy', 'Tinkerdeny', 'Meowbloxy', 'Meowscreeny', 'Meowclawy', 'Meowthon']) {
-    assert.ok(landingSource.includes(expected), `LandingView missing mode name: ${expected}`);
+  // Landing highlights strictly 3 verb-led game cards; the other 6 modes stay off the landing page
+  for (const featured of ['Meowchat', 'Meowbloxy', 'Meowsleuth']) {
+    assert.ok(landingSource.includes(featured), `LandingView missing featured mode: ${featured}`);
+  }
+  for (const excluded of ['Meowhub', 'Meowlab', 'Meowscreeny', 'Meowclawy', 'Meowthon']) {
+    assert.equal(
+      landingSource.includes(excluded),
+      false,
+      `LandingView should not list extra mode: ${excluded}`
+    );
   }
 
   const footerSource = fs.readFileSync(
@@ -328,7 +336,7 @@ test('All 9 interactive mode titles stay unified across catalog, DashboardView, 
   assert.ok(footerSource.includes('FooterCatPerched3D'));
   assert.ok(footerSource.includes('showMascot = true'));
   assert.ok(footerSource.includes('{showMascot && ('));
-  assert.ok(footerSource.includes('Physics Puzzles'));
+  assert.ok(footerSource.includes('Meowphysics'));
   for (const expected of expectedTitles) {
     assert.ok(footerSource.includes(expected), `SiteFooter missing mode name: ${expected}`);
   }
