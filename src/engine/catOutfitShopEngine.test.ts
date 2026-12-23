@@ -118,6 +118,34 @@ test('expanded catalog covers headwear, neckwear, top, paws, face, and backwear 
     'a1-aurora-crown',
     'a2-celestial-cape',
     'b1-sovereign-coat',
+    'barista-beret',
+    'barista-apron',
+    'barista-whisk',
+    'barista-cuffs',
+    'botanist-hat',
+    'botanist-jacket',
+    'botanist-loupe',
+    'botanist-gloves',
+    'librarian-cardigan',
+    'librarian-glasses',
+    'librarian-tassel-scarf',
+    'librarian-bookstack',
+    'courier-cap',
+    'courier-windbreaker',
+    'courier-satchel',
+    'courier-cuffs',
+    'rainy-hood',
+    'rainy-slicker',
+    'rainy-umbrella',
+    'rainy-cuffs',
+    'director-beret',
+    'director-vest',
+    'director-clapper',
+    'director-cuffs',
+    'bumblebee-hood',
+    'bumblebee-sweater',
+    'bumblebee-collar',
+    'bumblebee-wings',
   ] as const;
 
   for (const id of expectedIds) {
@@ -365,4 +393,68 @@ test('every catalog item carries a valid rarity tier and blocks direct coin purc
   assert.equal(milestoneBuy.purchased, false);
   assert.match(milestoneBuy.reason ?? '', /Complete A1/);
   assert.equal(milestoneBuy.nextProgress.coins, state.coins);
+});
+
+test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 20% discount and unique ids', async () => {
+  const engine = await import('./catOutfitShopEngine');
+  const expectedNewSets = [
+    'bakery-barista-set',
+    'botanist-greenhouse-set',
+    'night-owl-librarian-set',
+    'retro-courier-set',
+    'rainy-day-commuter-set',
+    'cinema-director-set',
+    'bumblebee-cat-set',
+  ] as const;
+  const allSetIds = engine.CAT_OUTFIT_SETS.map((s) => s.id);
+  assert.equal(new Set(allSetIds).size, allSetIds.length, 'set ids must be unique');
+  for (const id of expectedNewSets) {
+    const setSpec = engine.CAT_OUTFIT_SETS.find((s) => s.id === id);
+    assert.ok(setSpec, `Missing new set ${id}`);
+    assert.equal(setSpec.itemIds.length, 4, `Set ${id} must have exactly 4 items`);
+    assert.equal(setSpec.discountPercent, 20);
+    const items = setSpec.itemIds.map((itemId) =>
+      CAT_OUTFIT_CATALOG.find((item) => item.id === itemId)
+    );
+    for (const item of items) {
+      assert.ok(item, `Set ${id} references a missing catalog item`);
+      assert.equal(item!.setId, id, `${item!.id} must point back to ${id}`);
+      assert.equal(item!.source, 'shop');
+      assert.ok(item!.price > 0);
+      assert.equal(item!.keepsPinkBowVisible, true);
+    }
+    const slots = new Set(items.map((item) => item!.slot));
+    assert.equal(slots.size, 4, `Set ${id} must occupy 4 distinct slots`);
+  }
+
+  // Full-set purchase equips all 4 pieces and charges the 20% bundle price.
+  let state = awardCoinsInProgress(createInitialProgress(), 2000);
+  for (const id of expectedNewSets) {
+    const quote = engine.getOutfitSetQuote(state, id);
+    assert.ok(quote);
+    assert.equal(quote.items.length, 4);
+    const expectedBundle = Math.max(1, Math.round(quote.fullRetailPrice * 0.8));
+    assert.equal(quote.fullBundlePrice, expectedBundle);
+    const res = engine.purchaseOutfitSetInProgress(state, id);
+    assert.equal(res.purchased, true, `Set ${id} should be purchasable`);
+    assert.equal(res.purchasedCount, 4);
+    assert.equal(res.coinsSpent, expectedBundle);
+    state = res.nextProgress;
+    const equipped = resolveEffectiveEquippedOutfits(state);
+    for (const pieceId of quote.set.itemIds) {
+      assert.ok(equipped.includes(pieceId), `Expected ${pieceId} equipped after buying ${id}`);
+    }
+  }
+
+  // Catalog exposes exactly 5 legacy + 7 new = 12 sets; every legacy set id is untouched.
+  assert.equal(engine.CAT_OUTFIT_SETS.length, 12);
+  for (const legacy of [
+    'pastel-cozy-set',
+    'scholar-blazer-set',
+    'harbor-sailor-set',
+    'mountain-explorer-set',
+    'detective-trench-set',
+  ] as const) {
+    assert.ok(engine.CAT_OUTFIT_SETS.some((s) => s.id === legacy), `Legacy set ${legacy} must stay`);
+  }
 });
