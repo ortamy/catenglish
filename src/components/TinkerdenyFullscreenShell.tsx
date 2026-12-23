@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -464,14 +464,14 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                 {/* Subtle Interactive Prop Toast */}
                 <AnimatePresence>
                   {propToast && (
-                    <motion.div
+                    <m.div
                       {...QUIET_PANEL_PRESET}
                       data-testid="tinkerdeny-prop-toast"
                       className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-full border border-emerald-300 bg-white/95 dark:bg-[var(--surface-card)] px-3.5 py-1.5 shadow-sm text-xs font-bold text-emerald-900 dark:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span>{propToast}</span>
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
 
@@ -497,7 +497,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                   {/* Collapsible Verb Dock Drawer */}
                   <AnimatePresence>
                     {dockOpen && (
-                      <motion.section
+                      <m.section
                         key="verb-dock-panel"
                         data-testid="tinkerdeny-verb-dock"
                         aria-label="Verb Lab selector dock"
@@ -603,7 +603,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                             })}
                           </div>
                         )}
-                      </motion.section>
+                      </m.section>
                     )}
                   </AnimatePresence>
 
@@ -778,7 +778,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
 
                 <AnimatePresence>
                   {puzzlesDrawerOpen && (
-                    <motion.aside
+                    <m.aside
                       key="puzzles-drawer"
                       data-testid="tinkerdeny-puzzles-drawer"
                       {...QUIET_PANEL_PRESET}
@@ -795,7 +795,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                         onToggleRussian={onToggleRussian}
                         onSolvePuzzle={onSolvePuzzle}
                       />
-                    </motion.aside>
+                    </m.aside>
                   )}
                 </AnimatePresence>
               </>

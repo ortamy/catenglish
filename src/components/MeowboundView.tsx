@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowLeft,
   Award,
@@ -342,7 +342,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
   };
 
   return (
-    <motion.div
+    <m.div
       data-testid="meowbound-view"
       {...QUIET_VIEW_PRESET}
       className="max-w-3xl mx-auto space-y-4"
@@ -445,7 +445,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
               }`}
             >
               {active && (
-                <motion.span
+                <m.span
                   layoutId="meowbound-active-tab-pill"
                   transition={{ type: 'tween', duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute inset-0 rounded-lg bg-[var(--surface-card)] border border-[var(--border-hairline)] shadow-xs"
@@ -460,7 +460,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
 
       <AnimatePresence mode="wait">
         {activeTab === 'board' && (
-          <motion.section
+          <m.section
             key="board"
             {...QUIET_PANEL_PRESET}
             className={`rounded-2xl border bg-[var(--surface-card)] p-4 space-y-4 ${boardFrameClass}`}
@@ -505,7 +505,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
                 const metaRow = tTile ? FAMILY_META.get(tTile.family) : null;
                 const isMatch = matchedSet.has(idx);
                 return (
-                  <motion.div
+                  <m.div
                     key={tTile ? `${run.currentSpin?.spinId}-${idx}` : `empty-${idx}`}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -565,7 +565,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
                         —
                       </div>
                     )}
-                  </motion.div>
+                  </m.div>
                 );
               })}
             </div>
@@ -680,11 +680,11 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
                 {run.missedWords.join(', ')}
               </div>
             )}
-          </motion.section>
+          </m.section>
         )}
 
         {activeTab === 'garden' && (
-          <motion.section
+          <m.section
             key="garden"
             {...QUIET_PANEL_PRESET}
             className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] p-4 space-y-3"
@@ -730,11 +730,11 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
                 })}
               </div>
             )}
-          </motion.section>
+          </m.section>
         )}
 
         {activeTab === 'meta' && (
-          <motion.section
+          <m.section
             key="meta"
             {...QUIET_PANEL_PRESET}
             data-testid="meowbound-meta-panel"
@@ -809,11 +809,11 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
                 })}
               </div>
             </div>
-          </motion.section>
+          </m.section>
         )}
 
         {activeTab === 'odds' && (
-          <motion.section
+          <m.section
             key="odds"
             {...QUIET_PANEL_PRESET}
             data-testid="meowbound-odds-book"
@@ -839,9 +839,9 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
             <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
               9-in-a-row cosmetic jackpot: {oddsBook.jackpotNineInRowPercent}% (never gates lessons)
             </p>
-          </motion.section>
+          </m.section>
         )}
       </AnimatePresence>
-    </motion.div>
+    </m.div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { Check, Copy, FileText, LifeBuoy, Mail, Shield, X } from 'lucide-react';
 import {
   LEGAL_SUPPORT_CONFIG,
@@ -59,7 +59,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="legal-docs-modal-backdrop"
           data-testid="legal-docs-modal"
           role="dialog"
@@ -73,7 +73,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
             }
           }}
         >
-          <motion.div
+          <m.div
             key="legal-docs-modal-panel"
             {...QUIET_DIALOG_PRESET}
             className="w-full max-w-2xl max-h-[90dvh] rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden"
@@ -261,8 +261,8 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
             {t('common.close')}
           </button>
         </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

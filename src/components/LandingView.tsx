@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import {
   ArrowRight,
   Check,
@@ -272,7 +272,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         data-testid="landing-demo-section"
         className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]"
       >
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
@@ -395,12 +395,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 )}
               </div>
           </div>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* ═══ 2. GROW FROM ISLAND TO ISLAND (3D Archipelago A1 → C2) ═══ */}
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
@@ -439,12 +439,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </div>
             ))}
           </div>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* ═══ 3. PLAY TALKS. GAMES TEACH. (Strictly 3 verb-led cards with 3D cat portraits) ═══ */}
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
@@ -456,7 +456,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
           <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-5">
             {LANDING_THREE_GAMES.map((card, idx) => (
-              <motion.button
+              <m.button
                 key={card.id}
                 type="button"
                 data-testid={`landing-game-card-${card.id}`}
@@ -494,15 +494,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   <span>Open</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </div>
-              </motion.button>
+              </m.button>
             ))}
           </div>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* ═══ 4. FIVE MINUTES A DAY IS ENOUGH TO START ═══ */}
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-4xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
@@ -540,12 +540,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* ═══ 5. BUILT FOR TWO BEGINNINGS ═══ */}
       <section className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]">
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-5xl mx-auto px-5 sm:px-8 py-20 sm:py-24"
         >
@@ -578,7 +578,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </p>
             </div>
           </div>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* ═══ 6. FINAL CTA + SHARED PRODUCT FOOTER ═══ */}
@@ -586,14 +586,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
         data-testid="landing-final-cta-section"
         className="border-t border-slate-200/80 dark:border-[var(--border-hairline)] bg-[#f8faf9] dark:bg-[var(--surface-canvas)] pt-20 sm:pt-24 pb-24 sm:pb-28"
       >
-        <motion.div
+        <m.div
           {...motionBlock(0)}
           className="max-w-3xl mx-auto px-5 sm:px-8 text-center"
         >
           <h2 className="font-display font-bold text-3xl sm:text-4xl md:text-5xl tracking-tight text-slate-900 dark:text-slate-50 text-balance">
             Your cat is already running
           </h2>
-        </motion.div>
+        </m.div>
 
         <div className="mt-4 sm:mt-6">
           <FinalCtaCatSketch3D

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowRight,
   Award,
@@ -161,7 +161,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="quick-session-modal-backdrop"
           data-testid="quick-session-modal"
           role="dialog"
@@ -170,7 +170,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
           {...QUIET_BACKDROP_PRESET}
           className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
         >
-          <motion.div
+          <m.div
             key="quick-session-modal-panel"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -445,8 +445,8 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             </div>
           ) : null}
         </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

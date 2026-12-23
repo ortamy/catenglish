@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   AlertCircle,
   Anchor,
@@ -192,7 +192,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="archipelago-voyage-backdrop"
           role="dialog"
           aria-modal="true"
@@ -201,7 +201,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
           {...QUIET_BACKDROP_PRESET}
           className="fixed inset-0 z-50 bg-slate-900/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <motion.div
+          <m.div
             key="archipelago-voyage-panel"
             {...QUIET_BOTTOM_SHEET_PRESET}
             className="w-full max-w-4xl bg-white dark:bg-[var(--surface-card)] rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
@@ -624,8 +624,8 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
             </div>
           </div>
         </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

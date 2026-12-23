@@ -1,5 +1,5 @@
 import React, { Suspense, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { ArrowRight, Gamepad2, Sparkles, Star } from 'lucide-react';
 import { isMeowboundEnabled } from '../config/featureFlags';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
@@ -55,7 +55,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
   }
 
   return (
-    <motion.div
+    <m.div
       data-testid="games-hub-view"
       {...QUIET_VIEW_PRESET}
       className="max-w-5xl mx-auto space-y-4 sm:space-y-5"
@@ -230,6 +230,6 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
           </button>
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 };

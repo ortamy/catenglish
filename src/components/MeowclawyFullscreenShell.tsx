@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -747,7 +747,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
           {/* Compact Synergy / Feedback Toast */}
           <AnimatePresence>
             {run.lastTurnFeedback && run.phase === 'playing' && (
-              <motion.div
+              <m.div
                 key={`fb-${run.totalTurnsAnswered}`}
                 {...QUIET_PANEL_PRESET}
                 className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5"
@@ -778,7 +778,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                     {GAMBIT_SYNERGY_CATALOG[synId].title}
                   </span>
                 ))}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
 
@@ -786,7 +786,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-2.5 sm:p-4 flex justify-center">
             <AnimatePresence mode="wait">
               {run.phase === 'title' && (
-                <motion.div
+                <m.div
                   key="phase-title"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 sm:p-5 space-y-3"
@@ -826,11 +826,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       Play
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'playing' && (
-                <motion.div
+                <m.div
                   key={`phase-play-${run.challengeIndex}-${run.round}`}
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-3 sm:p-4 space-y-2.5"
@@ -943,11 +943,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       </button>
                     ))}
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'calm-window' && (
-                <motion.div
+                <m.div
                   key="phase-calm"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-xl rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -992,11 +992,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       Next
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'decision' && (
-                <motion.div
+                <m.div
                   key="phase-decision"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -1043,11 +1043,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       </p>
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'scar-offer' && run.offeredScarChoices && (
-                <motion.div
+                <m.div
                   key="phase-scar"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-rose-300 dark:border-rose-800 bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -1088,11 +1088,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       );
                     })}
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'paused' && (
-                <motion.div
+                <m.div
                   key="phase-paused"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-sm rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 text-center space-y-3"
@@ -1118,11 +1118,11 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       Exit
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               )}
 
               {run.phase === 'gameover' && (
-                <motion.div
+                <m.div
                   key="phase-gameover"
                   {...QUIET_BOTTOM_SHEET_PRESET}
                   className="pointer-events-auto w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 sm:p-5 text-center space-y-3"
@@ -1186,7 +1186,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                       Exit
                     </button>
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

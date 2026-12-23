@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   AlertTriangle,
   Check,
@@ -248,7 +248,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   return (
     <AnimatePresence>
       {item && (
-        <motion.div
+        <m.div
           key="tron-checkout-backdrop"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs"
           role="dialog"
@@ -260,7 +260,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <motion.div
+          <m.div
             key="tron-checkout-panel"
             {...QUIET_DIALOG_PRESET}
             className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-2xl"
@@ -556,8 +556,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             </div>
           )}
         </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

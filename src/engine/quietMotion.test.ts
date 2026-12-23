@@ -90,13 +90,15 @@ test('resolveMotionConfigMode and resolveMotionAttribute honor reducedMotion and
 test('App wraps root in MotionConfig with data-motion and preserves forbidden zones', () => {
   const appSource = readProjectFile('src/App.tsx');
   assert.ok(appSource.includes('<MotionConfig'), 'App must wrap root in MotionConfig');
+  assert.ok(appSource.includes('<LazyMotion features={domAnimation}>'), 'App must wrap root in LazyMotion with domAnimation bundle');
+  assert.ok(appSource.includes("from 'motion/react'"), 'App keeps motion/react import for LazyMotion');
   assert.ok(appSource.includes('resolveMotionConfigMode'), 'App must map reducedMotion/staticSceneMode');
   assert.ok(appSource.includes('data-motion={'), 'App must expose data-motion attribute');
 
   const dictSource = readProjectFile('src/components/DictionaryView.tsx');
   assert.ok(
-    dictSource.includes("import { AnimatePresence, motion } from 'motion/react';"),
-    'Preserve DictionaryView motion/react import contract'
+    dictSource.includes("import { AnimatePresence, m } from 'motion/react';"),
+    'Preserve DictionaryView motion/react import contract (AnimatePresence + m under LazyMotion)'
   );
 
   const badgesSource = readProjectFile('src/components/BadgesGallery.tsx');

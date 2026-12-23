@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -1873,7 +1873,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           {/* Collapsible In-Scene Rooms / Filters / Nickname / Host Drawer */}
           <AnimatePresence>
             {roomsDrawerOpen && (
-              <motion.aside
+              <m.aside
                 {...QUIET_PANEL_PRESET}
                 data-testid="meowhub-rooms-drawer"
                 className="absolute top-16 left-2.5 sm:left-3 bottom-3 w-[min(360px,calc(100%-20px))] z-40 rounded-2xl bg-[#0D1320]/94 backdrop-blur-md border border-slate-700/90 text-white shadow-2xl flex flex-col overflow-hidden"
@@ -2050,14 +2050,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     </button>
                   </div>
                 </div>
-              </motion.aside>
+              </m.aside>
             )}
           </AnimatePresence>
 
           {/* Collapsible In-Scene Compact Chat Drawer */}
           <AnimatePresence>
             {chatDrawerOpen && (
-              <motion.aside
+              <m.aside
                 {...QUIET_PANEL_PRESET}
                 data-testid="meowhub-chat-drawer"
                 className="absolute top-16 right-2.5 sm:right-3 bottom-3 w-[min(350px,calc(100%-20px))] z-40 rounded-2xl bg-[#0D1320]/94 backdrop-blur-md border border-slate-700/90 text-white shadow-2xl flex flex-col overflow-hidden"
@@ -2118,7 +2118,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     <span>Send</span>
                   </button>
                 </form>
-              </motion.aside>
+              </m.aside>
             )}
           </AnimatePresence>
         </div>
