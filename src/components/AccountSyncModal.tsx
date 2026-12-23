@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   CheckCircle2,
   Cloud,
@@ -253,7 +253,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="account-sync-modal-backdrop"
           role="dialog"
           aria-modal="true"
@@ -265,7 +265,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <motion.div
+          <m.div
             key="account-sync-modal-panel"
             {...QUIET_DIALOG_PRESET}
             className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 sm:p-5 space-y-4"
@@ -604,8 +604,8 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
             </form>
           </>
         )}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

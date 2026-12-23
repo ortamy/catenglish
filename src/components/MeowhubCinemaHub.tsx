@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -189,7 +189,7 @@ export const MeowhubCinemaHub: React.FC<MeowhubCinemaHubProps> = ({
         {/* Quiet Proximity Enter Prompt */}
         <AnimatePresence>
           {nearbyPortal && !fallbackActive && (
-            <motion.div
+            <m.div
               {...QUIET_PANEL_PRESET}
               data-testid="door-hub-enter-prompt"
               className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20"
@@ -212,7 +212,7 @@ export const MeowhubCinemaHub: React.FC<MeowhubCinemaHubProps> = ({
                   {t('common.enter')}
                 </span>
               </button>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 

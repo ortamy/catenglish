@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { NumberTicker } from './NumberTicker';
+import { m } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
@@ -278,7 +279,11 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Zap className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>{showNumericStats ? `${streakDays}d` : t('nav.dayOneStart')}</span>
+              {showNumericStats ? (
+                <NumberTicker value={streakDays} suffix="d" durationMs={360} reducedMotion={reducedMotion} />
+              ) : (
+                <span>{t('nav.dayOneStart')}</span>
+              )}
             </button>
 
             <button
@@ -298,7 +303,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               {showNumericStats ? (
                 <span>
-                  {xp}
+                  <NumberTicker value={xp} durationMs={480} reducedMotion={reducedMotion} />
                   <span className="hidden min-[390px]:inline"> XP</span>
                 </span>
               ) : (
@@ -315,7 +320,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="hidden sm:inline-flex h-9 sm:h-10 px-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 text-xs font-bold items-center justify-center gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span>{coins}</span>
+              <NumberTicker value={coins} durationMs={480} reducedMotion={reducedMotion} />
             </button>
 
             <button
@@ -341,7 +346,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 testId="topnav-earn-gift-3d"
               />
               <span className="hidden sm:inline">{t('nav.earnCoinsShort')}</span>
-              <span>{coins}</span>
+              <NumberTicker value={coins} durationMs={480} reducedMotion={reducedMotion} />
             </button>
 
             <button
@@ -368,7 +373,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 
       {/* Burger Navigation Menu Overlay & Panel (Desktop + Mobile) — unmounts immediately when closed so it never blocks content */}
       {menuOpen && (
-        <motion.div
+        <m.div
           key="topnav-burger-backdrop"
           data-testid="topnav-burger-backdrop"
           initial={QUIET_BACKDROP_PRESET.initial}
@@ -382,7 +387,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           }}
           className="fixed inset-0 z-50 bg-slate-900/20"
         >
-          <motion.div
+          <m.div
             ref={menuPanelRef}
             id="catenglish-burger-menu"
             data-testid="topnav-burger-menu"
@@ -610,8 +615,8 @@ export const TopNav: React.FC<TopNavProps> = ({
                 </button>
               )}
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
 
       {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Progress, Games) */}

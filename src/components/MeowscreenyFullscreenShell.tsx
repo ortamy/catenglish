@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   Armchair,
   ArrowLeft,
@@ -543,7 +543,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
           {/* Hall Selection Drawer (occupancy, level/theme, instant switch without WebGL leak) */}
           <AnimatePresence>
             {hallsDrawerOpen && (
-              <motion.aside
+              <m.aside
                 key="halls-drawer"
                 data-testid="meowscreeny-halls-drawer"
                 aria-label="Choose cinema hall"
@@ -616,14 +616,14 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                     );
                   })}
                 </div>
-              </motion.aside>
+              </m.aside>
             )}
           </AnimatePresence>
 
           {/* Projector Film Reel Selector Modal */}
           <AnimatePresence>
             {reelPickerOpen && (
-              <motion.section
+              <m.section
                 key="projector-modal"
                 data-testid="meowscreeny-projector-modal"
                 aria-label="Projector film reel selector"
@@ -737,7 +737,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                     );
                   })}
                 </div>
-              </motion.section>
+              </m.section>
             )}
           </AnimatePresence>
 
@@ -852,7 +852,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                 {!controlsBlocked &&
                   !activeSeat &&
                   (proximity.nearProjector || proximity.nearSeat) && (
-                    <motion.div
+                    <m.div
                       key="proximity-prompt"
                       data-testid="meowscreeny-proximity-prompt"
                       {...QUIET_PANEL_PRESET}
@@ -877,7 +877,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                           <span>Press E · Sit {proximity.nearSeat.label}</span>
                         </button>
                       ) : null}
-                    </motion.div>
+                    </m.div>
                   )}
               </AnimatePresence>
 
@@ -904,7 +904,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
 
                 <AnimatePresence>
                   {dockOpen && (
-                    <motion.section
+                    <m.section
                       key="cinema-bottom-dock"
                       data-testid="meowscreeny-dock"
                       {...QUIET_BOTTOM_SHEET_PRESET}
@@ -1105,7 +1105,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                           </button>
                         </div>
                       </div>
-                    </motion.section>
+                    </m.section>
                   )}
                 </AnimatePresence>
               </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   AlertCircle,
   Award,
@@ -236,7 +236,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="settings-modal-backdrop"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45"
           role="dialog"
@@ -250,7 +250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }
           }}
         >
-          <motion.div
+          <m.div
             key="settings-modal-panel"
             {...QUIET_DIALOG_PRESET}
             className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
@@ -359,7 +359,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   }`}
                 >
                   {active && (
-                    <motion.span
+                    <m.span
                       layoutId="settings-active-tab-pill"
                       transition={QUIET_TAB_INDICATOR_TRANSITION}
                       aria-hidden="true"
@@ -1454,8 +1454,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {t('common.close')}
           </button>
         </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

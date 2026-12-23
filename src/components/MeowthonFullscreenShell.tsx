@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, m } from 'motion/react';
 import {
   ArrowLeft,
   Check,
@@ -456,7 +456,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-2.5 sm:p-4 flex justify-center">
               <AnimatePresence mode="wait">
                 {run.phase === 'lobby' && (
-                  <motion.div
+                  <m.div
                     key="mw-lobby"
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -576,7 +576,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                     {/* Collapsible Lesson Multi-Select */}
                     <AnimatePresence>
                       {lessonPickerOpen && (
-                        <motion.div
+                        <m.div
                           key="mw-lesson-picker"
                           {...QUIET_PANEL_PRESET}
                           className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-sunken)] p-2.5 space-y-2 max-h-44 overflow-y-auto"
@@ -610,7 +610,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                               );
                             })}
                           </div>
-                        </motion.div>
+                        </m.div>
                       )}
                     </AnimatePresence>
 
@@ -628,22 +628,22 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                         Start
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'loading' && (
-                  <motion.div
+                  <m.div
                     key="mw-loading"
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] px-6 py-4 inline-flex items-center gap-2 text-sm font-extrabold shadow-xl"
                   >
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
                     Loading lessons...
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'error' && (
-                  <motion.div
+                  <m.div
                     key="mw-error"
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto max-w-md rounded-2xl border border-rose-300 bg-[var(--surface-card)] p-4 space-y-2 text-center shadow-xl"
@@ -658,11 +658,11 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                     >
                       Back
                     </button>
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'turn-blind' && activeQuestion && activePlayer && (
-                  <motion.div
+                  <m.div
                     key={`mw-q-${run.questionIndex}-${activePlayer.id}`}
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-3.5 sm:p-4 space-y-2.5"
@@ -714,11 +714,11 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                         </button>
                       ))}
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'reveal' && activeQuestion && (
-                  <motion.div
+                  <m.div
                     key={`mw-reveal-${run.questionIndex}`}
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto w-full max-w-2xl rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -774,11 +774,11 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                         Scores
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'leaderboard' && (
-                  <motion.div
+                  <m.div
                     key={`mw-lb-${run.questionIndex}`}
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 space-y-3"
@@ -812,11 +812,11 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                         Next
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
 
                 {run.phase === 'summary' && run.reward && (
-                  <motion.div
+                  <m.div
                     key="mw-summary"
                     {...QUIET_BOTTOM_SHEET_PRESET}
                     className="pointer-events-auto w-full max-w-xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)] shadow-xl p-4 sm:p-5 space-y-3"
@@ -875,7 +875,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
                         Next Lesson
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>

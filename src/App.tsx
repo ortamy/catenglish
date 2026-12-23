@@ -7,7 +7,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -2530,6 +2530,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={motionConfigMode}>
+      <LazyMotion features={domAnimation}>
       <I18nProvider
         locale={activeUiLocale}
         scaffoldingMode={activeScaffoldingMode}
@@ -3607,6 +3608,7 @@ export default function App() {
         )}
       </WordLookupProvider>
     </I18nProvider>
+      </LazyMotion>
     </MotionConfig>
   );
 }

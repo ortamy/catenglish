@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -221,7 +221,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
         : 'Continue';
 
   return (
-    <motion.div
+    <m.div
       data-testid="lessons-directory-view"
       {...QUIET_VIEW_PRESET}
       className="space-y-3"
@@ -905,6 +905,6 @@ export const LearnView: React.FC<LearnViewProps> = ({
           </div>
         );
       })()}
-    </motion.div>
+    </m.div>
   );
 };

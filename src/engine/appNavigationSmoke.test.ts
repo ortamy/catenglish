@@ -404,7 +404,7 @@ test('AnimatePresence overlays mount direct motion children and modals/popovers 
       const inner = match[1];
       // Find the first JSX opening tag inside the AnimatePresence block.
       const firstTagMatch = inner.match(/<([A-Za-z][A-Za-z0-9.]*)\b/);
-      if (firstTagMatch && !firstTagMatch[1].startsWith('motion.')) {
+      if (firstTagMatch && !firstTagMatch[1].startsWith('m.') && !firstTagMatch[1].startsWith('motion.')) {
         nonMotionDirectChildren.push(`${file}: <${firstTagMatch[1]}>`);
       }
     }

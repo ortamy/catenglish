@@ -1,5 +1,6 @@
+import { NumberTicker } from './NumberTicker';
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import {
   ArrowRight,
   BookOpen,
@@ -588,9 +589,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {t('dashboard.dailyGoalTitle')}
           </p>
           <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-            {hasFirstAction
-              ? `${dailyGoal.todayXp} / ${dailyGoal.dailyGoalXp} XP`
-              : t('dashboard.readyToStart')}
+            {hasFirstAction ? (
+              <>
+                <NumberTicker value={dailyGoal.todayXp} durationMs={520} reducedMotion={progress.reducedMotion || progress.staticSceneMode} />{' '}
+                / {dailyGoal.dailyGoalXp} XP
+              </>
+            ) : (
+              t('dashboard.readyToStart')
+            )}
           </p>
           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
             {!hasFirstAction
@@ -1100,7 +1106,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              {coinBalance}
+              <NumberTicker value={coinBalance} durationMs={520} reducedMotion={progress.reducedMotion || progress.staticSceneMode} />
             </span>
           </div>
           <div className="min-w-0">
@@ -1139,7 +1145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <motion.div
+    <m.div
       {...QUIET_VIEW_PRESET}
       className="space-y-3 sm:space-y-4"
       data-testid="dashboard-view"
@@ -2113,6 +2119,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         )}
       </section>
-    </motion.div>
+    </m.div>
   );
 };

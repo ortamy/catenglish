@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Award, Clapperboard, Coins, Flame, Gift, Layers, MapPin, RotateCcw, Search, Trophy, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { useI18n } from '../context/I18nContext';
 import { getWorldBridgesForLesson, WorldBridgeTarget } from '../engine/worldBridgeEngine';
 import { AgeTrack, BadgeDefinition, Lesson } from '../types/learning';
@@ -211,7 +211,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
         className="pointer-events-none fixed inset-0 z-30"
       />
 
-      <motion.div
+      <m.div
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
@@ -399,7 +399,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
             </button>
           )}
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
 };

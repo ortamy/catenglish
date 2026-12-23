@@ -15,7 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { QUIET_PANEL_PRESET } from '../engine/quietMotion';
 import {
   playDictionaryFilterToggle,
@@ -573,7 +573,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             {/* Filter Popover Panel */}
             <AnimatePresence>
               {filtersOpen && (
-                <motion.div
+                <m.div
                   key="dictionary-filters-popover"
                   {...QUIET_PANEL_PRESET}
                   id="dictionary-filters-popover"
@@ -775,7 +775,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       })}
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>
@@ -1363,7 +1363,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   {allFamilyMembers.map((member) => {
                     const isCurrent = member.id === activeEntry.id;
                     return (
-                      <motion.button
+                      <m.button
                         key={member.id}
                         type="button"
                         data-testid={`dictionary-quick-family-word-${member.id}`}
@@ -1396,7 +1396,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         >
                           {member.cefr}
                         </span>
-                      </motion.button>
+                      </m.button>
                     );
                   })}
                 </div>
@@ -1432,7 +1432,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                           +
                         </span>
                       )}
-                      <motion.button
+                      <m.button
                         type="button"
                         data-testid={`dictionary-morph-block-${block.id}`}
                         data-morph-kind={block.kind}
@@ -1465,7 +1465,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                           MORPH_STYLE_BY_KIND[block.kind]
                         } ${isFilteredMorph ? MORPH_ACTIVE_RING[block.kind] : ''}`}
                       >
-                        <motion.span
+                        <m.span
                           aria-hidden="true"
                           initial={false}
                           animate={{ opacity: isFilteredMorph ? 1 : 0 }}
@@ -1478,7 +1478,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
                         <AnimatePresence>
                           {isJustClicked && !progress.reducedMotion && (
-                            <motion.span
+                            <m.span
                               key={`pulse-${clickedMorphPulse.nonce}`}
                               aria-hidden="true"
                               initial={{ scale: 0.65, opacity: 0.72 }}
@@ -1510,14 +1510,14 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                         <p className="relative z-10 text-[11px] text-slate-700 dark:text-slate-300 mt-0.5 leading-snug">
                           {pickStudyCopy(block.functionNote)}
                         </p>
-                      </motion.button>
+                      </m.button>
                     </React.Fragment>
                   );
                 })}
               </div>
 
               {sharingMorphemeEntries.length > 0 && (
-                <motion.div
+                <m.div
                   data-testid="dictionary-sharing-morpheme-list"
                   initial={progress.reducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -1539,7 +1539,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       {sib.word} ({sib.cefr})
                     </button>
                   ))}
-                </motion.div>
+                </m.div>
               )}
             </section>
 

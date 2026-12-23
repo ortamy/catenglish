@@ -1,5 +1,5 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowLeft,
   Compass,
@@ -82,7 +82,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
   const isPrimaryPending = pendingTarget === PRIMARY_LAUNCH_KEY;
 
   return (
-    <motion.div
+    <m.div
       data-testid={`mode-detail-view-${mode.id}`}
       {...QUIET_VIEW_PRESET}
       className="max-w-4xl mx-auto space-y-3 sm:space-y-5"
@@ -175,7 +175,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
               </span>
               <AnimatePresence>
                 {isPrimaryPending && (
-                  <motion.span
+                  <m.span
                     key="primary-loader"
                     data-testid="mode-detail-play-loader"
                     initial={{ opacity: 0 }}
@@ -186,7 +186,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                   >
                     <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                     <span className="sr-only">Opening {mode.primaryPlayLabel}</span>
-                  </motion.span>
+                  </m.span>
                 )}
               </AnimatePresence>
             </button>
@@ -225,7 +225,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                     </div>
                     <AnimatePresence>
                       {isSubPending && (
-                        <motion.span
+                        <m.span
                           key={`sub-loader-${sub.id}`}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
@@ -235,7 +235,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                         >
                           <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                           <span className="sr-only">Opening {sub.label}</span>
-                        </motion.span>
+                        </m.span>
                       )}
                     </AnimatePresence>
                   </button>
@@ -245,7 +245,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
 
           <AnimatePresence>
             {loadError && (
-              <motion.p
+              <m.p
                 key="mode-detail-launch-error"
                 role="alert"
                 data-testid="mode-detail-launch-error"
@@ -253,7 +253,7 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
                 className="text-xs font-medium text-rose-700 dark:text-rose-300"
               >
                 {loadError}
-              </motion.p>
+              </m.p>
             )}
           </AnimatePresence>
         </div>
@@ -304,6 +304,6 @@ export const ModeDetailView: React.FC<ModeDetailViewProps> = ({
           ))}
         </ol>
       </section>
-    </motion.div>
+    </m.div>
   );
 };

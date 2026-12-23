@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowLeft,
   Check,
@@ -758,7 +758,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
               {/* Collapsible A–Z Grid Drawer */}
               <AnimatePresence>
                 {lettersDrawerOpen && (
-                  <motion.section
+                  <m.section
                     key="letters-drawer"
                     data-testid="meowbloxy-letters-drawer"
                     aria-label="A to Z letter grid"
@@ -816,7 +816,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
                         );
                       })}
                     </div>
-                  </motion.section>
+                  </m.section>
                 )}
               </AnimatePresence>
 
@@ -940,7 +940,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
               {/* Collapsible Words Picker Drawer */}
               <AnimatePresence>
                 {wordsDrawerOpen && (
-                  <motion.section
+                  <m.section
                     key="words-drawer"
                     data-testid="meowbloxy-words-drawer"
                     aria-label="Spell words picker"
@@ -1001,7 +1001,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
                         );
                       })}
                     </div>
-                  </motion.section>
+                  </m.section>
                 )}
               </AnimatePresence>
 
@@ -1163,7 +1163,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
 
                 <AnimatePresence>
                   {spellFeedback && (
-                    <motion.div
+                    <m.div
                       key={spellFeedback.message}
                       {...QUIET_PANEL_PRESET}
                       className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold flex flex-wrap items-center gap-2 ${
@@ -1185,7 +1185,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
                           +{spellFeedback.awardedCoins} Coins
                         </span>
                       ) : null}
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
               </div>
@@ -1293,7 +1293,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
 
                   <AnimatePresence>
                     {huntFeedback && (
-                      <motion.div
+                      <m.div
                         key={`${huntRoundNum}-${huntFeedback.message}`}
                         {...QUIET_PANEL_PRESET}
                         className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold flex flex-wrap items-center gap-2 ${
@@ -1313,7 +1313,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
                             +{huntFeedback.awardedCoins} Coins
                           </span>
                         ) : null}
-                      </motion.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
                 </div>

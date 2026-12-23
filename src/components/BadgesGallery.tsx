@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 import { BADGE_DEFINITIONS } from '../data/badges';
 import {
@@ -117,7 +117,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                 }`}
               >
                 {active && (
-                  <motion.span
+                  <m.span
                     layoutId="badges-active-filter-pill"
                     transition={QUIET_TAB_INDICATOR_TRANSITION}
                     aria-hidden="true"
@@ -150,7 +150,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
             />
 
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div
+              <m.div
                 key={spotlightItem.badge.id}
                 {...QUIET_PANEL_PRESET}
                 className="min-w-0 space-y-1.5"
@@ -207,7 +207,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                     />
                   </div>
                 </div>
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           </div>
 
@@ -255,7 +255,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
           {visibleItems.map((item) => {
             const isSelected = spotlightItem?.badge.id === item.badge.id;
             return (
-              <motion.button
+              <m.button
                 key={item.badge.id}
                 type="button"
                 data-testid={`badge-card-${item.badge.id}`}
@@ -336,7 +336,7 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                     />
                   </div>
                 </div>
-              </motion.button>
+              </m.button>
             );
           })}
         </div>

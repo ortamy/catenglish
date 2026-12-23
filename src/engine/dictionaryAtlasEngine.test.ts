@@ -211,7 +211,7 @@ test('DictionaryView Word Anatomy blocks include spring hover/tap physics, per-k
     'utf8'
   );
   assert.ok(dictViewSrc.includes("from 'motion/react'"));
-  assert.ok(dictViewSrc.includes('<motion.button'));
+  assert.ok(dictViewSrc.includes('<m.button'));
   assert.ok(dictViewSrc.includes('whileHover'));
   assert.ok(dictViewSrc.includes('whileTap'));
   assert.ok(dictViewSrc.includes("type: 'spring'"));

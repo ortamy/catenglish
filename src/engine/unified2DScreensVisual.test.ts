@@ -69,7 +69,7 @@ test('DictionaryView header matches benchmark and consolidates filters into comp
 
   // Verify motion/react contract
   assert.ok(
-    dictSrc.includes("import { AnimatePresence, motion } from 'motion/react';"),
+    dictSrc.includes("import { AnimatePresence, m } from 'motion/react';"),
     'Preserve DictionaryView motion/react import contract'
   );
 
