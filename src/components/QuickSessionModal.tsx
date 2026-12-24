@@ -276,7 +276,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             </div>
           ) : currentItem ? (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-              <div className="md:col-span-5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/40 overflow-hidden h-[210px] md:h-[290px]">
+              <div className="md:col-span-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/40 dark:bg-[#121820] overflow-hidden h-[210px] md:h-[290px]">
                 <Suspense
                   fallback={
                     <div className="h-full flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)]">

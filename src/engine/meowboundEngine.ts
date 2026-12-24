@@ -74,12 +74,12 @@ export interface MeowboundWeightRow {
 
 /** Single source of truth for BOTH RNG draws and Odds Book percentages. */
 export const MEOWBOUND_FAMILY_WEIGHTS: readonly MeowboundWeightRow[] = [
-  { family: 'prepositions', baseWeight: 26, label: 'Space', accentClass: 'border-emerald-300 bg-emerald-50 text-emerald-900', chipHex: '#10b981' },
-  { family: 'motion', baseWeight: 22, label: 'Motion', accentClass: 'border-sky-300 bg-sky-50 text-sky-900', chipHex: '#0ea5e9' },
-  { family: 'verbs', baseWeight: 20, label: 'Verbs', accentClass: 'border-amber-300 bg-amber-50 text-amber-900', chipHex: '#f59e0b' },
-  { family: 'daily', baseWeight: 16, label: 'Daily', accentClass: 'border-teal-300 bg-teal-50 text-teal-900', chipHex: '#14b8a6' },
-  { family: 'idioms', baseWeight: 10, label: 'Idioms', accentClass: 'border-violet-300 bg-violet-50 text-violet-900', chipHex: '#8b5cf6' },
-  { family: 'logic', baseWeight: 6, label: 'Logic', accentClass: 'border-rose-300 bg-rose-50 text-rose-900', chipHex: '#f43f5e' },
+  { family: 'prepositions', baseWeight: 26, label: 'Space', accentClass: 'border-emerald-300 dark:border-emerald-500/45 bg-emerald-50 dark:bg-[#122621] text-emerald-900 dark:text-emerald-200', chipHex: '#10b981' },
+  { family: 'motion', baseWeight: 22, label: 'Motion', accentClass: 'border-sky-300 dark:border-sky-500/45 bg-sky-50 dark:bg-[#122434] text-sky-900 dark:text-sky-200', chipHex: '#0ea5e9' },
+  { family: 'verbs', baseWeight: 20, label: 'Verbs', accentClass: 'border-amber-300 dark:border-amber-500/45 bg-amber-50 dark:bg-[#241e13] text-amber-900 dark:text-amber-200', chipHex: '#f59e0b' },
+  { family: 'daily', baseWeight: 16, label: 'Daily', accentClass: 'border-teal-300 dark:border-teal-500/45 bg-teal-50 dark:bg-[#122726] text-teal-900 dark:text-teal-200', chipHex: '#14b8a6' },
+  { family: 'idioms', baseWeight: 10, label: 'Idioms', accentClass: 'border-violet-300 dark:border-violet-500/45 bg-violet-50 dark:bg-[#211936] text-violet-900 dark:text-violet-200', chipHex: '#8b5cf6' },
+  { family: 'logic', baseWeight: 6, label: 'Logic', accentClass: 'border-rose-300 dark:border-rose-500/45 bg-rose-50 dark:bg-[#2a1920] text-rose-900 dark:text-rose-200', chipHex: '#f43f5e' },
 ] as const;
 
 export const MEOWBOUND_SRS_MULTIPLIERS: Record<MeowboundSrsBucket, number> = {

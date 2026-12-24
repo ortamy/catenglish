@@ -48,6 +48,13 @@ import {
   getInitialQuickCheckIndex,
   getRecommendedNextAction,
 } from '../engine/dashboardEngine';
+import {
+  getSafeBrowserStorage,
+  isKidsRestrictedTrack,
+  recordAuthPromptDismissed,
+  recordEarnBannerDismissed,
+  resolveDashboardBannerState,
+} from '../engine/dashboardBannerEngine';
 import { ALL_TOWN_HOTSPOTS, countSolvedTownHotspots } from '../engine/catTownWorld';
 import { getGameModeSpec } from '../engine/gamesCatalog';
 import { getCategoryGroupLabel } from '../engine/learnFilter';
@@ -81,6 +88,7 @@ import {
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
 import { GiftIcon3D } from './GiftIcon3D';
+import { PromoBannerStack, PromoCountdownBar } from './PromoBanner';
 import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
 import { AppTab } from './TopNav';
 import { useI18n } from '../context/I18nContext';
@@ -174,75 +182,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const todayIso = getTodayIso();
   const [diaryOpenMobile, setDiaryOpenMobile] = useState(false);
   const [earnCardHovered, setEarnCardHovered] = useState(false);
-  const [earnCardTimeRemaining, setEarnCardTimeRemaining] = useState<number>(12000);
-  const [earnCardPaused, setEarnCardPaused] = useState<boolean>(false);
-  const [earnCardDismissed, setEarnCardDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('catenglish_earn_card_dismissed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [bannerState] = useState(() =>
+    resolveDashboardBannerState({
+      now: Date.now(),
+      isGuest: !linkedAccount,
+      canShowAuthPrompt: Boolean(onOpenAccountSync),
+      track: progress.track,
+      learnerFor: progress.learnerFor,
+      local: getSafeBrowserStorage('localStorage'),
+      session: getSafeBrowserStorage('sessionStorage'),
+    })
+  );
+  const [earnCardDismissed, setEarnCardDismissed] = useState<boolean>(
+    () => !bannerState.showEarnBanner
+  );
   const handleDismissEarnCard = () => {
     setEarnCardDismissed(true);
-    try {
-      window.localStorage.setItem('catenglish_earn_card_dismissed_v1', '1');
-    } catch {
-      // ignore storage errors
-    }
+    recordEarnBannerDismissed(
+      getSafeBrowserStorage('localStorage'),
+      Date.now(),
+      getSafeBrowserStorage('sessionStorage')
+    );
   };
-
-  useEffect(() => {
-    if (earnCardDismissed || progress.reducedMotion) return;
-
-    let rafId = 0;
-    let lastTime = performance.now();
-
-    const tick = (now: number) => {
-      const dt = now - lastTime;
-      lastTime = now;
-
-      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      if (!earnCardPaused && !isHidden) {
-        setEarnCardTimeRemaining((prev) => {
-          const next = prev - dt;
-          if (next <= 0) {
-            handleDismissEarnCard();
-            return 0;
-          }
-          return next;
-        });
-      } else {
-        lastTime = performance.now();
-      }
-
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [earnCardDismissed, earnCardPaused, progress.reducedMotion]);
   // One-screen dashboard: secondary blocks live behind the "More" accordion (closed by default).
   const [showMoreDashboard, setShowMoreDashboard] = useState(false);
-  const [authPromptDismissed, setAuthPromptDismissed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('catenglish_auth_prompt_dismissed_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [authPromptDismissed, setAuthPromptDismissed] = useState<boolean>(
+    () => !bannerState.showAuthPrompt
+  );
   const handleDismissAuthPrompt = () => {
     setAuthPromptDismissed(true);
-    try {
-      window.localStorage.setItem('catenglish_auth_prompt_dismissed_v1', '1');
-    } catch {
-      // ignore storage errors
-    }
+    recordAuthPromptDismissed(
+      getSafeBrowserStorage('localStorage'),
+      Date.now(),
+      getSafeBrowserStorage('sessionStorage')
+    );
   };
+  const isKidsTrackRestricted = isKidsRestrictedTrack({
+    track: progress.track,
+    learnerFor: progress.learnerFor,
+  });
+  const showEarnBanner = !isKidsTrackRestricted && !earnCardDismissed;
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -434,7 +413,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section
         aria-label={t('dashboard.saveProgressTitle')}
         data-testid="dashboard-auth-prompt"
-        className="bg-white dark:bg-[var(--surface-card)] border border-emerald-200/90 rounded-2xl px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
+        className="relative overflow-hidden bg-white dark:bg-[var(--surface-card)] border border-emerald-200/90 dark:border-white/10 rounded-2xl px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3"
       >
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] flex items-center gap-1.5">
@@ -482,6 +461,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+        <PromoCountdownBar
+          bannerId="dashboard-auth"
+          onComplete={handleDismissAuthPrompt}
+          reducedMotion={progress.reducedMotion}
+        />
       </section>
     ) : null;
 
@@ -1150,8 +1134,69 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       className="space-y-3 sm:space-y-4"
       data-testid="dashboard-view"
     >
-      {/* Save Your Progress — very top of the content (dismissible) */}
-      {authPromptSection}
+      {/* Unified top promo/info banner block (close button, 30s bar, next-day cooldown) */}
+      <PromoBannerStack testId="dashboard-top-banners">
+        {authPromptSection}
+        {showEarnBanner && (
+          <section
+            data-testid="dashboard-invite-teaser"
+            aria-label={t('dashboard.referEarnCardTitle')}
+            onMouseEnter={() => setEarnCardHovered(true)}
+            onMouseLeave={() => setEarnCardHovered(false)}
+            className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-500/30 bg-emerald-700 dark:bg-[#161c24] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 overflow-hidden"
+          >
+            <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
+                <GiftIcon3D
+                  size="lg"
+                  hovered={earnCardHovered}
+                  reducedMotion={progress.reducedMotion}
+                  staticSceneMode={progress.staticSceneMode}
+                  testId="dashboard-invite-gift-3d"
+                />
+              </div>
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <h2 className="font-display text-base font-bold text-white dark:text-slate-100 truncate">
+                  {t('dashboard.referEarnCardTitle')}
+                </h2>
+                <p className="text-xs sm:text-sm text-emerald-50 dark:text-slate-300 leading-snug">
+                  {t('dashboard.referEarnCardBody')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                data-testid="dashboard-open-invite-btn"
+                onClick={() => onSelectTab('invite')}
+                className="w-full sm:w-auto h-10 px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <span>{t('dashboard.referEarnCardCta')}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+              <button
+                type="button"
+                data-testid="dashboard-dismiss-earn-card-btn"
+                onClick={handleDismissEarnCard}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                className="absolute top-2.5 right-2.5 sm:static h-10 w-10 rounded-xl text-emerald-50 hover:text-white hover:bg-emerald-800 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center leading-none box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <PromoCountdownBar
+              bannerId="dashboard-earn"
+              onComplete={handleDismissEarnCard}
+              reducedMotion={progress.reducedMotion}
+              trackClassName="bg-emerald-950/35 dark:bg-white/10"
+              fillClassName="bg-emerald-300 dark:bg-emerald-400"
+            />
+          </section>
+        )}
+      </PromoBannerStack>
 
       {/* Study Dashboard Header Card */}
       <section
@@ -1187,80 +1232,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       </section>
-
-      {/* Dismissible Refer & Earn card (solid deep emerald surface across light/dark themes + pooled 3D gift) */}
-      {!earnCardDismissed && (
-        <section
-          data-testid="dashboard-invite-teaser"
-          aria-label={t('dashboard.referEarnCardTitle')}
-          onMouseEnter={() => {
-            setEarnCardHovered(true);
-            setEarnCardPaused(true);
-          }}
-          onMouseLeave={() => {
-            setEarnCardHovered(false);
-            setEarnCardPaused(false);
-          }}
-          onFocus={() => setEarnCardPaused(true)}
-          onBlur={() => setEarnCardPaused(false)}
-          className="relative w-full rounded-2xl border border-emerald-800 dark:border-emerald-500/30 bg-emerald-700 dark:bg-[#161c24] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 overflow-hidden"
-        >
-          <div className="flex items-center gap-3 pr-10 sm:pr-0 min-w-0 flex-1">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
-              <GiftIcon3D
-                size="lg"
-                hovered={earnCardHovered}
-                reducedMotion={progress.reducedMotion}
-                staticSceneMode={progress.staticSceneMode}
-                testId="dashboard-invite-gift-3d"
-              />
-            </div>
-            <div className="space-y-0.5 min-w-0 flex-1">
-              <h2 className="font-display text-base font-bold text-white dark:text-slate-100 truncate">
-                {t('dashboard.referEarnCardTitle')}
-              </h2>
-              <p className="text-xs sm:text-sm text-emerald-50 dark:text-slate-300 leading-snug">
-                {t('dashboard.referEarnCardBody')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <button
-              type="button"
-              data-testid="dashboard-open-invite-btn"
-              onClick={() => onSelectTab('invite')}
-              className="w-full sm:w-auto h-10 px-4 rounded-xl bg-white hover:bg-emerald-50 text-emerald-950 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <span>{t('dashboard.referEarnCardCta')}</span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
-            <button
-              type="button"
-              data-testid="dashboard-dismiss-earn-card-btn"
-              onClick={handleDismissEarnCard}
-              aria-label={t('common.close')}
-              title={t('common.close')}
-              className="absolute top-2.5 right-2.5 sm:static h-10 w-10 rounded-xl text-emerald-50 hover:text-white hover:bg-emerald-800 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center leading-none box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {!progress.reducedMotion && (
-            <div
-              aria-hidden="true"
-              data-testid="dashboard-earn-card-progress"
-              className="absolute bottom-0 left-0 right-0 h-1 bg-emerald-900/40 dark:bg-emerald-950/60 overflow-hidden rounded-b-2xl"
-            >
-              <div
-                className="h-full bg-emerald-300 dark:bg-emerald-400 transition-all duration-100 ease-linear"
-                style={{ width: `${Math.max(0, Math.min(100, (earnCardTimeRemaining / 12000) * 100))}%` }}
-              />
-            </div>
-          )}
-        </section>
-      )}
 
       {/* Section 1: Progress & Daily Focus */}
       <section className="space-y-5">

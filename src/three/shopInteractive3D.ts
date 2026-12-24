@@ -17,6 +17,18 @@ import {
   OUTFIT_THUMBNAIL_SPECS,
   PERSONA_THUMBNAIL_SPECS,
 } from './outfitThumbnailRenderer';
+import {
+  applyWave2EmotePose,
+  applyWave2StatePose,
+  buildWave2DecorObject,
+  buildWave2ToyObject,
+  buildWave2WishObject,
+  WAVE2_DECOR_IDS,
+  WAVE2_STATE_RING_COLOR,
+  WAVE2_TOY_IDS,
+  WAVE2_WISH_IDS,
+} from './wave2ShopModels3D';
+import { updateWave2OutfitAnimations } from './wave2OutfitSetsParts';
 
 import type { CryptoItemId } from '../types/cryptoStore';
 import type { PlategaTariffId } from '../types/platega';
@@ -135,6 +147,12 @@ function buildToyPreviewObject(
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 })
   );
 
+  if (WAVE2_TOY_IDS.has(id)) {
+    const wave2Toy = buildWave2ToyObject(id, lib, trackGeo, trackMat);
+    group.add(wave2Toy);
+    return { object: group, dispose };
+  }
+
   if (id === 'yarn-ball') {
     const sphere = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 22, 16)), mintStripe);
     const wrapA = new THREE.Mesh(
@@ -197,6 +215,59 @@ function buildToyPreviewObject(
     featherB.position.set(0.2, 0.35, 0.05);
     featherB.rotation.set(0.2, 0, 2.2);
     group.add(base, rod, featherA, featherB);
+  } else if (id === 'espresso-cup') {
+    const saucer = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.36, 0.28, 0.05, 22)),
+      lib.creamPorcelain
+    );
+    saucer.position.y = -0.17;
+    const cup = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.22, 0.16, 0.32, 20)),
+      lib.creamPorcelain
+    );
+    cup.position.y = 0.02;
+    const espressoMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.35, metalness: 0.05 })
+    );
+    const foam = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 18)),
+      espressoMat
+    );
+    foam.position.y = 0.17;
+    const handle = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.11, 0.03, 10, 16)),
+      lib.creamPorcelain
+    );
+    handle.position.set(0.22, 0.03, 0);
+    group.add(saucer, cup, foam, handle);
+  } else if (id === 'magnifier') {
+    const brassMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.32, metalness: 0.55 })
+    );
+    const glassMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        roughness: 0.14,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.72,
+      })
+    );
+    const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.25, 0.042, 12, 26)), brassMat);
+    rim.position.set(0.08, 0.14, 0);
+    const lens = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.23, 0.23, 0.026, 22)),
+      glassMat
+    );
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(0.08, 0.14, 0);
+    const handle = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.038, 0.046, 0.42, 14)),
+      lib.woodWarm
+    );
+    handle.position.set(-0.18, -0.11, 0);
+    handle.rotation.z = -0.78;
+    group.add(rim, lens, handle);
   } else if (id === 'snapshot-camera') {
     const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.56, 0.36, 0.24)), mintStripe);
     const lensRing = new THREE.Mesh(
@@ -263,6 +334,12 @@ function buildDecorPreviewObject(
   const sisalMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xd6bfa3, roughness: 0.92, metalness: 0 })
   );
+
+  if (WAVE2_DECOR_IDS.has(id)) {
+    const wave2Decor = buildWave2DecorObject(id, lib, trackGeo, trackMat);
+    group.add(wave2Decor);
+    return { object: group, dispose };
+  }
 
   if (id === 'picnic-blanket') {
     const base = new THREE.Mesh(
@@ -427,6 +504,12 @@ function buildWishPreviewObject(
     })
   );
 
+  if (WAVE2_WISH_IDS.has(id)) {
+    const wave2Wish = buildWave2WishObject(id, lib, trackGeo, trackMat);
+    group.add(wave2Wish);
+    return { object: group, dispose };
+  }
+
   if (id === 'cozy-feast-wish') {
     const bowl = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.4, 0.3, 0.2, 24)),
@@ -515,49 +598,52 @@ function buildEmoteOrStatePreviewObject(
 
   if (kind === 'emote') {
     const eId = id as CatEmoteId;
-    if (eId === 'celebrate-spin') {
-      rig.headGroup.rotation.set(-0.08, 0, 0.04);
-      rig.leftArm.rotation.set(-0.4, 0, 1.35);
-      rig.rightArm.rotation.set(-0.4, 0, -1.35);
-      rig.tailPivot.rotation.set(0.35, 0.4, 0);
-    } else if (eId === 'curious-tilt') {
-      rig.headGroup.rotation.set(0.12, -0.18, 0.28);
-      rig.leftArm.rotation.set(-0.18, 0, 0.24);
-      rig.rightArm.rotation.set(-0.55, 0, -0.35);
-      rig.tailPivot.rotation.set(0.24, -0.22, 0);
-    } else if (eId === 'pounce-play') {
-      rig.bodyPivot.rotation.set(0, 0.38, 0);
-      rig.headGroup.rotation.set(0.05, -0.28, -0.06);
-      rig.leftArm.rotation.set(-0.35, 0, 0.55);
-      rig.rightArm.rotation.set(-0.22, 0, -0.45);
-      rig.tailPivot.rotation.set(0.4, 0.45, 0);
-    } else if (eId === 'zen-stretch') {
-      rig.bodyPivot.rotation.set(0.24, 0, 0);
-      rig.headGroup.rotation.set(-0.2, 0, 0.06);
-      rig.leftArm.rotation.set(-0.85, 0, 0.22);
-      rig.rightArm.rotation.set(-0.85, 0, -0.22);
-      rig.tailPivot.rotation.set(0.35, 0, 0);
-    } else if (eId === 'starry-dance') {
-      rig.bodyPivot.rotation.set(0, 0, 0.12);
-      rig.headGroup.rotation.set(-0.04, 0.15, -0.12);
-      rig.leftArm.rotation.set(-0.35, 0, 1.05);
-      rig.rightArm.rotation.set(-0.18, 0, -0.42);
-      rig.tailPivot.rotation.set(0.3, -0.48, 0);
-    } else {
-      rig.headGroup.rotation.set(0.06, -0.08, 0.05);
-      rig.leftArm.rotation.set(-0.18, 0, 0.25);
-      rig.rightArm.rotation.set(-0.46, 0, -0.62);
-      rig.tailPivot.rotation.set(0.28, 0.34, 0);
+    if (!applyWave2EmotePose(rig, eId)) {
+      if (eId === 'celebrate-spin') {
+        rig.headGroup.rotation.set(-0.08, 0, 0.04);
+        rig.leftArm.rotation.set(-0.4, 0, 1.35);
+        rig.rightArm.rotation.set(-0.4, 0, -1.35);
+        rig.tailPivot.rotation.set(0.35, 0.4, 0);
+      } else if (eId === 'curious-tilt') {
+        rig.headGroup.rotation.set(0.12, -0.18, 0.28);
+        rig.leftArm.rotation.set(-0.18, 0, 0.24);
+        rig.rightArm.rotation.set(-0.55, 0, -0.35);
+        rig.tailPivot.rotation.set(0.24, -0.22, 0);
+      } else if (eId === 'pounce-play') {
+        rig.bodyPivot.rotation.set(0, 0.38, 0);
+        rig.headGroup.rotation.set(0.05, -0.28, -0.06);
+        rig.leftArm.rotation.set(-0.35, 0, 0.55);
+        rig.rightArm.rotation.set(-0.22, 0, -0.45);
+        rig.tailPivot.rotation.set(0.4, 0.45, 0);
+      } else if (eId === 'zen-stretch') {
+        rig.bodyPivot.rotation.set(0.24, 0, 0);
+        rig.headGroup.rotation.set(-0.2, 0, 0.06);
+        rig.leftArm.rotation.set(-0.85, 0, 0.22);
+        rig.rightArm.rotation.set(-0.85, 0, -0.22);
+        rig.tailPivot.rotation.set(0.35, 0, 0);
+      } else if (eId === 'starry-dance') {
+        rig.bodyPivot.rotation.set(0, 0, 0.12);
+        rig.headGroup.rotation.set(-0.04, 0.15, -0.12);
+        rig.leftArm.rotation.set(-0.35, 0, 1.05);
+        rig.rightArm.rotation.set(-0.18, 0, -0.42);
+        rig.tailPivot.rotation.set(0.3, -0.48, 0);
+      } else {
+        rig.headGroup.rotation.set(0.06, -0.08, 0.05);
+        rig.leftArm.rotation.set(-0.18, 0, 0.25);
+        rig.rightArm.rotation.set(-0.46, 0, -0.62);
+        rig.tailPivot.rotation.set(0.28, 0.34, 0);
+      }
     }
     container.add(rig.root);
   } else {
     const sId = id as CatStateId;
-    const accentByState: Record<CatStateId, number> = {
+    const accentByState: Record<string, number> = {
       'state-warm-welcome': 0x10b981,
       'state-scholarly-focus': 0x0284c7,
       'state-sunny-stretch': 0x34d399,
       'state-confetti-joy': 0xf59e0b,
       'state-purring-serenity': 0x6366f1,
+      ...WAVE2_STATE_RING_COLOR,
     };
     const ringGeo = new THREE.TorusGeometry(0.68, 0.05, 10, 32);
     const ringMat = new THREE.MeshStandardMaterial({
@@ -572,25 +658,27 @@ function buildEmoteOrStatePreviewObject(
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.04;
 
-    if (sId === 'state-scholarly-focus') {
-      rig.headGroup.rotation.set(0.14, -0.16, 0.22);
-      rig.rightArm.rotation.set(-0.55, 0, -0.3);
-    } else if (sId === 'state-sunny-stretch') {
-      rig.bodyPivot.rotation.set(0.22, 0, 0);
-      rig.leftArm.rotation.set(-0.78, 0, 0.2);
-      rig.rightArm.rotation.set(-0.78, 0, -0.2);
-    } else if (sId === 'state-confetti-joy') {
-      rig.leftArm.rotation.set(-0.35, 0, 1.3);
-      rig.rightArm.rotation.set(-0.35, 0, -1.3);
-      rig.headGroup.rotation.set(-0.08, 0, 0.05);
-    } else if (sId === 'state-purring-serenity') {
-      rig.leftEye.scale.y = 0.28;
-      rig.rightEye.scale.y = 0.28;
-      rig.headGroup.rotation.set(0.12, 0, 0.08);
-      rig.tailPivot.rotation.set(0.15, 0.42, 0);
-    } else {
-      rig.headGroup.rotation.set(0.04, -0.08, -0.04);
-      rig.rightArm.rotation.set(-0.44, 0, -0.58);
+    if (!applyWave2StatePose(rig, sId)) {
+      if (sId === 'state-scholarly-focus') {
+        rig.headGroup.rotation.set(0.14, -0.16, 0.22);
+        rig.rightArm.rotation.set(-0.55, 0, -0.3);
+      } else if (sId === 'state-sunny-stretch') {
+        rig.bodyPivot.rotation.set(0.22, 0, 0);
+        rig.leftArm.rotation.set(-0.78, 0, 0.2);
+        rig.rightArm.rotation.set(-0.78, 0, -0.2);
+      } else if (sId === 'state-confetti-joy') {
+        rig.leftArm.rotation.set(-0.35, 0, 1.3);
+        rig.rightArm.rotation.set(-0.35, 0, -1.3);
+        rig.headGroup.rotation.set(-0.08, 0, 0.05);
+      } else if (sId === 'state-purring-serenity') {
+        rig.leftEye.scale.y = 0.28;
+        rig.rightEye.scale.y = 0.28;
+        rig.headGroup.rotation.set(0.12, 0, 0.08);
+        rig.tailPivot.rotation.set(0.15, 0.42, 0);
+      } else {
+        rig.headGroup.rotation.set(0.04, -0.08, -0.04);
+        rig.rightArm.rotation.set(-0.44, 0, -0.58);
+      }
     }
     container.add(ring, rig.root);
   }
@@ -1139,7 +1227,7 @@ class ShopInteractive3DPool {
       renderer.setPixelRatio(1);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.94;
       renderer.setClearColor(0x000000, 0);
 
       renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -1154,12 +1242,12 @@ class ShopInteractive3DPool {
       const envTex = createRoomEnvironmentTexture(renderer);
       scene.environment = envTex;
 
-      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xf1f5f9, 1.08);
-      const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.65);
+      const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.7);
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.32);
       keyLight.position.set(3.2, 4.8, 4.5);
-      const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.72);
+      const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.48);
       fillLight.position.set(-3.4, 2.4, 2.8);
-      const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.65);
+      const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.52);
       rimLight.position.set(0.8, 3.6, -4.0);
       scene.add(hemiLight, keyLight, fillLight, rimLight);
 
@@ -1221,6 +1309,7 @@ class ShopInteractive3DPool {
         persona,
         equippedOutfits: setSpec?.itemIds ?? [],
       });
+      updateWave2OutfitAnimations(rig.wave2SetParts, 0, false, true);
       rig.headGroup.rotation.set(0.04, -0.08, -0.03);
       rig.leftArm.rotation.set(-0.18, 0, 0.22);
       rig.rightArm.rotation.set(-0.36, 0, -0.45);

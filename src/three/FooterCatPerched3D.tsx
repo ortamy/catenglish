@@ -454,7 +454,7 @@ export const FooterCatPerched3D: React.FC<FooterCatPerched3DProps> = ({
       renderer.setSize(width, height, false);
       renderer.outputColorSpace = THREEMod.SRGBColorSpace;
       renderer.toneMapping = THREEMod.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.96;
       renderer.shadowMap.enabled = false;
       renderer.setClearColor(0x000000, 0);
       renderer.domElement.style.width = '100%';

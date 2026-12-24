@@ -142,6 +142,17 @@ export interface CatMaterialLibrary {
   beeStripeKnitMat: THREE.MeshPhysicalMaterial;
   beeFluffMat: THREE.MeshPhysicalMaterial;
   beeWingMat: THREE.MeshStandardMaterial;
+  cinderArmorMat: THREE.MeshStandardMaterial;
+  cinderSteelMat: THREE.MeshStandardMaterial;
+  cinderLavaCloakMat: THREE.MeshStandardMaterial;
+  cinderEmberMat: THREE.MeshStandardMaterial;
+  lilyPadMat: THREE.MeshStandardMaterial;
+  lilyPetalPinkMat: THREE.MeshPhysicalMaterial;
+  lilyPetalCreamMat: THREE.MeshPhysicalMaterial;
+  lilyMintShawlMat: THREE.MeshPhysicalMaterial;
+  lilyPearlMat: THREE.MeshPhysicalMaterial;
+  lilyWaterRippleMat: THREE.MeshStandardMaterial;
+  lilyFireflyMat: THREE.MeshStandardMaterial;
   updateTimeDisplay: (kind: 'month' | 'day' | 'clock', label: string) => void;
   updateWordBlocks: (labels: string[]) => void;
   updateClauseBridge: (labels: [string, string, string?]) => void;
@@ -743,6 +754,149 @@ function createBeeWingTexture(maxAniso: number): THREE.CanvasTexture {
   return tex;
 }
 
+function createMagmaCrackTexture(maxAniso: number): {
+  map: THREE.CanvasTexture;
+  emissiveMap: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = size;
+  albedoCanvas.height = size;
+  const aCtx = albedoCanvas.getContext('2d')!;
+  aCtx.fillStyle = '#1b1d24';
+  aCtx.fillRect(0, 0, size, size);
+
+  // Subtle hammered obsidian grain
+  for (let i = 0; i < 64; i++) {
+    const x = (i * 53) % size;
+    const y = (i * 97) % size;
+    aCtx.fillStyle = i % 2 === 0 ? 'rgba(56, 62, 74, 0.25)' : 'rgba(12, 13, 18, 0.35)';
+    aCtx.beginPath();
+    aCtx.arc(x, y, 8 + (i % 7) * 2, 0, Math.PI * 2);
+    aCtx.fill();
+  }
+
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = size;
+  emCanvas.height = size;
+  const eCtx = emCanvas.getContext('2d')!;
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, size, size);
+
+  const cracks: Array<Array<[number, number]>> = [
+    [[24, 0], [56, 54], [38, 118], [76, 174], [48, 256]],
+    [[148, 0], [122, 68], [164, 128], [134, 198], [156, 256]],
+    [[226, 0], [202, 78], [238, 146], [210, 212], [228, 256]],
+    [[56, 54], [122, 68]],
+    [[38, 118], [104, 136], [164, 128]],
+    [[164, 128], [238, 146]],
+    [[76, 174], [134, 198]],
+  ];
+
+  const drawPaths = (ctx: CanvasRenderingContext2D, color: string, width: number) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const pts of cracks) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+  };
+
+  drawPaths(aCtx, '#7c2d12', 7);
+  drawPaths(aCtx, '#ea580c', 4);
+  drawPaths(aCtx, '#fdba74', 1.6);
+
+  drawPaths(eCtx, '#c2410c', 8);
+  drawPaths(eCtx, '#f97316', 4);
+  drawPaths(eCtx, '#fef08a', 1.8);
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = maxAniso;
+
+  const emissiveMap = new THREE.CanvasTexture(emCanvas);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  emissiveMap.wrapS = THREE.RepeatWrapping;
+  emissiveMap.wrapT = THREE.RepeatWrapping;
+  emissiveMap.anisotropy = maxAniso;
+
+  return { map, emissiveMap };
+}
+
+function createLavaCloakTexture(maxAniso: number): {
+  map: THREE.CanvasTexture;
+  emissiveMap: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = size;
+  albedoCanvas.height = size;
+  const aCtx = albedoCanvas.getContext('2d')!;
+  const grad = aCtx.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, '#1f1617');
+  grad.addColorStop(0.55, '#3b1914');
+  grad.addColorStop(0.85, '#7c2d12');
+  grad.addColorStop(1, '#ea580c');
+  aCtx.fillStyle = grad;
+  aCtx.fillRect(0, 0, size, size);
+
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = size;
+  emCanvas.height = size;
+  const eCtx = emCanvas.getContext('2d')!;
+  eCtx.fillStyle = '#080302';
+  eCtx.fillRect(0, 0, size, size);
+
+  // Flowing sinusoidal vertical magma streams (tileable along Y)
+  for (let i = 0; i < 6; i++) {
+    const baseX = (i + 0.5) * (size / 6);
+    const amp = 10 + (i % 3) * 5;
+    const phase = i * 1.1;
+
+    const strokeStream = (ctx: CanvasRenderingContext2D, color: string, width: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let y = 0; y <= size; y += 8) {
+        const t = (y / size) * Math.PI * 2;
+        const x = baseX + Math.sin(t + phase) * amp;
+        if (y === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+
+    strokeStream(aCtx, '#c2410c', 12);
+    strokeStream(aCtx, '#fb923c', 5.5);
+    strokeStream(aCtx, '#fde68a', 2.0);
+
+    strokeStream(eCtx, '#ea580c', 11);
+    strokeStream(eCtx, '#fb923c', 5.5);
+    strokeStream(eCtx, '#fef08a', 2.2);
+  }
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = maxAniso;
+
+  const emissiveMap = new THREE.CanvasTexture(emCanvas);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  emissiveMap.wrapS = THREE.RepeatWrapping;
+  emissiveMap.wrapT = THREE.RepeatWrapping;
+  emissiveMap.anisotropy = maxAniso;
+
+  return { map, emissiveMap };
+}
+
 export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibrary {
   const whiteboardTex = createWhiteboardTexture(maxAnisotropy);
   const busSignTex = createBusSignTexture(maxAnisotropy);
@@ -759,6 +913,8 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
   const lavenderKnitTex = createLavenderCableKnitTexture(maxAnisotropy);
   const beeStripeTex = createBeeStripeTexture(maxAnisotropy);
   const beeWingTex = createBeeWingTexture(maxAnisotropy);
+  const magmaCrackTex = createMagmaCrackTexture(maxAnisotropy);
+  const lavaCloakTex = createLavaCloakTexture(maxAnisotropy);
 
   const timeCanvas = document.createElement('canvas');
   timeCanvas.width = 256;
@@ -1897,6 +2053,100 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     emissiveIntensity: 0.14,
   });
 
+  // Cinder Knight legendary set materials
+  const cinderArmorMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: magmaCrackTex.map,
+    emissive: 0xff5a14,
+    emissiveMap: magmaCrackTex.emissiveMap,
+    emissiveIntensity: 0.72,
+    roughness: 0.34,
+    metalness: 0.74,
+    side: THREE.DoubleSide,
+  });
+  const cinderSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x262b34,
+    roughness: 0.24,
+    metalness: 0.88,
+  });
+  const cinderLavaCloakMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: lavaCloakTex.map,
+    emissive: 0xff6b1a,
+    emissiveMap: lavaCloakTex.emissiveMap,
+    emissiveIntensity: 0.78,
+    roughness: 0.6,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const cinderEmberMat = new THREE.MeshStandardMaterial({
+    color: 0xffb347,
+    emissive: 0xff5a14,
+    emissiveIntensity: 1.05,
+    roughness: 0.26,
+    metalness: 0.12,
+  });
+
+  // Pond Lily legendary set materials
+  const lilyPadMat = new THREE.MeshStandardMaterial({
+    color: 0x2f8f6b,
+    roughness: 0.56,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  });
+  const lilyPetalPinkMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf9a8d4,
+    roughness: 0.42,
+    metalness: 0.02,
+    sheen: 0.68,
+    sheenRoughness: 0.5,
+    sheenColor: new THREE.Color(0xfff1f2),
+    side: THREE.DoubleSide,
+  });
+  const lilyPetalCreamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfef3f7,
+    roughness: 0.46,
+    metalness: 0.02,
+    sheen: 0.6,
+    sheenRoughness: 0.56,
+    sheenColor: new THREE.Color(0xffffff),
+    side: THREE.DoubleSide,
+  });
+  const lilyMintShawlMat = new THREE.MeshPhysicalMaterial({
+    color: 0x4fd1c5,
+    roughness: 0.64,
+    metalness: 0.04,
+    sheen: 0.64,
+    sheenRoughness: 0.54,
+    sheenColor: new THREE.Color(0xccfbf1),
+    side: THREE.DoubleSide,
+  });
+  const lilyPearlMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf8fafc,
+    roughness: 0.12,
+    metalness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  const lilyWaterRippleMat = new THREE.MeshStandardMaterial({
+    color: 0x5eead4,
+    emissive: 0x2dd4bf,
+    emissiveIntensity: 0.45,
+    transparent: true,
+    opacity: 0.62,
+    roughness: 0.18,
+    metalness: 0.08,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const lilyFireflyMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xd9f99d,
+    emissiveIntensity: 1.0,
+    roughness: 0.22,
+    metalness: 0.05,
+  });
+
   const allMaterials = [
     furWhite,
     furNavy,
@@ -2039,6 +2289,17 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     beeStripeKnitMat,
     beeFluffMat,
     beeWingMat,
+    cinderArmorMat,
+    cinderSteelMat,
+    cinderLavaCloakMat,
+    cinderEmberMat,
+    lilyPadMat,
+    lilyPetalPinkMat,
+    lilyPetalCreamMat,
+    lilyMintShawlMat,
+    lilyPearlMat,
+    lilyWaterRippleMat,
+    lilyFireflyMat,
   ];
   const allTextures = [
     whiteboardTex,
@@ -2056,6 +2317,10 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     lavenderKnitTex,
     beeStripeTex,
     beeWingTex,
+    magmaCrackTex.map,
+    magmaCrackTex.emissiveMap,
+    lavaCloakTex.map,
+    lavaCloakTex.emissiveMap,
     timeTex,
     wordBlockTex,
     clauseBridgeTex,
@@ -2203,6 +2468,17 @@ export function createCatMaterialLibrary(maxAnisotropy: number): CatMaterialLibr
     beeStripeKnitMat,
     beeFluffMat,
     beeWingMat,
+    cinderArmorMat,
+    cinderSteelMat,
+    cinderLavaCloakMat,
+    cinderEmberMat,
+    lilyPadMat,
+    lilyPetalPinkMat,
+    lilyPetalCreamMat,
+    lilyMintShawlMat,
+    lilyPearlMat,
+    lilyWaterRippleMat,
+    lilyFireflyMat,
     updateTimeDisplay,
     updateWordBlocks,
     updateClauseBridge,

@@ -13,7 +13,7 @@ export const TR_TRANSLATIONS: Partial<UiDictionary> = {
   'nav.closeMenu': 'Menüyü kapat',
   'nav.home': 'Panel',
   'nav.dashboard': 'Panel',
-  'nav.landingStart': 'Başlangıç',
+  'nav.landingStart': 'Ana Sayfa',
   'nav.lessons': 'Dersler',
   'nav.games': 'Oyunlar',
   'nav.deck': 'Kartlar',

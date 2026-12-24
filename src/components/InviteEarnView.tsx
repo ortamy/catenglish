@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -18,7 +18,10 @@ import {
 } from 'lucide-react';
 import { LEGAL_SUPPORT_CONFIG } from '../config/legalAndModerationConfig';
 import { useI18n } from '../context/I18nContext';
-import { CAT_OUTFIT_CATALOG } from '../engine/catOutfitShopEngine';
+import {
+  CAT_OUTFIT_CATALOG,
+  resolveEffectiveEquippedOutfits,
+} from '../engine/catOutfitShopEngine';
 import { trackProductEvent } from '../engine/productAnalytics';
 import {
   OFFICIAL_SOCIAL_HANDLE,
@@ -69,50 +72,10 @@ interface InviteEarnViewProps {
   onBack?: () => void;
 }
 
-const CatMouseHeaderAccent: React.FC = () => (
-  <svg
-    viewBox="0 0 96 44"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    className="w-20 h-9 sm:w-24 sm:h-11 shrink-0 select-none pointer-events-none"
-  >
-    {/* Subtle playful cat silhouette peeking beside a tiny amber gift mouse */}
-    <path
-      d="M14 38V24L12 12L22 18C25.5 16.5 31.5 16.5 35 18L45 12L43 24V38"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-emerald-700/80"
-    />
-    <circle cx="23.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <circle cx="33.5" cy="24.5" r="1.8" fill="currentColor" className="text-slate-900 dark:text-[var(--text-primary)]" />
-    <path
-      d="M26.5 28L28.5 30L30.5 28"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-amber-600"
-    />
-    <path
-      d="M57 34C57 28 63 24 70 24C75.5 24 80 27.5 80 32V34H57Z"
-      fill="#FCD34D"
-      fillOpacity="0.65"
-      stroke="#B45309"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <circle cx="66" cy="23" r="4" fill="#FDE68A" stroke="#B45309" strokeWidth="1.6" />
-    <circle cx="72" cy="29" r="1.2" fill="#78350F" />
-    <path
-      d="M80 33C84 33 86 29 89 31"
-      stroke="#B45309"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    />
-  </svg>
+const InviteCatChest3D = React.lazy(() =>
+  import('../three/InviteCatChest3D').then((m) => ({
+    default: m.InviteCatChest3D,
+  }))
 );
 
 export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
@@ -133,6 +96,11 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
   const growth = useMemo(
     () => sanitizeSocialGrowthState(progress.socialGrowth),
     [progress.socialGrowth]
+  );
+
+  const equippedOutfits = useMemo(
+    () => resolveEffectiveEquippedOutfits(progress),
+    [progress]
   );
 
   const referralCode = linkedAccount?.referralCode ?? growth.myReferralCode;
@@ -450,9 +418,9 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
       )}
 
       {/* Header */}
-      <section className="rounded-3xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-br from-amber-50/70 via-white to-emerald-50/70 p-5 sm:p-6 space-y-4">
+      <section className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161e24] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-2 min-w-0">
+          <div className="space-y-2 min-w-0 flex-1">
             {onBack && (
               <button
                 type="button"
@@ -465,23 +433,38 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
               </button>
             )}
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-400 text-slate-950 dark:text-[var(--text-primary)] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Gift className="w-5 h-5" />
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
                 {t('invite.title')}
               </h1>
             </div>
-            <p className="text-sm text-slate-700 dark:text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+            <p className="text-sm text-slate-700 dark:text-slate-200 max-w-2xl leading-relaxed">
               {t('invite.subtitle')}
             </p>
-            <p className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)]">
+            <p className="text-xs font-medium text-slate-600 dark:text-[#b4c2d1]">
               {t('invite.coinsDisclaimer')}
             </p>
           </div>
 
-          <div className="hidden sm:flex items-center justify-end shrink-0">
-            <CatMouseHeaderAccent />
+          <div className="flex items-center justify-center sm:justify-end shrink-0 w-full sm:w-auto">
+            <Suspense
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="w-full max-w-[280px] sm:w-60 md:w-64 h-44 rounded-2xl bg-[#161e24] border border-slate-700/40"
+                />
+              }
+            >
+              <InviteCatChest3D
+                catPersona={progress.activeCatPersona ?? 'classic'}
+                equippedOutfits={equippedOutfits}
+                reducedMotion={progress.reducedMotion}
+                staticSceneMode={progress.staticSceneMode}
+                className="w-full max-w-[280px] sm:w-60 md:w-64 h-44 border border-slate-700/40"
+              />
+            </Suspense>
           </div>
         </div>
 
@@ -490,7 +473,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           role="tablist"
           aria-label={t('invite.title')}
           onKeyDown={handleSubTabKeyDown}
-          className="grid grid-cols-2 w-full sm:w-fit p-1 rounded-2xl bg-slate-100 dark:bg-[var(--surface-muted)] border border-slate-200/80 dark:border-[var(--border-hairline)] gap-1"
+          className="grid grid-cols-2 w-full sm:w-fit p-1 rounded-2xl bg-slate-100 dark:bg-[#0f1419] border border-slate-200 dark:border-[var(--border-hairline)] gap-1"
         >
           <button
             ref={referralsTabRef}
@@ -501,10 +484,10 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             aria-selected={activeSubTab === 'referrals'}
             aria-controls="invite-panel-referrals"
             onClick={() => setActiveSubTab('referrals')}
-            className={`min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+            className={`min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
               activeSubTab === 'referrals'
-                ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
-                : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                ? 'bg-white dark:bg-[#1e2733] border border-slate-200 dark:border-slate-600/70 text-slate-900 dark:text-white shadow-sm'
+                : 'border border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Users className="w-4 h-4 shrink-0" />
@@ -520,10 +503,10 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             aria-selected={activeSubTab === 'partners'}
             aria-controls="invite-panel-partners"
             onClick={() => setActiveSubTab('partners')}
-            className={`min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+            className={`min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
               activeSubTab === 'partners'
-                ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
-                : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                ? 'bg-white dark:bg-[#1e2733] border border-slate-200 dark:border-slate-600/70 text-slate-900 dark:text-white shadow-sm'
+                : 'border border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Handshake className="w-4 h-4 shrink-0" />
@@ -543,10 +526,10 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           {/* Current Coin Balance (in-system only) */}
           <section
             data-testid="earn-current-balance"
-            className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-amber-200/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="bg-white dark:bg-[#161e24] rounded-2xl border border-amber-200/90 dark:border-amber-600/45 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-[#2b2112] border border-amber-200 dark:border-amber-500/45 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <Coins className="w-5 h-5" />
               </div>
               <div>
@@ -621,7 +604,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                   <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                   +{REFERRAL_INVITER_COINS}
                 </span>
-                <span className="text-slate-300">·</span>
+                <span className="text-slate-400 dark:text-slate-500">·</span>
                 <span className="text-amber-800 dark:text-amber-300 inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                   +{REFERRAL_NEWCOMER_COINS}
                 </span>
@@ -630,11 +613,11 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
           )}
 
           {/* Side-by-side Invite Link + Share Your Cat */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
             {/* Left Card: Your Gift Invite Link */}
             <section
               data-testid="invite-gift-link-card"
-              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-4"
+              className="min-w-0 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -669,11 +652,11 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                   type="button"
                   data-testid="copy-referral-link-btn"
                   onClick={handleCopyInviteLink}
-                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-300 via-amber-200 to-emerald-300 hover:from-amber-400 hover:to-emerald-400 text-slate-950 dark:text-[var(--text-primary)] text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
                 >
                   {copiedLink ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-900 dark:text-emerald-300 shrink-0" />
+                      <Check className="w-4 h-4 text-emerald-100 shrink-0" />
                       <span>{t('invite.copiedToast')}</span>
                     </>
                   ) : (
@@ -705,7 +688,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
             </section>
 
             {/* Right Card: Share Your Cat */}
-            <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <section className="min-w-0 bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <Share2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
@@ -1025,7 +1008,7 @@ export const InviteEarnView: React.FC<InviteEarnViewProps> = ({
                     placeholder={t('invite.questUrlPlaceholder')}
                     aria-label={t('invite.questStep3Title')}
                     disabled={maxClaimsReached || cooldownRemainingMs > 0}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] px-3 text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 disabled:bg-slate-100 disabled:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full min-h-[44px] rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] px-3 text-sm text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 disabled:bg-slate-100 disabled:text-slate-500 dark:disabled:bg-[var(--surface-muted)] dark:disabled:text-[var(--text-muted)] focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:focus:ring-emerald-900/40"
                   />
 
                   <button

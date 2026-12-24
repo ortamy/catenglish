@@ -109,7 +109,7 @@ type BurgerNavItem = {
 };
 
 const BURGER_NAV_ITEMS: BurgerNavItem[] = [
-  { id: 'landing', label: 'Landing (Start)', labelKey: 'nav.landingStart' },
+  { id: 'landing', label: 'Landing', labelKey: 'nav.landing' },
   { id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard' },
   { id: 'learn', label: 'Lessons', labelKey: 'nav.lessons' },
   { id: 'dictionary', label: 'Dictionary', labelKey: 'nav.dictionary' },
@@ -166,7 +166,6 @@ export const TopNav: React.FC<TopNavProps> = ({
   const { t } = useI18n();
   const showNumericStats = hasFirstAction ?? (xp > 0 || streakDays > 0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [earnPillHovered, setEarnPillHovered] = useState(false);
   const [earnMenuHovered, setEarnMenuHovered] = useState(false);
   const burgerBtnRef = useRef<HTMLButtonElement | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
@@ -324,32 +323,6 @@ export const TopNav: React.FC<TopNavProps> = ({
             </button>
 
             <button
-              type="button"
-              data-testid="topnav-earn-coins-btn"
-              onClick={() => handleNavClick('invite')}
-              onMouseEnter={() => setEarnPillHovered(true)}
-              onMouseLeave={() => setEarnPillHovered(false)}
-              aria-current={activeTab === 'invite' ? 'page' : undefined}
-              aria-label={`${t('nav.earnCoinsTooltip')} (${coins})`}
-              title={t('nav.earnCoinsTooltip')}
-              className={`h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                activeTab === 'invite'
-                  ? 'border-emerald-900 bg-emerald-800 text-white dark:border-emerald-400 dark:bg-emerald-700'
-                  : 'border-emerald-800 bg-emerald-700 hover:bg-emerald-800 text-white dark:border-emerald-700 dark:bg-emerald-800 dark:hover:bg-emerald-700'
-              }`}
-            >
-              <GiftIcon3D
-                size="xs"
-                hovered={earnPillHovered}
-                reducedMotion={reducedMotion}
-                staticSceneMode={staticSceneMode}
-                testId="topnav-earn-gift-3d"
-              />
-              <span className="hidden sm:inline">{t('nav.earnCoinsShort')}</span>
-              <NumberTicker value={coins} durationMs={480} reducedMotion={reducedMotion} />
-            </button>
-
-            <button
               ref={burgerBtnRef}
               type="button"
               data-testid="topnav-burger-btn"
@@ -421,52 +394,8 @@ export const TopNav: React.FC<TopNavProps> = ({
               </button>
             </div>
 
-            {/* Primary Navigation Links: Landing (Start), Dashboard, Lessons, Dictionary, Games */}
-            <nav aria-label={t('nav.navigation')} className="flex flex-col gap-1">
-              {BURGER_NAV_ITEMS.filter((item) => item.id !== 'landing' || Boolean(onOpenLanding)).map((item) => {
-                const Icon = BURGER_NAV_ICONS[item.id];
-                const isActive =
-                  item.id === 'landing'
-                    ? isLandingActive
-                    : !isLandingActive &&
-                      (item.id === 'games'
-                        ? isGamesActive
-                        : !showVocabDeck && activeTab === item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`nav-tab-${item.id}`}
-                    onClick={() => {
-                      if (item.id === 'landing') {
-                        closeAndRun(onOpenLanding);
-                      } else {
-                        handleNavClick(item.id);
-                      }
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                      isActive
-                        ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
-                        : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          isActive ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
-                        }`}
-                      />
-                      <span className="truncate">{t(item.labelKey)}</span>
-                    </span>
-                    {isActive && (
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
-                        {t('nav.active')}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            {/* 1. Upper Block: Quick Access & Monetization/Retention */}
+            <div className="flex flex-col gap-1">
               <button
                 type="button"
                 data-testid="nav-tab-invite"
@@ -493,10 +422,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   {showNumericStats ? t('nav.coinsCount', { coins }) : t('nav.inviteEarnSub')}
                 </span>
               </button>
-            </nav>
 
-            {/* Quick Study & Wardrobe */}
-            <div className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
               <button
                 type="button"
                 data-testid="topnav-daily-lesson-btn"
@@ -535,60 +461,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                   {t('nav.coinsCount', { coins })}
                 </span>
               </button>
-              {showNumericStats && (
-                <span className="sr-only">{t('nav.inviteEarn')}</span>
-              )}
-            </div>
-
-            {/* Profile, Settings & Auth (Save / Sign In) */}
-            <div className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
-              <button
-                type="button"
-                data-testid="topnav-profile-btn"
-                onClick={() => handleNavClick('profile')}
-                aria-current={activeTab === 'profile' ? 'page' : undefined}
-                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                  activeTab === 'profile'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
-                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <CatProfileIcon
-                    className={`w-[18px] h-[18px] shrink-0 ${
-                      activeTab === 'profile' ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
-                    }`}
-                  />
-                  <span className="truncate">{t('nav.catProfile')}</span>
-                </span>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
-                  {t('nav.statsAndBadges')}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="topnav-settings-btn"
-                onClick={() => closeAndRun(onOpenSettings)}
-                aria-expanded={settingsOpen}
-                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                  settingsOpen
-                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
-                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Settings
-                    className={`w-4 h-4 shrink-0 ${
-                      settingsOpen ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
-                    }`}
-                  />
-                  <span className="truncate">{t('nav.settings')}</span>
-                </span>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
-                  {t('nav.voiceAndMotion')}
-                </span>
-              </button>
 
               {onOpenAccountSync && (
                 <button
@@ -614,6 +486,131 @@ export const TopNav: React.FC<TopNavProps> = ({
                   </span>
                 </button>
               )}
+            </div>
+
+            {/* 2. Main Navigation: Dashboard, Lessons, Dictionary, Games, Cat Profile */}
+            <nav aria-label={t('nav.navigation')} className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
+              {BURGER_NAV_ITEMS.filter(
+                (item): item is BurgerNavItem & { id: Exclude<BurgerNavItem['id'], 'landing'> } =>
+                  item.id !== 'landing'
+              ).map((item) => {
+                const Icon = BURGER_NAV_ICONS[item.id];
+                const isActive =
+                  !isLandingActive &&
+                  (item.id === 'games'
+                    ? isGamesActive
+                    : !showVocabDeck && activeTab === item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={`nav-tab-${item.id}`}
+                    onClick={() => handleNavClick(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      isActive
+                        ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                        : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
+                        }`}
+                      />
+                      <span className="truncate">{t(item.labelKey)}</span>
+                    </span>
+                    {isActive && (
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                        {t('nav.active')}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                data-testid="topnav-profile-btn"
+                onClick={() => handleNavClick('profile')}
+                aria-current={activeTab === 'profile' ? 'page' : undefined}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                  activeTab === 'profile'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <CatProfileIcon
+                    className={`w-[18px] h-[18px] shrink-0 ${
+                      activeTab === 'profile' ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
+                    }`}
+                  />
+                  <span className="truncate">{t('nav.catProfile')}</span>
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
+                  {t('nav.statsAndBadges')}
+                </span>
+              </button>
+              {showNumericStats && (
+                <span className="sr-only">{t('nav.inviteEarn')}</span>
+              )}
+            </nav>
+
+            {/* 3. Bottom Block: Landing & Settings */}
+            <div className="border-t border-slate-100 dark:border-[var(--border-subtle)] pt-2 flex flex-col gap-1">
+              {Boolean(onOpenLanding) && (
+                <button
+                  type="button"
+                  data-testid="nav-tab-landing"
+                  onClick={() => closeAndRun(onOpenLanding)}
+                  aria-current={isLandingActive ? 'page' : undefined}
+                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                    isLandingActive
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                      : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Compass
+                      className={`w-4 h-4 shrink-0 ${
+                        isLandingActive ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
+                      }`}
+                    />
+                    <span className="truncate">{t('nav.landing')}</span>
+                  </span>
+                  {isLandingActive && (
+                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+                      {t('nav.active')}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="topnav-settings-btn"
+                onClick={() => closeAndRun(onOpenSettings)}
+                aria-expanded={settingsOpen}
+                className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                  settingsOpen
+                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-900 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Settings
+                    className={`w-4 h-4 shrink-0 ${
+                      settingsOpen ? 'text-emerald-600' : 'text-slate-500 dark:text-[var(--text-muted)]'
+                    }`}
+                  />
+                  <span className="truncate">{t('nav.settings')}</span>
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] shrink-0">
+                  {t('nav.voiceAndMotion')}
+                </span>
+              </button>
             </div>
           </m.div>
         </m.div>

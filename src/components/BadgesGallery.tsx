@@ -269,10 +269,10 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                 aria-pressed={isSelected}
                 className={`text-left rounded-3xl border p-3.5 flex flex-col justify-between gap-2 transition-colors ${
                   isSelected
-                    ? 'bg-emerald-50/35 border-emerald-400/70 ring-1 ring-emerald-500/20 shadow-sm'
+                    ? 'bg-emerald-50/35 dark:bg-[#122420] border-emerald-400/70 dark:border-emerald-500/70 ring-1 ring-emerald-500/20 shadow-sm'
                     : item.unlocked
-                      ? 'bg-white dark:bg-[var(--surface-card)] border-slate-200/70 shadow-xs hover:border-slate-300/80 hover:shadow-sm'
-                      : 'bg-slate-50/90 dark:bg-[var(--surface-subtle)] border-slate-200/60 shadow-xs hover:border-slate-300/75'
+                      ? 'bg-white dark:bg-[#161e24] border-slate-200/70 dark:border-white/10 shadow-xs hover:border-slate-300/80 dark:hover:border-white/20 hover:shadow-sm'
+                      : 'bg-slate-50/90 dark:bg-[#1a232b] border-slate-200/60 dark:border-white/10 shadow-xs hover:border-slate-300/75 dark:hover:border-white/20'
                 }`}
               >
                 {/* Compact 1-row Header: Category + Status */}
@@ -320,14 +320,14 @@ export const BadgesGallery: React.FC<BadgesGalleryProps> = ({
                 </div>
 
                 {/* Compact Progress Footer */}
-                <div className="pt-1.5 border-t border-slate-100/80 space-y-1">
+                <div className="pt-1.5 border-t border-slate-100/80 dark:border-white/10 space-y-1">
                   <div className="flex items-center justify-between text-[11px] tabular-nums">
                     <span className="text-slate-600 dark:text-[var(--text-muted)] truncate">{item.progressText}</span>
                     <span className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] shrink-0 ml-1">
                       {item.progressPercent}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-200/75 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-slate-200/75 dark:bg-[#24303a] rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-300 ${
                         item.unlocked ? 'bg-emerald-500' : 'bg-[#6ED3A7]'

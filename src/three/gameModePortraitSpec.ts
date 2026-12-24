@@ -58,7 +58,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['explorer-hat', 'sailor-scarf', 'explorer-pack'],
     propKind: 'compass-island',
     frameClassName:
-      'bg-gradient-to-br from-emerald-50 via-teal-50/90 to-amber-50/85 border border-emerald-200/80 shadow-xs',
+      'bg-gradient-to-br from-emerald-50 via-teal-50/90 to-amber-50/85 dark:bg-none dark:bg-[#161e24] border border-emerald-200/80 dark:border-emerald-500/35 shadow-xs',
     fallbackIconClassName: 'text-emerald-700',
     keyLightHex: 0xfff8eb,
     fillLightHex: 0x99f6e4,
@@ -77,7 +77,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['headphones', 'mint-scarf'],
     propKind: 'mic-wave',
     frameClassName:
-      'bg-gradient-to-br from-sky-50 via-cyan-50/90 to-indigo-50/80 border border-sky-200/80 shadow-xs',
+      'bg-gradient-to-br from-sky-50 via-cyan-50/90 to-indigo-50/80 dark:bg-none dark:bg-[#161e24] border border-sky-200/80 dark:border-sky-500/35 shadow-xs',
     fallbackIconClassName: 'text-sky-700',
     keyLightHex: 0xf8fafc,
     fillLightHex: 0x7dd3fc,
@@ -96,7 +96,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['navy-beret', 'dapper-bowtie', 'pastel-cardigan'],
     propKind: 'social-orbs',
     frameClassName:
-      'bg-gradient-to-br from-teal-50 via-emerald-50/85 to-rose-50/75 border border-teal-200/80 shadow-xs',
+      'bg-gradient-to-br from-teal-50 via-emerald-50/85 to-rose-50/75 dark:bg-none dark:bg-[#161e24] border border-teal-200/80 dark:border-teal-500/35 shadow-xs',
     fallbackIconClassName: 'text-teal-700',
     keyLightHex: 0xfffaf5,
     fillLightHex: 0x6ee7b7,
@@ -115,7 +115,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['pilot-goggles', 'mountain-vest'],
     propKind: 'physics-shapes',
     frameClassName:
-      'bg-gradient-to-br from-amber-50 via-orange-50/85 to-yellow-50/80 border border-amber-200/80 shadow-xs',
+      'bg-gradient-to-br from-amber-50 via-orange-50/85 to-yellow-50/80 dark:bg-none dark:bg-[#161e24] border border-amber-200/80 dark:border-amber-500/35 shadow-xs',
     fallbackIconClassName: 'text-amber-700',
     keyLightHex: 0xfffbeb,
     fillLightHex: 0xfed7aa,
@@ -134,7 +134,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['detective-cap', 'detective-trench'],
     propKind: 'magnifying-glass',
     frameClassName:
-      'bg-gradient-to-br from-violet-50 via-indigo-50/90 to-slate-100/80 border border-violet-200/80 shadow-xs',
+      'bg-gradient-to-br from-violet-50 via-indigo-50/90 to-slate-100/80 dark:bg-none dark:bg-[#161e24] border border-violet-200/80 dark:border-violet-500/35 shadow-xs',
     fallbackIconClassName: 'text-violet-700',
     keyLightHex: 0xf8fafc,
     fillLightHex: 0xc4b5fd,
@@ -153,7 +153,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['pastel-cuffs'],
     propKind: 'letter-cubes',
     frameClassName:
-      'bg-gradient-to-br from-rose-50 via-pink-50/85 to-amber-50/65 border border-rose-200/80 shadow-xs',
+      'bg-gradient-to-br from-rose-50 via-pink-50/85 to-amber-50/65 dark:bg-none dark:bg-[#161e24] border border-rose-200/80 dark:border-rose-500/35 shadow-xs',
     fallbackIconClassName: 'text-rose-600',
     keyLightHex: 0xfff5f7,
     fillLightHex: 0xfbcfe8,
@@ -172,7 +172,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['beret', 'dapper-bowtie'],
     propKind: 'clapperboard-spotlight',
     frameClassName:
-      'bg-gradient-to-br from-amber-50 via-indigo-50/70 to-amber-50/85 border border-amber-200/80 shadow-xs',
+      'bg-gradient-to-br from-amber-50 via-indigo-50/70 to-amber-50/85 dark:bg-none dark:bg-[#161e24] border border-amber-200/80 dark:border-amber-500/35 shadow-xs',
     fallbackIconClassName: 'text-indigo-700',
     keyLightHex: 0xfffbeb,
     fillLightHex: 0xc7d2fe,
@@ -191,7 +191,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['emblem-cape', 'paw-cuffs'],
     propKind: 'lightning-crest',
     frameClassName:
-      'bg-gradient-to-br from-amber-50 via-yellow-50/80 to-slate-100/85 border border-amber-300/80 shadow-xs',
+      'bg-gradient-to-br from-amber-50 via-yellow-50/80 to-slate-100/85 dark:bg-none dark:bg-[#161e24] border border-amber-300/80 dark:border-amber-500/40 shadow-xs',
     fallbackIconClassName: 'text-amber-700',
     keyLightHex: 0xfffbeb,
     fillLightHex: 0xfef08a,
@@ -210,7 +210,7 @@ export const GAME_MODE_PORTRAIT_SPECS: Record<GameModeId, GameModePortraitSpec> 
     outfits: ['mint-scarf', 'navy-beret'],
     propKind: 'quiz-board',
     frameClassName:
-      'bg-gradient-to-br from-emerald-50 via-teal-50/85 to-cyan-50/85 border border-emerald-200/85 shadow-xs',
+      'bg-gradient-to-br from-emerald-50 via-teal-50/85 to-cyan-50/85 dark:bg-none dark:bg-[#161e24] border border-emerald-200/85 dark:border-emerald-500/35 shadow-xs',
     fallbackIconClassName: 'text-emerald-700',
     keyLightHex: 0xf8fafc,
     fillLightHex: 0x99f6e4,

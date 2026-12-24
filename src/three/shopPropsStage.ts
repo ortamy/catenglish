@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CatDecorId, CatToyId } from '../types/learning';
 import type { CatMaterialLibrary } from './catMaterials';
+import { buildWave2DecorObject, buildWave2ToyObject } from './wave2ShopModels3D';
 
 export interface ShopPropsStageHandle {
   root: THREE.Group;
@@ -237,6 +238,18 @@ export function buildShopPropsStage(mats: CatMaterialLibrary): ShopPropsStageHan
   tierTop.castShadow = true;
   warmCatTreeGroup.add(treeBase, postLower, tierOne, postUpper, tierTop);
 
+  // 7..14 Wave 2 studio decor (grounded flush to y = 0 in ring around cat)
+  const wave2DecorPlacements: Array<[CatDecorId, number, number, number, number]> = [
+    ['terracotta-herb-box', -0.62, -0.78, 0.25, 0.9],
+    ['bonsai-window-planter', 0.65, -0.82, -0.35, 0.92],
+    ['matcha-tea-table', -1.25, 0.45, 0.3, 0.92],
+    ['shoji-floor-lamp', 1.32, -0.25, -0.45, 1.0],
+    ['pastel-bookshelf', -0.58, -1.24, 0.2, 0.95],
+    ['starlight-wind-chime', 1.24, 0.62, -0.5, 0.95],
+    ['ceramic-fish-fountain', 0.56, -1.18, -0.18, 0.9],
+    ['aurora-hearth-rug', 0, 0.04, 0, 1.15],
+  ];
+
   const decorMap = new Map<CatDecorId, THREE.Group>([
     ['picnic-blanket', picnicBlanketGroup],
     ['cozy-cushion', cozyCushionGroup],
@@ -245,6 +258,13 @@ export function buildShopPropsStage(mats: CatMaterialLibrary): ShopPropsStageHan
     ['message-sign', messageSignGroup],
     ['warm-cat-tree', warmCatTreeGroup],
   ]);
+
+  for (const [dId, dx, dz, ry, sc] of wave2DecorPlacements) {
+    const g = buildWave2DecorObject(dId, mats, trackGeo, trackMat, sc);
+    g.position.set(dx, 0, dz);
+    g.rotation.y = ry;
+    decorMap.set(dId, g);
+  }
 
   decorMap.forEach((group) => {
     group.visible = false;
@@ -382,13 +402,69 @@ export function buildShopPropsStage(mats: CatMaterialLibrary): ShopPropsStageHan
   ribbonBow.rotation.x = Math.PI / 2;
   ribbonGiftGroup.add(giftBox, ribbonX, ribbonZ, ribbonBow);
 
+  // 7. Oat Cortado Espresso Cup
+  const espressoCupGroup = new THREE.Group();
+  const espressoMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4, metalness: 0.05 })
+  );
+  const cupBody = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.09, 0.065, 0.13, 14)),
+    mats.creamPorcelain
+  );
+  cupBody.position.y = 0.065;
+  cupBody.castShadow = true;
+  const cupFoam = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 0.015, 14)),
+    espressoMat
+  );
+  cupFoam.position.y = 0.13;
+  const cupHandle = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.042, 0.012, 8, 12)),
+    mats.creamPorcelain
+  );
+  cupHandle.position.set(0.09, 0.07, 0);
+  espressoCupGroup.add(cupBody, cupFoam, cupHandle);
+
+  // 8. Brass Detective Loupe
+  const magnifierGroup = new THREE.Group();
+  const brassMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.5 })
+  );
+  const glassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  const magHandle = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.018, 0.022, 0.18, 10)),
+    mats.woodWarm
+  );
+  magHandle.rotation.z = -0.78;
+  magHandle.position.set(-0.08, 0.06, 0);
+  const magRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.088, 0.015, 10, 20)), brassMat);
+  magRim.position.set(0.04, 0.16, 0);
+  const magLens = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 18)), glassMat);
+  magLens.rotation.x = Math.PI / 2;
+  magLens.position.set(0.04, 0.16, 0);
+  magnifierGroup.add(magHandle, magRim, magLens);
+
   const toyMap = new Map<CatToyId, THREE.Group>([
     ['yarn-ball', yarnGroup],
     ['soft-brush', brushGroup],
     ['fish-treat', fishTreatGroup],
+    ['espresso-cup', espressoCupGroup],
     ['feather-wand', featherWandGroup],
+    ['magnifier', magnifierGroup],
     ['snapshot-camera', cameraToyGroup],
     ['ribbon-gift', ribbonGiftGroup],
+    ['bell-mouse', buildWave2ToyObject('bell-mouse', mats, trackGeo, trackMat)],
+    ['matcha-whisk-toy', buildWave2ToyObject('matcha-whisk-toy', mats, trackGeo, trackMat)],
+    ['origami-crane-toy', buildWave2ToyObject('origami-crane-toy', mats, trackGeo, trackMat)],
+    ['star-prism-wand', buildWave2ToyObject('star-prism-wand', mats, trackGeo, trackMat)],
   ]);
 
   toyMap.forEach((group) => {

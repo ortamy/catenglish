@@ -1212,7 +1212,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       data-testid="contrast-pair-toggle"
                       aria-expanded={contrastPairOpen}
                       onClick={() => setContrastPairOpen((v) => !v)}
-                      className="w-full min-h-[38px] flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 hover:bg-white/60 transition-colors"
+                      className="w-full min-h-[38px] flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 hover:bg-white/60 dark:hover:bg-[var(--surface-hover)] transition-colors"
                     >
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] min-w-0">
                         <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />

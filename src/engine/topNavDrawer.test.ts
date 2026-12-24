@@ -130,11 +130,11 @@ test('Dictionary Word Anatomy and visual cues use flat calm dark surfaces withou
 
 test('TopNav header row elements share uniform fixed h-9 sm:h-10 box-border heights and calm dark SiteFooter avoids bright gradients', () => {
   const html = renderTopNavForView({ activeTab: 'dashboard' });
+  assert.equal(html.includes('data-testid="topnav-earn-coins-btn"'), false, 'Earn pill should be removed from TopNav header');
   for (const testId of [
     'topnav-streak-btn',
     'topnav-xp-btn',
     'topnav-coins-btn',
-    'topnav-earn-coins-btn',
     'topnav-burger-btn',
   ]) {
     const idx = html.indexOf(`data-testid="${testId}"`);

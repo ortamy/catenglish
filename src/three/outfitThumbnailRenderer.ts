@@ -9,7 +9,14 @@ import {
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
-import type { NewOutfitSetParts } from './newOutfitSetsParts';
+import {
+  type NewOutfitSetParts,
+  updateLegendaryOutfitAnimations,
+} from './newOutfitSetsParts';
+import {
+  type Wave2OutfitSetParts,
+  updateWave2OutfitAnimations,
+} from './wave2OutfitSetsParts';
 import { createSafeWebGLRenderer } from './webglLifecycle';
 
 export interface OutfitThumbnailSpec {
@@ -105,6 +112,44 @@ export const OUTFIT_THUMBNAIL_SPECS: Record<CatOutfitId, OutfitThumbnailSpec> = 
   'bumblebee-sweater': { id: 'bumblebee-sweater', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
   'bumblebee-collar': { id: 'bumblebee-collar', yaw: 0.34, pitch: 0.22, fitPadding: 1.18 },
   'bumblebee-wings': { id: 'bumblebee-wings', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.14 },
+  // 2 animated legendary sets
+  'cinder-helmet': { id: 'cinder-helmet', yaw: 0.44, pitch: 0.16, fitPadding: 1.2 },
+  'cinder-cloak': { id: 'cinder-cloak', yaw: Math.PI - 0.45, pitch: 0.18, fitPadding: 1.16 },
+  'cinder-armor': { id: 'cinder-armor', yaw: 0.42, pitch: 0.16, fitPadding: 1.16 },
+  'cinder-gauntlets': { id: 'cinder-gauntlets', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'lily-crown': { id: 'lily-crown', yaw: 0.38, pitch: 0.26, fitPadding: 1.18 },
+  'lily-shawl': { id: 'lily-shawl', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'lily-bracelet': { id: 'lily-bracelet', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'lily-ripple': { id: 'lily-ripple', yaw: Math.PI - 0.45, pitch: 0.16, fitPadding: 1.16 },
+  // Wave 2 outfits (28 items)
+  'cloud-tea-beret': { id: 'cloud-tea-beret', yaw: -0.42, pitch: 0.24, fitPadding: 1.16 },
+  'cloud-tea-cardigan': { id: 'cloud-tea-cardigan', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'cloud-tea-teapot-charm': { id: 'cloud-tea-teapot-charm', yaw: 0.32, pitch: 0.2, fitPadding: 1.18 },
+  'cloud-tea-steam-tray': { id: 'cloud-tea-steam-tray', yaw: Math.PI - 0.46, pitch: 0.2, fitPadding: 1.16 },
+  'origami-crane-crest': { id: 'origami-crane-crest', yaw: 0.4, pitch: 0.24, fitPadding: 1.18 },
+  'origami-kimono-wrap': { id: 'origami-kimono-wrap', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'origami-ribbon-cuffs': { id: 'origami-ribbon-cuffs', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'origami-paper-wings': { id: 'origami-paper-wings', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.14 },
+  'dawn-brass-astrolabe': { id: 'dawn-brass-astrolabe', yaw: -0.34, pitch: 0.14, fitPadding: 1.18 },
+  'dawn-star-cloak': { id: 'dawn-star-cloak', yaw: Math.PI - 0.44, pitch: 0.18, fitPadding: 1.16 },
+  'dawn-compass-collar': { id: 'dawn-compass-collar', yaw: 0.32, pitch: 0.2, fitPadding: 1.18 },
+  'dawn-star-mittens': { id: 'dawn-star-mittens', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'moss-terrace-cap': { id: 'moss-terrace-cap', yaw: 0.42, pitch: 0.22, fitPadding: 1.16 },
+  'moss-terrace-sweater': { id: 'moss-terrace-sweater', yaw: 0.4, pitch: 0.16, fitPadding: 1.16 },
+  'moss-terrace-scarf': { id: 'moss-terrace-scarf', yaw: 0.36, pitch: 0.22, fitPadding: 1.16 },
+  'moss-terrace-planter': { id: 'moss-terrace-planter', yaw: Math.PI - 0.46, pitch: 0.2, fitPadding: 1.16 },
+  'sakura-petal-specs': { id: 'sakura-petal-specs', yaw: 0.28, pitch: 0.12, fitPadding: 1.18 },
+  'pearl-cat-mask': { id: 'pearl-cat-mask', yaw: 0.28, pitch: 0.12, fitPadding: 1.18 },
+  'amber-tea-monocle': { id: 'amber-tea-monocle', yaw: -0.32, pitch: 0.14, fitPadding: 1.18 },
+  'cloud-paw-warmers': { id: 'cloud-paw-warmers', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'moonstone-bangles': { id: 'moonstone-bangles', yaw: 0.36, pitch: 0.24, fitPadding: 1.22 },
+  'matcha-bell-ribbon': { id: 'matcha-bell-ribbon', yaw: 0.32, pitch: 0.22, fitPadding: 1.18 },
+  'celadon-jade-amulet': { id: 'celadon-jade-amulet', yaw: 0.32, pitch: 0.22, fitPadding: 1.18 },
+  'lavender-shawl-wrap': { id: 'lavender-shawl-wrap', yaw: 0.36, pitch: 0.22, fitPadding: 1.16 },
+  'kite-wind-pack': { id: 'kite-wind-pack', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.16 },
+  'lantern-firefly-pack': { id: 'lantern-firefly-pack', yaw: Math.PI - 0.48, pitch: 0.18, fitPadding: 1.16 },
+  'waffle-beret': { id: 'waffle-beret', yaw: 0.42, pitch: 0.24, fitPadding: 1.16 },
+  'aurora-halos': { id: 'aurora-halos', yaw: 0.38, pitch: 0.24, fitPadding: 1.18 },
 };
 
 export const PERSONA_THUMBNAIL_SPECS: Record<CatPersonaId, PersonaThumbnailSpec> = {
@@ -126,6 +171,8 @@ const NEW_SET_PAW_CUFF_KEY = {
   'courier-cuffs': 'courierCuffs',
   'rainy-cuffs': 'rainyCuffs',
   'director-cuffs': 'directorCuffs',
+  'cinder-gauntlets': 'cinderGauntlets',
+  'lily-bracelet': 'lilyBracelet',
 } as const;
 type NewSetPawCuffId = keyof typeof NEW_SET_PAW_CUFF_KEY;
 const NEW_SET_PAW_CUFF_IDS = new Set<CatOutfitId>(Object.keys(NEW_SET_PAW_CUFF_KEY) as NewSetPawCuffId[]);
@@ -154,6 +201,12 @@ const NEW_SET_PART_KEY: Partial<Record<CatOutfitId, readonly ['head' | 'body', k
   'bumblebee-sweater': ['body', 'bumblebeeSweater'],
   'bumblebee-collar': ['body', 'beeCollar'],
   'bumblebee-wings': ['body', 'beeWings'],
+  'cinder-helmet': ['head', 'cinderHelmet'],
+  'cinder-cloak': ['body', 'cinderCloak'],
+  'cinder-armor': ['body', 'cinderArmor'],
+  'lily-crown': ['head', 'lilyCrown'],
+  'lily-shawl': ['body', 'lilyShawl'],
+  'lily-ripple': ['body', 'lilyRipple'],
 };
 
 function resolveNewSetPart(
@@ -169,12 +222,68 @@ function resolveNewSetPart(
   return parts.body[key as keyof NewOutfitSetParts['body']];
 }
 
+const WAVE2_PAW_CUFF_KEY = {
+  'origami-ribbon-cuffs': 'origamiRibbonCuffs',
+  'dawn-star-mittens': 'dawnStarMittens',
+  'cloud-paw-warmers': 'cloudPawWarmers',
+  'moonstone-bangles': 'moonstoneBangles',
+} as const;
+type Wave2PawCuffId = keyof typeof WAVE2_PAW_CUFF_KEY;
+const WAVE2_PAW_CUFF_IDS = new Set<CatOutfitId>(Object.keys(WAVE2_PAW_CUFF_KEY) as Wave2PawCuffId[]);
+
+const WAVE2_PART_KEY: Partial<
+  Record<
+    CatOutfitId,
+    readonly ['head' | 'body', keyof Wave2OutfitSetParts['head'] | keyof Wave2OutfitSetParts['body']]
+  >
+> = {
+  'cloud-tea-beret': ['head', 'cloudTeaBeret'],
+  'origami-crane-crest': ['head', 'origamiCraneCrest'],
+  'moss-terrace-cap': ['head', 'mossTerraceCap'],
+  'waffle-beret': ['head', 'waffleBeret'],
+  'aurora-halos': ['head', 'auroraHalos'],
+  'dawn-brass-astrolabe': ['head', 'dawnBrassAstrolabe'],
+  'sakura-petal-specs': ['head', 'sakuraPetalSpecs'],
+  'pearl-cat-mask': ['head', 'pearlCatMask'],
+  'amber-tea-monocle': ['head', 'amberTeaMonocle'],
+  'cloud-tea-cardigan': ['body', 'cloudTeaCardigan'],
+  'origami-kimono-wrap': ['body', 'origamiKimonoWrap'],
+  'moss-terrace-sweater': ['body', 'mossTerraceSweater'],
+  'cloud-tea-teapot-charm': ['body', 'cloudTeaTeapotCharm'],
+  'dawn-compass-collar': ['body', 'dawnCompassCollar'],
+  'moss-terrace-scarf': ['body', 'mossTerraceScarf'],
+  'matcha-bell-ribbon': ['body', 'matchaBellRibbon'],
+  'celadon-jade-amulet': ['body', 'celadonJadeAmulet'],
+  'lavender-shawl-wrap': ['body', 'lavenderShawlWrap'],
+  'cloud-tea-steam-tray': ['body', 'cloudTeaSteamTray'],
+  'origami-paper-wings': ['body', 'origamiPaperWings'],
+  'dawn-star-cloak': ['body', 'dawnStarCloak'],
+  'moss-terrace-planter': ['body', 'mossTerracePlanter'],
+  'kite-wind-pack': ['body', 'kiteWindPack'],
+  'lantern-firefly-pack': ['body', 'lanternFireflyPack'],
+};
+
+function resolveWave2Part(
+  parts: Wave2OutfitSetParts,
+  id: CatOutfitId
+): THREE.Object3D | undefined {
+  const entry = WAVE2_PART_KEY[id];
+  if (!entry) return undefined;
+  const [where, key] = entry;
+  if (where === 'head') {
+    return parts.head[key as keyof Wave2OutfitSetParts['head']];
+  }
+  return parts.body[key as keyof Wave2OutfitSetParts['body']];
+}
+
 export function buildIsolatedOutfitObject(
   id: CatOutfitId,
   mats: ReturnType<typeof createCatMaterialLibrary>
 ): { object: THREE.Object3D; dispose: () => void } {
   const rig = buildCatRig(mats, 'primary');
   rig.applyAppearance({ persona: 'classic', equippedOutfits: [id] });
+  updateLegendaryOutfitAnimations(rig.newSetParts, 0, false, true);
+  updateWave2OutfitAnimations(rig.wave2SetParts, 0, false, true);
 
   const container = new THREE.Group();
 
@@ -224,6 +333,16 @@ export function buildIsolatedOutfitObject(
     // New themed cuffs: pair.left/right live on leftArm/rightArm in the full rig;
     // reparent them into the thumbnail container so the pair can be framed standalone.
     const pair = rig.newSetParts.pawCuffs[NEW_SET_PAW_CUFF_KEY[id as NewSetPawCuffId]];
+    pair.group.visible = true;
+    pair.left.visible = true;
+    pair.right.visible = true;
+    pair.left.position.set(-0.2, 0, 0);
+    pair.left.rotation.set(0.18, 0, 0.2);
+    pair.right.position.set(0.2, 0, 0);
+    pair.right.rotation.set(0.18, 0, -0.2);
+    container.add(pair.left, pair.right);
+  } else if (WAVE2_PAW_CUFF_IDS.has(id)) {
+    const pair = rig.wave2SetParts.pawCuffs[WAVE2_PAW_CUFF_KEY[id as Wave2PawCuffId]];
     pair.group.visible = true;
     pair.left.visible = true;
     pair.right.visible = true;
@@ -283,13 +402,19 @@ export function buildIsolatedOutfitObject(
     if (id === 'propeller-beanie') {
       rig.propellerRotor.rotation.y = 0.55;
     }
-    const newPart = resolveNewSetPart(rig.newSetParts, id);
+    const newPart = resolveNewSetPart(rig.newSetParts, id) ?? resolveWave2Part(rig.wave2SetParts, id);
     const part = newPart ?? groupByOutfit[id];
     if (part) {
       part.visible = true;
       container.add(part);
     }
-    if (id === 'barista-apron') {
+    if (id === 'cloud-tea-cardigan') {
+      attachSleevePair(rig.wave2SetParts.sleeves.cloudTeaCardiganSleeveL, rig.wave2SetParts.sleeves.cloudTeaCardiganSleeveR);
+    } else if (id === 'origami-kimono-wrap') {
+      attachSleevePair(rig.wave2SetParts.sleeves.origamiKimonoSleeveL, rig.wave2SetParts.sleeves.origamiKimonoSleeveR);
+    } else if (id === 'moss-terrace-sweater') {
+      attachSleevePair(rig.wave2SetParts.sleeves.mossTerraceSweaterSleeveL, rig.wave2SetParts.sleeves.mossTerraceSweaterSleeveR);
+    } else if (id === 'barista-apron') {
       attachSleevePair(rig.newSetParts.sleeves.baristaApronSleeveL, rig.newSetParts.sleeves.baristaApronSleeveR);
     } else if (id === 'botanist-jacket') {
       attachSleevePair(rig.newSetParts.sleeves.botanistJacketSleeveL, rig.newSetParts.sleeves.botanistJacketSleeveR);
@@ -303,6 +428,10 @@ export function buildIsolatedOutfitObject(
       attachSleevePair(rig.newSetParts.sleeves.directorVestSleeveL, rig.newSetParts.sleeves.directorVestSleeveR);
     } else if (id === 'bumblebee-sweater') {
       attachSleevePair(rig.newSetParts.sleeves.bumblebeeSweaterSleeveL, rig.newSetParts.sleeves.bumblebeeSweaterSleeveR);
+    } else if (id === 'cinder-armor') {
+      attachSleevePair(rig.newSetParts.sleeves.cinderArmorSleeveL, rig.newSetParts.sleeves.cinderArmorSleeveR);
+    } else if (id === 'lily-shawl') {
+      attachSleevePair(rig.newSetParts.sleeves.lilyShawlSleeveL, rig.newSetParts.sleeves.lilyShawlSleeveR);
     } else if (id === 'pastel-cardigan') {
       attachSleevePair(rig.pastelCardiganSleeveL, rig.pastelCardiganSleeveR);
     } else if (id === 'scholar-blazer') {
@@ -408,7 +537,7 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.94;
     renderer.setClearColor(0x000000, 0);
 
     const scene = new THREE.Scene();
@@ -418,12 +547,12 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     roomEnv.dispose();
     scene.environment = envTex;
 
-    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0xf1f5f9, 1.05);
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.65);
+    const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x1e293b, 0.68);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.32);
     keyLight.position.set(3.2, 4.8, 4.5);
-    const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.72);
+    const fillLight = new THREE.DirectionalLight(0xd1fae5, 0.48);
     fillLight.position.set(-3.4, 2.4, 2.8);
-    const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.65);
+    const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.52);
     rimLight.position.set(0.8, 3.6, -4.0);
     scene.add(hemiLight, keyLight, fillLight, rimLight);
 
@@ -458,6 +587,8 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     for (const setSpec of CAT_OUTFIT_SETS) {
       const rig = buildCatRig(mats, 'primary');
       rig.applyAppearance({ persona: 'classic', equippedOutfits: setSpec.itemIds });
+      updateLegendaryOutfitAnimations(rig.newSetParts, 0, false, true);
+      updateWave2OutfitAnimations(rig.wave2SetParts, 0, false, true);
       rig.headGroup.rotation.set(0.04, -0.08, -0.03);
       rig.leftArm.rotation.set(-0.18, 0, 0.22);
       rig.rightArm.rotation.set(-0.36, 0, -0.45);

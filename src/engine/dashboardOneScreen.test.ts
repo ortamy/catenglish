@@ -15,17 +15,19 @@ const returnSource = dashboardSource.slice(dashboardSource.indexOf('data-testid=
 
 const countOccurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
-test('top stack order: Save Progress first, then Study Dashboard header, then Refer & Earn, then the main lesson card', () => {
+test('top stack order: unified top banners first, then Study Dashboard header, then the main lesson card', () => {
+  const bannersAt = returnSource.indexOf('dashboard-top-banners');
   const authAt = returnSource.indexOf('{authPromptSection}');
-  const headerAt = returnSource.indexOf('dashboard-replay-first60s');
   const earnAt = returnSource.indexOf('dashboard-invite-teaser');
+  const headerAt = returnSource.indexOf('dashboard-replay-first60s');
   // The CTA itself lives in the primaryLessonCard definition; its render site follows the top stack.
   const cardAt = returnSource.indexOf('primaryLessonCard(');
 
-  assert.ok(authAt > -1, 'auth prompt is rendered in the return tree');
-  assert.ok(headerAt > authAt, 'dashboard header follows the auth prompt');
-  assert.ok(earnAt > headerAt, 'Refer & Earn follows the dashboard header');
-  assert.ok(cardAt > earnAt, 'main lesson card follows the top stack');
+  assert.ok(bannersAt > -1, 'unified top banner stack renders at top of dashboard');
+  assert.ok(authAt > bannersAt, 'auth prompt lives inside unified top banner stack');
+  assert.ok(earnAt > authAt, 'Refer & Earn lives inside unified top banner stack');
+  assert.ok(headerAt > earnAt, 'dashboard header follows the unified top banner stack');
+  assert.ok(cardAt > headerAt, 'main lesson card follows the header');
 });
 
 test('exactly one main lesson CTA exists and the primary lesson card has a single button', () => {
@@ -106,10 +108,15 @@ test('More/Less labels exist in en, ru and es locales; shell gains no direct cur
   assert.equal(dashboardSource.includes("from '../data/curriculum'"), false);
 });
 
-test('Refer & Earn banner supports auto-hide timer with bottom progress bar and pause controls', () => {
-  assert.ok(dashboardSource.includes('dashboard-earn-card-progress'), 'progress bar element exists');
-  assert.ok(dashboardSource.includes('earnCardTimeRemaining'), 'time remaining timer state exists');
-  assert.ok(dashboardSource.includes('earnCardPaused'), 'pause state exists');
-  assert.ok(dashboardSource.includes('visibilityState'), 'visibility check is supported');
+test('Dashboard promo banners use unified top stack, 30s countdown bars, kids guard, and next-day cooldown', () => {
+  assert.ok(dashboardSource.includes('PromoBannerStack'), 'renders unified PromoBannerStack');
+  assert.ok(dashboardSource.includes('PromoCountdownBar'), 'renders 30s countdown bar');
+  assert.ok(dashboardSource.includes('bannerId="dashboard-auth"'), 'auth prompt has countdown bar');
+  assert.ok(dashboardSource.includes('bannerId="dashboard-earn"'), 'earn banner has countdown bar');
+  assert.ok(dashboardSource.includes('resolveDashboardBannerState'), 'uses banner rotation engine');
+  assert.ok(dashboardSource.includes('isKidsRestrictedTrack'), 'enforces kids/AgeTrack guard');
+  assert.ok(dashboardSource.includes('recordEarnBannerDismissed'), 'persists next-day dismiss cooldown');
+  assert.ok(dashboardSource.includes('recordAuthPromptDismissed'), 'persists auth prompt cooldown');
+  assert.equal(dashboardSource.includes('catenglish_earn_card_dismissed_v1'), false, 'no permanent v1 dismiss flag');
 });
 

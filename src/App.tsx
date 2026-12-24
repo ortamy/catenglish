@@ -46,6 +46,12 @@ import { DashboardView } from './components/DashboardView';
 import { LandingView } from './components/LandingView';
 import { GamesHubView } from './components/GamesHubView';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
+import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
+import {
+  dismissBannerUntilNextDay,
+  getSafeBrowserStorage,
+  isBannerHiddenForToday,
+} from './engine/dashboardBannerEngine';
 import { First60sExperience } from './components/First60sExperience';
 import { CatStage } from './three/CatStage';
 import { lazyWithRetry } from './utils/lazyWithRetry';
@@ -2632,45 +2638,105 @@ export default function App() {
       )}
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 sm:pt-4 pb-24 md:py-6">
-        {!isAnyGameFullscreen && activeMysteryDrop && (
-          <div className="mb-4">
-            <Suspense fallback={null}>
-              <MysteryDropBanner
-                drop={activeMysteryDrop}
-                incomingRefCode={progress.socialGrowth?.incomingRefCode}
-                referredByCode={progress.socialGrowth?.referredByCode}
-                showRussian={progress.showRussian}
-                isLinkedAccount={Boolean(linkedAccount)}
-                onDismiss={() => setActiveMysteryDrop(null)}
-                onOpenOutfitShop={handleOpenOutfitShop}
-                onOpenAccountSync={() =>
-                  handleOpenAccountSyncWithCode(
-                    progress.socialGrowth?.incomingRefCode ?? undefined
-                  )
-                }
-              />
-            </Suspense>
-          </div>
-        )}
+        {!isAnyGameFullscreen &&
+          ((activeMysteryDrop &&
+            !isBannerHiddenForToday(
+              `mystery-drop-${activeMysteryDrop.id}`,
+              Date.now(),
+              getSafeBrowserStorage('localStorage')
+            )) ||
+            (!activeLesson &&
+              !showVocabDeck &&
+              activeTab === 'dashboard' &&
+              first60sBannerMsg &&
+              !isBannerHiddenForToday(
+                'first60s-claimed',
+                Date.now(),
+                getSafeBrowserStorage('localStorage')
+              ))) && (
+            <PromoBannerStack testId="app-top-banners" className="mb-4">
+              {activeMysteryDrop &&
+                !isBannerHiddenForToday(
+                  `mystery-drop-${activeMysteryDrop.id}`,
+                  Date.now(),
+                  getSafeBrowserStorage('localStorage')
+                ) && (
+                  <Suspense fallback={null}>
+                    <MysteryDropBanner
+                      drop={activeMysteryDrop}
+                      incomingRefCode={progress.socialGrowth?.incomingRefCode}
+                      referredByCode={progress.socialGrowth?.referredByCode}
+                      showRussian={progress.showRussian}
+                      isLinkedAccount={Boolean(linkedAccount)}
+                      reducedMotion={progress.reducedMotion}
+                      onDismiss={() => {
+                        dismissBannerUntilNextDay(
+                          `mystery-drop-${activeMysteryDrop.id}`,
+                          Date.now(),
+                          getSafeBrowserStorage('localStorage')
+                        );
+                        setActiveMysteryDrop(null);
+                      }}
+                      onOpenOutfitShop={handleOpenOutfitShop}
+                      onOpenAccountSync={() =>
+                        handleOpenAccountSyncWithCode(
+                          progress.socialGrowth?.incomingRefCode ?? undefined
+                        )
+                      }
+                    />
+                  </Suspense>
+                )}
+              {!activeLesson &&
+                !showVocabDeck &&
+                activeTab === 'dashboard' &&
+                first60sBannerMsg &&
+                !isBannerHiddenForToday(
+                  'first60s-claimed',
+                  Date.now(),
+                  getSafeBrowserStorage('localStorage')
+                ) && (
+                  <div
+                    data-testid="first60s-claimed-banner"
+                    className="relative overflow-hidden rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-[#122420] px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-emerald-950 dark:text-emerald-200"
+                  >
+                    <span>{first60sBannerMsg}</span>
+                    <button
+                      type="button"
+                      data-testid="first60s-claimed-dismiss-btn"
+                      onClick={() => {
+                        dismissBannerUntilNextDay(
+                          'first60s-claimed',
+                          Date.now(),
+                          getSafeBrowserStorage('localStorage')
+                        );
+                        setFirst60sBannerMsg(null);
+                      }}
+                      aria-label={translate(activeUiLocale, 'common.close')}
+                      title={translate(activeUiLocale, 'common.close')}
+                      className="h-9 w-9 rounded-xl text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-white/10 inline-flex items-center justify-center shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <PromoCountdownBar
+                      bannerId="first60s-claimed"
+                      onComplete={() => {
+                        dismissBannerUntilNextDay(
+                          'first60s-claimed',
+                          Date.now(),
+                          getSafeBrowserStorage('localStorage')
+                        );
+                        setFirst60sBannerMsg(null);
+                      }}
+                      reducedMotion={progress.reducedMotion}
+                    />
+                  </div>
+                )}
+            </PromoBannerStack>
+          )}
         {isLoadingCurriculum ? (
           <ViewLoadingFallback labelKey="common.loading3d" />
         ) : !activeLesson && !showVocabDeck && activeTab === 'dashboard' ? (
           <div className="space-y-5">
-            {first60sBannerMsg && (
-              <div
-                data-testid="first60s-claimed-banner"
-                className="rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50 dark:bg-emerald-950/45 px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-emerald-950 dark:text-emerald-300"
-              >
-                <span>{first60sBannerMsg}</span>
-                <button
-                  type="button"
-                  onClick={() => setFirst60sBannerMsg(null)}
-                  className="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
-                >
-                  {translate(activeUiLocale, 'common.close')}
-                </button>
-              </div>
-            )}
             <DashboardView
               progress={progress}
               activeSeason={activeSeason}

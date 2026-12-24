@@ -282,11 +282,38 @@ test('wishes and states purchase, activate, and prevent double charging', () => 
 });
 
 test('Decluttered Shop catalog, Packs treasure chests, mixed Crypto drops, Currency filter, and zero Try-It-On buttons remain intact', () => {
-  assert.equal(CAT_TOY_CATALOG.length, 6);
-  assert.equal(CAT_EMOTE_CATALOG.length, 6);
-  assert.equal(CAT_DECOR_CATALOG.length, 6);
-  assert.equal(CAT_WISH_CATALOG.length, 4);
-  assert.equal(CAT_STATE_CATALOG.length, 5);
+  assert.equal(CAT_TOY_CATALOG.length, 12);
+  assert.equal(CAT_EMOTE_CATALOG.length, 12);
+  assert.equal(CAT_DECOR_CATALOG.length, 14);
+  assert.equal(CAT_WISH_CATALOG.length, 10);
+  assert.equal(CAT_STATE_CATALOG.length, 10);
+
+  const espressoBridge = purchaseOrToggleToyInProgress(
+    { ...createInitialProgress(), coins: 200 },
+    'espresso-cup'
+  );
+  assert.equal(espressoBridge.purchased, true);
+  const syncedEspressoInv = syncShopInventoryToMeowlandState(
+    loadInventoryState(),
+    espressoBridge.nextProgress
+  );
+  assert.ok((syncedEspressoInv.ownedItemCounts['espresso-cup'] ?? 0) >= 1);
+
+  const magnifierBridge = purchaseOrToggleToyInProgress(
+    { ...createInitialProgress(), coins: 200 },
+    'magnifier'
+  );
+  assert.equal(magnifierBridge.purchased, true);
+  const syncedMagnifierInv = syncShopInventoryToMeowlandState(
+    loadInventoryState(),
+    magnifierBridge.nextProgress
+  );
+  assert.ok((syncedMagnifierInv.ownedItemCounts['magnifier'] ?? 0) >= 1);
+
+  const reverseBridge = grantMeowlandUnlockInProgress(createInitialProgress(), {
+    itemId: 'espresso-cup',
+  });
+  assert.ok(reverseBridge.ownedToyIds?.includes('espresso-cup'));
 
   const shopSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/CatOutfitShopView.tsx'),

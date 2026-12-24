@@ -79,12 +79,13 @@ test('entry shell, world modes, storefront, and lazy views keep zero static impo
   }
 });
 
-test('TopNav replaces More dropdown with unified Games tab across desktop and mobile and places Landing (Start) + Dashboard navigation inside burger menu', () => {
+test('TopNav replaces More dropdown with unified Games tab and orders burger drawer into 3 blocks with Landing above Settings', () => {
   const topNavSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'),
     'utf8'
   );
-  assert.ok(topNavSource.includes("{ id: 'landing', label: 'Landing (Start)', labelKey: 'nav.landingStart' }"));
+  assert.ok(topNavSource.includes("{ id: 'landing', label: 'Landing', labelKey: 'nav.landing' }"));
+  assert.equal(topNavSource.includes('Landing (Start)'), false);
   assert.ok(topNavSource.includes("{ id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard' }"));
   assert.ok(
     topNavSource.includes("{ id: 'dictionary', label: 'Dictionary', labelKey: 'nav.dictionary' }")
@@ -110,6 +111,30 @@ test('TopNav replaces More dropdown with unified Games tab across desktop and mo
   assert.ok(topNavSource.includes('topnav-profile-btn'));
   assert.ok(topNavSource.includes('topnav-auth-btn'));
   assert.ok(topNavSource.includes("event.key === 'Escape'"));
+
+  // Enforce exact 3-block drawer order:
+  // 1) Earn / Gifts, Daily Lesson, Outfit Shop, Save / Sign In
+  // 2) Dashboard, Lessons, Dictionary, Games, Cat Profile
+  // 3) Landing, Settings
+  const drawerStart = topNavSource.indexOf('data-testid="topnav-burger-menu"');
+  assert.ok(drawerStart !== -1);
+  const drawerSrc = topNavSource.slice(drawerStart);
+  const orderTokens = [
+    'data-testid="nav-tab-invite"',
+    'data-testid="topnav-daily-lesson-btn"',
+    'data-testid="topnav-outfit-shop-btn"',
+    'data-testid="topnav-auth-btn"',
+    "BURGER_NAV_ITEMS.filter(",
+    'data-testid="topnav-profile-btn"',
+    'data-testid="nav-tab-landing"',
+    'data-testid="topnav-settings-btn"',
+  ];
+  let prevIdx = -1;
+  for (const token of orderTokens) {
+    const idx = drawerSrc.indexOf(token);
+    assert.ok(idx > prevIdx, `Expected drawer token "${token}" after previous block item`);
+    prevIdx = idx;
+  }
 });
 
 test('Game detail cards keep localized All Games inside the white card and avoid duplicate above-card coins/Meow/Outfit Shop bars', () => {

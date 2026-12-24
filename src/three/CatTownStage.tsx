@@ -91,6 +91,8 @@ import {
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig, CatRig } from './catModel';
 import { buildCatTownEnvironment } from './catTownProps';
+import { updateLegendaryOutfitAnimations } from './newOutfitSetsParts';
+import { updateWave2OutfitAnimations } from './wave2OutfitSetsParts';
 import {
   createHeldItemAttachment,
   createMeowlandDynamicLayer,
@@ -2299,6 +2301,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             ? 0.16 + Math.sin(elapsed * 9.0) * 0.09
             : Math.sin(elapsed * 2.2) * 0.03;
       }
+      updateLegendaryOutfitAnimations(
+        playerCat.newSetParts,
+        elapsed,
+        isMoving || !latestPhysics.grounded,
+        s.reducedMotion
+      );
+      updateWave2OutfitAnimations(
+        playerCat.wave2SetParts,
+        elapsed,
+        isMoving || !latestPhysics.grounded,
+        s.reducedMotion
+      );
 
       townEnv.updateIdle(elapsed, s.reducedMotion);
       dynamicLayer?.update(elapsed, now, s.reducedMotion || s.staticSceneMode);
@@ -2816,7 +2830,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                 <div
                   className={`px-2 py-0.5 rounded-lg text-[11px] font-bold shadow-xs border whitespace-nowrap ${
                     rp.catPersona === 'pink-teacher'
-                      ? 'bg-pink-50 text-pink-900 border-pink-300'
+                      ? 'bg-pink-50 dark:bg-[#2a1925] text-pink-900 dark:text-pink-200 border-pink-300 dark:border-pink-500/45'
                       : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                   }`}
                 >

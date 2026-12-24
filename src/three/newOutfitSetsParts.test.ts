@@ -5,6 +5,8 @@ import { buildCatRig } from './catModel';
 import type { CatMaterialLibrary } from './catMaterials';
 import { CAT_OUTFIT_CATALOG, CAT_OUTFIT_SETS } from '../engine/catOutfitShopEngine';
 
+import { updateLegendaryOutfitAnimations } from './newOutfitSetsParts';
+
 const NEW_SET_IDS = [
   'bakery-barista-set',
   'botanist-greenhouse-set',
@@ -13,6 +15,8 @@ const NEW_SET_IDS = [
   'rainy-day-commuter-set',
   'cinema-director-set',
   'bumblebee-cat-set',
+  'cinder-knight-set',
+  'pond-lily-set',
 ] as const;
 
 const NEW_ITEM_IDS = CAT_OUTFIT_SETS.filter((s) => NEW_SET_IDS.includes(s.id as (typeof NEW_SET_IDS)[number]))
@@ -71,9 +75,9 @@ function torsoRadiusAt(y: number): number {
   return 0;
 }
 
-test('all 28 boutique set ids are catalogued and grouped 4 per set', () => {
-  assert.equal(NEW_SET_IDS.length, 7);
-  assert.equal(NEW_ITEM_IDS.length, 28);
+test('all 36 boutique and legendary set ids are catalogued and grouped 4 per set', () => {
+  assert.equal(NEW_SET_IDS.length, 9);
+  assert.equal(NEW_ITEM_IDS.length, 36);
   for (const id of NEW_ITEM_IDS) {
     assert.ok(CAT_OUTFIT_CATALOG.some((item) => item.id === id), `Missing catalog item ${id}`);
   }
@@ -97,17 +101,19 @@ test('each new piece becomes visible exactly on its own id and stays hidden othe
 
 test('paw cuffs attach to the arms and expose their left/right groups as visible in the full rig', () => {
   const rig = makeRig();
-  const cuffKeys = ['baristaCuffs', 'botanistGloves', 'courierCuffs', 'rainyCuffs', 'directorCuffs'] as const;
-  for (const id of [
-    'barista-cuffs',
-    'botanist-gloves',
-    'courier-cuffs',
-    'rainy-cuffs',
-    'director-cuffs',
-  ] as const) {
+  const cuffEntries = [
+    ['barista-cuffs', 'baristaCuffs'],
+    ['botanist-gloves', 'botanistGloves'],
+    ['courier-cuffs', 'courierCuffs'],
+    ['rainy-cuffs', 'rainyCuffs'],
+    ['director-cuffs', 'directorCuffs'],
+    ['cinder-gauntlets', 'cinderGauntlets'],
+    ['lily-bracelet', 'lilyBracelet'],
+  ] as const;
+  for (const [id, key] of cuffEntries) {
     rig.applyAppearance({ persona: 'classic', equippedOutfits: [id] });
     rig.root.updateMatrixWorld(true);
-    const pair = rig.newSetParts.pawCuffs[cuffKeys[['barista-cuffs', 'botanist-gloves', 'courier-cuffs', 'rainy-cuffs', 'director-cuffs'].indexOf(id)]];
+    const pair = rig.newSetParts.pawCuffs[key];
     assert.equal(pair.left.parent, rig.leftArm, `${id} left cuff must hang on leftArm`);
     assert.equal(pair.right.parent, rig.rightArm, `${id} right cuff must hang on rightArm`);
     assert.equal(visibleInTree(pair.left), true, `${id} left cuff must be visible`);
@@ -148,17 +154,22 @@ test('bee wings, book stack and folded umbrella sit outside the torso and skull 
     ['bumblebee-wings', (r: ReturnType<typeof makeRig>) => r.newSetParts.body.beeWings],
     ['librarian-bookstack', (r: ReturnType<typeof makeRig>) => r.newSetParts.body.librarianBookstack],
     ['rainy-umbrella', (r: ReturnType<typeof makeRig>) => r.newSetParts.body.rainyUmbrella],
+    ['cinder-cloak', (r: ReturnType<typeof makeRig>) => r.newSetParts.body.cinderCloak],
+    ['lily-ripple', (r: ReturnType<typeof makeRig>) => r.newSetParts.body.lilyRipple],
   ] as const) {
     rig.applyAppearance({ persona: 'classic', equippedOutfits: [id] });
     rig.root.updateMatrixWorld(true);
-    const verts = worldVerts(pick(rig));
+    const target = pick(rig);
+    const verts = worldVerts(target);
     assert.ok(verts.length > 50, `${id} should have geometry`);
     const buried = verts.filter((v) => inTorso(v) || inSkull(v)).length;
     assert.equal(buried, 0, `${id} has ${buried}/${verts.length} vertices inside torso or skull`);
+    const box = new THREE.Box3().setFromObject(target);
+    assert.ok(box.min.y > 0, `${id} must stay above floor (min y ${box.min.y})`);
   }
 });
 
-test('rainy and bee hoods leave both eyes and face accessories unobstructed', () => {
+test('rainy hood, bee hood, cinder helmet, and lily crown leave both eyes and face accessories unobstructed', () => {
   const rig = makeRig();
   rig.applyAppearance({ persona: 'classic', equippedOutfits: [] });
   rig.root.updateMatrixWorld(true);
@@ -170,16 +181,94 @@ test('rainy and bee hoods leave both eyes and face accessories unobstructed', ()
   for (const combos of [
     ['rainy-hood'],
     ['bumblebee-hood'],
+    ['cinder-helmet'],
+    ['lily-crown'],
     ['rainy-hood', 'librarian-glasses'],
     ['bumblebee-hood', 'botanist-loupe'],
+    ['cinder-helmet', 'librarian-glasses'],
+    ['lily-crown', 'botanist-loupe'],
   ] as const) {
     rig.applyAppearance({ persona: 'classic', equippedOutfits: [...combos] });
     rig.root.updateMatrixWorld(true);
-    const hood = combos[0] === 'rainy-hood' ? rig.newSetParts.head.rainyHood : rig.newSetParts.head.bumblebeeHood;
+    const headPiece =
+      combos[0] === 'rainy-hood'
+        ? rig.newSetParts.head.rainyHood
+        : combos[0] === 'bumblebee-hood'
+          ? rig.newSetParts.head.bumblebeeHood
+          : combos[0] === 'cinder-helmet'
+            ? rig.newSetParts.head.cinderHelmet
+            : rig.newSetParts.head.lilyCrown;
     for (const eye of [eyeL, eyeR]) {
       ray.set(eye, forward);
-      const hits = ray.intersectObjects(hood.children, true);
-      assert.equal(hits.length, 0, `${combos.join('+')} hood blocks the eye at ${eye.toArray()}`);
+      const hits = ray.intersectObjects(headPiece.children, true);
+      assert.equal(hits.length, 0, `${combos.join('+')} blocks the eye at ${eye.toArray()}`);
     }
   }
+});
+
+test('legendary outfit geometry has finite coordinates and updateLegendaryOutfitAnimations respects reducedMotion', () => {
+  const rig = makeRig();
+  const legendaryIds = [
+    'cinder-helmet',
+    'cinder-cloak',
+    'cinder-armor',
+    'cinder-gauntlets',
+    'lily-crown',
+    'lily-shawl',
+    'lily-bracelet',
+    'lily-ripple',
+  ] as const;
+  rig.applyAppearance({ persona: 'classic', equippedOutfits: [...legendaryIds] });
+  updateLegendaryOutfitAnimations(rig.newSetParts, 1.37, true, false);
+  rig.root.updateMatrixWorld(true);
+
+  const anim = rig.newSetParts.animated!;
+  assert.ok(anim.cinderCrestPlumes.length === 3);
+  assert.ok(anim.cinderSparks.length === 6);
+  assert.ok(anim.lilyRippleRings.length === 3);
+  assert.ok(anim.lilyFireflies.length === 5);
+
+  const activeCloakRotX = anim.cinderCloakPivot.rotation.x;
+  const activeLotusRotZ = anim.lilyLotusPivot.rotation.z;
+  const activeRing0Scale = anim.lilyRippleRings[0].scale.x;
+
+  // Verify finite vertex positions & transforms for all equipped legendary meshes
+  rig.root.traverse((obj) => {
+    const { position, rotation, scale } = obj;
+    for (const n of [position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, scale.x, scale.y, scale.z]) {
+      assert.ok(Number.isFinite(n), `Non-finite transform on ${obj.name || obj.type}`);
+    }
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && visibleInTree(mesh)) {
+      const posAttr = mesh.geometry.getAttribute('position');
+      assert.ok(posAttr && posAttr.count > 0, 'Visible mesh has empty geometry');
+      for (let i = 0; i < posAttr.count; i++) {
+        assert.ok(Number.isFinite(posAttr.getX(i)));
+        assert.ok(Number.isFinite(posAttr.getY(i)));
+        assert.ok(Number.isFinite(posAttr.getZ(i)));
+      }
+    }
+  });
+
+  // Subsequent time step actually advances animation
+  updateLegendaryOutfitAnimations(rig.newSetParts, 2.51, true, false);
+  assert.notEqual(anim.cinderCloakPivot.rotation.x, activeCloakRotX, 'Cinder cloak should animate over time');
+  assert.notEqual(anim.lilyLotusPivot.rotation.z, activeLotusRotZ, 'Lily lotus should sway over time');
+  assert.notEqual(anim.lilyRippleRings[0].scale.x, activeRing0Scale, 'Lily ripples should expand over time');
+
+  // Reduced motion snaps deterministically to balanced static pose regardless of elapsed time
+  updateLegendaryOutfitAnimations(rig.newSetParts, 1.0, true, true);
+  const rmCloak = anim.cinderCloakPivot.rotation.x;
+  const rmLotus = anim.lilyLotusPivot.rotation.z;
+  const rmRing = anim.lilyRippleRings[0].scale.x;
+  const rmFireflyX = anim.lilyFireflies[0].position.x;
+
+  updateLegendaryOutfitAnimations(rig.newSetParts, 9.75, false, true);
+  assert.equal(anim.cinderCloakPivot.rotation.x, rmCloak);
+  assert.equal(anim.lilyLotusPivot.rotation.z, rmLotus);
+  assert.equal(anim.lilyRippleRings[0].scale.x, rmRing);
+  assert.equal(anim.lilyFireflies[0].position.x, rmFireflyX);
+  assert.equal(anim.lilyLotusPivot.rotation.z, 0);
+  assert.equal(anim.lilyLotusPivot.scale.x, 1);
+  assert.equal(anim.cinderCloakPivot.rotation.x, 0.08);
 });

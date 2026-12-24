@@ -509,8 +509,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
                   </p>
                 )}
                 {txidError && (
-                  <p data-testid="tron-txid-error" className="text-xs text-rose-600 font-medium flex items-center gap-1.5">
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold uppercase whitespace-nowrap shrink-0">
+                  <p data-testid="tron-txid-error" className="text-xs text-rose-600 dark:text-rose-300 font-medium flex items-center gap-1.5">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-100 dark:bg-[#331a21] text-rose-800 dark:text-rose-200 text-[10px] font-bold uppercase whitespace-nowrap shrink-0">
                       {verificationStatus === 'network_unavailable'
                         ? 'Network'
                         : verificationStatus === 'unconfirmed_on_chain'

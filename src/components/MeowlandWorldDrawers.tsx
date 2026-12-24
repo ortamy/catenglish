@@ -419,7 +419,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
             {/* City Scavenger Hunt Clue Tracker */}
             <section
               data-testid="town-scavenger-panel"
-              className="rounded-xl bg-amber-50/75 border border-amber-200 dark:border-amber-800/70 p-3 space-y-2"
+              className="rounded-xl bg-amber-50/75 dark:bg-[#241e13] border border-amber-200 dark:border-amber-600/45 p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-amber-950 dark:text-amber-300 inline-flex items-center gap-1.5">
@@ -485,7 +485,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                         found
                           ? 'bg-emerald-100 dark:bg-emerald-900/50 border-emerald-300 dark:border-emerald-700/80 text-emerald-900 dark:text-emerald-300 opacity-85'
                           : isActiveHint
-                            ? 'bg-amber-200 border-amber-500 text-amber-950 dark:text-amber-300'
+                            ? 'bg-amber-200 dark:bg-[#332712] border-amber-500 text-amber-950 dark:text-amber-200'
                             : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-amber-100 dark:hover:bg-amber-900/60'
                       }`}
                     >

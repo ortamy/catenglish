@@ -35,7 +35,9 @@ export type FunnelAnalyticsEventName =
   | 'hero_cta_click'
   | 'scroll_to_demo'
   | 'demo_start'
-  | 'demo_phrase_completed';
+  | 'demo_phrase_completed'
+  | 'resident_pass_viewed'
+  | 'resident_pass_shared';
 
 export interface ProductAnalyticsEvent {
   name: FunnelAnalyticsEventName;

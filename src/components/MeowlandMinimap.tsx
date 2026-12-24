@@ -147,7 +147,7 @@ export const MeowlandMinimap: React.FC<MeowlandMinimapProps> = ({
       <div className="p-3 space-y-2">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="w-full h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#dff0e5] select-none"
+          className="w-full h-auto rounded-xl border border-slate-200 dark:border-white/10 bg-[#dff0e5] dark:bg-[#161e24] select-none"
           role="img"
           aria-label="Top-down map of all 7 Meowland districts and biomes"
         >

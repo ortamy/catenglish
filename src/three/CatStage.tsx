@@ -36,6 +36,8 @@ import { computeTiredPosture, shouldShowLowBatteryIndicator } from './catEnergyS
 import { createCatMaterialLibrary } from './catMaterials';
 import { buildCatRig } from './catModel';
 import { buildDioramaProps } from './dioramaProps';
+import { updateLegendaryOutfitAnimations } from './newOutfitSetsParts';
+import { updateWave2OutfitAnimations } from './wave2OutfitSetsParts';
 import { formatSceneStageLabel } from './sceneLabels';
 import {
   ActionEndpoints,
@@ -623,7 +625,7 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.96;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -676,10 +678,10 @@ export const CatStage: React.FC<CatStageProps> = ({
     controls.addEventListener('start', onControlStart);
 
     // 3-Point Warm/Cool Studio Lighting
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0xe7e5e4, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0xe7e5e4, 0.74);
     threeScene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.36);
     keyLight.position.set(3.8, 6.2, 4.2);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -694,7 +696,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     keyLight.shadow.normalBias = 0.02;
     threeScene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd1fae5, 0.65);
+    const rimLight = new THREE.DirectionalLight(0xd1fae5, 0.54);
     rimLight.position.set(-4.0, 3.5, -3.5);
     threeScene.add(rimLight);
 
@@ -2041,6 +2043,18 @@ export const CatStage: React.FC<CatStageProps> = ({
         const spinRate = isWalkingMotion || s.jumpTimer > 0 ? 11.0 : 4.2;
         primaryCat.propellerRotor.rotation.y += dt * spinRate;
       }
+      updateLegendaryOutfitAnimations(
+        primaryCat.newSetParts,
+        elapsed,
+        isWalkingMotion || s.jumpTimer > 0,
+        reduced
+      );
+      updateWave2OutfitAnimations(
+        primaryCat.wave2SetParts,
+        elapsed,
+        isWalkingMotion || s.jumpTimer > 0,
+        reduced
+      );
 
       const blinkCycle = elapsed % 4.2;
       const isBlinking = !reduced && blinkCycle > 4.02;

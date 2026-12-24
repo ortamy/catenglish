@@ -8,11 +8,13 @@ import type {
   UserProgress,
 } from '../types/learning.ts';
 import {
+  CAT_OUTFIT_CATALOG,
   MYSTERY_DROP_ELIGIBLE_CATALOG,
   type CatOutfitItem,
   RARITY_META,
   RARITY_ORDER,
 } from './catOutfitShopEngine.ts';
+import { evaluateShopUnlock } from './shopUnlockEngine.ts';
 
 export interface ChestDropTableSpec {
   kind: MeowlandChestKind;
@@ -65,9 +67,9 @@ export const CHEST_DROP_TABLES: Record<MeowlandChestKind, ChestDropTableSpec> = 
     rarityWeights: {
       common: 0,
       uncommon: 0,
-      rare: 22,
-      mythic: 43,
-      legendary: 35,
+      rare: 15,
+      mythic: 45,
+      legendary: 40,
     },
   },
 };
@@ -253,16 +255,26 @@ export function getCurriculumBlockStats(
 }
 
 export function isOutfitUnlockedByMilestone(
-  progress: Pick<UserProgress, 'lessonRecords' | 'ownedOutfitIds'>,
+  progress: Partial<
+    Pick<
+      UserProgress,
+      'lessonRecords' | 'ownedOutfitIds' | 'streakDays' | 'xp' | 'meowlandProgress'
+    >
+  >,
   item: CatOutfitItem
 ): boolean {
   if (progress.ownedOutfitIds?.includes(item.id)) return true;
   if (item.source !== 'milestone' || !item.unlockCondition) return true;
-  if (item.unlockCondition.kind === 'cefr-level') {
-    const stats = getCefrCompletionStats(progress);
-    return stats[item.unlockCondition.level]?.isComplete ?? false;
-  }
-  return false;
+  return evaluateShopUnlock(
+    {
+      lessonRecords: progress.lessonRecords ?? {},
+      streakDays: progress.streakDays ?? 0,
+      xp: progress.xp ?? 0,
+      meowlandProgress: progress.meowlandProgress,
+    },
+    item.unlockCondition,
+    false
+  ).unlocked;
 }
 
 export function getChestEligibleItems(rarity?: CatItemRarity): CatOutfitItem[] {
@@ -355,15 +367,16 @@ export function evaluateMilestonesAndGrantRewards(
   const newlyUnlockedOutfitIds: CatOutfitId[] = [];
   const newlyGrantedChests: PendingMilestoneChest[] = [];
 
-  // 1. CEFR A1 / A2 / B1 exclusive Legendary outfits
-  const cefrStats = getCefrCompletionStats(prev);
-  for (const level of ['A1', 'A2', 'B1'] as const) {
-    const stat = cefrStats[level];
-    if (!stat.isComplete) continue;
-    const claimKey = `milestone-outfit:${stat.outfitId}`;
-    if (!ownedSet.has(stat.outfitId)) {
-      ownedSet.add(stat.outfitId);
-      newlyUnlockedOutfitIds.push(stat.outfitId);
+  // 1. CEFR A1 / A2 / B1 and Wave 2 milestone exclusive outfits (idempotent via claimedRewardIds)
+  for (const item of CAT_OUTFIT_CATALOG) {
+    if (item.source !== 'milestone' || !item.unlockCondition) continue;
+    if (item.unlockCondition.kind === 'chest-drop') continue;
+    const evalRes = evaluateShopUnlock(prev, item.unlockCondition, ownedSet.has(item.id));
+    if (!evalRes.unlocked) continue;
+    const claimKey = `milestone-outfit:${item.id}`;
+    if (!claimedSet.has(claimKey) && !ownedSet.has(item.id)) {
+      ownedSet.add(item.id);
+      newlyUnlockedOutfitIds.push(item.id);
     }
     claimedSet.add(claimKey);
   }
@@ -443,7 +456,7 @@ export function evaluateMilestonesAndGrantRewards(
     nextProgress: {
       ...prev,
       ownedOutfitIds: Array.from(ownedSet),
-      claimedRewardIds: Array.from(claimedSet).slice(-250),
+      claimedRewardIds: Array.from(claimedSet).slice(-300),
       meowlandProgress: {
         ...baseMp,
         openedChestIds: baseMp.openedChestIds ?? [],

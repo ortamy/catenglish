@@ -339,13 +339,13 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                 aria-pressed={isSelected}
                 className={`rounded-2xl border p-4 flex flex-col justify-between gap-3.5 cursor-pointer transition-colors text-left ${
                   isSelected
-                    ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30 ring-1 ring-emerald-500/30'
-                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50/70'
+                    ? 'border-emerald-500 bg-emerald-50/40 dark:bg-[#122420] dark:border-emerald-500/75 ring-1 ring-emerald-500/30'
+                    : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161e24] hover:bg-slate-50/70 dark:hover:bg-[#1b252d]'
                 }`}
               >
                 <div className="space-y-3">
                   {/* Interactive 3D Open Treasure Chest Stage */}
-                  <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#f3efe4] via-[#faf6ec] to-[#ece4d0] overflow-hidden">
+                  <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#f3efe4] via-[#faf6ec] to-[#ece4d0] dark:from-[#1d252b] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                     <Interactive3DItemPreview
                       descriptor={{ kind: 'pack', id: tariff.id }}
                       accentHex="#F59E0B"
@@ -569,7 +569,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             <div
               role="status"
               data-testid="platega-moderation-notice"
-              className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 p-3.5 space-y-2.5 text-xs text-amber-950 dark:text-amber-300"
+              className="rounded-xl border border-amber-300 dark:border-amber-600/50 bg-amber-50/90 dark:bg-[#241e13] p-3.5 space-y-2.5 text-xs text-amber-950 dark:text-amber-200"
             >
               <div className="flex items-start gap-2">
                 <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />

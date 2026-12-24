@@ -936,7 +936,7 @@ export const CatCinemaView: React.FC<CatCinemaViewProps> = ({
                   : isTheaterMode
                     ? 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
                     : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-              } ${!isTheaterMode && progress.showRussian ? '!text-emerald-800 !bg-emerald-50' : ''}`}
+              } ${!isTheaterMode && progress.showRussian ? '!text-emerald-800 !bg-emerald-50 dark:!text-emerald-200 dark:!bg-[#122621]' : ''}`}
               title="Toggle Russian subtitles"
             >
               <Captions className="w-3.5 h-3.5" />

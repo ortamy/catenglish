@@ -85,7 +85,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: true,
     iconGradient: 'from-emerald-500 to-teal-700',
-    badgeAccent: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    badgeAccent: 'bg-emerald-50 dark:bg-[#122621] border-emerald-200 dark:border-emerald-500/45 text-emerald-800 dark:text-emerald-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -125,7 +125,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-sky-500 to-indigo-700',
-    badgeAccent: 'bg-sky-50 border-sky-200 text-sky-800',
+    badgeAccent: 'bg-sky-50 dark:bg-[#122434] border-sky-200 dark:border-sky-500/45 text-sky-800 dark:text-sky-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -165,7 +165,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.8',
     playsFullscreen: false,
     iconGradient: 'from-teal-500 to-emerald-700',
-    badgeAccent: 'bg-teal-50 border-teal-200 text-teal-800',
+    badgeAccent: 'bg-teal-50 dark:bg-[#122726] border-teal-200 dark:border-teal-500/45 text-teal-800 dark:text-teal-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -205,7 +205,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-amber-500 to-orange-700',
-    badgeAccent: 'bg-amber-50 border-amber-200 text-amber-800',
+    badgeAccent: 'bg-amber-50 dark:bg-[#241e13] border-amber-200 dark:border-amber-500/45 text-amber-800 dark:text-amber-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -262,7 +262,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: true,
     iconGradient: 'from-violet-600 to-indigo-800',
-    badgeAccent: 'bg-violet-50 border-violet-200 text-violet-800',
+    badgeAccent: 'bg-violet-50 dark:bg-[#211936] border-violet-200 dark:border-violet-500/45 text-violet-800 dark:text-violet-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -302,7 +302,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-rose-500 to-pink-700',
-    badgeAccent: 'bg-rose-50 border-rose-200 text-rose-800',
+    badgeAccent: 'bg-rose-50 dark:bg-[#2a1920] border-rose-200 dark:border-rose-500/45 text-rose-800 dark:text-rose-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -342,7 +342,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-indigo-500 to-sky-700',
-    badgeAccent: 'bg-indigo-50 border-indigo-200 text-indigo-800',
+    badgeAccent: 'bg-indigo-50 dark:bg-[#1b1f33] border-indigo-200 dark:border-indigo-500/45 text-indigo-800 dark:text-indigo-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -382,7 +382,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.8',
     playsFullscreen: false,
     iconGradient: 'from-slate-800 to-amber-700',
-    badgeAccent: 'bg-amber-50 border-amber-200 text-amber-900',
+    badgeAccent: 'bg-amber-50 dark:bg-[#241e13] border-amber-200 dark:border-amber-500/45 text-amber-900 dark:text-amber-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {
@@ -422,7 +422,7 @@ export const GAME_MODES: GameModeSpec[] = [
     rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-emerald-600 to-cyan-700',
-    badgeAccent: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+    badgeAccent: 'bg-emerald-50 dark:bg-[#122621] border-emerald-200 dark:border-emerald-500/45 text-emerald-900 dark:text-emerald-200',
     primaryPlayLabel: 'Play',
     highlights: [
       {

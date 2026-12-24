@@ -42,7 +42,20 @@ test('chest drop pools exclude CEFR milestone exclusives and honor weighted rari
     assert.notEqual(item.source, 'milestone');
     assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id), false, `Boutique item ${item.id} leaked into chest pool`);
   }
-  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 28);
+  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 36);
+  for (const legendaryId of [
+    'cinder-helmet',
+    'cinder-cloak',
+    'cinder-armor',
+    'cinder-gauntlets',
+    'lily-crown',
+    'lily-shawl',
+    'lily-bracelet',
+    'lily-ripple',
+  ] as const) {
+    assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(legendaryId), true, `Expected ${legendaryId} excluded from chest pool`);
+    assert.equal(eligible.some((item) => item.id === legendaryId), false, `${legendaryId} must not appear in chest eligible pool`);
+  }
 
   // Exhaustive sweep over every rarity bucket and RNG value: no chest ever yields a boutique set piece.
   for (const kind of ['common', 'rare', 'mythic', 'legendary'] as const) {

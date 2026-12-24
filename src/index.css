@@ -39,27 +39,27 @@
   color-scheme: dark;
   --theme-color-scheme: dark;
   --surface-canvas: #0f1419;
-  --surface-card: #161c24;
-  --surface-card-alpha: rgba(22, 28, 36, 0.96);
-  --surface-subtle: #1b222c;
-  --surface-muted: #202936;
-  --surface-hover: #273242;
-  --surface-elevated: #1c242f;
-  --border-hairline: rgba(148, 163, 184, 0.14);
-  --border-subtle: rgba(148, 163, 184, 0.08);
-  --border-strong: rgba(148, 163, 184, 0.24);
+  --surface-card: #161e24;
+  --surface-card-alpha: rgba(22, 30, 36, 0.98);
+  --surface-subtle: #1a232b;
+  --surface-muted: #1f2a33;
+  --surface-hover: #263340;
+  --surface-elevated: #1c262e;
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.2);
   --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-subtle: #64748b;
+  --text-secondary: #d4dce6;
+  --text-muted: #a8b6c7;
+  --text-subtle: #8091a5;
   --accent-primary: #10b981;
   --accent-mint: #6ed3a7;
-  --accent-soft-bg: rgba(16, 185, 129, 0.12);
-  --accent-soft-border: rgba(16, 185, 129, 0.32);
+  --accent-soft-bg: #122621;
+  --accent-soft-border: rgba(16, 185, 129, 0.38);
   --accent-soft-text: #6ee7b7;
   --stage-backdrop: #121820;
-  --stage-control-bg: rgba(22, 28, 36, 0.96);
-  --stage-control-border: rgba(148, 163, 184, 0.18);
+  --stage-control-bg: rgba(22, 30, 36, 0.98);
+  --stage-control-border: rgba(255, 255, 255, 0.14);
   --shadow-card: none;
 }
 
@@ -187,9 +187,13 @@ html[data-theme-switching="true"] *::after {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.22) 50%, transparent 100%);
   animation: catenglish-shimmer-sweep 1.6s ease-in-out infinite;
   pointer-events: none;
+}
+
+.dark .catenglish-shimmer-bar::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(148, 163, 184, 0.1) 50%, transparent 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
