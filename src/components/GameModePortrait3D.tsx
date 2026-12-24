@@ -208,7 +208,7 @@ export const GameModePortrait3D: React.FC<GameModePortrait3DProps> = ({
       {/* Subtle studio halo ring behind portrait */}
       {!hideHalo && (
         <div
-          className="pointer-events-none absolute inset-1.5 rounded-full bg-white/55 blur-[1px]"
+          className="pointer-events-none absolute inset-1.5 rounded-full bg-white/55 dark:bg-transparent blur-[1px]"
           aria-hidden="true"
         />
       )}

@@ -21,6 +21,8 @@ import {
   ToyBrick,
   X,
 } from 'lucide-react';
+import { isKidsRestrictedTrack } from '../engine/dashboardBannerEngine';
+import { PromoBannerStack, PromoCountdownBar, useDailyPromoBanner } from './PromoBanner';
 import {
   CAT_DECOR_CATALOG,
   CAT_EMOTE_CATALOG,
@@ -47,12 +49,10 @@ import {
   CatOutfitSetId,
   CatOutfitSlot,
   getOutfitSetQuote,
-  isOutfitPurchasableWithCoins,
   RARITY_META,
   RARITY_ORDER,
   resolveEffectiveEquippedOutfits,
 } from '../engine/catOutfitShopEngine';
-import { getCefrCompletionStats } from '../engine/chestDropEngine';
 import type { OpenChestOutcome } from '../engine/progressEngine';
 import {
   CRYPTO_DROP_CATALOG,
@@ -85,22 +85,29 @@ import type { LegalDocTab } from '../types/platega';
 import { useI18n } from '../context/I18nContext';
 import { Interactive3DItemPreview } from './Interactive3DItemPreview';
 import { PlategaTariffsSection } from './PlategaTariffsSection';
+import { ShopPersonaSwitcher } from './ShopPersonaSwitcher';
 import { TronCheckoutModal } from './TronCheckoutModal';
-
-type ShopSlotFilter = 'all' | CatOutfitSlot;
-type ShopRarityFilter = 'all' | CatItemRarity;
-type ShopCatalogCategory =
-  | 'all'
-  | 'outfits'
-  | 'sets'
-  | 'packs'
-  | 'toys'
-  | 'emotes'
-  | 'wishes'
-  | 'states'
-  | 'decor';
-type ShopAvailabilityFilter = 'all' | 'owned' | 'unowned' | 'affordable';
-type ShopSourceFilter = 'all' | 'coins' | 'crypto';
+import {
+  filterShopCryptoItems,
+  filterShopDecor,
+  filterShopEmotes,
+  filterShopOutfits,
+  filterShopPacks,
+  filterShopSets,
+  filterShopStates,
+  filterShopToys,
+  filterShopWishes,
+  resolveCryptoRarityTier,
+  ShopAvailabilityFilter,
+  ShopCatalogCategory,
+  ShopFilterCriteria,
+  ShopRarityFilter,
+  ShopSlotFilter,
+  ShopSourceFilter,
+  SLOT_LABELS,
+} from '../engine/shopFilterEngine';
+import { resolveShopAvailabilityStatus } from '../engine/shopUnlockEngine';
+import { ShopComfortTierBadge, ShopPriceOrLockStatus } from './ShopUnlockStatusFooter';
 
 const SLOT_FILTERS: {
   id: ShopSlotFilter;
@@ -121,15 +128,6 @@ const SLOT_FILTERS: {
   { id: 'back', labelKey: 'shop.filter.back' },
   { id: 'face', labelKey: 'shop.filter.face' },
 ];
-
-const SLOT_LABELS: Record<CatOutfitSlot, string> = {
-  head: 'Headwear',
-  neck: 'Neckwear',
-  top: 'Coat / Blazer',
-  paws: 'Paw Cuffs',
-  back: 'Backwear',
-  face: 'Eyewear',
-};
 
 interface CatOutfitShopViewProps {
   progress: UserProgress;
@@ -231,6 +229,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   requestedSection,
   previewCryptoLoadout,
   onChangePreviewCryptoLoadout,
+  onSelectPersona,
   onPurchaseOrToggleOutfit,
   onPurchaseOrToggleOutfitSet,
   onPurchaseOrToggleToy,
@@ -261,14 +260,22 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     message: string;
     tone: 'success' | 'warning';
   } | null>(null);
+  const invitePlaqueBanner = useDailyPromoBanner('shop-invite-plaque');
+  const freeVsPaidBanner = useDailyPromoBanner('shop-free-vs-paid');
+  const isKidsTrackRestricted = isKidsRestrictedTrack({
+    track: progress.track,
+    learnerFor: progress.learnerFor,
+  });
 
   // Search & Filter states (mirroring Lessons page pattern)
   const [catalogCategory, setCatalogCategory] = useState<ShopCatalogCategory>(
-    requestedSection?.section === 'rub' ? 'packs' : 'all'
+    requestedSection?.section === 'rub'
+      ? 'packs'
+      : requestedSection?.section === 'crypto'
+        ? 'crypto'
+        : 'all'
   );
-  const [sourceFilter, setSourceFilter] = useState<ShopSourceFilter>(
-    requestedSection?.section === 'crypto' ? 'crypto' : 'all'
-  );
+  const [sourceFilter, setSourceFilter] = useState<ShopSourceFilter>('all');
   const [slotFilter, setSlotFilter] = useState<ShopSlotFilter>('all');
   const [rarityFilter, setRarityFilter] = useState<ShopRarityFilter>('all');
   const [statusFilter, setStatusFilter] = useState<ShopAvailabilityFilter>('all');
@@ -296,8 +303,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       setSourceFilter('all');
       setSlotFilter('all');
     } else if (requestedSection.section === 'crypto') {
-      setCatalogCategory('all');
-      setSourceFilter('crypto');
+      setCatalogCategory('crypto');
+      setSourceFilter('all');
       setSlotFilter('all');
     } else {
       setCatalogCategory('all');
@@ -413,171 +420,125 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     return map;
   }, []);
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const cefrStats = useMemo(
-    () => getCefrCompletionStats(progress),
-    [progress.lessonRecords, progress.ownedOutfitIds]
-  );
-
   const pendingMilestoneChests = useMemo(
     () => progress.meowlandProgress?.pendingMilestoneChests ?? [],
     [progress.meowlandProgress?.pendingMilestoneChests]
   );
 
-  const matchesAvailability = (
-    owned: boolean,
-    price: number,
-    canBuyWithCoins = true
-  ): boolean => {
-    if (statusFilter === 'owned') return owned;
-    if (statusFilter === 'unowned') return !owned;
-    if (statusFilter === 'affordable') return !owned && canBuyWithCoins && coins >= price;
-    return true;
-  };
+  const filterCriteria = useMemo<ShopFilterCriteria>(
+    () => ({
+      catalogCategory,
+      sourceFilter,
+      slotFilter,
+      rarityFilter,
+      statusFilter,
+      searchQuery,
+    }),
+    [catalogCategory, sourceFilter, slotFilter, rarityFilter, statusFilter, searchQuery]
+  );
 
-  const showCoinsItems = sourceFilter !== 'crypto';
-  const showCryptoItems = sourceFilter !== 'coins';
+  const filteredOutfits = useMemo(
+    () =>
+      filterShopOutfits({
+        catalog: CAT_OUTFIT_CATALOG,
+        criteria: filterCriteria,
+        ownedOutfitSet,
+        progress,
+      }),
+    [filterCriteria, ownedOutfitSet, progress]
+  );
 
-  const filteredOutfits = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'outfits') {
-      return [];
-    }
-    return CAT_OUTFIT_CATALOG.filter((item) => {
-      if (slotFilter !== 'all' && item.slot !== slotFilter) return false;
-      if (rarityFilter !== 'all' && item.rarity !== rarityFilter) return false;
-      const owned = ownedOutfitSet.has(item.id);
-      if (!matchesAvailability(owned, item.price, isOutfitPurchasableWithCoins(item))) {
-        return false;
-      }
-      if (!normalizedQuery) return true;
-      const haystack = `${item.name} ${item.slot} ${SLOT_LABELS[item.slot]} ${item.rarity} ${item.source} ${item.unlockCondition?.level ?? ''} ${item.description} ${item.ruDescription} ${item.setId ?? ''}`.toLowerCase();
-      return haystack.includes(normalizedQuery);
-    });
-  }, [
-    showCoinsItems,
-    catalogCategory,
-    slotFilter,
-    rarityFilter,
-    ownedOutfitSet,
-    statusFilter,
-    coins,
-    normalizedQuery,
-  ]);
+  const setQuotes = useMemo(
+    () =>
+      CAT_OUTFIT_SETS.map((s) => getOutfitSetQuote(progress, s.id)).filter(
+        (q): q is NonNullable<typeof q> => Boolean(q)
+      ),
+    [progress]
+  );
 
-  const filteredSetQuotes = useMemo(() => {
-    if (!showCoinsItems || catalogCategory !== 'sets') {
-      return [];
-    }
-    return CAT_OUTFIT_SETS.map((s) => getOutfitSetQuote(progress, s.id))
-      .filter((q): q is NonNullable<typeof q> => Boolean(q))
-      .filter((quote) => {
-        if (!matchesAvailability(quote.isFullyOwned, quote.missingBundlePrice)) return false;
-        if (!normalizedQuery) return true;
-        const haystack = `${quote.set.name} ${quote.set.subtitle} ${quote.set.ruSubtitle} ${quote.items.map((i) => i.name).join(' ')}`.toLowerCase();
-        return haystack.includes(normalizedQuery);
-      });
-  }, [showCoinsItems, catalogCategory, progress, statusFilter, coins, normalizedQuery]);
+  const filteredSetQuotes = useMemo(
+    () =>
+      filterShopSets({
+        quotes: setQuotes,
+        criteria: filterCriteria,
+        progress,
+      }),
+    [setQuotes, filterCriteria, progress]
+  );
 
-  const filteredToys = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'toys') return [];
-    if (slotFilter !== 'all') return [];
-    return CAT_TOY_CATALOG.filter((toy) => {
-      const owned = ownedToyIds.includes(toy.id);
-      if (!matchesAvailability(owned, toy.price)) return false;
-      if (!normalizedQuery) return true;
-      return `${toy.name} ${toy.description} ${toy.ruDescription} ${toy.esDescription} toy meowland`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedToyIds, statusFilter, coins, normalizedQuery]);
+  const filteredToys = useMemo(
+    () =>
+      filterShopToys({
+        catalog: CAT_TOY_CATALOG,
+        criteria: filterCriteria,
+        ownedToyIds,
+        progress,
+      }),
+    [filterCriteria, ownedToyIds, progress]
+  );
 
-  const filteredEmotes = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'emotes') return [];
-    if (slotFilter !== 'all') return [];
-    return CAT_EMOTE_CATALOG.filter((emote) => {
-      const owned = ownedEmoteIds.includes(emote.id);
-      if (!matchesAvailability(owned, emote.price)) return false;
-      if (!normalizedQuery) return true;
-      return `${emote.name} ${emote.description} ${emote.ruDescription} ${emote.esDescription} emote emotion`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedEmoteIds, statusFilter, coins, normalizedQuery]);
+  const filteredEmotes = useMemo(
+    () =>
+      filterShopEmotes({
+        catalog: CAT_EMOTE_CATALOG,
+        criteria: filterCriteria,
+        ownedEmoteIds,
+        progress,
+      }),
+    [filterCriteria, ownedEmoteIds, progress]
+  );
 
-  const filteredWishes = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'wishes') return [];
-    if (slotFilter !== 'all') return [];
-    return CAT_WISH_CATALOG.filter((wish) => {
-      const owned = ownedWishIds.includes(wish.id);
-      if (!matchesAvailability(owned, wish.price)) return false;
-      if (!normalizedQuery) return true;
-      return `${wish.name} ${wish.description} ${wish.ruDescription} ${wish.esDescription} wish care feed water nap lost toy`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedWishIds, statusFilter, coins, normalizedQuery]);
+  const filteredWishes = useMemo(
+    () =>
+      filterShopWishes({
+        catalog: CAT_WISH_CATALOG,
+        criteria: filterCriteria,
+        ownedWishIds,
+        progress,
+      }),
+    [filterCriteria, ownedWishIds, progress]
+  );
 
-  const filteredStates = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'states') return [];
-    if (slotFilter !== 'all') return [];
-    return CAT_STATE_CATALOG.filter((st) => {
-      const owned = ownedStateIds.includes(st.id);
-      if (!matchesAvailability(owned, st.price)) return false;
-      if (!normalizedQuery) return true;
-      return `${st.name} ${st.description} ${st.ruDescription} ${st.esDescription} state mood focus stretch joy`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedStateIds, statusFilter, coins, normalizedQuery]);
+  const filteredStates = useMemo(
+    () =>
+      filterShopStates({
+        catalog: CAT_STATE_CATALOG,
+        criteria: filterCriteria,
+        ownedStateIds,
+        progress,
+      }),
+    [filterCriteria, ownedStateIds, progress]
+  );
 
-  const filteredDecor = useMemo(() => {
-    if (!showCoinsItems) return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'decor') return [];
-    if (slotFilter !== 'all') return [];
-    return CAT_DECOR_CATALOG.filter((decor) => {
-      const owned = ownedDecorIds.includes(decor.id);
-      if (!matchesAvailability(owned, decor.price)) return false;
-      if (!normalizedQuery) return true;
-      return `${decor.name} ${decor.description} ${decor.ruDescription} ${decor.esDescription} decor room home`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCoinsItems, catalogCategory, slotFilter, ownedDecorIds, statusFilter, coins, normalizedQuery]);
+  const filteredDecor = useMemo(
+    () =>
+      filterShopDecor({
+        catalog: CAT_DECOR_CATALOG,
+        criteria: filterCriteria,
+        ownedDecorIds,
+        progress,
+      }),
+    [filterCriteria, ownedDecorIds, progress]
+  );
 
-  const filteredCryptoItems = useMemo(() => {
-    if (!showCryptoItems) return [];
-    if (catalogCategory !== 'all') return [];
-    if (slotFilter !== 'all') return [];
-    return CRYPTO_DROP_CATALOG.filter((item) => {
-      const owned = ownedCryptoSet.has(item.id);
-      if (statusFilter === 'owned' && !owned) return false;
-      if (statusFilter === 'unowned' && owned) return false;
-      if (statusFilter === 'affordable') return false;
-      if (!normalizedQuery) return true;
-      return `${item.name} ${item.slotLabel} ${item.rarity} ${item.dropCode} ${item.tagline} ${item.description} crypto usdt trx`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [showCryptoItems, catalogCategory, slotFilter, ownedCryptoSet, statusFilter, normalizedQuery]);
+  const filteredCryptoItems = useMemo(
+    () =>
+      filterShopCryptoItems({
+        catalog: CRYPTO_DROP_CATALOG,
+        criteria: filterCriteria,
+        ownedCryptoSet,
+      }),
+    [filterCriteria, ownedCryptoSet]
+  );
 
-  const filteredPacks = useMemo(() => {
-    if (sourceFilter !== 'all') return [];
-    if (catalogCategory !== 'all' && catalogCategory !== 'packs') return [];
-    if (slotFilter !== 'all') return [];
-    if (statusFilter === 'owned' || statusFilter === 'affordable') return [];
-    return PLATEGA_TARIFFS.filter((tariff) => {
-      if (!normalizedQuery) return true;
-      return `${tariff.name} ${tariff.ruName} ${tariff.description} ${tariff.ruDescription} ${tariff.badgeText} pack coins rub`
-        .toLowerCase()
-        .includes(normalizedQuery);
-    });
-  }, [sourceFilter, catalogCategory, slotFilter, statusFilter, normalizedQuery]);
+  const filteredPacks = useMemo(
+    () =>
+      filterShopPacks({
+        tariffs: PLATEGA_TARIFFS,
+        criteria: filterCriteria,
+      }),
+    [filterCriteria]
+  );
 
   const totalCatalogCount =
     CAT_OUTFIT_CATALOG.length +
@@ -616,6 +577,16 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     setStatusFilter('all');
   };
 
+  const renderLocalizedName = (spec: {
+    name: string;
+    ruName?: string;
+    esName?: string;
+  }) => {
+    if (locale === 'es' && spec.esName) return spec.esName;
+    if (useRussianDescriptions && spec.ruName) return spec.ruName;
+    return spec.name;
+  };
+
   const renderLocalizedDesc = (spec: {
     description: string;
     ruDescription: string;
@@ -624,6 +595,23 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
     if (useRussianDescriptions) return spec.ruDescription;
     if (useSpanishDescriptions && spec.esDescription) return spec.esDescription;
     return spec.description;
+  };
+
+  const renderRarityBadge = (rarity: CatItemRarity, testId?: string) => {
+    const meta = RARITY_META[rarity];
+    return (
+      <span
+        data-testid={testId}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
+      >
+        {rarity === 'legendary' ? (
+          <Crown className="w-2.5 h-2.5 shrink-0" />
+        ) : (
+          <Sparkles className="w-2.5 h-2.5 shrink-0" />
+        )}
+        {t(meta.labelKey)}
+      </span>
+    );
   };
 
   return (
@@ -670,6 +658,148 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Unified Top Promo & Info Banners (close button, 30s bar, next-day cooldown) */}
+      <PromoBannerStack testId="shop-top-banners">
+        {onOpenInviteEarn && !isKidsTrackRestricted && invitePlaqueBanner.visible && (
+          <div
+            data-testid="shop-invite-link-plaque"
+            className="relative overflow-hidden rounded-2xl border border-amber-200/80 dark:border-amber-600/45 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 dark:bg-none dark:bg-[#161e24] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 pr-10 sm:pr-0 min-w-0">
+              <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                  {t('shop.inviteLinkTitle')}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
+                  {t('shop.inviteLinkDesc')}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+              <button
+                type="button"
+                data-testid="shop-open-invite-btn"
+                onClick={onOpenInviteEarn}
+                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+              >
+                <span>{t('shop.inviteLinkCta')}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
+              </button>
+              <button
+                type="button"
+                data-testid="shop-dismiss-invite-plaque-btn"
+                onClick={invitePlaqueBanner.dismiss}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                className="absolute top-2.5 right-2.5 sm:static h-10 w-10 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 inline-flex items-center justify-center shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <PromoCountdownBar
+              bannerId="shop-invite-plaque"
+              onComplete={invitePlaqueBanner.dismiss}
+              reducedMotion={progress.reducedMotion}
+              fillClassName="bg-amber-500 dark:bg-amber-400"
+            />
+          </div>
+        )}
+
+        {freeVsPaidBanner.visible && (
+          <section
+            data-testid="shop-free-vs-paid-card"
+            aria-label={t('shop.freeVsPaid.title')}
+            className="relative overflow-hidden rounded-2xl border border-emerald-200/90 dark:border-white/10 bg-white dark:bg-[#161e24] p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 min-w-0 flex-1 pr-2">
+                <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                  {t('shop.freeVsPaid.title')}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
+                  {t('shop.freeVsPaid.subtitle')}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="shop-dismiss-free-vs-paid-btn"
+                onClick={freeVsPaidBanner.dismiss}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                className="h-9 w-9 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 inline-flex items-center justify-center shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-600/45 bg-emerald-50/50 dark:bg-[#122420] p-3.5 space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  {t('shop.freeVsPaid.freeHeading')}
+                </p>
+                <ul className="space-y-1 text-xs text-slate-800 dark:text-[var(--text-primary)]">
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.free1')}</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.free2')}</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.free3')}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[var(--text-secondary)]">
+                  {t('shop.freeVsPaid.paidHeading')}
+                </p>
+                <ul className="space-y-1 text-xs text-slate-700 dark:text-[var(--text-secondary)]">
+                  <li className="flex items-start gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.paid1')}</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.paid2')}</span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{t('shop.freeVsPaid.paid3')}</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <PromoCountdownBar
+              bannerId="shop-free-vs-paid"
+              onComplete={freeVsPaidBanner.dismiss}
+              reducedMotion={progress.reducedMotion}
+            />
+          </section>
+        )}
+      </PromoBannerStack>
+
+      {/* Companion Persona Switcher (Classic Cat / Pink Teacher Cat) */}
+      <ShopPersonaSwitcher
+        activePersona={activePersona}
+        onSelectPersona={onSelectPersona}
+        onPersonaChanged={(nextPersona) => {
+          onMeow?.();
+          setFeedback({
+            message:
+              nextPersona === 'pink-teacher'
+                ? t('shop.persona.pinkTeacherName')
+                : t('shop.persona.classicName'),
+            tone: 'success',
+          });
+        }}
+      />
 
       {/* Full-Width Catalog Flow */}
       <section className="w-full space-y-5">
@@ -809,8 +939,10 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             onClick={() => {
                               setSourceFilter(src.id);
                               if (src.id === 'crypto') {
-                                setCatalogCategory('all');
+                                setCatalogCategory('crypto');
                                 setSlotFilter('all');
+                              } else if (src.id === 'coins' && catalogCategory === 'crypto') {
+                                setCatalogCategory('all');
                               }
                             }}
                             className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
@@ -842,6 +974,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             { id: 'wishes', label: t('shop.category.wishes', { count: CAT_WISH_CATALOG.length }) },
                             { id: 'states', label: t('shop.category.states', { count: CAT_STATE_CATALOG.length }) },
                             { id: 'decor', label: t('shop.category.decor', { count: CAT_DECOR_CATALOG.length }) },
+                            { id: 'crypto', label: t('shop.category.crypto', { count: CRYPTO_DROP_CATALOG.length }) },
                           ] as { id: ShopCatalogCategory; label: string }[]
                         ).map((opt) => (
                           <button
@@ -906,7 +1039,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Rarity Tier */}
+                    {/* Rarity Tier (Works across all catalogs) */}
                     <div className="space-y-1.5">
                       <span className="block text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
                         {t('shop.filter.rarityLabel')}
@@ -924,12 +1057,6 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               aria-pressed={active}
                               onClick={() => {
                                 setRarityFilter(r);
-                                if (r !== 'all') {
-                                  setSourceFilter('all');
-                                  if (catalogCategory !== 'all' && catalogCategory !== 'outfits') {
-                                    setCatalogCategory('outfits');
-                                  }
-                                }
                               }}
                               className={`min-h-[38px] px-3 py-1 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-colors ${
                                 active
@@ -955,9 +1082,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         {(
                           [
                             { id: 'all', label: t('shop.status.all') },
+                            { id: 'unlocked', label: t('shop.status.unlocked') },
+                            { id: 'locked-quest', label: t('shop.status.lockedQuest') },
+                            { id: 'affordable', label: t('shop.status.affordable') },
                             { id: 'owned', label: t('shop.status.owned') },
                             { id: 'unowned', label: t('shop.status.unowned') },
-                            { id: 'affordable', label: t('shop.status.affordable') },
                           ] as { id: ShopAvailabilityFilter; label: string }[]
                         ).map((st) => (
                           <button
@@ -992,7 +1121,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               </div>
             </div>
 
-            {/* Unified Category Tabs (Sets & Packs inside category tabs only; no duplicate Sets strip) */}
+            {/* Unified Category Tabs (Sets, Packs & Crypto inside category tabs) */}
             <div
               role="tablist"
               aria-label={t('shop.filter.catalogType')}
@@ -1009,6 +1138,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   { id: 'wishes', label: t('shop.category.wishes', { count: CAT_WISH_CATALOG.length }) },
                   { id: 'states', label: t('shop.category.states', { count: CAT_STATE_CATALOG.length }) },
                   { id: 'decor', label: t('shop.category.decor', { count: CAT_DECOR_CATALOG.length }) },
+                  { id: 'crypto', label: t('shop.category.crypto', { count: CRYPTO_DROP_CATALOG.length }) },
                 ] as { id: ShopCatalogCategory; label: string }[]
               ).map((tab) => {
                 const active = catalogCategory === tab.id;
@@ -1045,7 +1175,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
           {pendingMilestoneChests.length > 0 && onOpenPendingChest && (
             <div
               data-testid="shop-pending-chests-section"
-              className="rounded-2xl border border-amber-300/90 dark:border-amber-700/70 bg-gradient-to-r from-amber-50/80 via-white to-purple-50/70 dark:from-amber-950/30 dark:via-[var(--surface-card)] dark:to-purple-950/25 p-4 space-y-3"
+              className="rounded-2xl border border-amber-300/90 dark:border-amber-600/45 bg-gradient-to-r from-amber-50/80 via-white to-purple-50/70 dark:bg-none dark:bg-[#161e24] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -1128,11 +1258,15 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                     isFullyOwned,
                     isFullyEquipped,
                     missingIds,
+                    purchasableMissingIds,
+                    blockedMissingIds,
                     missingBundlePrice,
                     missingRetailPrice,
                     savings,
                   } = quote;
                   const canAffordSet = coins >= missingBundlePrice;
+                  const canBuyRemainingShop =
+                    purchasableMissingIds.length > 0 && missingBundlePrice > 0 && canAffordSet;
 
                   return (
                     <div
@@ -1140,12 +1274,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-outfit-set-${set.id}`}
                       className={`rounded-xl border p-3.5 transition-colors ${
                         isFullyEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161e24]'
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row gap-3.5">
-                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] shrink-0 overflow-hidden relative">
+                        <div className="sm:w-36 h-36 sm:h-auto rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] shrink-0 overflow-hidden relative">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'set', id: set.id }}
                             persona={activePersona}
@@ -1161,7 +1295,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
-                                {set.name}
+                                {locale === 'es'
+                                  ? set.esName ?? set.name
+                                  : useRussianDescriptions
+                                    ? set.ruName ?? set.name
+                                    : set.name}
                               </h3>
                               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap shrink-0">
                                 <Tag className="w-3.5 h-3.5 shrink-0" />
@@ -1169,13 +1307,23 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               </span>
                             </div>
                             <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                              {useRussianDescriptions ? set.ruSubtitle : set.subtitle}
+                              {locale === 'es'
+                                ? set.esSubtitle ?? set.subtitle
+                                : useRussianDescriptions
+                                  ? set.ruSubtitle
+                                  : set.subtitle}
                             </p>
 
                             <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                               {items.map((piece) => {
                                 const pieceOwned = ownedOutfitSet.has(piece.id);
                                 const pieceEquipped = equippedOutfitSet.has(piece.id);
+                                const pieceLabel =
+                                  locale === 'es'
+                                    ? piece.esName ?? piece.name
+                                    : useRussianDescriptions
+                                      ? piece.ruName ?? piece.name
+                                      : piece.name;
                                 return (
                                   <span
                                     key={piece.id}
@@ -1189,7 +1337,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                     }`}
                                   >
                                     <span>{pieceOwned ? '✓' : '·'}</span>
-                                    <span>{piece.name}</span>
+                                    <span>{pieceLabel}</span>
                                   </span>
                                 );
                               })}
@@ -1203,6 +1351,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                   <Check className="w-3.5 h-3.5 shrink-0" />
                                   {t('shop.unlocked')} ({items.length})
                                 </span>
+                              ) : purchasableMissingIds.length === 0 ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+                                  <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                  {t('shop.unlockViaPlay')} ({missingIds.length})
+                                </span>
                               ) : (
                                 <>
                                   <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
@@ -1215,7 +1368,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                     </span>
                                   )}
                                   <span className="text-xs text-slate-500 dark:text-[var(--text-muted)] whitespace-nowrap shrink-0">
-                                    ({missingIds.length} left)
+                                    {blockedMissingIds.length > 0
+                                      ? `(${t('shop.setShopOnlyHint', { count: purchasableMissingIds.length })})`
+                                      : `(${missingIds.length} left)`}
                                   </span>
                                 </>
                               )}
@@ -1225,7 +1380,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               <button
                                 type="button"
                                 data-testid={`shop-set-action-btn-${set.id}`}
-                                disabled={!isFullyOwned && !canAffordSet}
+                                disabled={!isFullyOwned && !canBuyRemainingShop}
                                 onClick={() => {
                                   const res = onPurchaseOrToggleOutfitSet(set.id);
                                   if (res.purchased) {
@@ -1253,7 +1408,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                     ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                     : isFullyOwned
                                       ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                      : canAffordSet
+                                      : canBuyRemainingShop
                                         ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                         : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                                 }`}
@@ -1262,7 +1417,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                   ? t('shop.setEquipped')
                                   : isFullyOwned
                                     ? t('shop.equipSet')
-                                    : t('shop.buySet')}
+                                    : purchasableMissingIds.length === 0
+                                      ? t('shop.lockedBtn')
+                                      : t('shop.buySet')}
                               </button>
                             )}
                           </div>
@@ -1336,12 +1493,22 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 {filteredOutfits.map((item) => {
                   const isOwned = ownedOutfitSet.has(item.id);
                   const isEquipped = equippedOutfitSet.has(item.id);
-                  const purchasable = isOutfitPurchasableWithCoins(item);
-                  const canAfford = purchasable && coins >= item.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: item.source,
+                    price: item.price,
+                    unlockCondition: item.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canBuy = availability.canAfford;
+                  const canTrigger = isOwned || canBuy || canClaimFree;
                   const parentSetName = item.setId ? setNameById.get(item.setId) : null;
                   const rarityMeta = RARITY_META[item.rarity];
-                  const milestoneLevel = item.unlockCondition?.level;
-                  const milestoneStat = milestoneLevel ? cefrStats[milestoneLevel] : null;
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
 
                   return (
                     <div
@@ -1349,12 +1516,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`shop-outfit-${item.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
                           : rarityMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-44 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-44 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'outfit', id: item.id }}
                             accentHex={item.accentHex}
@@ -1387,7 +1554,11 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
                           <div className="flex items-start justify-between gap-2 mt-0.5">
                             <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
-                              {item.name}
+                              {locale === 'es'
+                                ? item.esName ?? item.name
+                                : useRussianDescriptions
+                                  ? item.ruName ?? item.name
+                                  : item.name}
                             </p>
                             <span
                               className="w-3 h-3 rounded-full shrink-0 mt-1 border border-slate-300 dark:border-[var(--border-strong)]"
@@ -1400,48 +1571,34 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             </p>
                           )}
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
-                            {useRussianDescriptions ? item.ruDescription : item.description}
+                            {locale === 'es'
+                              ? item.esDescription ?? item.description
+                              : useRussianDescriptions
+                                ? item.ruDescription
+                                : item.description}
                           </p>
                         </div>
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : item.source === 'milestone' && milestoneStat ? (
-                          <span
-                            data-testid={`shop-outfit-lock-hint-${item.id}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums"
-                          >
-                            <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {t('shop.unlockCefrHint', {
-                              level: milestoneStat.level,
-                              done: milestoneStat.completed,
-                              total: milestoneStat.total,
-                            })}
-                          </span>
-                        ) : item.source === 'chest' ? (
-                          <span
-                            data-testid={`shop-outfit-chest-hint-${item.id}`}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-800 dark:text-purple-300 whitespace-nowrap shrink-0"
-                          >
-                            <Gift className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                            {t('shop.unlockChestHint')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {item.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={isOwned}
+                          source={item.source}
+                          price={item.price}
+                          availability={availability}
+                          unlockCondition={item.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-outfit"
+                          itemId={item.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         <button
                           type="button"
                           data-testid={`shop-outfit-btn-${item.id}`}
-                          disabled={!isOwned && !canAfford}
+                          disabled={!canTrigger}
                           onClick={() => {
                             const res = onPurchaseOrToggleOutfit(item.id);
                             if (res.purchased) {
@@ -1466,7 +1623,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                               : isOwned
                                 ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                : canAfford
+                                : canBuy || canClaimFree
                                   ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                   : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                           }`}
@@ -1475,11 +1632,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             ? t('shop.equipped')
                             : isOwned
                               ? t('shop.equip')
-                              : item.source === 'milestone'
-                                ? t('shop.lockedBtn')
-                                : item.source === 'chest'
-                                  ? t('shop.chestBtn')
-                                  : t('shop.buy')}
+                              : canClaimFree
+                                ? t('shop.claim')
+                                : availability.status === 'locked-quest'
+                                  ? t('shop.lockedBtn')
+                                  : availability.status === 'chest-only'
+                                    ? t('shop.chestBtn')
+                                    : t('shop.buy')}
                         </button>
                       </div>
                     </div>
@@ -1506,19 +1665,33 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 {filteredToys.map((toy) => {
                   const isOwned = ownedToyIds.includes(toy.id);
                   const isActive = isOwned && progress.activeToyId === toy.id;
-                  const canAfford = coins >= toy.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: toy.source,
+                    price: toy.price,
+                    unlockCondition: toy.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canAfford = availability.canAfford;
+                  const canTrigger = isOwned || canAfford || canClaimFree;
+                  const toyMeta = RARITY_META[toy.rarity];
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
                   return (
                     <div
                       key={toy.id}
                       data-testid={`shop-toy-${toy.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : toyMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'toy', id: toy.id }}
                             accentHex={toy.accentHex}
@@ -1531,12 +1704,17 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{toy.name}</p>
-                          {toy.meowlandItemId && (
-                            <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                              {t('shop.toy.syncedMeowland')}
-                            </p>
-                          )}
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            {renderRarityBadge(toy.rarity, `shop-toy-rarity-${toy.id}`)}
+                            {toy.meowlandItemId && (
+                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                                {t('shop.toy.syncedMeowland')}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                            {renderLocalizedName(toy)}
+                          </p>
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(toy)}
                           </p>
@@ -1544,23 +1722,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {toy.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={isOwned}
+                          source={toy.source}
+                          price={toy.price}
+                          availability={availability}
+                          unlockCondition={toy.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-toy"
+                          itemId={toy.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         {onPurchaseOrToggleToy && (
                           <button
                             type="button"
                             data-testid={`shop-toy-btn-${toy.id}`}
-                            disabled={!isOwned && !canAfford}
+                            disabled={!canTrigger}
                             onClick={() => {
                               const res = onPurchaseOrToggleToy(toy.id);
                               if (res.purchased || res.equipped) {
@@ -1585,7 +1765,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
                                   ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                  : canAfford
+                                  : canAfford || canClaimFree
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                     : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
@@ -1594,7 +1774,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               ? t('shop.toy.putAway')
                               : isOwned
                                 ? t('shop.toy.placeActive')
-                                : t('shop.buy')}
+                                : canClaimFree
+                                  ? t('shop.claim')
+                                  : availability.status === 'locked-quest'
+                                    ? t('shop.lockedBtn')
+                                    : availability.status === 'chest-only'
+                                      ? t('shop.chestBtn')
+                                      : t('shop.buy')}
                           </button>
                         )}
                       </div>
@@ -1621,17 +1807,31 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                 {filteredEmotes.map((emote) => {
                   const isOwned = ownedEmoteIds.includes(emote.id);
-                  const canAfford = coins >= emote.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: emote.source,
+                    price: emote.price,
+                    unlockCondition: emote.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canAfford = availability.canAfford;
+                  const canTrigger = isOwned || canAfford || canClaimFree;
+                  const emoteMeta = RARITY_META[emote.rarity];
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
                   return (
                     <div
                       key={emote.id}
                       data-testid={`shop-emote-${emote.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 ${
-                        isOwned ? 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/20' : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                        isOwned ? 'border-emerald-300 dark:border-emerald-500/60 bg-emerald-50/20 dark:bg-[#122420]' : emoteMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'emote', id: emote.id }}
                             persona={activePersona}
@@ -1645,7 +1845,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{emote.name}</p>
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            {renderRarityBadge(emote.rarity, `shop-emote-rarity-${emote.id}`)}
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                            {renderLocalizedName(emote)}
+                          </p>
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(emote)}
                           </p>
@@ -1653,22 +1858,24 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {emote.starter || isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {emote.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={Boolean(emote.starter || isOwned)}
+                          source={emote.source}
+                          price={emote.price}
+                          availability={availability}
+                          unlockCondition={emote.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-emote"
+                          itemId={emote.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         <button
                           type="button"
                           data-testid={`shop-emote-btn-${emote.id}`}
-                          disabled={!isOwned && !canAfford}
+                          disabled={!canTrigger}
                           onClick={() => {
                             if (isOwned) {
                               onMeow?.();
@@ -1693,12 +1900,20 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                             isOwned
                               ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                              : canAfford
+                              : canAfford || canClaimFree
                                 ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                 : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                           }`}
                         >
-                          {isOwned ? t('shop.emote.play') : t('shop.buy')}
+                          {isOwned
+                            ? t('shop.emote.play')
+                            : canClaimFree
+                              ? t('shop.claim')
+                              : availability.status === 'locked-quest'
+                                ? t('shop.lockedBtn')
+                                : availability.status === 'chest-only'
+                                  ? t('shop.chestBtn')
+                                  : t('shop.buy')}
                         </button>
                       </div>
                     </div>
@@ -1725,19 +1940,33 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 {filteredWishes.map((wish) => {
                   const isOwned = ownedWishIds.includes(wish.id);
                   const isActive = isOwned && activeWishId === wish.id;
-                  const canAfford = coins >= wish.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: wish.source,
+                    price: wish.price,
+                    unlockCondition: wish.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canAfford = availability.canAfford;
+                  const canTrigger = isOwned || canAfford || canClaimFree;
+                  const wishMeta = RARITY_META[wish.rarity];
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
                   return (
                     <div
                       key={wish.id}
                       data-testid={`shop-wish-${wish.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : wishMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'wish', id: wish.id }}
                             accentHex={wish.accentHex}
@@ -1750,7 +1979,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{wish.name}</p>
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            {renderRarityBadge(wish.rarity, `shop-wish-rarity-${wish.id}`)}
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                            {renderLocalizedName(wish)}
+                          </p>
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(wish)}
                           </p>
@@ -1758,23 +1992,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {wish.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={isOwned}
+                          source={wish.source}
+                          price={wish.price}
+                          availability={availability}
+                          unlockCondition={wish.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-wish"
+                          itemId={wish.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         {onPurchaseOrToggleWish && (
                           <button
                             type="button"
                             data-testid={`shop-wish-btn-${wish.id}`}
-                            disabled={!isOwned && !canAfford}
+                            disabled={!canTrigger}
                             onClick={() => {
                               const res = onPurchaseOrToggleWish(wish.id);
                               if (res.purchased || res.activated) {
@@ -1806,7 +2042,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
                                   ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                  : canAfford
+                                  : canAfford || canClaimFree
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                     : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
@@ -1817,7 +2053,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 ? t('shop.wish.active')
                                 : isOwned
                                   ? t('shop.wish.grant')
-                                  : t('shop.buy')}
+                                  : canClaimFree
+                                    ? t('shop.claim')
+                                    : availability.status === 'locked-quest'
+                                      ? t('shop.lockedBtn')
+                                      : availability.status === 'chest-only'
+                                        ? t('shop.chestBtn')
+                                        : t('shop.buy')}
                           </button>
                         )}
                       </div>
@@ -1845,19 +2087,33 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 {filteredStates.map((st) => {
                   const isOwned = ownedStateIds.includes(st.id);
                   const isActive = isOwned && activeStateId === st.id;
-                  const canAfford = coins >= st.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: st.source,
+                    price: st.price,
+                    unlockCondition: st.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canAfford = availability.canAfford;
+                  const canTrigger = isOwned || canAfford || canClaimFree;
+                  const stateMeta = RARITY_META[st.rarity];
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
                   return (
                     <div
                       key={st.id}
                       data-testid={`shop-state-${st.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isActive
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : stateMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'state', id: st.id }}
                             persona={activePersona}
@@ -1871,7 +2127,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{st.name}</p>
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            {renderRarityBadge(st.rarity, `shop-state-rarity-${st.id}`)}
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                            {renderLocalizedName(st)}
+                          </p>
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {renderLocalizedDesc(st)}
                           </p>
@@ -1879,23 +2140,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {st.starter || isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {st.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={Boolean(st.starter || isOwned)}
+                          source={st.source}
+                          price={st.price}
+                          availability={availability}
+                          unlockCondition={st.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-state"
+                          itemId={st.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         {onPurchaseOrToggleState && (
                           <button
                             type="button"
                             data-testid={`shop-state-btn-${st.id}`}
-                            disabled={!isOwned && !canAfford}
+                            disabled={!canTrigger}
                             onClick={() => {
                               const res = onPurchaseOrToggleState(st.id);
                               if (res.purchased || res.activated) {
@@ -1915,7 +2178,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
                                   ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                  : canAfford
+                                  : canAfford || canClaimFree
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                     : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
@@ -1924,7 +2187,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               ? t('shop.state.active')
                               : isOwned
                                 ? t('shop.state.activate')
-                                : t('shop.buy')}
+                                : canClaimFree
+                                  ? t('shop.claim')
+                                  : availability.status === 'locked-quest'
+                                    ? t('shop.lockedBtn')
+                                    : availability.status === 'chest-only'
+                                      ? t('shop.chestBtn')
+                                      : t('shop.buy')}
                           </button>
                         )}
                       </div>
@@ -1941,30 +2210,57 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
               data-testid="shop-decor-section"
               className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 space-y-3.5"
             >
-              <div className="flex items-center gap-1.5">
-                <Home className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
-                  {t('shop.category.decor', { count: filteredDecor.length })}
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Home className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
+                    {t('shop.category.decor', { count: filteredDecor.length })}
+                  </h2>
+                </div>
+                <ShopComfortTierBadge
+                  comfortTier={careStatus.comfortTier}
+                  locale={locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en'}
+                  badgeText={t('shop.decor.comfortTierBadge', {
+                    score: careStatus.comfortTier.score,
+                    level: careStatus.comfortTier.tier.tierLevel,
+                  })}
+                  overflowText={t('shop.decor.comfortOverflow', {
+                    extra: careStatus.comfortTier.overflowPoints,
+                  })}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                 {filteredDecor.map((decor) => {
                   const isOwned = ownedDecorIds.includes(decor.id);
                   const isEquipped = isOwned && equippedDecorIds.includes(decor.id);
-                  const canAfford = coins >= decor.price;
+                  const availability = resolveShopAvailabilityStatus({
+                    progress,
+                    isOwned,
+                    source: decor.source,
+                    price: decor.price,
+                    unlockCondition: decor.unlockCondition,
+                  });
+                  const canClaimFree =
+                    !isOwned &&
+                    availability.status === 'unlocked' &&
+                    !availability.canBuyWithCoins;
+                  const canAfford = availability.canAfford;
+                  const canTrigger = isOwned || canAfford || canClaimFree;
+                  const decorMeta = RARITY_META[decor.rarity];
+                  const cardLocale = locale === 'ru' || useRussianDescriptions ? 'ru' : locale === 'es' ? 'es' : 'en';
                   return (
                     <div
                       key={decor.id}
                       data-testid={`shop-decor-${decor.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : decorMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'decor', id: decor.id }}
                             accentHex={decor.accentHex}
@@ -1977,7 +2273,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{decor.name}</p>
+                          <div className="flex items-center justify-between gap-1.5 mb-1">
+                            {renderRarityBadge(decor.rarity, `shop-decor-rarity-${decor.id}`)}
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                            {renderLocalizedName(decor)}
+                          </p>
                           <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                             {t('shop.decor.comfortPlus', { bonus: decor.comfortBonus })}
                             {decor.meowlandPlaceableId ? ` · ${t('shop.toy.syncedMeowland')}` : ''}
@@ -1989,23 +2290,25 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       </div>
 
                       <div className="pt-2.5 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                        {isOwned ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0 tabular-nums">
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            {t('shop.unlocked')}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
-                            <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                            {decor.price} Coins
-                          </span>
-                        )}
+                        <ShopPriceOrLockStatus
+                          isOwned={isOwned}
+                          source={decor.source}
+                          price={decor.price}
+                          availability={availability}
+                          unlockCondition={decor.unlockCondition}
+                          locale={cardLocale}
+                          testIdPrefix="shop-decor"
+                          itemId={decor.id}
+                          unlockedLabel={t('shop.unlocked')}
+                          readyLabel={t('shop.readyToClaim')}
+                          chestHintLabel={t('shop.unlockChestHint')}
+                        />
 
                         {onPurchaseOrToggleDecor && (
                           <button
                             type="button"
                             data-testid={`shop-decor-btn-${decor.id}`}
-                            disabled={!isOwned && !canAfford}
+                            disabled={!canTrigger}
                             onClick={() => {
                               const res = onPurchaseOrToggleDecor(decor.id);
                               if (res.purchased || res.equipped) {
@@ -2030,7 +2333,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 ? 'bg-slate-900 dark:bg-emerald-600 text-white hover:bg-slate-800 dark:hover:bg-emerald-500'
                                 : isOwned
                                   ? 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
-                                  : canAfford
+                                  : canAfford || canClaimFree
                                     ? 'bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950'
                                     : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)] cursor-not-allowed'
                             }`}
@@ -2039,7 +2342,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               ? t('shop.decor.removeStudio')
                               : isOwned
                                 ? t('shop.decor.placeStudio')
-                                : t('shop.buy')}
+                                : canClaimFree
+                                  ? t('shop.claim')
+                                  : availability.status === 'locked-quest'
+                                    ? t('shop.lockedBtn')
+                                    : availability.status === 'chest-only'
+                                      ? t('shop.chestBtn')
+                                      : t('shop.buy')}
                           </button>
                         )}
                       </div>
@@ -2073,6 +2382,8 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                   const isOwned = ownedCryptoSet.has(item.id);
                   const isEquipped = isCryptoItemEquipped(effectiveCryptoLoadout, item.id);
                   const trxEst = estimateTrxAmount(item.priceUsdt);
+                  const cryptoRarity = resolveCryptoRarityTier(item.rarity);
+                  const cryptoMeta = RARITY_META[cryptoRarity];
 
                   return (
                     <article
@@ -2080,12 +2391,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                       data-testid={`crypto-drop-card-${item.id}`}
                       className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                         isEquipped
-                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/25'
-                          : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]'
+                          ? 'border-emerald-500 bg-emerald-50/30 dark:bg-[#122420] dark:border-emerald-500/75'
+                          : cryptoMeta.cardFrameClass
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] overflow-hidden">
+                        <div className="relative h-40 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e4ede7] via-[#eef4f0] to-[#d9e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                           <Interactive3DItemPreview
                             descriptor={{ kind: 'crypto', id: item.id }}
                             accentHex={item.accentHex}
@@ -2097,15 +2408,16 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         </div>
 
                         <div>
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="font-semibold text-slate-500 dark:text-[var(--text-muted)] truncate">
-                              {item.dropCode} · {item.slotLabel}
-                            </span>
+                          <div className="flex items-center justify-between gap-2 text-[11px] mb-1">
+                            {renderRarityBadge(cryptoRarity, `shop-crypto-rarity-${item.id}`)}
                             <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
                               <Coins className="w-3 h-3 shrink-0" />
                               USDT / TRX
                             </span>
                           </div>
+                          <p className="text-[11px] font-semibold text-slate-500 dark:text-[var(--text-muted)] truncate">
+                            {item.dropCode} · {item.slotLabel}
+                          </p>
                           <div className="flex items-start justify-between gap-2 mt-0.5">
                             <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)] leading-snug">
                               {item.name}
@@ -2209,90 +2521,6 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             </div>
           )}
 
-          {/* Invite & Earn Plaque */}
-          {onOpenInviteEarn && (
-            <div
-              data-testid="shop-invite-link-plaque"
-              className="rounded-2xl border border-amber-200/80 dark:border-amber-800/70 bg-gradient-to-r from-amber-50/70 via-white to-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="flex items-start gap-2.5 min-w-0">
-                <Gift className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
-                    {t('shop.inviteLinkTitle')}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">
-                    {t('shop.inviteLinkDesc')}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-testid="shop-open-invite-btn"
-                onClick={onOpenInviteEarn}
-                className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-              >
-                <span>{t('shop.inviteLinkCta')}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-emerald-300" />
-              </button>
-            </div>
-          )}
-      </section>
-
-      {/* Clear Free Forever Core vs. Optional Cosmetic Support Contrast */}
-      <section
-        data-testid="shop-free-vs-paid-card"
-        aria-label={t('shop.freeVsPaid.title')}
-        className="rounded-2xl border border-emerald-200/90 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-5 space-y-3"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-          <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
-            {t('shop.freeVsPaid.title')}
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t('shop.freeVsPaid.subtitle')}</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/50 dark:bg-emerald-950/35 p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-              {t('shop.freeVsPaid.freeHeading')}
-            </p>
-            <ul className="space-y-1 text-xs text-slate-800 dark:text-[var(--text-primary)]">
-              <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.free1')}</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.free2')}</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.free3')}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-[var(--text-secondary)]">
-              {t('shop.freeVsPaid.paidHeading')}
-            </p>
-            <ul className="space-y-1 text-xs text-slate-700 dark:text-[var(--text-secondary)]">
-              <li className="flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.paid1')}</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.paid2')}</span>
-              </li>
-              <li className="flex items-start gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                <span>{t('shop.freeVsPaid.paid3')}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
       </section>
 
       {/* TRON USDT/TRX Checkout Modal for Mixed Crypto Drops */}
@@ -2483,7 +2711,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                 </div>
 
                 <div className={`rounded-xl border p-3.5 space-y-2.5 ${itemMeta.cardFrameClass}`}>
-                  <div className="relative h-36 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] overflow-hidden">
+                  <div className="relative h-36 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
                     <Interactive3DItemPreview
                       descriptor={{ kind: 'outfit', id: roll.item.id }}
                       accentHex={roll.item.accentHex}

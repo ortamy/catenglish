@@ -211,7 +211,7 @@ interface CatTownViewProps {
 
 const LEVEL_BADGE_STYLES: Record<string, string> = {
   A1: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/80',
-  'A1–A2': 'bg-teal-100 text-teal-900 border-teal-300',
+  'A1–A2': 'bg-teal-100 dark:bg-[#132928] text-teal-900 dark:text-teal-200 border-teal-300 dark:border-teal-600/50',
   A2: 'bg-sky-100 dark:bg-sky-900/45 text-sky-900 dark:text-sky-300 border-sky-300',
   'A2–B1': 'bg-amber-100 dark:bg-amber-900/45 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700/70',
   B1: 'bg-indigo-100 dark:bg-indigo-900/45 text-indigo-900 dark:text-indigo-300 border-indigo-300',

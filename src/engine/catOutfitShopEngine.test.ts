@@ -146,6 +146,42 @@ test('expanded catalog covers headwear, neckwear, top, paws, face, and backwear 
     'bumblebee-sweater',
     'bumblebee-collar',
     'bumblebee-wings',
+    'cinder-helmet',
+    'cinder-cloak',
+    'cinder-armor',
+    'cinder-gauntlets',
+    'lily-crown',
+    'lily-shawl',
+    'lily-bracelet',
+    'lily-ripple',
+    'cloud-tea-beret',
+    'cloud-tea-cardigan',
+    'cloud-tea-teapot-charm',
+    'cloud-tea-steam-tray',
+    'origami-crane-crest',
+    'origami-kimono-wrap',
+    'origami-ribbon-cuffs',
+    'origami-paper-wings',
+    'dawn-brass-astrolabe',
+    'dawn-star-cloak',
+    'dawn-compass-collar',
+    'dawn-star-mittens',
+    'moss-terrace-cap',
+    'moss-terrace-sweater',
+    'moss-terrace-scarf',
+    'moss-terrace-planter',
+    'sakura-petal-specs',
+    'pearl-cat-mask',
+    'amber-tea-monocle',
+    'cloud-paw-warmers',
+    'moonstone-bangles',
+    'matcha-bell-ribbon',
+    'celadon-jade-amulet',
+    'lavender-shawl-wrap',
+    'kite-wind-pack',
+    'lantern-firefly-pack',
+    'waffle-beret',
+    'aurora-halos',
   ] as const;
 
   for (const id of expectedIds) {
@@ -395,7 +431,7 @@ test('every catalog item carries a valid rarity tier and blocks direct coin purc
   assert.equal(milestoneBuy.nextProgress.coins, state.coins);
 });
 
-test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 20% discount and unique ids', async () => {
+test('7 new themed outfit sets and 2 legendary animated sets are registered with 4 pieces each, one per slot, 20% discount and unique ids', async () => {
   const engine = await import('./catOutfitShopEngine');
   const expectedNewSets = [
     'bakery-barista-set',
@@ -405,7 +441,10 @@ test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 
     'rainy-day-commuter-set',
     'cinema-director-set',
     'bumblebee-cat-set',
+    'cinder-knight-set',
+    'pond-lily-set',
   ] as const;
+  const legendarySetIds = new Set<string>(['cinder-knight-set', 'pond-lily-set']);
   const allSetIds = engine.CAT_OUTFIT_SETS.map((s) => s.id);
   assert.equal(new Set(allSetIds).size, allSetIds.length, 'set ids must be unique');
   for (const id of expectedNewSets) {
@@ -413,6 +452,12 @@ test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 
     assert.ok(setSpec, `Missing new set ${id}`);
     assert.equal(setSpec.itemIds.length, 4, `Set ${id} must have exactly 4 items`);
     assert.equal(setSpec.discountPercent, 20);
+    if (legendarySetIds.has(id)) {
+      assert.ok(setSpec.name && setSpec.name.trim().length > 0, `Set ${id} missing EN name`);
+      assert.ok(setSpec.ruName && setSpec.ruName.trim().length > 0, `Set ${id} missing RU name`);
+      assert.ok(setSpec.esName && setSpec.esName.trim().length > 0, `Set ${id} missing ES name`);
+      assert.ok(setSpec.esSubtitle && setSpec.esSubtitle.trim().length > 0, `Set ${id} missing ES subtitle`);
+    }
     const items = setSpec.itemIds.map((itemId) =>
       CAT_OUTFIT_CATALOG.find((item) => item.id === itemId)
     );
@@ -422,13 +467,19 @@ test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 
       assert.equal(item!.source, 'shop');
       assert.ok(item!.price > 0);
       assert.equal(item!.keepsPinkBowVisible, true);
+      if (legendarySetIds.has(id)) {
+        assert.equal(item!.rarity, 'legendary', `${item!.id} must be legendary rarity`);
+        assert.ok(item!.ruName && item!.ruName.trim().length > 0, `${item!.id} missing RU name`);
+        assert.ok(item!.esName && item!.esName.trim().length > 0, `${item!.id} missing ES name`);
+        assert.ok(item!.esDescription && item!.esDescription.trim().length > 0, `${item!.id} missing ES description`);
+      }
     }
     const slots = new Set(items.map((item) => item!.slot));
     assert.equal(slots.size, 4, `Set ${id} must occupy 4 distinct slots`);
   }
 
   // Full-set purchase equips all 4 pieces and charges the 20% bundle price.
-  let state = awardCoinsInProgress(createInitialProgress(), 2000);
+  let state = awardCoinsInProgress(createInitialProgress(), 3000);
   for (const id of expectedNewSets) {
     const quote = engine.getOutfitSetQuote(state, id);
     assert.ok(quote);
@@ -446,8 +497,8 @@ test('7 new themed outfit sets are registered with 4 pieces each, one per slot, 
     }
   }
 
-  // Catalog exposes exactly 5 legacy + 7 new = 12 sets; every legacy set id is untouched.
-  assert.equal(engine.CAT_OUTFIT_SETS.length, 12);
+  // Catalog exposes 5 legacy + 7 boutique + 2 legendary + 4 wave 2 = 18 sets; every legacy set id is untouched.
+  assert.equal(engine.CAT_OUTFIT_SETS.length, 18);
   for (const legacy of [
     'pastel-cozy-set',
     'scholar-blazer-set',

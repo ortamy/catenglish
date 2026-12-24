@@ -1095,7 +1095,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
                           onClick={() => handlePickSpellCube(block.id)}
                           className={`min-w-[40px] min-h-[38px] px-2 rounded-xl border-2 text-sm font-black transition-colors ${
                             picked
-                              ? 'opacity-35 border-slate-200 bg-slate-100 text-slate-400 cursor-default'
+                              ? 'opacity-45 border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#1a232b] text-slate-400 dark:text-slate-500 cursor-default'
                               : TILE_ACCENT_CLASSES[
                                   (block.colorIndex ?? 0) % TILE_ACCENT_CLASSES.length
                                 ]

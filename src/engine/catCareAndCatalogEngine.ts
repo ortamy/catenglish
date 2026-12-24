@@ -2,9 +2,12 @@ import type {
   CatCareState,
   CatDecorId,
   CatEmoteId,
+  CatItemRarity,
+  CatItemSource,
   CatStateId,
   CatToyId,
   CatWishId,
+  ShopUnlockCondition,
   UserProgress,
 } from '../types/learning.ts';
 import type {
@@ -13,6 +16,23 @@ import type {
   MeowlandPlaceableId,
 } from './meowlandInventoryEngine.ts';
 import { awardActivityProgress, getTodayIso } from './progressEngine.ts';
+import {
+  claimUnlockedRewardIdempotent,
+  evaluateShopUnlock,
+  formatShopUnlockReason,
+} from './shopUnlockEngine.ts';
+import {
+  resolveRoomComfortTier,
+  type RoomComfortTierResolution,
+  WAVE2_DECOR_CATALOG,
+  WAVE2_EMOTE_CATALOG,
+  WAVE2_STATE_CATALOG,
+  WAVE2_TOY_CATALOG,
+  WAVE2_WISH_CATALOG,
+} from './shopWave2CareCatalog.ts';
+
+export { ROOM_COMFORT_TIERS, resolveRoomComfortTier } from './shopWave2CareCatalog.ts';
+export type { RoomComfortTierResolution, RoomComfortTierSpec } from './shopWave2CareCatalog.ts';
 
 export type CatNeedKind = 'eat' | 'drink' | 'sleep';
 
@@ -28,6 +48,11 @@ export type EmoteStageReaction =
 export interface CatToySpec {
   id: CatToyId;
   name: string;
+  ruName: string;
+  esName: string;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: ShopUnlockCondition;
   price: number;
   accentHex: string;
   emoji: string;
@@ -42,6 +67,11 @@ export interface CatToySpec {
 export interface CatEmoteSpec {
   id: CatEmoteId;
   name: string;
+  ruName: string;
+  esName: string;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: ShopUnlockCondition;
   price: number;
   accentHex: string;
   emoji: string;
@@ -56,6 +86,11 @@ export interface CatEmoteSpec {
 export interface CatDecorSpec {
   id: CatDecorId;
   name: string;
+  ruName: string;
+  esName: string;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: ShopUnlockCondition;
   price: number;
   accentHex: string;
   emoji: string;
@@ -69,6 +104,11 @@ export interface CatDecorSpec {
 export interface CatWishSpec {
   id: CatWishId;
   name: string;
+  ruName: string;
+  esName: string;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: ShopUnlockCondition;
   price: number;
   accentHex: string;
   emoji: string;
@@ -84,6 +124,11 @@ export interface CatWishSpec {
 export interface CatStateSpec {
   id: CatStateId;
   name: string;
+  ruName: string;
+  esName: string;
+  rarity: CatItemRarity;
+  source: CatItemSource;
+  unlockCondition?: ShopUnlockCondition;
   price: number;
   accentHex: string;
   emoji: string;
@@ -125,6 +170,10 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
   {
     id: 'soft-brush',
     name: 'Soft Grooming Brush',
+    ruName: 'Мягкая щётка',
+    esName: 'Cepillo Suave',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#10B981',
     emoji: '🪮',
@@ -138,6 +187,10 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
   {
     id: 'fish-treat',
     name: 'Crispy Salmon Treat',
+    ruName: 'Лососёвое лакомство',
+    esName: 'Bocado de Salmón',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#F97316',
     emoji: '🐟',
@@ -151,6 +204,10 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
   {
     id: 'yarn-ball',
     name: 'Mint Yarn Ball',
+    ruName: 'Мятный клубок пряжи',
+    esName: 'Ovillo Menta',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 20,
     accentHex: '#EC4899',
     emoji: '🧶',
@@ -162,8 +219,29 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
     stageReaction: 'dance',
   },
   {
+    id: 'espresso-cup',
+    name: 'Oat Cortado Cup',
+    ruName: 'Чашка овсяного кортадо',
+    esName: 'Cortado de Avena',
+    rarity: 'uncommon',
+    source: 'shop',
+    price: 20,
+    accentHex: '#D97706',
+    emoji: '☕',
+    description: 'Warm ceramic café cup for Meowland Harbor & Town Square interactions. Syncs with your bag.',
+    ruDescription: 'Тёплая керамическая чашка кортадо для встреч на площади и у пирса Meowland.',
+    esDescription: 'Taza cálida de cortado para encuentros en la plaza de Meowland. Sincronizada con tu mochila.',
+    meowlandItemId: 'espresso-cup',
+    englishCue: 'Serve a warm oat cortado beside the café counter.',
+    stageReaction: 'happy',
+  },
+  {
     id: 'feather-wand',
     name: 'Sky Feather Wand',
+    ruName: 'Удочка с пёрышком',
+    esName: 'Varita de Plumas',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     accentHex: '#38BDF8',
     emoji: '🪶',
@@ -174,8 +252,29 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
     stageReaction: 'investigate',
   },
   {
+    id: 'magnifier',
+    name: 'Brass Detective Loupe',
+    ruName: 'Латунная лупа сыщика',
+    esName: 'Lupa de Latón',
+    rarity: 'rare',
+    source: 'shop',
+    price: 25,
+    accentHex: '#8B5CF6',
+    emoji: '🔍',
+    description: 'Polished brass pocket magnifier for inspecting Meowland clues and word suffixes.',
+    ruDescription: 'Полированная латунная лупа для расследования подсказок и суффиксов в Meowland.',
+    esDescription: 'Lupa de latón pulido para investigar pistas y sufijos en Meowland.',
+    meowlandItemId: 'magnifier',
+    englishCue: 'Inspect the subtle word clues through the brass lens!',
+    stageReaction: 'investigate',
+  },
+  {
     id: 'snapshot-camera',
     name: 'Retro Pocket Camera',
+    ruName: 'Ретро-камера',
+    esName: 'Cámara Retro',
+    rarity: 'rare',
+    source: 'shop',
     price: 30,
     accentHex: '#3B82F6',
     emoji: '📷',
@@ -189,6 +288,10 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
   {
     id: 'ribbon-gift',
     name: 'Mint Ribbon Parcel',
+    ruName: 'Коробка с мятным бантом',
+    esName: 'Regalo con Lazo',
+    rarity: 'mythic',
+    source: 'shop',
     price: 35,
     accentHex: '#059669',
     emoji: '🎁',
@@ -199,12 +302,17 @@ export const CAT_TOY_CATALOG: readonly CatToySpec[] = [
     englishCue: 'Present a surprise gift parcel beside the lamp.',
     stageReaction: 'celebrate',
   },
+  ...WAVE2_TOY_CATALOG,
 ];
 
 export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'purr-happy',
     name: 'Warm Purr & Nod',
+    ruName: 'Тёплое мурлыканье',
+    esName: 'Ronroneo Cálido',
+    rarity: 'common',
+    source: 'starter',
     price: 0,
     starter: true,
     accentHex: '#10B981',
@@ -218,6 +326,10 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'celebrate-spin',
     name: 'Victory Hop & Spin',
+    ruName: 'Победный прыжок',
+    esName: 'Salto de Victoria',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#F59E0B',
     emoji: '🎉',
@@ -230,6 +342,10 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'curious-tilt',
     name: 'Detective Head Tilt',
+    ruName: 'Любопытный наклон',
+    esName: 'Inclinación Curiosa',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#0EA5E9',
     emoji: '🧐',
@@ -242,6 +358,10 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'pounce-play',
     name: 'Runway Pose Twirl',
+    ruName: 'Подиумный поворот',
+    esName: 'Giro de Pasarela',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 20,
     accentHex: '#EC4899',
     emoji: '✨',
@@ -254,6 +374,10 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'zen-stretch',
     name: 'Sunny Yoga Stretch',
+    ruName: 'Солнечная потягушка',
+    esName: 'Estiramiento Solar',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     accentHex: '#34D399',
     emoji: '🧘',
@@ -266,6 +390,10 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
   {
     id: 'starry-dance',
     name: 'Starlight Rhythm Dance',
+    ruName: 'Звёздный танец',
+    esName: 'Baile Estelar',
+    rarity: 'rare',
+    source: 'shop',
     price: 35,
     accentHex: '#6366F1',
     emoji: '🪩',
@@ -275,12 +403,17 @@ export const CAT_EMOTE_CATALOG: readonly CatEmoteSpec[] = [
     stageReaction: 'dance',
     englishCue: 'Dance along to celebrate a bright streak!',
   },
+  ...WAVE2_EMOTE_CATALOG,
 ];
 
 export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'picnic-blanket',
     name: 'Picnic Blanket',
+    ruName: 'Плед для пикника',
+    esName: 'Manta de Picnic',
+    rarity: 'common',
+    source: 'shop',
     price: 20,
     accentHex: '#10B981',
     emoji: '🧺',
@@ -293,6 +426,10 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'cozy-cushion',
     name: 'Velvet Cushion',
+    ruName: 'Бархатная подушка',
+    esName: 'Cojín de Terciopelo',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     accentHex: '#F59E0B',
     emoji: '🛋️',
@@ -305,6 +442,10 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'message-sign',
     name: 'Chalkboard Sign',
+    ruName: 'Меловая табличка',
+    esName: 'Pizarra de Madera',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     accentHex: '#0EA5E9',
     emoji: '🪧',
@@ -317,6 +458,10 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'paper-lantern',
     name: 'Paper Lantern',
+    ruName: 'Бумажный фонарик',
+    esName: 'Farolillo de Papel',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 30,
     accentHex: '#EF4444',
     emoji: '🏮',
@@ -329,6 +474,10 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'mini-boombox',
     name: 'Mini Boombox',
+    ruName: 'Мини-бумбокс',
+    esName: 'Mini Boombox',
+    rarity: 'rare',
+    source: 'shop',
     price: 40,
     accentHex: '#6366F1',
     emoji: '📻',
@@ -341,6 +490,10 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
   {
     id: 'warm-cat-tree',
     name: 'Oak Cat Tower',
+    ruName: 'Дубовый домик-когтеточка',
+    esName: 'Torre de Roble',
+    rarity: 'mythic',
+    source: 'shop',
     price: 45,
     accentHex: '#D97706',
     emoji: '🪵',
@@ -349,12 +502,17 @@ export const CAT_DECOR_CATALOG: readonly CatDecorSpec[] = [
     ruDescription: 'Двухъярусная дубовая башня-когтеточка (+14 к уюту) прямо в 3D-студии.',
     esDescription: 'Torre de roble de dos niveles para gatos (+14 confort) en el estudio 3D.',
   },
+  ...WAVE2_DECOR_CATALOG,
 ];
 
 export const CAT_WISH_CATALOG: readonly CatWishSpec[] = [
   {
     id: 'cozy-feast-wish',
     name: 'Golden Salmon Feast Wish',
+    ruName: 'Желание лососёвого ужина',
+    esName: 'Deseo de Salmón Dorado',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#F97316',
     emoji: '🍽️',
@@ -368,6 +526,10 @@ export const CAT_WISH_CATALOG: readonly CatWishSpec[] = [
   {
     id: 'crystal-spring-wish',
     name: 'Sparkling Spring Bowl Wish',
+    ruName: 'Желание родниковой воды',
+    esName: 'Deseo de Agua Cristalina',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#0EA5E9',
     emoji: '💧',
@@ -381,6 +543,10 @@ export const CAT_WISH_CATALOG: readonly CatWishSpec[] = [
   {
     id: 'moonlit-nap-wish',
     name: 'Cloud Nine Nap Wish',
+    ruName: 'Желание лунного сна',
+    esName: 'Deseo de Siesta Lunar',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 20,
     accentHex: '#8B5CF6',
     emoji: '🌙',
@@ -394,6 +560,10 @@ export const CAT_WISH_CATALOG: readonly CatWishSpec[] = [
   {
     id: 'lost-toy-detective-wish',
     name: 'Lost-Toy Mystery Wish',
+    ruName: 'Загадка пропавшей игрушки',
+    esName: 'Deseo del Juguete Perdido',
+    rarity: 'rare',
+    source: 'shop',
     price: 25,
     accentHex: '#10B981',
     emoji: '🔍',
@@ -404,12 +574,17 @@ export const CAT_WISH_CATALOG: readonly CatWishSpec[] = [
     englishCue: 'Follow the English clues to find the missing toy!',
     stageReaction: 'investigate',
   },
+  ...WAVE2_WISH_CATALOG,
 ];
 
 export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
   {
     id: 'state-warm-welcome',
     name: 'Bright Studio Mood',
+    ruName: 'Бодрое настроение',
+    esName: 'Ánimo Radiante',
+    rarity: 'common',
+    source: 'starter',
     price: 0,
     starter: true,
     accentHex: '#10B981',
@@ -423,6 +598,10 @@ export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
   {
     id: 'state-scholarly-focus',
     name: 'Scholarly Focus State',
+    ruName: 'Режим исследователя',
+    esName: 'Enfoque Estudioso',
+    rarity: 'common',
+    source: 'shop',
     price: 15,
     accentHex: '#0284C7',
     emoji: '📖',
@@ -435,6 +614,10 @@ export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
   {
     id: 'state-sunny-stretch',
     name: 'Sunny Stretch State',
+    ruName: 'Солнечный отдых',
+    esName: 'Estiramiento bajo el Sol',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 20,
     accentHex: '#34D399',
     emoji: '🌿',
@@ -447,6 +630,10 @@ export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
   {
     id: 'state-confetti-joy',
     name: 'Confetti Victory State',
+    ruName: 'Праздничный настрой',
+    esName: 'Alegría de Victoria',
+    rarity: 'uncommon',
+    source: 'shop',
     price: 25,
     accentHex: '#F59E0B',
     emoji: '🎊',
@@ -459,6 +646,10 @@ export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
   {
     id: 'state-purring-serenity',
     name: 'Moonlit Serenity State',
+    ruName: 'Лунное спокойствие',
+    esName: 'Serenidad Lunar',
+    rarity: 'rare',
+    source: 'shop',
     price: 30,
     accentHex: '#6366F1',
     emoji: '✨',
@@ -468,6 +659,7 @@ export const CAT_STATE_CATALOG: readonly CatStateSpec[] = [
     englishCue: 'Drifting into calm, cozy evening serenity.',
     stageReaction: 'sleepy',
   },
+  ...WAVE2_STATE_CATALOG,
 ];
 
 export const LOST_TOY_MICRO_STORIES: readonly LostToyMicroStory[] = [
@@ -793,6 +985,41 @@ export function purchaseOrToggleWishInProgress(
     };
   }
 
+  if (spec.source === 'chest') {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      activated: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
+    };
+  }
+
+  if (spec.source === 'milestone' || spec.source === 'quest') {
+    const evalRes = evaluateShopUnlock(prev, spec.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        activated: false,
+        reason: formatShopUnlockReason(spec.unlockCondition),
+      };
+    }
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      `shop-unlock:wish:${wishId}`
+    );
+    return {
+      nextProgress: {
+        ...prev,
+        ownedWishIds: [...owned, wishId],
+        activeWishId: wishId,
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
+      activated: true,
+    };
+  }
+
   const currentCoins = prev.coins ?? 0;
   if (currentCoins < spec.price) {
     return {
@@ -833,6 +1060,41 @@ export function purchaseOrToggleStateInProgress(
         activeStateId: stateId,
       },
       purchased: false,
+      activated: true,
+    };
+  }
+
+  if (spec.source === 'chest') {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      activated: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
+    };
+  }
+
+  if (spec.source === 'milestone' || spec.source === 'quest') {
+    const evalRes = evaluateShopUnlock(prev, spec.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        activated: false,
+        reason: formatShopUnlockReason(spec.unlockCondition),
+      };
+    }
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      `shop-unlock:state:${stateId}`
+    );
+    return {
+      nextProgress: {
+        ...prev,
+        ownedStateIds: [...owned, stateId],
+        activeStateId: stateId,
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
       activated: true,
     };
   }
@@ -882,6 +1144,41 @@ export function purchaseOrToggleToyInProgress(
     };
   }
 
+  if (spec.source === 'chest') {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      equipped: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
+    };
+  }
+
+  if (spec.source === 'milestone' || spec.source === 'quest') {
+    const evalRes = evaluateShopUnlock(prev, spec.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        equipped: false,
+        reason: formatShopUnlockReason(spec.unlockCondition),
+      };
+    }
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      `shop-unlock:toy:${toyId}`
+    );
+    return {
+      nextProgress: {
+        ...prev,
+        ownedToyIds: [...owned, toyId],
+        activeToyId: toyId,
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
+      equipped: true,
+    };
+  }
+
   const currentCoins = prev.coins ?? 0;
   if (currentCoins < spec.price) {
     return {
@@ -919,6 +1216,37 @@ export function purchaseEmoteInProgress(
       nextProgress: { ...prev, ownedEmoteIds: owned },
       purchased: false,
       reason: 'Already unlocked.',
+    };
+  }
+
+  if (spec.source === 'chest') {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
+    };
+  }
+
+  if (spec.source === 'milestone' || spec.source === 'quest') {
+    const evalRes = evaluateShopUnlock(prev, spec.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        reason: formatShopUnlockReason(spec.unlockCondition),
+      };
+    }
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      `shop-unlock:emote:${emoteId}`
+    );
+    return {
+      nextProgress: {
+        ...prev,
+        ownedEmoteIds: [...owned, emoteId],
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
     };
   }
 
@@ -969,6 +1297,41 @@ export function purchaseOrToggleDecorInProgress(
     };
   }
 
+  if (spec.source === 'chest') {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      equipped: false,
+      reason: 'Unlock from Meowland & milestone treasure chests.',
+    };
+  }
+
+  if (spec.source === 'milestone' || spec.source === 'quest') {
+    const evalRes = evaluateShopUnlock(prev, spec.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        equipped: false,
+        reason: formatShopUnlockReason(spec.unlockCondition),
+      };
+    }
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      `shop-unlock:decor:${decorId}`
+    );
+    return {
+      nextProgress: {
+        ...prev,
+        ownedDecorIds: [...owned, decorId],
+        equippedDecorIds: [...equipped, decorId],
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
+      equipped: true,
+    };
+  }
+
   const currentCoins = prev.coins ?? 0;
   if (currentCoins < spec.price) {
     return {
@@ -999,7 +1362,7 @@ export function computeRoomComfortScore(
     const spec = CAT_DECOR_CATALOG.find((d) => d.id === id);
     return sum + (spec?.comfortBonus ?? 0);
   }, 0);
-  return Math.min(100, CARE_COMFORT_BASE + bonus);
+  return CARE_COMFORT_BASE + bonus;
 }
 
 export function computeCareStatus(
@@ -1009,6 +1372,7 @@ export function computeCareStatus(
 ): {
   care: CatCareState;
   comfortScore: number;
+  comfortTier: RoomComfortTierResolution;
   eatReady: boolean;
   eatCooldownRemainingMs: number;
   drinkReady: boolean;
@@ -1024,10 +1388,12 @@ export function computeCareStatus(
   const eatCooldownRemainingMs = remaining(care.lastFedAtMs, CARE_ACTION_COOLDOWNS_MS.eat);
   const drinkCooldownRemainingMs = remaining(care.lastWateredAtMs, CARE_ACTION_COOLDOWNS_MS.drink);
   const sleepCooldownRemainingMs = remaining(care.lastSleptAtMs, CARE_ACTION_COOLDOWNS_MS.sleep);
+  const comfortScore = computeRoomComfortScore(progress);
 
   return {
     care,
-    comfortScore: computeRoomComfortScore(progress),
+    comfortScore,
+    comfortTier: resolveRoomComfortTier(comfortScore),
     eatReady: eatCooldownRemainingMs === 0,
     eatCooldownRemainingMs,
     drinkReady: drinkCooldownRemainingMs === 0,

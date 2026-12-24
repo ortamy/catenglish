@@ -947,7 +947,7 @@ class SharedBadgeMedallionPool {
       }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.96;
       renderer.shadowMap.enabled = false;
       renderer.setClearColor(0x000000, 0);
       renderer.setPixelRatio(

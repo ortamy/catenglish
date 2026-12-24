@@ -79,14 +79,15 @@ test('DashboardView Refer & Earn banner is solid emerald green with 3D gift and 
   );
 });
 
-test('TopNav Earn pill and invite menu item use pooled 3D GiftIcon3D with solid emerald theme', () => {
+test('TopNav invite menu item uses pooled 3D GiftIcon3D with solid emerald theme and header Earn pill is removed', () => {
   const source = readProjectFile('src/components/TopNav.tsx');
-  const pillStart = source.indexOf('data-testid="topnav-earn-coins-btn"');
-  assert.ok(pillStart !== -1, 'Missing topnav-earn-coins-btn');
+  assert.equal(source.includes('data-testid="topnav-earn-coins-btn"'), false, 'Header Earn pill must be removed');
+  const pillStart = source.indexOf('data-testid="nav-tab-invite"');
+  assert.ok(pillStart !== -1, 'Missing nav-tab-invite');
   const pillSnippet = source.slice(pillStart, pillStart + 1100);
 
-  assert.ok(pillSnippet.includes('<GiftIcon3D'), 'TopNav Earn pill must render GiftIcon3D');
-  assert.ok(pillSnippet.includes('bg-emerald-700'), 'TopNav Earn pill must use solid emerald');
-  assert.ok(!pillSnippet.includes('<Gift '), 'TopNav Earn pill must not render 2D Gift icon');
+  assert.ok(pillSnippet.includes('<GiftIcon3D'), 'TopNav invite item must render GiftIcon3D');
+  assert.ok(pillSnippet.includes('bg-emerald-700'), 'TopNav invite item must use solid emerald');
+  assert.ok(!pillSnippet.includes('<Gift '), 'TopNav invite item must not render 2D Gift icon');
   assert.ok(!source.includes("from 'lucide-react'") || !/\bGift\b/.test(source), 'Remove unused Gift import from TopNav');
 });

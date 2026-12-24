@@ -5,6 +5,7 @@ import { CAT_OUTFIT_CATALOG } from '../engine/catOutfitShopEngine';
 import { RARITY_LABELS } from '../engine/socialGrowthEngine';
 import { getShopThumbnailSet } from '../three/outfitThumbnailRenderer';
 import type { MysteryDropRecord } from '../types/growth';
+import { PromoCountdownBar } from './PromoBanner';
 
 interface MysteryDropBannerProps {
   drop: MysteryDropRecord;
@@ -12,6 +13,7 @@ interface MysteryDropBannerProps {
   referredByCode?: string | null;
   showRussian?: boolean;
   isLinkedAccount?: boolean;
+  reducedMotion?: boolean;
   onDismiss: () => void;
   onOpenOutfitShop?: () => void;
   onOpenAccountSync?: () => void;
@@ -23,6 +25,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
   referredByCode,
   showRussian = false,
   isLinkedAccount = false,
+  reducedMotion = false,
   onDismiss,
   onOpenOutfitShop,
   onOpenAccountSync,
@@ -42,7 +45,7 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
     <div
       role="status"
       data-testid="mystery-drop-banner"
-      className="rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+      className="relative overflow-hidden rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
     >
       <div className="flex items-center gap-3.5 min-w-0">
         <div className="w-16 h-16 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#eef4f0] dark:bg-[var(--stage-backdrop)] shrink-0 flex items-center justify-center overflow-hidden">
@@ -116,6 +119,12 @@ export const MysteryDropBanner: React.FC<MysteryDropBannerProps> = ({
           <X className="w-4 h-4" />
         </button>
       </div>
+
+      <PromoCountdownBar
+        bannerId={`mystery-drop-${drop.id}`}
+        onComplete={onDismiss}
+        reducedMotion={reducedMotion}
+      />
     </div>
   );
 };

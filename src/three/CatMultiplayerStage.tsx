@@ -1140,7 +1140,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
                   isSelf
                     ? 'bg-emerald-600 text-white border-emerald-700'
                     : p.catPersona === 'pink-teacher'
-                      ? 'bg-pink-50 text-pink-900 border-pink-300'
+                      ? 'bg-pink-50 dark:bg-[#2a1925] text-pink-900 dark:text-pink-200 border-pink-300 dark:border-pink-500/45'
                       : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                 }`}
               >
@@ -1168,11 +1168,11 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
               className="absolute will-change-transform flex flex-col items-center gap-1"
             >
               {showBubble && (
-                <div className="max-w-[205px] rounded-xl bg-amber-50/95 border border-amber-300 dark:border-amber-700/70 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug text-center break-words">
+                <div className="max-w-[205px] rounded-xl bg-amber-50/95 dark:bg-[#241e13] border border-amber-300 dark:border-amber-600/50 shadow-md px-2.5 py-1 text-[11px] font-medium text-slate-900 dark:text-[var(--text-primary)] leading-snug text-center break-words">
                   {bubble.text}
                 </div>
               )}
-              <div className="px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs border whitespace-nowrap flex items-center gap-1 bg-amber-100/95 text-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-700/70">
+              <div className="px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs border whitespace-nowrap flex items-center gap-1 bg-amber-100/95 dark:bg-[#2b2112] text-amber-950 dark:text-amber-200 border-amber-300 dark:border-amber-600/50">
                 <span>{host.name}</span>
                 <span className="opacity-80">· {host.roleLabel}</span>
               </div>

@@ -59,8 +59,21 @@ test('rollWeightedMysteryOutfit respects rarity tiers and excludes owned outfits
   assert.equal(fallbackRoll.allAlreadyOwned, true);
   assert.equal(fallbackRoll.poolSize, MYSTERY_DROP_ELIGIBLE_CATALOG.length);
 
-  // Exhaustive sweep: none of the 28 boutique set pieces may ever be rolled, even with a huge RNG grid.
-  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 28);
+  // Exhaustive sweep: none of the 36 boutique/legendary set pieces may ever be rolled, even with a huge RNG grid.
+  assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.size, 36);
+  for (const legendaryId of [
+    'cinder-helmet',
+    'cinder-cloak',
+    'cinder-armor',
+    'cinder-gauntlets',
+    'lily-crown',
+    'lily-shawl',
+    'lily-bracelet',
+    'lily-ripple',
+  ] as const) {
+    assert.equal(BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(legendaryId), true, `Expected ${legendaryId} excluded from mystery pool`);
+    assert.equal(MYSTERY_DROP_ELIGIBLE_CATALOG.some((item) => item.id === legendaryId), false, `${legendaryId} must not appear in mystery eligible pool`);
+  }
   for (let i = 0; i < 400; i++) {
     const roll = rollWeightedMysteryOutfit([], () => i / 400);
     assert.ok(roll);

@@ -79,7 +79,7 @@ test('Invite & Earn UI replaces duplicate referral cards and keeps honest non-mo
   assert.ok(shopSrc.includes('shop-invite-link-plaque'));
 
   assert.ok(topNavSrc.includes('nav-tab-invite'));
-  assert.ok(topNavSrc.includes('topnav-earn-coins-btn'));
+  assert.equal(topNavSrc.includes('topnav-earn-coins-btn'), false);
   assert.ok(topNavSrc.includes('showNumericStats &&'));
   assert.ok(dashboardSrc.includes('dashboard-dismiss-earn-card-btn'));
   assert.ok(inviteSrc.includes('earn-current-balance'));

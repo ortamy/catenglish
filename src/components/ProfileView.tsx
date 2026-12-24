@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -16,6 +16,7 @@ import {
   UserPlus,
   Zap,
 } from 'lucide-react';
+import { isMeowlandPassCardEnabled } from '../config/featureFlags';
 import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   DASHBOARD_LESSON_STUBS,
@@ -31,6 +32,8 @@ import {
   computeNextBadgeMilestone,
   computeWeeklyMomentum,
 } from '../engine/dashboardEngine';
+import { isKidsRestrictedTrack } from '../engine/dashboardBannerEngine';
+import { trackProductEvent } from '../engine/productAnalytics';
 import {
   getAvailableProfileTitles,
   resolveActiveProfileTitle,
@@ -45,6 +48,7 @@ import { useI18n } from '../context/I18nContext';
 import { BadgesGallery } from './BadgesGallery';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
+import { ShareCatCardPanel } from './ShareCatCardPanel';
 import { AppTab } from './TopNav';
 
 interface ProfileViewProps {
@@ -93,6 +97,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [bioInput, setBioInput] = useState(progress.profileBio ?? '');
   const [identitySavedNotice, setIdentitySavedNotice] = useState(false);
   const [mobileSectionTab, setMobileSectionTab] = useState<'analytics' | 'mistakes' | 'badges'>('analytics');
+  const passViewedRef = useRef(false);
+  const showResidentPass = isMeowlandPassCardEnabled();
+  const isKidsTrack = isKidsRestrictedTrack({
+    track: progress.track,
+    learnerFor: progress.learnerFor,
+  });
+  const passPublicUrl =
+    !isKidsTrack && typeof window !== 'undefined' ? window.location.origin : '';
+
+  useEffect(() => {
+    if (!showResidentPass || passViewedRef.current) return;
+    passViewedRef.current = true;
+    trackProductEvent('resident_pass_viewed', {
+      surface: 'profile',
+      variant: 'pass',
+    });
+  }, [showResidentPass]);
 
   useEffect(() => {
     setNicknameInput(guestNickname);
@@ -462,6 +483,36 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
       </section>
+
+      {showResidentPass && (
+        <ShareCatCardPanel
+          variant="pass"
+          progress={progress}
+          shareUrl={passPublicUrl}
+          nickname={guestNickname}
+          onCaptionCopied={() => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel: 'caption',
+            });
+          }}
+          onPngDownloaded={() => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel: 'png',
+            });
+          }}
+          onNativeShared={(channel) => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel,
+            });
+          }}
+        />
+      )}
 
       {/* Mobile Section Tabs (<md): Switch between Analytics, Mistakes, and Badges cleanly */}
       <div

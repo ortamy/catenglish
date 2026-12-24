@@ -262,7 +262,7 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
 
       {/* Split 3D Micro-Scene + Interactive Prompt */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/40 overflow-hidden min-h-[240px] sm:min-h-[300px]">
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/40 dark:bg-[#121820] overflow-hidden min-h-[240px] sm:min-h-[300px]">
           <Suspense
             fallback={
               <div className="h-[240px] sm:h-[300px] flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)]">

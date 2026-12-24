@@ -226,7 +226,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="w-16 h-16 rounded-2xl bg-[#E5F7EE] border border-[#6ED3A7]/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
+        <div className="w-16 h-16 rounded-2xl bg-[#E5F7EE] dark:bg-[#122621] border border-[#6ED3A7]/60 dark:border-emerald-500/45 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mx-auto">
           <Trophy className="w-8 h-8" />
         </div>
 

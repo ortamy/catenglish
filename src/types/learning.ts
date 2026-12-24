@@ -579,7 +579,17 @@ export type CatItemRarity =
   | 'mythic'
   | 'legendary';
 
-export type CatItemSource = 'shop' | 'chest' | 'milestone';
+export type CatItemSource = 'shop' | 'chest' | 'milestone' | 'starter' | 'quest';
+
+export type ShopUnlockCondition =
+  | { kind: 'cefr-level'; level: 'A1' | 'A2' | 'B1' }
+  | { kind: 'lessons-completed'; count: number }
+  | { kind: 'streak-days'; days: number }
+  | { kind: 'xp-total'; minXp: number }
+  | { kind: 'quest-completed'; questId: string; label?: string }
+  | { kind: 'chest-drop' };
+
+export type ShopAvailabilityStatus = 'owned' | 'unlocked' | 'locked-quest' | 'chest-only';
 
 export type MeowlandChestKind = 'common' | 'rare' | 'mythic' | 'legendary';
 
@@ -667,7 +677,43 @@ export type CatOutfitId =
   | 'bumblebee-hood'
   | 'bumblebee-sweater'
   | 'bumblebee-collar'
-  | 'bumblebee-wings';
+  | 'bumblebee-wings'
+  | 'cinder-helmet'
+  | 'cinder-cloak'
+  | 'cinder-armor'
+  | 'cinder-gauntlets'
+  | 'lily-crown'
+  | 'lily-shawl'
+  | 'lily-bracelet'
+  | 'lily-ripple'
+  | 'cloud-tea-beret'
+  | 'cloud-tea-cardigan'
+  | 'cloud-tea-teapot-charm'
+  | 'cloud-tea-steam-tray'
+  | 'origami-crane-crest'
+  | 'origami-kimono-wrap'
+  | 'origami-ribbon-cuffs'
+  | 'origami-paper-wings'
+  | 'dawn-brass-astrolabe'
+  | 'dawn-star-cloak'
+  | 'dawn-compass-collar'
+  | 'dawn-star-mittens'
+  | 'moss-terrace-cap'
+  | 'moss-terrace-sweater'
+  | 'moss-terrace-scarf'
+  | 'moss-terrace-planter'
+  | 'sakura-petal-specs'
+  | 'pearl-cat-mask'
+  | 'amber-tea-monocle'
+  | 'cloud-paw-warmers'
+  | 'moonstone-bangles'
+  | 'matcha-bell-ribbon'
+  | 'celadon-jade-amulet'
+  | 'lavender-shawl-wrap'
+  | 'kite-wind-pack'
+  | 'lantern-firefly-pack'
+  | 'waffle-beret'
+  | 'aurora-halos';
 
 export type AiProviderMode = 'free' | 'paid' | 'local';
 
@@ -732,9 +778,15 @@ export type CatToyId =
   | 'soft-brush'
   | 'fish-treat'
   | 'yarn-ball'
+  | 'espresso-cup'
   | 'snapshot-camera'
+  | 'magnifier'
   | 'ribbon-gift'
-  | 'feather-wand';
+  | 'feather-wand'
+  | 'bell-mouse'
+  | 'matcha-whisk-toy'
+  | 'origami-crane-toy'
+  | 'star-prism-wand';
 
 export type CatEmoteId =
   | 'purr-happy'
@@ -742,7 +794,13 @@ export type CatEmoteId =
   | 'curious-tilt'
   | 'pounce-play'
   | 'zen-stretch'
-  | 'starry-dance';
+  | 'starry-dance'
+  | 'teapot-bow'
+  | 'origami-flap'
+  | 'coffee-sip'
+  | 'sky-gaze'
+  | 'drum-roll-paws'
+  | 'aurora-float';
 
 export type CatDecorId =
   | 'picnic-blanket'
@@ -750,20 +808,39 @@ export type CatDecorId =
   | 'paper-lantern'
   | 'mini-boombox'
   | 'message-sign'
-  | 'warm-cat-tree';
+  | 'warm-cat-tree'
+  | 'matcha-tea-table'
+  | 'bonsai-window-planter'
+  | 'pastel-bookshelf'
+  | 'shoji-floor-lamp'
+  | 'ceramic-fish-fountain'
+  | 'terracotta-herb-box'
+  | 'starlight-wind-chime'
+  | 'aurora-hearth-rug';
 
 export type CatWishId =
   | 'cozy-feast-wish'
   | 'crystal-spring-wish'
   | 'moonlit-nap-wish'
-  | 'lost-toy-detective-wish';
+  | 'lost-toy-detective-wish'
+  | 'matcha-tea-wish'
+  | 'sunbeam-sill-wish'
+  | 'harbor-salmon-wish'
+  | 'origami-friend-wish'
+  | 'stargazer-lantern-wish'
+  | 'rainbow-yarn-wish';
 
 export type CatStateId =
   | 'state-warm-welcome'
   | 'state-scholarly-focus'
   | 'state-sunny-stretch'
   | 'state-confetti-joy'
-  | 'state-purring-serenity';
+  | 'state-purring-serenity'
+  | 'state-matcha-zen'
+  | 'state-curious-spark'
+  | 'state-breezy-daydream'
+  | 'state-library-scholar'
+  | 'state-aurora-dreamer';
 
 export interface CatCareState {
   lastFedAtMs: number | null;

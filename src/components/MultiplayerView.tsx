@@ -1240,8 +1240,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 data-testid="multiplayer-active-cat-badge"
                 className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap ${
                   catPersona === 'pink-teacher'
-                    ? 'border-pink-200 bg-pink-50/70 text-pink-900'
-                    : 'border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-slate-800 dark:text-[var(--text-primary)]'
+                    ? 'border-pink-200 dark:border-pink-500/40 bg-pink-50/70 dark:bg-[#2a1925] text-pink-900 dark:text-pink-200'
+                    : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1a232b] text-slate-800 dark:text-[var(--text-primary)]'
                 }`}
               >
                 {personaLabel}
@@ -1394,7 +1394,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         className={`w-full h-full flex flex-col items-center justify-center p-5 text-center ${
                           isDarkScene
                             ? 'bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 text-slate-100'
-                            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] text-slate-800 dark:text-[var(--text-primary)]'
+                            : 'bg-gradient-to-b from-[#e8f5ef] via-[#f4faf7] to-[#e4f0ea] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] text-slate-800 dark:text-[var(--text-primary)]'
                         }`}
                       >
                         <MapPin
@@ -3101,14 +3101,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       <div
                         key={msg.id}
                         data-testid="meowhub-ai-cohost-msg"
-                        className="rounded-xl p-3 border border-amber-200 dark:border-amber-800/70 bg-amber-50/75 mr-2 space-y-1.5"
+                        className="rounded-xl p-3 border border-amber-200 dark:border-amber-600/45 bg-amber-50/75 dark:bg-[#241e13] mr-2 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-amber-950 dark:text-amber-300">
+                            <span className="text-[11px] font-bold text-amber-950 dark:text-amber-200">
                               {msg.nickname}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 text-[10px] font-bold text-amber-950 dark:text-amber-300">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-[#332712] text-[10px] font-bold text-amber-950 dark:text-amber-200">
                               {localizedHost?.roleLabel ??
                                 msg.hostRoleLabel ??
                                 t('meowhub.aiCoHostBadge')}
@@ -3281,15 +3281,15 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 return (
                   <div
                     key={host.id}
-                    className="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/40 p-3 flex items-start justify-between gap-2"
+                    className="rounded-xl border border-amber-200 dark:border-amber-600/45 bg-amber-50/60 dark:bg-[#241e13] p-3 flex items-start justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{host.name}</span>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 dark:text-amber-300">
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200 dark:bg-[#332712] text-amber-950 dark:text-amber-200">
                           {t('meowhub.aiCoHostBadge')}
                         </span>
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-[var(--surface-card)] border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white dark:bg-[#161e24] border border-amber-200 dark:border-amber-600/45 text-amber-900 dark:text-amber-200">
                           {hostCopy?.roleLabel ?? host.roleLabel}
                         </span>
                       </div>
@@ -3326,7 +3326,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         <span
                           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                             p.catPersona === 'pink-teacher'
-                              ? 'bg-pink-100 text-pink-800'
+                              ? 'bg-pink-100 dark:bg-[#2a1925] text-pink-800 dark:text-pink-200'
                               : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]'
                           }`}
                         >

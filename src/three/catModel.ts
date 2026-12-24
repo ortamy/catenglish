@@ -3,6 +3,7 @@ import { shouldShowPinkSignatureBow } from '../engine/catOutfitShopEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { CatMaterialLibrary } from './catMaterials';
 import { buildNewOutfitSetParts, type NewOutfitSetParts } from './newOutfitSetsParts';
+import { buildWave2OutfitSetParts, type Wave2OutfitSetParts } from './wave2OutfitSetsParts';
 
 export type CatVariant = 'primary' | 'companionA' | 'companionB';
 
@@ -95,6 +96,8 @@ export interface CatRig {
   b1SovereignCoatSleeveR: THREE.Group;
   /** 7 new themed sets (Bakery Barista, Botanist, Night Owl, Courier, Rainy Day, Cinema Director, Bumblebee). */
   newSetParts: NewOutfitSetParts;
+  /** Wave 2 shop & progression outfit parts (28 modular pieces). */
+  wave2SetParts: Wave2OutfitSetParts;
   pinkBlushGroup: THREE.Group;
   pinkBowGroup: THREE.Group;
   eyelashGroup: THREE.Group;
@@ -2753,7 +2756,9 @@ export function buildCatRig(
     newSetParts.sleeves.courierWindbreakerSleeveL,
     newSetParts.sleeves.rainySlickerSleeveL,
     newSetParts.sleeves.directorVestSleeveL,
-    newSetParts.sleeves.bumblebeeSweaterSleeveL
+    newSetParts.sleeves.bumblebeeSweaterSleeveL,
+    newSetParts.sleeves.cinderArmorSleeveL,
+    newSetParts.sleeves.lilyShawlSleeveL
   );
   rightArm.add(
     newSetParts.sleeves.baristaApronSleeveR,
@@ -2762,11 +2767,38 @@ export function buildCatRig(
     newSetParts.sleeves.courierWindbreakerSleeveR,
     newSetParts.sleeves.rainySlickerSleeveR,
     newSetParts.sleeves.directorVestSleeveR,
-    newSetParts.sleeves.bumblebeeSweaterSleeveR
+    newSetParts.sleeves.bumblebeeSweaterSleeveR,
+    newSetParts.sleeves.cinderArmorSleeveR,
+    newSetParts.sleeves.lilyShawlSleeveR
   );
   // Paw cuffs attach to the arms themselves (leftArm / rightArm), exactly like the
   // original 'paw-cuffs' and 'pastel-cuffs', and toggle their own meshes.
   Object.values(newSetParts.pawCuffs).forEach((pair) => {
+    leftArm.add(pair.left);
+    rightArm.add(pair.right);
+  });
+
+  // Wave 2 modular outfit set pieces (28 pieces across head, face, top, neck, back, paws)
+  const wave2SetParts = buildWave2OutfitSetParts({
+    mats,
+    trackGeo,
+    buildBeretAssembly,
+    createTailoredCoatShellGeo,
+    buildArmSleeve,
+  });
+  Object.values(wave2SetParts.head).forEach((g) => headGroup.add(g));
+  Object.values(wave2SetParts.body).forEach((g) => bodyPivot.add(g));
+  leftArm.add(
+    wave2SetParts.sleeves.cloudTeaCardiganSleeveL,
+    wave2SetParts.sleeves.origamiKimonoSleeveL,
+    wave2SetParts.sleeves.mossTerraceSweaterSleeveL
+  );
+  rightArm.add(
+    wave2SetParts.sleeves.cloudTeaCardiganSleeveR,
+    wave2SetParts.sleeves.origamiKimonoSleeveR,
+    wave2SetParts.sleeves.mossTerraceSweaterSleeveR
+  );
+  Object.values(wave2SetParts.pawCuffs).forEach((pair) => {
     leftArm.add(pair.left);
     rightArm.add(pair.right);
   });
@@ -2831,7 +2863,13 @@ export function buildCatRig(
         equippedSet.has('walkie-strap') ||
         equippedSet.has('necktie') ||
         equippedSet.has('ruffle-collar') ||
-        equippedSet.has('sailor-scarf'));
+        equippedSet.has('sailor-scarf') ||
+        equippedSet.has('cloud-tea-teapot-charm') ||
+        equippedSet.has('dawn-compass-collar') ||
+        equippedSet.has('moss-terrace-scarf') ||
+        equippedSet.has('matcha-bell-ribbon') ||
+        equippedSet.has('celadon-jade-amulet') ||
+        equippedSet.has('lavender-shawl-wrap'));
 
     pinkBowGroup.visible =
       variant === 'primary' &&
@@ -2963,7 +3001,7 @@ export function buildCatRig(
     pastelCuffsLeftGroup.visible = showPastelCuffs;
     pastelCuffsRightGroup.visible = showPastelCuffs;
 
-    // ===== 7 new themed sets (24 single pieces) =====
+    // ===== 7 new themed sets + 2 animated legendary sets (32 single pieces) =====
     const main = variant === 'primary';
     const on = (id: string) => main && equippedSet.has(id as CatOutfitId);
     const p = newSetParts;
@@ -2974,6 +3012,8 @@ export function buildCatRig(
     p.head.directorBeret.visible = on('director-beret') && !showHat;
     p.head.rainyHood.visible = on('rainy-hood') && !showHat;
     p.head.bumblebeeHood.visible = on('bumblebee-hood') && !showHat;
+    p.head.cinderHelmet.visible = on('cinder-helmet') && !showHat;
+    p.head.lilyCrown.visible = on('lily-crown') && !showHat;
     p.head.librarianGlasses.visible = on('librarian-glasses');
     p.head.botanistLoupe.visible = on('botanist-loupe');
     // Tops (shell + synced sleeves)
@@ -3005,6 +3045,14 @@ export function buildCatRig(
     p.body.bumblebeeSweater.visible = showBeeSweater;
     p.sleeves.bumblebeeSweaterSleeveL.visible = showBeeSweater;
     p.sleeves.bumblebeeSweaterSleeveR.visible = showBeeSweater;
+    const showCinderArmor = on('cinder-armor');
+    p.body.cinderArmor.visible = showCinderArmor;
+    p.sleeves.cinderArmorSleeveL.visible = showCinderArmor;
+    p.sleeves.cinderArmorSleeveR.visible = showCinderArmor;
+    const showLilyShawl = on('lily-shawl');
+    p.body.lilyShawl.visible = showLilyShawl;
+    p.sleeves.lilyShawlSleeveL.visible = showLilyShawl;
+    p.sleeves.lilyShawlSleeveR.visible = showLilyShawl;
     // Neck & back pieces
     p.body.baristaWhisk.visible = on('barista-whisk');
     p.body.librarianScarf.visible = on('librarian-tassel-scarf');
@@ -3014,6 +3062,8 @@ export function buildCatRig(
     p.body.courierSatchel.visible = on('courier-satchel');
     p.body.rainyUmbrella.visible = on('rainy-umbrella');
     p.body.beeWings.visible = on('bumblebee-wings');
+    p.body.cinderCloak.visible = on('cinder-cloak');
+    p.body.lilyRipple.visible = on('lily-ripple');
     // Paw cuffs
     for (const [cuffId, pair] of [
       ['barista-cuffs', p.pawCuffs.baristaCuffs],
@@ -3021,6 +3071,60 @@ export function buildCatRig(
       ['courier-cuffs', p.pawCuffs.courierCuffs],
       ['rainy-cuffs', p.pawCuffs.rainyCuffs],
       ['director-cuffs', p.pawCuffs.directorCuffs],
+      ['cinder-gauntlets', p.pawCuffs.cinderGauntlets],
+      ['lily-bracelet', p.pawCuffs.lilyBracelet],
+    ] as const) {
+      const onCuff = on(cuffId);
+      pair.left.visible = onCuff;
+      pair.right.visible = onCuff;
+    }
+
+    // ===== Wave 2 outfits (28 pieces) =====
+    const w2 = wave2SetParts;
+    w2.head.cloudTeaBeret.visible = on('cloud-tea-beret') && !showHat;
+    w2.head.origamiCraneCrest.visible = on('origami-crane-crest') && !showHat;
+    w2.head.mossTerraceCap.visible = on('moss-terrace-cap') && !showHat;
+    w2.head.waffleBeret.visible = on('waffle-beret') && !showHat;
+    w2.head.auroraHalos.visible = on('aurora-halos') && !showHat;
+    w2.head.dawnBrassAstrolabe.visible = on('dawn-brass-astrolabe');
+    w2.head.sakuraPetalSpecs.visible = on('sakura-petal-specs');
+    w2.head.pearlCatMask.visible = on('pearl-cat-mask');
+    w2.head.amberTeaMonocle.visible = on('amber-tea-monocle');
+
+    const showCloudTeaCardigan = on('cloud-tea-cardigan');
+    w2.body.cloudTeaCardigan.visible = showCloudTeaCardigan;
+    w2.sleeves.cloudTeaCardiganSleeveL.visible = showCloudTeaCardigan;
+    w2.sleeves.cloudTeaCardiganSleeveR.visible = showCloudTeaCardigan;
+
+    const showOrigamiKimono = on('origami-kimono-wrap');
+    w2.body.origamiKimonoWrap.visible = showOrigamiKimono;
+    w2.sleeves.origamiKimonoSleeveL.visible = showOrigamiKimono;
+    w2.sleeves.origamiKimonoSleeveR.visible = showOrigamiKimono;
+
+    const showMossSweater = on('moss-terrace-sweater');
+    w2.body.mossTerraceSweater.visible = showMossSweater;
+    w2.sleeves.mossTerraceSweaterSleeveL.visible = showMossSweater;
+    w2.sleeves.mossTerraceSweaterSleeveR.visible = showMossSweater;
+
+    w2.body.cloudTeaTeapotCharm.visible = on('cloud-tea-teapot-charm');
+    w2.body.dawnCompassCollar.visible = on('dawn-compass-collar');
+    w2.body.mossTerraceScarf.visible = on('moss-terrace-scarf');
+    w2.body.matchaBellRibbon.visible = on('matcha-bell-ribbon');
+    w2.body.celadonJadeAmulet.visible = on('celadon-jade-amulet');
+    w2.body.lavenderShawlWrap.visible = on('lavender-shawl-wrap');
+
+    w2.body.cloudTeaSteamTray.visible = on('cloud-tea-steam-tray');
+    w2.body.origamiPaperWings.visible = on('origami-paper-wings');
+    w2.body.dawnStarCloak.visible = on('dawn-star-cloak');
+    w2.body.mossTerracePlanter.visible = on('moss-terrace-planter');
+    w2.body.kiteWindPack.visible = on('kite-wind-pack');
+    w2.body.lanternFireflyPack.visible = on('lantern-firefly-pack');
+
+    for (const [cuffId, pair] of [
+      ['origami-ribbon-cuffs', w2.pawCuffs.origamiRibbonCuffs],
+      ['dawn-star-mittens', w2.pawCuffs.dawnStarMittens],
+      ['cloud-paw-warmers', w2.pawCuffs.cloudPawWarmers],
+      ['moonstone-bangles', w2.pawCuffs.moonstoneBangles],
     ] as const) {
       const onCuff = on(cuffId);
       pair.left.visible = onCuff;
@@ -3108,6 +3212,7 @@ export function buildCatRig(
     b1SovereignCoatSleeveL,
     b1SovereignCoatSleeveR,
     newSetParts,
+    wave2SetParts,
     pinkBlushGroup,
     pinkBowGroup,
     eyelashGroup,
@@ -3116,6 +3221,8 @@ export function buildCatRig(
     applyAppearance,
     dispose: () => {
       geometries.forEach((g) => g.dispose());
+      newSetParts.animated?.lilyRippleBaseMats.forEach((m) => m.dispose());
+      wave2SetParts.dispose();
     },
   };
 }

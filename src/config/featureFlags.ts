@@ -1,38 +1,59 @@
+function readEnvFlagValue(key: string): string | undefined {
+  const metaEnv = (
+    import.meta as unknown as { env?: Record<string, string | undefined> }
+  )?.env;
+  if (metaEnv && typeof metaEnv[key] === 'string') {
+    return metaEnv[key];
+  }
+  if (typeof process !== 'undefined' && process.env && typeof process.env[key] === 'string') {
+    return process.env[key];
+  }
+  return undefined;
+}
+
+const DISABLED_FLAG_VALUES = new Set(['false', '0', 'off', 'no', 'disabled']);
+const ENABLED_FLAG_VALUES = new Set(['true', '1', 'on', 'yes', 'enabled']);
+
 /**
- * Runtime feature flags for staged P0 rollouts.
- * Defaults to `false` so experimental layers stay hidden unless explicitly enabled.
- * Turning a flag off hides the UI layer cleanly without deleting persisted user data.
+ * Gated behind `VITE_MEOWBOUND_ENABLED` (`false` by default; supports `?meowbound=1` override).
  */
-
-export const MEOWBOUND_LOCAL_FLAG_KEY = 'catenglish_ff_meowbound_v1';
-
-export function isMeowboundEnabled(envValue?: string | boolean): boolean {
-  if (typeof envValue === 'boolean') return envValue;
-  if (typeof envValue === 'string') {
-    const normalized = envValue.trim().toLowerCase();
-    if (normalized === 'true' || normalized === '1') return true;
-    if (normalized === 'false' || normalized === '0') return false;
-  }
-
-  try {
-    const rawEnv = (import.meta as unknown as { env?: Record<string, unknown> })?.env
-      ?.VITE_MEOWBOUND_ENABLED;
-    if (rawEnv === 'true' || rawEnv === true || rawEnv === '1') return true;
-  } catch {
-    // Non-Vite Node/tsx environment
-  }
-
-  if (typeof window !== 'undefined') {
+export function isMeowboundEnabled(override?: string | null): boolean {
+  if (override === undefined && typeof window !== 'undefined') {
     try {
-      const qs = new URLSearchParams(window.location.search).get('meowbound');
-      if (qs === '1' || qs === 'true') return true;
-      if (qs === '0' || qs === 'false') return false;
-      const stored = window.localStorage?.getItem(MEOWBOUND_LOCAL_FLAG_KEY);
-      if (stored === 'true' || stored === '1') return true;
+      const q = new URLSearchParams(window.location.search).get('meowbound')?.trim().toLowerCase();
+      if (q && ENABLED_FLAG_VALUES.has(q)) return true;
+      if (q && DISABLED_FLAG_VALUES.has(q)) return false;
     } catch {
-      // Ignore storage access failures
+      // ignore URL parsing errors
     }
   }
 
-  return false;
+  const raw =
+    override !== undefined
+      ? override
+      : readEnvFlagValue('VITE_MEOWBOUND_ENABLED') ?? readEnvFlagValue('MEOWBOUND_ENABLED');
+
+  if (!raw) return false;
+  return ENABLED_FLAG_VALUES.has(String(raw).trim().toLowerCase());
+}
+
+/**
+ * Rollback flag for the Meowland Resident Pass card (`variant="pass"`) in ProfileView.
+ * Defaults to enabled unless `VITE_MEOWLAND_PASS_CARD` (or `MEOWLAND_PASS_CARD`) is explicitly disabled.
+ */
+export function isMeowlandPassCardEnabled(override?: string | null): boolean {
+  const raw =
+    override !== undefined
+      ? override
+      : readEnvFlagValue('VITE_MEOWLAND_PASS_CARD') ?? readEnvFlagValue('MEOWLAND_PASS_CARD');
+
+  if (raw === undefined || raw === null) {
+    return true;
+  }
+
+  const normalized = String(raw).trim().toLowerCase();
+  if (!normalized) {
+    return true;
+  }
+  return !DISABLED_FLAG_VALUES.has(normalized);
 }

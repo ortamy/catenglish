@@ -3,8 +3,19 @@ import type {
   CatItemSource,
   CatOutfitId,
   CatPersonaId,
+  ShopUnlockCondition,
   UserProgress,
 } from '../types/learning.ts';
+import {
+  claimUnlockedRewardIdempotent,
+  evaluateShopUnlock,
+  formatShopUnlockReason,
+} from './shopUnlockEngine.ts';
+import {
+  WAVE2_OUTFIT_CATALOG,
+  WAVE2_OUTFIT_SETS,
+  WAVE2_SHOP_SET_EXCLUSIVE_ITEM_IDS,
+} from './shopWave2OutfitsCatalog.ts';
 
 export interface CatPersonaOption {
   id: CatPersonaId;
@@ -29,12 +40,15 @@ export type CatOutfitSetId =
   | 'retro-courier-set'
   | 'rainy-day-commuter-set'
   | 'cinema-director-set'
-  | 'bumblebee-cat-set';
+  | 'bumblebee-cat-set'
+  | 'cinder-knight-set'
+  | 'pond-lily-set'
+  | 'cloud-tea-scholar-set'
+  | 'paper-crane-origami-set'
+  | 'dawn-observatory-set'
+  | 'moss-terrace-cozy-set';
 
-export interface CatOutfitUnlockCondition {
-  kind: 'cefr-level';
-  level: 'A1' | 'A2' | 'B1';
-}
+export type CatOutfitUnlockCondition = ShopUnlockCondition;
 
 export interface CatRarityPaletteMeta {
   id: CatItemRarity;
@@ -70,9 +84,9 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#94A3B8',
     chestBodyHex: '#D6C4A8',
     chestTrimHex: '#94A3B8',
-    cardFrameClass: 'border-slate-200 dark:border-slate-700',
+    cardFrameClass: 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161e24]',
     badgeClass:
-      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/80 dark:text-slate-200 dark:border-slate-700',
+      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-[#222d37] dark:text-slate-100 dark:border-white/15',
     duplicateCoins: 12,
   },
   uncommon: {
@@ -85,9 +99,9 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#34D399',
     chestBodyHex: '#A7DFC5',
     chestTrimHex: '#34D399',
-    cardFrameClass: 'border-emerald-200/90 dark:border-emerald-800/70',
+    cardFrameClass: 'border-emerald-200/90 dark:border-emerald-500/35 bg-white dark:bg-[#161e24]',
     badgeClass:
-      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-[#122a24] dark:text-emerald-200 dark:border-emerald-500/45',
     duplicateCoins: 18,
   },
   rare: {
@@ -100,9 +114,9 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#38BDF8',
     chestBodyHex: '#A9D6F5',
     chestTrimHex: '#38BDF8',
-    cardFrameClass: 'border-sky-300/90 dark:border-sky-700/80 bg-gradient-to-b from-sky-50/45 via-white to-white dark:from-sky-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-sky-300/90 dark:border-sky-500/40 bg-gradient-to-b from-sky-50/45 via-white to-white dark:bg-none dark:bg-[#161e24]',
     badgeClass:
-      'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+      'bg-sky-50 text-sky-800 border-sky-200 dark:bg-[#122638] dark:text-sky-200 dark:border-sky-500/45',
     duplicateCoins: 26,
   },
   mythic: {
@@ -115,9 +129,9 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#C084FC',
     chestBodyHex: '#D8C2F8',
     chestTrimHex: '#C084FC',
-    cardFrameClass: 'border-purple-300/90 dark:border-purple-700/80 bg-gradient-to-b from-purple-50/45 via-white to-white dark:from-purple-950/20 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-purple-300/90 dark:border-purple-500/40 bg-gradient-to-b from-purple-50/45 via-white to-white dark:bg-none dark:bg-[#161e24]',
     badgeClass:
-      'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+      'bg-purple-50 text-purple-800 border-purple-200 dark:bg-[#231936] dark:text-purple-200 dark:border-purple-500/45',
     duplicateCoins: 40,
   },
   legendary: {
@@ -130,9 +144,9 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
     glowHex: '#FBBF24',
     chestBodyHex: '#F7DF9C',
     chestTrimHex: '#F59E0B',
-    cardFrameClass: 'border-amber-300 dark:border-amber-600/80 bg-gradient-to-b from-amber-50/65 via-white to-white dark:from-amber-950/25 dark:via-[var(--surface-card)] dark:to-[var(--surface-card)]',
+    cardFrameClass: 'border-amber-300 dark:border-amber-500/45 bg-gradient-to-b from-amber-50/65 via-white to-white dark:bg-none dark:bg-[#161e24]',
     badgeClass:
-      'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700',
+      'bg-amber-50 text-amber-800 border-amber-300 dark:bg-[#2b2112] dark:text-amber-200 dark:border-amber-500/50',
     duplicateCoins: 65,
   },
 };
@@ -140,6 +154,8 @@ export const RARITY_META: Record<CatItemRarity, CatRarityPaletteMeta> = {
 export interface CatOutfitItem {
   id: CatOutfitId;
   name: string;
+  ruName?: string;
+  esName?: string;
   slot: CatOutfitSlot;
   rarity: CatItemRarity;
   source: CatItemSource;
@@ -147,6 +163,7 @@ export interface CatOutfitItem {
   price: number;
   description: string;
   ruDescription: string;
+  esDescription?: string;
   accentHex: string;
   keepsPinkBowVisible: boolean;
   setId?: CatOutfitSetId;
@@ -155,8 +172,11 @@ export interface CatOutfitItem {
 export interface CatOutfitSetSpec {
   id: CatOutfitSetId;
   name: string;
+  ruName?: string;
+  esName?: string;
   subtitle: string;
   ruSubtitle: string;
+  esSubtitle?: string;
   accentHex: string;
   discountPercent: number;
   itemIds: CatOutfitId[];
@@ -167,6 +187,9 @@ export interface CatOutfitSetQuote {
   items: CatOutfitItem[];
   ownedIds: CatOutfitId[];
   missingIds: CatOutfitId[];
+  purchasableMissingIds: CatOutfitId[];
+  blockedMissingIds: CatOutfitId[];
+  isBundlePurchasable: boolean;
   fullRetailPrice: number;
   fullBundlePrice: number;
   missingRetailPrice: number;
@@ -206,7 +229,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     slot: 'head',
     rarity: 'mythic',
     source: 'shop',
-    price: 45,
+    price: 60,
     description: 'Royal five-point gold crown with a jewel peak—leaves Pink Cat’s ear bow visible.',
     ruDescription: 'Королевская золотая корона с самоцветом — не закрывает бантик.',
     accentHex: '#F59E0B',
@@ -587,7 +610,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     slot: 'head',
     rarity: 'rare',
     source: 'shop',
-    price: 30,
+    price: 45,
     description: 'Bright color-blocked cap crowned with a spinning toy propeller.',
     ruDescription: 'Яркая цветная кепка с пропеллером на макушке.',
     accentHex: '#3B82F6',
@@ -635,7 +658,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     slot: 'face',
     rarity: 'rare',
     source: 'shop',
-    price: 30,
+    price: 45,
     description: 'Playful stylized star-framed sunglasses with rosy tinted lenses.',
     ruDescription: 'Стильные очки в форме звёздочек с розовыми стёклами.',
     accentHex: '#EC4899',
@@ -1192,7 +1215,7 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     slot: 'neck',
     rarity: 'common',
     source: 'shop',
-    price: 35,
+    price: 25,
     description:
       'Fluffy cotton-white cloud collar with a tiny embroidered honeybee brooch at the throat.',
     ruDescription: 'Пушистый белый воротник-облако с маленькой вышитой пчёлкой у горлышка.',
@@ -1214,6 +1237,162 @@ export const CAT_OUTFIT_CATALOG: CatOutfitItem[] = [
     keepsPinkBowVisible: true,
     setId: 'bumblebee-cat-set',
   },
+  // ===== Animated Legendary Sets (2 sets x 4 pieces, 4 distinct slots each) =====
+  // Cinder Knight Set (Legendary)
+  {
+    id: 'cinder-helmet',
+    name: 'Cinder Knight Helm',
+    ruName: 'Шлем огненного рыцаря',
+    esName: 'Yelmo de Ceniza',
+    slot: 'head',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 75,
+    description:
+      'Dark forged knight helm with sculpted ear cutouts and a softly glowing ember crest between the ears.',
+    ruDescription:
+      'Тёмный рыцарский шлем с прорезями под уши и тлеющим огненным гребнем между ушками.',
+    esDescription:
+      'Yelmo oscuro forjado con aberturas para las orejas y una cresta de brasas encendida.',
+    accentHex: '#F97316',
+    keepsPinkBowVisible: true,
+    setId: 'cinder-knight-set',
+  },
+  {
+    id: 'cinder-cloak',
+    name: 'Molten Ember Cloak',
+    ruName: 'Плащ с лавой и искрами',
+    esName: 'Capa de Lava y Chispas',
+    slot: 'back',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 85,
+    description:
+      'Animated charred mantle streaked with flowing magma veins, bronze clasps, and drifting sparks.',
+    ruDescription:
+      'Анимированный тёмный плащ с перетекающей лавой, бронзовыми застёжками и взлетающими искрами.',
+    esDescription:
+      'Capa animada con vetas de lava en movimiento, broches de bronce y chispas flotantes.',
+    accentHex: '#EA580C',
+    keepsPinkBowVisible: true,
+    setId: 'cinder-knight-set',
+  },
+  {
+    id: 'cinder-armor',
+    name: 'Magma Plate Armor',
+    ruName: 'Тёмная броня с магмой',
+    esName: 'Armadura de Magma',
+    slot: 'top',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 95,
+    description:
+      'Obsidian steel cuirass etched with pulsing magma cracks, layered pauldrons, and armored sleeves.',
+    ruDescription:
+      'Тёмная обсидиановая броня с тлеющими магма-трещинами, наплечниками и бронированными рукавами.',
+    esDescription:
+      'Coraza de acero obsidiana con grietas de magma, hombreras y mangas acorazadas.',
+    accentHex: '#DC2626',
+    keepsPinkBowVisible: true,
+    setId: 'cinder-knight-set',
+  },
+  {
+    id: 'cinder-gauntlets',
+    name: 'Cinder Iron Gauntlets',
+    ruName: 'Огненные рукавицы',
+    esName: 'Guanteletes de Ceniza',
+    slot: 'paws',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 60,
+    description:
+      'Forged dark-iron paw gauntlets lined with warm ember trim and raised knuckle plates.',
+    ruDescription:
+      'Кованые тёмные рукавицы на обе лапки с тлеющей окантовкой и защитными пластинами.',
+    esDescription:
+      'Guanteletes de hierro oscuro para ambas patas con ribete de brasa y placas protectoras.',
+    accentHex: '#FB923C',
+    keepsPinkBowVisible: true,
+    setId: 'cinder-knight-set',
+  },
+  // Pond Lily Set (Legendary)
+  {
+    id: 'lily-crown',
+    name: 'Lotus & Leaf Crown',
+    ruName: 'Венец из лотоса и листьев',
+    esName: 'Corona de Loto y Hojas',
+    slot: 'head',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 70,
+    description:
+      'Softly swaying pink lotus blossom framed by notched lily-pad leaves between the ears.',
+    ruDescription:
+      'Нежно покачивающийся венец из розового лотоса и листочков кувшинки между ушками.',
+    esDescription:
+      'Corona de flor de loto rosa y hojas de nenúfar que se balancea suavemente entre las orejas.',
+    accentHex: '#F472B6',
+    keepsPinkBowVisible: true,
+    setId: 'pond-lily-set',
+  },
+  {
+    id: 'lily-shawl',
+    name: 'Mint Lotus Shawl',
+    ruName: 'Мятная накидка кувшинки',
+    esName: 'Capa Menta de Loto',
+    slot: 'top',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 85,
+    description:
+      'Mint-turquoise draped cape shawl with a scalloped rose-petal collar, pearl clasp, and flowing sleeves.',
+    ruDescription:
+      'Мятно-бирюзовая накидка с розовым лепестковым воротником, жемчужиной и лёгкими рукавами.',
+    esDescription:
+      'Capa menta turquesa con cuello de pétalos rosas, perla luminosa y mangas ligeras.',
+    accentHex: '#2DD4BF',
+    keepsPinkBowVisible: true,
+    setId: 'pond-lily-set',
+  },
+  {
+    id: 'lily-bracelet',
+    name: 'Blossom Dew Bracelets',
+    ruName: 'Цветочные браслеты',
+    esName: 'Brazaletes Florales',
+    slot: 'paws',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 55,
+    description:
+      'Delicate twin wrist cuffs woven with mint vines, pink lotus blooms, and tiny pearl dewdrops.',
+    ruDescription:
+      'Нежные цветочные браслеты на обе лапки с мятными листиками, лепестками и бусинами-росинками.',
+    esDescription:
+      'Delicados brazaletes en ambas patas con hojas menta, flores rosas y pequeñas perlas de rocío.',
+    accentHex: '#F9A8D4',
+    keepsPinkBowVisible: true,
+    setId: 'pond-lily-set',
+  },
+  {
+    id: 'lily-ripple',
+    name: 'Pond Ripple & Fireflies',
+    ruName: 'Рябь пруда и светлячки',
+    esName: 'Ondas y Luciérnagas',
+    slot: 'back',
+    rarity: 'legendary',
+    source: 'shop',
+    price: 80,
+    description:
+      'Animated turquoise water ripple rings trailing a mini lily pad and orbiting pond fireflies.',
+    ruDescription:
+      'Анимированная рябь пруда за спиной с маленьким листом кувшинки и парящими светлячками.',
+    esDescription:
+      'Ondas turquesa animadas detrás de la espalda con un nenúfar y luciérnagas orbitales.',
+    accentHex: '#14B8A6',
+    keepsPinkBowVisible: true,
+    setId: 'pond-lily-set',
+  },
+  ...WAVE2_OUTFIT_CATALOG,
 ];
 
 export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
@@ -1325,12 +1504,43 @@ export const CAT_OUTFIT_SETS: CatOutfitSetSpec[] = [
     discountPercent: 20,
     itemIds: ['bumblebee-hood', 'bumblebee-sweater', 'bumblebee-collar', 'bumblebee-wings'],
   },
+  {
+    id: 'cinder-knight-set',
+    name: 'Cinder Knight Set',
+    ruName: 'Огненный рыцарь',
+    esName: 'Caballero de Ceniza',
+    subtitle:
+      'Ear-slit ember helm, animated lava cloak with sparks, magma-cracked dark armor & forged gauntlets.',
+    ruSubtitle:
+      'Шлем с прорезями под уши и гребнем, плащ с перетекающей лавой и искрами, броня с магмой и рукавицы.',
+    esSubtitle:
+      'Yelmo con crestas de brasa, capa animada de lava y chispas, armadura de magma y guanteletes.',
+    accentHex: '#F97316',
+    discountPercent: 20,
+    itemIds: ['cinder-helmet', 'cinder-cloak', 'cinder-armor', 'cinder-gauntlets'],
+  },
+  {
+    id: 'pond-lily-set',
+    name: 'Pond Lily Set',
+    ruName: 'Кувшинка',
+    esName: 'Lirio de Estanque',
+    subtitle:
+      'Swaying lotus & leaf crown, mint-turquoise shawl with rose collar & pearl, floral bracelets & pond ripple fireflies.',
+    ruSubtitle:
+      'Венец из лотоса, мятная накидка с розовым воротником и жемчужиной, цветочные браслеты, рябь пруда и светлячки.',
+    esSubtitle:
+      'Corona de loto, capa menta con collar rosa y perla, brazaletes florales, ondas de agua y luciérnagas.',
+    accentHex: '#2DD4BF',
+    discountPercent: 20,
+    itemIds: ['lily-crown', 'lily-shawl', 'lily-bracelet', 'lily-ripple'],
+  },
+  ...WAVE2_OUTFIT_SETS,
 ];
 
 const VALID_OUTFIT_ID_SET = new Set<string>(CAT_OUTFIT_CATALOG.map((o) => o.id));
 
 /**
- * The 7 themed boutique sets added on top of the original 5 curated sets.
+ * The 9 themed boutique sets added on top of the original 5 curated sets.
  * They are premium cosmetics sold through the shop only: mystery crate rolls,
  * referral gifts and Meowland chest drops must not include them, otherwise the
  * bundle price (and the shop purchase) would be bypassed by free drops.
@@ -1345,6 +1555,8 @@ export const BOUTIQUE_OUTFIT_SET_ITEM_IDS: ReadonlySet<string> = new Set(
       'rainy-day-commuter-set',
       'cinema-director-set',
       'bumblebee-cat-set',
+      'cinder-knight-set',
+      'pond-lily-set',
     ].includes(s.id)
   ).flatMap((s) => s.itemIds)
 );
@@ -1355,11 +1567,15 @@ export function isBoutiqueOutfitSetItem(id: string): boolean {
 
 /**
  * Catalog slice eligible for free mystery drops (social crates, referral gifts,
- * Meowland chests). Milestone exclusives and boutique set pieces are excluded;
- * everything else in the original catalog keeps its historic drop behaviour.
+ * Meowland chests). Milestone exclusives, boutique set pieces, and Wave 2 shop-only
+ * set items are excluded; everything else (including new Wave 2 chest exclusives)
+ * participates in weighted drops.
  */
 export const MYSTERY_DROP_ELIGIBLE_CATALOG: ReadonlyArray<CatOutfitItem> = CAT_OUTFIT_CATALOG.filter(
-  (item) => item.source !== 'milestone' && !BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id)
+  (item) =>
+    item.source !== 'milestone' &&
+    !BOUTIQUE_OUTFIT_SET_ITEM_IDS.has(item.id) &&
+    !WAVE2_SHOP_SET_EXCLUSIVE_ITEM_IDS.has(item.id)
 );
 
 export function isValidCatOutfitId(id: string): id is CatOutfitId {
@@ -1461,11 +1677,35 @@ export function purchaseOutfitInProgress(
   }
 
   if (item.source === 'milestone') {
-    const req = item.unlockCondition?.level ?? 'A1';
+    const evalRes = evaluateShopUnlock(prev, item.unlockCondition);
+    if (!evalRes.unlocked) {
+      return {
+        nextProgress: prev,
+        purchased: false,
+        reason: formatShopUnlockReason(item.unlockCondition),
+      };
+    }
+
+    const claimKey = `milestone-outfit:${outfitId}`;
+    const { nextClaimedRewardIds } = claimUnlockedRewardIdempotent(
+      prev.claimedRewardIds,
+      claimKey
+    );
+    owned.add(outfitId);
+    const nextEquipped = equipWithSlotExclusion(
+      resolveEffectiveEquippedOutfits(prev),
+      item
+    );
+
     return {
-      nextProgress: prev,
-      purchased: false,
-      reason: `Complete ${req} to unlock.`,
+      nextProgress: {
+        ...prev,
+        ownedOutfitIds: Array.from(owned),
+        equippedOutfitIds: nextEquipped,
+        professorAccessories: nextEquipped.includes('professor-set'),
+        claimedRewardIds: nextClaimedRewardIds,
+      },
+      purchased: true,
     };
   }
 
@@ -1596,23 +1836,34 @@ export function getOutfitSetQuote(
 
   const ownedIds: CatOutfitId[] = [];
   const missingIds: CatOutfitId[] = [];
+  const purchasableMissingIds: CatOutfitId[] = [];
+  const blockedMissingIds: CatOutfitId[] = [];
   let fullRetailPrice = 0;
   let missingRetailPrice = 0;
 
   for (const item of items) {
-    fullRetailPrice += item.price;
+    const purchasable = isOutfitPurchasableWithCoins(item);
+    if (purchasable) {
+      fullRetailPrice += item.price;
+    }
     if (ownedSet.has(item.id)) {
       ownedIds.push(item.id);
     } else {
       missingIds.push(item.id);
-      missingRetailPrice += item.price;
+      if (purchasable) {
+        purchasableMissingIds.push(item.id);
+        missingRetailPrice += item.price;
+      } else {
+        blockedMissingIds.push(item.id);
+      }
     }
   }
 
   const multiplier = Math.max(0.1, 1 - set.discountPercent / 100);
-  const fullBundlePrice = Math.max(1, Math.round(fullRetailPrice * multiplier));
+  const fullBundlePrice =
+    fullRetailPrice === 0 ? 0 : Math.max(1, Math.round(fullRetailPrice * multiplier));
   const missingBundlePrice =
-    missingIds.length === 0
+    purchasableMissingIds.length === 0
       ? 0
       : Math.max(1, Math.round(missingRetailPrice * multiplier));
 
@@ -1621,6 +1872,9 @@ export function getOutfitSetQuote(
     items,
     ownedIds,
     missingIds,
+    purchasableMissingIds,
+    blockedMissingIds,
+    isBundlePurchasable: purchasableMissingIds.length > 0 && blockedMissingIds.length === 0,
     fullRetailPrice,
     fullBundlePrice,
     missingRetailPrice,
@@ -1662,6 +1916,16 @@ export function purchaseOutfitSetInProgress(
     };
   }
 
+  if (quote.purchasableMissingIds.length === 0 || quote.missingBundlePrice <= 0) {
+    return {
+      nextProgress: prev,
+      purchased: false,
+      purchasedCount: 0,
+      coinsSpent: 0,
+      reason: 'Unlock chest or milestone exclusives via play first.',
+    };
+  }
+
   const currentCoins = prev.coins ?? 0;
   if (currentCoins < quote.missingBundlePrice) {
     return {
@@ -1674,13 +1938,17 @@ export function purchaseOutfitSetInProgress(
   }
 
   const owned = resolveOwnedSet(prev);
-  for (const id of quote.set.itemIds) {
+  const purchasableSet = new Set(quote.purchasableMissingIds);
+  for (const id of quote.purchasableMissingIds) {
     owned.add(id);
   }
 
+  const itemsToEquip = quote.items.filter(
+    (item) => owned.has(item.id) || purchasableSet.has(item.id)
+  );
   const nextEquipped = equipManyWithSlotExclusion(
     resolveEffectiveEquippedOutfits(prev),
-    quote.items
+    itemsToEquip
   );
 
   return {
@@ -1692,7 +1960,7 @@ export function purchaseOutfitSetInProgress(
       professorAccessories: nextEquipped.includes('professor-set'),
     },
     purchased: true,
-    purchasedCount: quote.missingIds.length,
+    purchasedCount: quote.purchasableMissingIds.length,
     coinsSpent: quote.missingBundlePrice,
   };
 }

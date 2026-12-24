@@ -296,7 +296,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         </p>
 
         {entry.physicsTip && (
-          <p className="text-[11px] text-emerald-900 dark:text-emerald-300 bg-emerald-50/75 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-2.5 py-1.5 leading-snug">
+          <p className="text-[11px] text-emerald-900 dark:text-emerald-200 bg-emerald-50/75 dark:bg-[#122621] border border-emerald-200 dark:border-emerald-500/40 rounded-lg px-2.5 py-1.5 leading-snug">
             <BookOpen className="w-3 h-3 inline mr-1 -mt-0.5 text-emerald-700 dark:text-emerald-400" />
             {entry.physicsTip}
           </p>
