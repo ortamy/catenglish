@@ -297,12 +297,16 @@ function buildOffshoreIslandSpec(cfg: {
   }>;
 }): ArchipelagoIslandSpec {
   const { id, cx, cz, radius, peakY } = cfg;
+  // Layout scale relative to the original 26m island, so widening an island
+  // spreads its village, hills, props and NPCs across the new area.
+  const layoutScale = radius / 26;
+  const scaled = (value: number) => Number((value * layoutScale).toFixed(2));
   const pierStartZ = Number((cz - radius - 4.5).toFixed(2));
   const pierEndZ = Number((cz - radius + 5.2).toFixed(2));
   const spawnPos: Vec3Town = { x: cx, y: 0.28, z: Number((pierStartZ + 2.0).toFixed(2)) };
   const boatDockPos: Vec3Town = { x: Number((cx - 3.3).toFixed(2)), y: 0.04, z: Number((pierStartZ + 2.2).toFixed(2)) };
   const hillCenter = { x: cx, z: Number((cz + radius * 0.44).toFixed(2)) };
-  const hillRadius = 12.6;
+  const hillRadius = scaled(12.6);
   const beaconPos: Vec3Town = { x: cx, y: peakY, z: Number((hillCenter.z + 1.2).toFixed(2)) };
 
   const buildings: ArchipelagoBuildingSpec[] = [
@@ -310,8 +314,8 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-bld-nw`,
       label: cfg.buildingLabels[0],
       kind: cfg.buildingKinds[0],
-      x: cx - 12.2,
-      z: cz - 7.4,
+      x: cx - scaled(12.2),
+      z: cz - scaled(7.4),
       halfX: 2.1,
       halfZ: 1.85,
       height: 3.1,
@@ -323,8 +327,8 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-bld-ne`,
       label: cfg.buildingLabels[1],
       kind: cfg.buildingKinds[1],
-      x: cx + 12.2,
-      z: cz - 7.4,
+      x: cx + scaled(12.2),
+      z: cz - scaled(7.4),
       halfX: 2.1,
       halfZ: 1.85,
       height: 3.0,
@@ -336,8 +340,8 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-bld-sw`,
       label: cfg.buildingLabels[2],
       kind: cfg.buildingKinds[2],
-      x: cx - 13.4,
-      z: cz + 4.8,
+      x: cx - scaled(13.4),
+      z: cz + scaled(4.8),
       halfX: 2.05,
       halfZ: 1.8,
       height: 2.9,
@@ -349,8 +353,8 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-bld-se`,
       label: cfg.buildingLabels[3],
       kind: cfg.buildingKinds[3],
-      x: cx + 13.4,
-      z: cz + 4.4,
+      x: cx + scaled(13.4),
+      z: cz + scaled(4.4),
       halfX: 2.05,
       halfZ: 1.8,
       height: 2.9,
@@ -365,8 +369,8 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-hearth-stove`,
       label: cfg.hearthStove.label,
       kind: 'hearth-stove',
-      x: cx + cfg.hearthStove.dx,
-      z: cz + cfg.hearthStove.dz,
+      x: cx + scaled(cfg.hearthStove.dx),
+      z: cz + scaled(cfg.hearthStove.dz),
       halfX: 1.4,
       halfZ: 1.25,
       height: 2.55,
@@ -433,7 +437,7 @@ function buildOffshoreIslandSpec(cfg: {
       shortName: cfg.hillName,
       name: `${cfg.name} · ${cfg.hillName}`,
       subtitle: 'Scenic summit monument & crystal navigation beacon',
-      spawnPos: { x: cx, y: peakY * 0.72, z: Number((hillCenter.z - 5.2).toFixed(2)) },
+      spawnPos: { x: cx, y: peakY * 0.72, z: Number((hillCenter.z - scaled(5.2)).toFixed(2)) },
       yaw: 0,
     },
   ];
@@ -471,10 +475,10 @@ function buildOffshoreIslandSpec(cfg: {
       id: `${id}-${wf.suffix}`,
       label: wf.label,
       kind: wf.kind,
-      x: cx + wf.dx,
-      z: cz + wf.dz,
-      radiusX: wf.radiusX,
-      radiusZ: wf.radiusZ,
+      x: cx + scaled(wf.dx),
+      z: cz + scaled(wf.dz),
+      radiusX: scaled(wf.radiusX),
+      radiusZ: scaled(wf.radiusZ),
       waterColorHex: wf.waterColorHex,
     })),
     npcs: cfg.npcs.map((npc) => ({
@@ -484,23 +488,23 @@ function buildOffshoreIslandSpec(cfg: {
       roleTitle: npc.roleTitle,
       variant: npc.variant,
       outfits: npc.outfits,
-      x: cx + npc.dx,
-      z: cz + npc.dz,
+      x: cx + scaled(npc.dx),
+      z: cz + scaled(npc.dz),
       yaw: npc.yaw,
       sentence: npc.sentence,
     })),
     trees: cfg.trees.map((tr) => ({
       id: `${id}-tree-${tr.suffix}`,
-      x: cx + tr.dx,
-      z: cz + tr.dz,
+      x: cx + scaled(tr.dx),
+      z: cz + scaled(tr.dz),
       scale: tr.scale,
       kind: tr.kind,
       frosted: tr.frosted,
     })),
     boulders: cfg.boulders.map((rk) => ({
       id: `${id}-rock-${rk.suffix}`,
-      x: cx + rk.dx,
-      z: cz + rk.dz,
+      x: cx + scaled(rk.dx),
+      z: cz + scaled(rk.dz),
       radius: rk.radius,
       height: rk.height,
       icy: rk.icy,
@@ -868,7 +872,7 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     subtitle: 'Marble rhetoric courts, cypress avenues & hilltop starlight colonnade for C1–C2',
     cx: 230,
     cz: 260,
-    radius: 28,
+    radius: 36,
     peakY: 4.4,
     beaconColorHex: 0xa855f7,
     sandColorHex: 0xe9d5ff,
