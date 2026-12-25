@@ -7,6 +7,7 @@ import {
   type ArchipelagoIslandSpec,
   getArchipelagoIslandSpec,
   getArchipelagoIslandTerrainHeight,
+  getArchipelagoTrialShrineSpec,
 } from '../engine/meowlandArchipelagoEngine';
 import { type CatMaterialLibrary } from './catMaterials';
 
@@ -36,6 +37,16 @@ interface DetailedIslandRuntime {
   mats: THREE.Material[];
   terrainHitMeshes: THREE.Object3D[];
   beaconHitMeshes: THREE.Object3D[];
+  trialHitMeshes: THREE.Object3D[];
+  trialShrine?: {
+    id: string;
+    accentHex: string;
+    crystal: THREE.Mesh;
+    crystalMat: THREE.MeshStandardMaterial;
+    orbitRing: THREE.Mesh;
+    haloRing: THREE.Mesh;
+    haloMat: THREE.MeshBasicMaterial;
+  };
   beaconCrystal: THREE.Mesh;
   beaconCrystalMat: THREE.MeshStandardMaterial;
   beaconHalo: THREE.Mesh;
@@ -65,9 +76,11 @@ export interface ArchipelagoIslandManager {
     tNorm: number
   ) => ArchipelagoLodSyncResult;
   setLitBeacons: (litIds: ArchipelagoIslandId[]) => void;
+  setCompletedTrials: (completedTrialIds: string[]) => void;
   getMountedIslandId: () => ArchipelagoIslandId;
   getActiveTerrainHitMeshes: () => THREE.Object3D[];
   getActiveBeaconHitMeshes: () => THREE.Object3D[];
+  getActiveTrialHitMeshes: () => THREE.Object3D[];
   updateIdle: (elapsed: number, reducedMotion: boolean) => void;
   dispose: () => void;
 }
@@ -168,6 +181,7 @@ export function createArchipelagoIslandManager(
   // 2. ON-DEMAND DETAILED ISLAND LOD CACHE (Max 1 mounted at a time!)
   // =========================================================================
   let currentLitIds: ArchipelagoIslandId[] = [];
+  let currentCompletedTrialIds: string[] = [];
   let mountedIsland: DetailedIslandRuntime | null = null;
   let emptyHits: THREE.Object3D[] = [];
 
@@ -189,6 +203,25 @@ export function createArchipelagoIslandManager(
     runtime.beaconCrystalMat.emissiveIntensity = isLit ? 1.5 : 0.25;
     runtime.beaconHaloMat.opacity = isLit ? 0.85 : 0.22;
     runtime.beaconHalo.scale.setScalar(isLit ? 1.24 : 0.92);
+  }
+
+  function applyTrialsToRuntime(runtime: DetailedIslandRuntime) {
+    const sh = runtime.trialShrine;
+    if (!sh) return;
+    const cleared = currentCompletedTrialIds.includes(sh.id);
+    if (cleared) {
+      sh.crystalMat.color.setHex(0xfbbf24);
+      sh.crystalMat.emissive.setHex(0xfbbf24);
+      sh.crystalMat.emissiveIntensity = 1.05;
+      sh.haloMat.color.setHex(0xfbbf24);
+      sh.haloMat.opacity = 0.85;
+    } else {
+      sh.crystalMat.color.set(sh.accentHex);
+      sh.crystalMat.emissive.set(sh.accentHex);
+      sh.crystalMat.emissiveIntensity = 0.65;
+      sh.haloMat.color.set(sh.accentHex);
+      sh.haloMat.opacity = 0.55;
+    }
   }
 
   function buildCompositeBuilding(
@@ -1010,6 +1043,85 @@ export function createArchipelagoIslandManager(
     beaconHitMeshes.push(beaconHit);
 
     islandGroup.add(plinth, crystal, haloRing, beaconHit);
+
+    // 8. Optional Anchored Sanctuary Trial Shrine
+    const trialHitMeshes: THREE.Object3D[] = [];
+    let trialShrine: DetailedIslandRuntime['trialShrine'] = undefined;
+    const shrineSpec = getArchipelagoTrialShrineSpec(island.id);
+    if (shrineSpec) {
+      const sx = Number((island.center.x + shrineSpec.dx).toFixed(2));
+      const sz = Number((island.center.z + shrineSpec.dz).toFixed(2));
+      const sy = terrainFn(sx, sz) - 0.14;
+
+      const sGroup = new THREE.Group();
+      sGroup.position.set(sx, sy, sz);
+
+      const sStep = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.88, 0.96, 0.16, 8)),
+        stoneArchMat
+      );
+      sStep.position.y = 0.08;
+      sStep.receiveShadow = true;
+
+      const sPlinth = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.68, 0.84, 0.62, 8)),
+        stoneArchMat
+      );
+      sPlinth.position.y = 0.45;
+      sPlinth.castShadow = true;
+
+      const sCrystalMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: shrineSpec.accentHex,
+          emissive: shrineSpec.accentHex,
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+          metalness: 0.3,
+        })
+      );
+      const sCrystal = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.36, 0)), sCrystalMat);
+      sCrystal.position.y = 1.48;
+      sCrystal.castShadow = true;
+
+      const sOrbit = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.56, 0.04, 8, 24)), sCrystalMat);
+      sOrbit.position.y = 1.48;
+      sOrbit.rotation.x = Math.PI * 0.35;
+
+      const sHaloMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: shrineSpec.accentHex,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+        })
+      );
+      const sHaloGeo = trackGeo(new THREE.RingGeometry(0.95, 1.24, 28));
+      sHaloGeo.rotateX(-Math.PI / 2);
+      const sHalo = new THREE.Mesh(sHaloGeo, sHaloMat);
+      sHalo.position.y = 0.14;
+
+      const sHit = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 2.5, 12)),
+        transparentHitMat
+      );
+      sHit.position.y = 1.25;
+      sHit.userData.trialId = shrineSpec.id;
+      trialHitMeshes.push(sHit);
+
+      sGroup.add(sStep, sPlinth, sCrystal, sOrbit, sHalo, sHit);
+      islandGroup.add(sGroup);
+
+      trialShrine = {
+        id: shrineSpec.id,
+        accentHex: shrineSpec.accentHex,
+        crystal: sCrystal,
+        crystalMat: sCrystalMat,
+        orbitRing: sOrbit,
+        haloRing: sHalo,
+        haloMat: sHaloMat,
+      };
+    }
+
     root.add(islandGroup);
 
     const runtime: DetailedIslandRuntime = {
@@ -1019,6 +1131,8 @@ export function createArchipelagoIslandManager(
       mats: matsList,
       terrainHitMeshes,
       beaconHitMeshes,
+      trialHitMeshes,
+      trialShrine,
       beaconCrystal: crystal,
       beaconCrystalMat: crystalMat,
       beaconHalo: haloRing,
@@ -1030,6 +1144,7 @@ export function createArchipelagoIslandManager(
     };
     mountedIsland = runtime;
     applyLitToRuntime(runtime);
+    applyTrialsToRuntime(runtime);
     return runtime;
   }
 
@@ -1078,6 +1193,13 @@ export function createArchipelagoIslandManager(
     }
   };
 
+  const setCompletedTrials = (completedTrialIds: string[]) => {
+    currentCompletedTrialIds = completedTrialIds;
+    if (mountedIsland) {
+      applyTrialsToRuntime(mountedIsland);
+    }
+  };
+
   const updateIdle = (elapsed: number, reducedMotion: boolean) => {
     if (!mountedIsland || reducedMotion) return;
 
@@ -1086,6 +1208,16 @@ export function createArchipelagoIslandManager(
     mountedIsland.beaconHalo.rotation.z = elapsed * 0.42;
     if (isLit) {
       mountedIsland.beaconHalo.scale.setScalar(1.2 + Math.sin(elapsed * 2.5) * 0.1);
+    }
+
+    if (mountedIsland.trialShrine) {
+      const sh = mountedIsland.trialShrine;
+      const cleared = sh.crystalMat.emissiveIntensity > 0.9;
+      sh.crystal.position.y = 1.48 + Math.sin(elapsed * 2.2) * 0.1;
+      sh.crystal.rotation.y = elapsed * (cleared ? 1.5 : 0.75);
+      sh.orbitRing.rotation.z = elapsed * 0.9;
+      sh.orbitRing.rotation.x = Math.PI * 0.35 + Math.sin(elapsed * 1.1) * 0.2;
+      sh.haloRing.scale.setScalar((cleared ? 1.08 : 1.0) + Math.sin(elapsed * 2.4) * 0.06);
     }
 
     for (let i = 0; i < mountedIsland.flames.length; i++) {
@@ -1117,9 +1249,11 @@ export function createArchipelagoIslandManager(
   return {
     syncLod,
     setLitBeacons,
+    setCompletedTrials,
     getMountedIslandId: () => mountedIsland?.id ?? 'lighthouse-port',
     getActiveTerrainHitMeshes: () => mountedIsland?.terrainHitMeshes ?? emptyHits,
     getActiveBeaconHitMeshes: () => mountedIsland?.beaconHitMeshes ?? emptyHits,
+    getActiveTrialHitMeshes: () => mountedIsland?.trialHitMeshes ?? emptyHits,
     updateIdle,
     dispose: () => {
       unloadMountedIsland();

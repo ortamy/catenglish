@@ -1189,7 +1189,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <PromoCountdownBar
               bannerId="dashboard-earn"
-              onComplete={handleDismissEarnCard}
+              onComplete={() => setEarnCardDismissed(true)}
               reducedMotion={progress.reducedMotion}
               trackClassName="bg-emerald-950/35 dark:bg-white/10"
               fillClassName="bg-emerald-300 dark:bg-emerald-400"

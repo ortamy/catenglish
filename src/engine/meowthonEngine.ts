@@ -24,6 +24,8 @@ export const MEOWTHON_LEVEL_PRESETS: Array<'ALL' | CefrLevel> = [
   'A2',
   'B1',
   'B2',
+  'C1',
+  'C2',
   'ALL',
 ];
 

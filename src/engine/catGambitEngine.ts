@@ -40,12 +40,21 @@ export type GambitPhase =
 
 export type GambitEndReason = 'cashed-out' | 'busted' | 'grand-victory' | null;
 
+export type GambitLevelFilter = 'ALL' | 'A1-A2' | 'B1-B2' | 'C1-C2';
+
+export const GAMBIT_LEVEL_FILTERS: Array<{ id: GambitLevelFilter; label: string }> = [
+  { id: 'ALL', label: 'All (A1–C2)' },
+  { id: 'A1-A2', label: 'A1–A2' },
+  { id: 'B1-B2', label: 'B1–B2' },
+  { id: 'C1-C2', label: 'C1–C2' },
+];
+
 export interface GambitChallenge {
   id: string;
   domain: GambitDomain;
   domainLabel: string;
   questionKind?: GambitQuestionKind;
-  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
   prompt: string;
   sentenceEn: string;
   sentenceRu: string;
@@ -85,6 +94,9 @@ export interface GambitTurnFeedback {
   speedBonusTriggered: boolean;
   triggeredSynergies: GambitSynergyId[];
   busted: boolean;
+  challengeId?: string;
+  prompt?: string;
+  reviewTag?: string;
 }
 
 export interface GambitRunState {
@@ -119,6 +131,7 @@ export interface GambitRunState {
   challengeOrder: string[];
   challengeIndex: number;
   seed: number;
+  levelFilter?: GambitLevelFilter;
   currentChallenge: GambitChallenge;
   lastTurnFeedback: GambitTurnFeedback | null;
   calmSentenceEn: string;
@@ -1465,6 +1478,216 @@ export const GAMBIT_CHALLENGE_POOL: GambitChallenge[] = [
       caption: 'No sooner HAD ... THAN ...',
     },
   },
+  {
+    id: 'cg-nua-albeit-c1',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'C1',
+    prompt: 'Add a compact C1 concession ("even though it was slightly damp") without starting a new clause:',
+    sentenceEn: 'The lantern terrace felt serene, albeit slightly chilly after twilight.',
+    sentenceRu: 'Терраса у маяка казалась безмятежной, хоть и чуть прохладной после заката.',
+    highlightTerms: ['serene', 'albeit'],
+    options: ['albeit', 'whereas', 'despite', 'nonetheless'],
+    correctAnswer: 'albeit',
+    hint: 'Concedes a modest caveat directly before an adjective or short phrase.',
+    calmTip: 'Use "albeit + adjective/adverb" to fold a brief concession gracefully into one clause.',
+    baseCoins: 20,
+    baseXp: 26,
+    scene: {
+      sceneId: 'cozy-lounge',
+      action: 'calmDown',
+      mood: 'idle',
+      characterCount: 2,
+      accessibleText: 'Two cats resting calmly inside the twilight lounge.',
+      caption: 'ALBEIT + adjective = concise caveat',
+    },
+  },
+  {
+    id: 'cg-col-stone-unturned-c1',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'C1',
+    prompt: 'Complete the idiomatic detective vow: "Inspector Purr left no stone ___ until the key turned up."',
+    sentenceEn: 'Our thorough detective cat left no stone unturned across the harbor.',
+    sentenceRu: 'Наш дотошный кот-сыщик не оставил камня на камне в поисках по гавани.',
+    highlightTerms: ['stone', 'unturned'],
+    options: ['unturned', 'unbroken', 'unpacked', 'untouched'],
+    correctAnswer: 'unturned',
+    hint: 'Fixed English idiom for inspecting every possible spot.',
+    calmTip: '"Leave no stone unturned" means check every avenue thoroughly.',
+    baseCoins: 20,
+    baseXp: 26,
+    scene: {
+      sceneId: 'word-blocks',
+      action: 'inspectClues',
+      mood: 'curious',
+      stageTheme: 'detective',
+      wordBlocksLabels: ['no stone', 'unturned'],
+      accessibleText: 'Detective cat inspecting clue blocks carefully.',
+      caption: 'Leave no stone UNTURNED',
+    },
+  },
+  {
+    id: 'cg-ctx-astride-c1',
+    domain: 'context',
+    domainLabel: 'Scene Context',
+    questionKind: 'scene-context',
+    level: 'C1',
+    prompt: 'With paws planted squarely on opposite flanks of the ridge, pick the exact C1 spatial relation:',
+    sentenceEn: 'The poised gymnast cat balanced astride the narrow pine beam.',
+    sentenceRu: 'Грациозный кот-гимнаст балансировал верхом по обе стороны узкой сосновой балки.',
+    highlightTerms: ['balanced', 'astride'],
+    options: ['astride', 'within', 'throughout', 'pending'],
+    correctAnswer: 'astride',
+    hint: 'Literally one side on left, one side on right across a central bar.',
+    calmTip: '"Astride" places a figure spanning symmetrically across both sides of an axis.',
+    baseCoins: 20,
+    baseXp: 26,
+    scene: {
+      sceneId: 'fence',
+      action: 'sitOn',
+      mood: 'happy',
+      accessibleText: 'Cat perched balanced on top of a wooden rail.',
+      caption: 'Paws spanning left & right = ASTRIDE',
+    },
+  },
+  {
+    id: 'cg-rep-little-did-c1',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'C1',
+    prompt: 'Choose the natural C1 negative inversion with "Little...":',
+    sentenceEn: 'Little did the sleepy kitten realize how loud the toy chime rang.',
+    sentenceRu: 'Едва ли сонный котёнок догадывался, как громко зазвенела игрушка.',
+    highlightTerms: ['Little', 'did', 'realize'],
+    options: [
+      'Little did the sleepy kitten realize it.',
+      'Little did the sleepy kitten realized it.',
+      'Little the sleepy kitten did realize it.',
+      'Little did realize the sleepy kitten it.',
+    ],
+    correctAnswer: 'Little did the sleepy kitten realize it.',
+    hint: '"did" already carries past tense — keep the main verb in bare base form.',
+    calmTip: '"Little did + subject + base verb" emphasizes complete unawareness.',
+    baseCoins: 20,
+    baseXp: 26,
+    scene: {
+      sceneId: 'clause-bridge',
+      action: 'invertClauses',
+      mood: 'surprised',
+      clauseLabels: ['LITTLE DID', 'KITTEN', 'REALIZE'],
+      accessibleText: 'Cat reacting in surprise on an inverted clause bridge.',
+      caption: 'Little did + Subject + Base Verb',
+    },
+  },
+  {
+    id: 'cg-grm-inverted-conditional-c2',
+    domain: 'grammar',
+    domainLabel: 'Verb Vector',
+    questionKind: 'verb-vector',
+    level: 'C2',
+    prompt: 'Complete the formal inverted third conditional: "Had the harbor master not intervened, the tiny boat ___ out to sea."',
+    sentenceEn: 'Had the keeper not intervened, the wooden skiff would have drifted past the cove.',
+    sentenceRu: 'Не вмешайся смотритель, деревянная лодка давно унеслась бы в открытое море.',
+    highlightTerms: ['Had', 'would have drifted'],
+    options: ['would have drifted', 'will drift', 'drifted', 'had drifted'],
+    correctAnswer: 'would have drifted',
+    hint: 'Counterfactual past result pairs "Had X not + V3" with "would have + V3".',
+    calmTip: '"Had + subject + not + V3, ... would have + V3" omits "if" for crisp formal register.',
+    baseCoins: 24,
+    baseXp: 32,
+    scene: {
+      sceneId: 'clause-bridge',
+      action: 'invertClauses',
+      mood: 'teaching',
+      professorMode: true,
+      clauseLabels: ['HAD NOT', 'INTERVENED →', 'WOULD HAVE'],
+      accessibleText: 'Professor cat modeling formal inverted third conditional.',
+      caption: 'Had X not V3 → would have V3',
+    },
+  },
+  {
+    id: 'cg-nua-lest-subjunctive-c2',
+    domain: 'context',
+    domainLabel: 'Nuance / Trap',
+    questionKind: 'nuance-trap',
+    level: 'C2',
+    prompt: 'Pick the C2 conjunction meaning "for fear that / in order to prevent something happening":',
+    sentenceEn: 'The watchcat muffled every step lest an errant creak wake the kittens.',
+    sentenceRu: 'Сторожевой кот приглушал каждый шаг, чтобы случайный скрип не разбудил котят.',
+    highlightTerms: ['muffled', 'lest'],
+    options: ['lest', 'provided', 'inasmuch as', 'whereby'],
+    correctAnswer: 'lest',
+    hint: 'Pairs naturally with a bare subjunctive verb ("lest X wake") to prevent a mishap.',
+    calmTip: '"Lest + subject + bare verb/should" expresses precautionary avoidance.',
+    baseCoins: 24,
+    baseXp: 32,
+    scene: {
+      sceneId: 'doorway',
+      action: 'waitBeside',
+      mood: 'curious',
+      accessibleText: 'Quiet cat tiptoeing gently past a doorway.',
+      caption: 'LEST + subjunctive = avoid unwanted event',
+    },
+  },
+  {
+    id: 'cg-col-bear-brunt-c2',
+    domain: 'vocab',
+    domainLabel: 'Collocation / Cloze',
+    questionKind: 'collocation-cloze',
+    level: 'C2',
+    prompt: 'Fill the C2 collocation meaning "absorb the worst impact directly": "The stout timber barrier ___ the brunt of the gale."',
+    sentenceEn: 'Throughout winter storms, the stout seawall bore the brunt of every wave.',
+    sentenceRu: 'Всю зиму прочный мол принимал на себя основной удар каждой волны.',
+    highlightTerms: ['bore', 'brunt'],
+    options: ['bore', 'held', 'made', 'kept'],
+    correctAnswer: 'bore',
+    hint: 'Past tense of "bear" pairs with "the brunt of".',
+    calmTip: 'Always use "bear (past: bore) the brunt of" for absorbing the sharpest force.',
+    baseCoins: 24,
+    baseXp: 32,
+    scene: {
+      sceneId: 'fence',
+      action: 'jumpOver',
+      mood: 'happy',
+      accessibleText: 'Sturdy wooden barrier holding steady in the breeze.',
+      caption: 'BEAR / BORE the brunt of',
+    },
+  },
+  {
+    id: 'cg-rep-scarcely-when-c2',
+    domain: 'grammar',
+    domainLabel: 'Sentence Repair',
+    questionKind: 'sentence-repair',
+    level: 'C2',
+    prompt: 'Select the immaculate C2 inversion pair using "Scarcely...":',
+    sentenceEn: 'Scarcely had the bell sounded when every scholar cat opened a notebook.',
+    sentenceRu: 'Едва прозвенел звонок, как каждый кот-ученик открыл тетрадь.',
+    highlightTerms: ['Scarcely', 'had', 'when'],
+    options: [
+      'Scarcely had the bell sounded when cats cheered.',
+      'Scarcely had the bell sounded than cats cheered.',
+      'Scarcely the bell had sounded when cats cheered.',
+      'Scarcely did the bell sounded when cats cheered.',
+    ],
+    correctAnswer: 'Scarcely had the bell sounded when cats cheered.',
+    hint: '"Hardly / Scarcely had ... WHEN ...", whereas "No sooner had ... THAN ...".',
+    calmTip: 'Keep the pair exact: "Scarcely / Hardly + had + V3 + WHEN", vs. "No sooner + had + V3 + THAN".',
+    baseCoins: 24,
+    baseXp: 32,
+    scene: {
+      sceneId: 'classroom-lecture',
+      action: 'lecture',
+      mood: 'teaching',
+      professorMode: true,
+      stageTheme: 'classroom',
+      accessibleText: 'Professor cat signaling instant sequence in classroom.',
+      caption: 'Scarcely HAD ... WHEN ...',
+    },
+  },
 ];
 
 const CHALLENGE_BY_ID = new Map(GAMBIT_CHALLENGE_POOL.map((c) => [c.id, c]));
@@ -1521,11 +1744,28 @@ export function getChallengeById(id: string): GambitChallenge {
   return CHALLENGE_BY_ID.get(id) ?? GAMBIT_CHALLENGE_POOL[0];
 }
 
-export function buildChallengeDeckOrder(seed = 1): string[] {
+export function filterGambitChallengesByLevel(
+  levelFilter: GambitLevelFilter = 'ALL'
+): GambitChallenge[] {
+  if (levelFilter === 'ALL') return GAMBIT_CHALLENGE_POOL;
+  if (levelFilter === 'A1-A2') {
+    return GAMBIT_CHALLENGE_POOL.filter((c) => c.level === 'A1' || c.level === 'A2');
+  }
+  if (levelFilter === 'B1-B2') {
+    return GAMBIT_CHALLENGE_POOL.filter((c) => c.level === 'B1' || c.level === 'B2');
+  }
+  return GAMBIT_CHALLENGE_POOL.filter((c) => c.level === 'C1' || c.level === 'C2');
+}
+
+export function buildChallengeDeckOrder(
+  seed = 1,
+  levelFilter: GambitLevelFilter = 'ALL'
+): string[] {
   // Deterministic interleaved shuffle across context -> grammar -> vocab so runs always offer synergy lines
-  const ctx = GAMBIT_CHALLENGE_POOL.filter((c) => c.domain === 'context');
-  const grm = GAMBIT_CHALLENGE_POOL.filter((c) => c.domain === 'grammar');
-  const voc = GAMBIT_CHALLENGE_POOL.filter((c) => c.domain === 'vocab');
+  const pool = filterGambitChallengesByLevel(levelFilter);
+  const ctx = pool.filter((c) => c.domain === 'context');
+  const grm = pool.filter((c) => c.domain === 'grammar');
+  const voc = pool.filter((c) => c.domain === 'vocab');
 
   const rotate = <T,>(arr: T[], offset: number): T[] => {
     if (arr.length === 0) return [];
@@ -1556,10 +1796,11 @@ export function computeTurnDurationSec(round: number, scars: GambitScarId[]): nu
 }
 
 export function createInitialGambitRun(
-  options: { startImmediately?: boolean; seed?: number } = {}
+  options: { startImmediately?: boolean; seed?: number; levelFilter?: GambitLevelFilter } = {}
 ): GambitRunState {
   const runSeed = options.seed ?? 1;
-  const deck = buildChallengeDeckOrder(runSeed);
+  const levelFilter = options.levelFilter ?? 'ALL';
+  const deck = buildChallengeDeckOrder(runSeed, levelFilter);
   const firstChallenge = shuffleGambitOptions(getChallengeById(deck[0]), runSeed, 0);
   const baseDuration = computeTurnDurationSec(1, []);
   return {
@@ -1594,6 +1835,7 @@ export function createInitialGambitRun(
     challengeOrder: deck,
     challengeIndex: 0,
     seed: runSeed,
+    levelFilter,
     currentChallenge: firstChallenge,
     lastTurnFeedback: null,
     calmSentenceEn: firstChallenge.sentenceEn,
@@ -1772,6 +2014,14 @@ export function submitGambitAnswer(
     speedBonusTriggered,
     triggeredSynergies,
     busted,
+    challengeId: challenge.id,
+    prompt: challenge.prompt,
+    reviewTag:
+      challenge.domain === 'vocab'
+        ? 'vocabulary'
+        : challenge.domain === 'context'
+          ? 'prepositions'
+          : 'grammar',
   };
 
   if (busted) {

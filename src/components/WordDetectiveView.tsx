@@ -49,6 +49,14 @@ interface WordDetectiveViewProps {
   onPlayFullscreen?: () => void;
   onBackToIntro?: () => void;
   onPracticeLesson?: (lessonId: string) => void;
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
 }
 
 type DetectiveLevelFilter = 'all' | 'A2-B1' | 'B2' | 'C1-C2';
@@ -72,6 +80,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   onPlayFullscreen,
   onBackToIntro,
   onPracticeLesson,
+  onRecordMistake,
 }) => {
   const { locale, scaffolding, t } = useI18n();
   const showRuNotes = Boolean(progress.showRussian) && !scaffolding.englishImmersionOnly;
@@ -343,6 +352,14 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
       );
     } else {
       playWrongSound(progress.soundEnabled);
+      onRecordMistake?.({
+        id: `game:detective:${activeCase.id}`,
+        lessonId: lessonBridge?.id ?? 'word-parts-noun-suffixes',
+        exerciseId: `detective-${activeCase.id}`,
+        reviewTag: activeCase.clueStrategyLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        prompt: `What does "${activeCase.word}" mean in "${activeCase.sentence}"?`,
+        correctAnswer: activeCase.correctMeaning,
+      });
       setCaseFeedback({
         correct: false,
         awardedXp: 0,

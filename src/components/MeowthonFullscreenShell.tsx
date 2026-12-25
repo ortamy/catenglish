@@ -55,7 +55,15 @@ export interface MeowthonFullscreenShellProps {
   progress: UserProgress;
   onSpeak: (text: string) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
-  onAwardBlockReward: (payload: { xp: number; coins: number }) => void;
+  onAwardBlockReward: (payload: { xp: number; coins: number; scoreValue?: number }) => void;
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onBackToGames: () => void;
   onExitFullscreen: () => void;
 }
@@ -65,6 +73,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
   onSpeak,
   onMeow,
   onAwardBlockReward,
+  onRecordMistake,
   onBackToGames,
   onExitFullscreen,
 }) => {
@@ -96,6 +105,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
     [progress]
   );
   const awardedSummaryKeyRef = useRef<string | null>(null);
+  const recordedRevealMistakeKeyRef = useRef<string | null>(null);
 
   const publicView = useMemo(() => getPublicMeowthonView(run), [run]);
   const activeQuestion = run.questions[run.questionIndex];
@@ -132,9 +142,40 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
     onAwardBlockReward({
       xp: run.reward.totalXp,
       coins: run.reward.totalCoins,
+      scoreValue: run.players[0]?.score ?? 0,
     });
     playCorrectSound(localSoundEnabled);
-  }, [run.phase, run.reward, run.seed, run.lessonQueueIndex, run.questions.length, onAwardBlockReward, localSoundEnabled]);
+  }, [run.phase, run.reward, run.seed, run.lessonQueueIndex, run.questions.length, run.players, onAwardBlockReward, localSoundEnabled]);
+
+  // Enqueue Player 1 missed/timed-out reveal questions into Stumble Deck once per question
+  useEffect(() => {
+    if (run.phase !== 'reveal' || !activeQuestion || !onRecordMistake) return;
+    const revealKey = `${run.seed}:${run.lessonQueueIndex}:${run.questionIndex}`;
+    if (recordedRevealMistakeKeyRef.current === revealKey) return;
+    const primaryPlayerId = run.players[0]?.id;
+    const primaryEntry = primaryPlayerId
+      ? run.lastReveal.find((entry) => entry.playerId === primaryPlayerId)
+      : run.lastReveal[0];
+    if (!primaryEntry || primaryEntry.isCorrect) return;
+    recordedRevealMistakeKeyRef.current = revealKey;
+    onRecordMistake({
+      id: `game:meowthon:${activeQuestion.lessonId}:${activeQuestion.id}`,
+      lessonId: activeQuestion.lessonId,
+      exerciseId: activeQuestion.id,
+      reviewTag: 'grammar',
+      prompt: activeQuestion.prompt || activeQuestion.spokenSentence,
+      correctAnswer: activeQuestion.correctAnswer,
+    });
+  }, [
+    run.phase,
+    run.seed,
+    run.lessonQueueIndex,
+    run.questionIndex,
+    run.players,
+    run.lastReveal,
+    activeQuestion,
+    onRecordMistake,
+  ]);
 
   // Countdown tick pauses automatically when browser tab is hidden
   useEffect(() => {
@@ -247,6 +288,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
       const nextSeed = seedCounter + 1;
       setSeedCounter(nextSeed);
       awardedSummaryKeyRef.current = null;
+      recordedRevealMistakeKeyRef.current = null;
       setRun((prev) => ({ ...prev, phase: 'loading', errorMessage: null, seed: nextSeed }));
       try {
         const { questions } = await loadMeowthonQuestionsForLessonIds(run.selectedLessonIds, {

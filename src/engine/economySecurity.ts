@@ -33,12 +33,15 @@ export const QUICK_SESSION_DAILY_COINS = 15;
 export const QUICK_SESSION_REPEAT_COINS = 5;
 export const DAILY_MICRO_DAILY_COINS = 15;
 export const DAILY_MICRO_DAILY_XP = 15;
+export const DAILY_GAME_SPOTLIGHT_COINS = 15;
+export const DAILY_GAME_SPOTLIGHT_XP = 20;
 export const MAX_PLAUSIBLE_COIN_BALANCE = 1_000_000;
 
 export type EconomyRewardKind =
   | 'first-60s-welcome'
   | 'quick-session-daily'
   | 'daily-micro-challenge'
+  | 'daily-game-spotlight'
   | 'gift-drop-welcome'
   | 'meowbound-spin-earned'
   | 'meowbound-run-payout';
@@ -101,6 +104,23 @@ export function resolveAuthoritativeRewardSpec(
         kind,
         coins: DAILY_MICRO_DAILY_COINS,
         xp: DAILY_MICRO_DAILY_XP,
+        category: 'fluency',
+      },
+    };
+  }
+
+  if (kind === 'daily-game-spotlight') {
+    const expectedId = `daily-game:${todayIso}`;
+    if (cleanId !== expectedId) {
+      return { ok: false, error: 'Daily Game Spotlight claimId mismatch.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: expectedId,
+      spec: {
+        kind,
+        coins: DAILY_GAME_SPOTLIGHT_COINS,
+        xp: DAILY_GAME_SPOTLIGHT_XP,
         category: 'fluency',
       },
     };
@@ -360,6 +380,14 @@ export function reconcileSyncedProgressWithServer(params: {
       serverProgress.quickSessionsCompleted ?? 0,
       clientProgress.quickSessionsCompleted ?? 0
     ),
+    meowthonBestScore: Math.max(
+      serverProgress.meowthonBestScore ?? 0,
+      clientProgress.meowthonBestScore ?? 0
+    ),
+    meowthonRunsCompleted: Math.max(
+      serverProgress.meowthonRunsCompleted ?? 0,
+      clientProgress.meowthonRunsCompleted ?? 0
+    ),
     meowlandProgress: clientProgress.meowlandProgress || serverProgress.meowlandProgress
       ? (() => {
           const baseClient = clientProgress.meowlandProgress;
@@ -410,7 +438,82 @@ export function reconcileSyncedProgressWithServer(params: {
                 baseClient?.archipelago?.totalVoyages ?? 0
               ),
             },
-        };
+            completedTrialIds: Array.from(
+              new Set([
+                ...(baseServer?.completedTrialIds ?? []),
+                ...(baseClient?.completedTrialIds ?? []),
+              ])
+            ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+            trialBestStars: (() => {
+              const merged: Record<string, number> = {};
+              for (const k of new Set([
+                ...Object.keys(baseServer?.trialBestStars ?? {}),
+                ...Object.keys(baseClient?.trialBestStars ?? {}),
+              ])) {
+                const sv = baseServer?.trialBestStars?.[k] ?? 0;
+                const cv = baseClient?.trialBestStars?.[k] ?? 0;
+                merged[k] = Math.max(0, Math.min(3, Math.round(Math.max(sv, cv))));
+              }
+              return merged;
+            })(),
+            dailyPatrolDateIso:
+              [baseServer?.dailyPatrolDateIso, baseClient?.dailyPatrolDateIso]
+                .filter((d): d is string => Boolean(d))
+                .sort()
+                .pop() ?? null,
+            dailyPatrolCount: Math.max(
+              baseServer?.dailyPatrolCount ?? 0,
+              baseClient?.dailyPatrolCount ?? 0
+            ),
+            openSea: (() => {
+              const sSea = baseServer?.openSea;
+              const cSea = baseClient?.openSea;
+              const maxHull = Math.max(
+                60,
+                Math.min(200, Math.round(Math.max(sSea?.maxHull ?? 100, cSea?.maxHull ?? 100)))
+              );
+              const hull = Math.max(
+                0,
+                Math.min(maxHull, Math.round(cSea?.hull ?? sSea?.hull ?? maxHull))
+              );
+              const markerMap = new Map<
+                string,
+                NonNullable<NonNullable<typeof sSea>['rematchMarkers']>[number]
+              >();
+              for (const m of sSea?.rematchMarkers ?? []) markerMap.set(m.id, m);
+              for (const m of cSea?.rematchMarkers ?? []) markerMap.set(m.id, m);
+              return {
+                hull,
+                maxHull,
+                planks: Math.max(
+                  0,
+                  Math.min(99, Math.round(Math.max(sSea?.planks ?? 2, cSea?.planks ?? 2)))
+                ),
+                cargoCapacity: Math.max(
+                  4,
+                  Math.min(30, Math.round(Math.max(sSea?.cargoCapacity ?? 6, cSea?.cargoCapacity ?? 6)))
+                ),
+                cardFragments: Math.max(
+                  0,
+                  Math.min(999, Math.round(Math.max(sSea?.cardFragments ?? 0, cSea?.cardFragments ?? 0)))
+                ),
+                exploredCells: Array.from(
+                  new Set([...(sSea?.exploredCells ?? []), ...(cSea?.exploredCells ?? [])])
+                ).slice(0, 400),
+                collectedPickupIds: Array.from(
+                  new Set([...(sSea?.collectedPickupIds ?? []), ...(cSea?.collectedPickupIds ?? [])])
+                ).slice(0, 200),
+                clearedEncounterIds: Array.from(
+                  new Set([
+                    ...(sSea?.clearedEncounterIds ?? []),
+                    ...(cSea?.clearedEncounterIds ?? []),
+                  ])
+                ).slice(0, 100),
+                rematchMarkers: Array.from(markerMap.values()).slice(-12),
+                lastBoatPos: cSea?.lastBoatPos ?? sSea?.lastBoatPos ?? { x: -12, z: 62, yaw: Math.PI },
+              };
+            })(),
+          };
       })()
       : undefined,
     socialGrowth: {

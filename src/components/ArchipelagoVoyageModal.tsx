@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   Coins,
   Compass,
+  Gem,
   Navigation,
   Ship,
   Sparkles,
+  Star,
   Volume2,
   X,
 } from 'lucide-react';
@@ -28,6 +30,7 @@ import {
   type ArchipelagoIslandChallenge,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
+import { getTrialsForIsland, type MeowlandTrialId } from '../engine/meowlandTrialsEngine';
 import type { CatOutfitId, UserProgress } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
 
@@ -51,6 +54,7 @@ interface ArchipelagoVoyageModalProps {
   };
   onSpeak: (text: string) => void;
   onMeow: (mood?: 'friendly' | 'happy' | 'curious' | 'sleepy') => void;
+  onOpenTrial?: (trialId: MeowlandTrialId) => void;
 }
 
 const TIER_BADGE_CLASSES: Record<string, string> = {
@@ -72,6 +76,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
   onSubmitChallenge,
   onSpeak,
   onMeow,
+  onOpenTrial,
 }) => {
   const { t } = useI18n();
   const recommendedIslandId = useMemo(
@@ -187,6 +192,8 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
     'sailor-scarf': 'Harbor Neckerchief',
     'sailor-hat': 'Harbor Sailor Cap',
     'sailor-jacket': 'Harbor Sailor Jacket',
+    'pilot-goggles': 'Navigator Sea Goggles',
+    'emblem-cape': 'Grand Voyager Crest Cape',
   };
 
   return (
@@ -368,27 +375,62 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        data-testid={`archipelago-sail-${isle.id}`}
-                        disabled={isVoyaging || isDocked}
-                        onClick={() => {
-                          onSailToIsland(isle.id);
-                          onClose();
-                        }}
-                        className={`min-h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                          isDocked
-                            ? 'bg-emerald-600 text-white opacity-90 cursor-default'
-                            : 'bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-50 text-white'
-                        }`}
-                      >
-                        <Navigation className="w-3.5 h-3.5 text-[#6ED3A7]" />
-                        <span>
-                          {isDocked
-                            ? t('archipelago.dockedHere')
-                            : t('archipelago.sailToIsland')}
-                        </span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {onOpenTrial &&
+                          getTrialsForIsland(isle.id).map((trial) => {
+                            const best =
+                              progress.meowlandProgress?.trialBestStars?.[trial.id] ?? 0;
+                            const done =
+                              (progress.meowlandProgress?.completedTrialIds ?? []).includes(
+                                trial.id
+                              );
+                            return (
+                              <button
+                                key={trial.id}
+                                type="button"
+                                data-testid={`archipelago-trial-${trial.id}`}
+                                onClick={() => {
+                                  onClose();
+                                  onOpenTrial(trial.id);
+                                }}
+                                className={`h-9 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 tabular-nums transition-colors ${
+                                  done
+                                    ? 'bg-amber-50 dark:bg-amber-950/45 border-amber-300 dark:border-amber-700/80 text-amber-900 dark:text-amber-300'
+                                    : 'bg-indigo-50 dark:bg-indigo-950/45 border-indigo-200 dark:border-indigo-800/70 text-indigo-900 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'
+                                }`}
+                              >
+                                {done ? (
+                                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                                ) : (
+                                  <Gem className="w-3.5 h-3.5" />
+                                )}
+                                <span>{best > 0 ? `${best}/3` : t('meowland.trial.enterBtn')}</span>
+                              </button>
+                            );
+                          })}
+
+                        <button
+                          type="button"
+                          data-testid={`archipelago-sail-${isle.id}`}
+                          disabled={isVoyaging || isDocked}
+                          onClick={() => {
+                            onSailToIsland(isle.id);
+                            onClose();
+                          }}
+                          className={`min-h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                            isDocked
+                              ? 'bg-emerald-600 text-white opacity-90 cursor-default'
+                              : 'bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-50 text-white'
+                          }`}
+                        >
+                          <Navigation className="w-3.5 h-3.5 text-[#6ED3A7]" />
+                          <span>
+                            {isDocked
+                              ? t('archipelago.dockedHere')
+                              : t('archipelago.sailToIsland')}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

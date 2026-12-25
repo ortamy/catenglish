@@ -9,6 +9,7 @@ import {
 import {
   getGrandWorldTerrainHeight,
   MEOWLAND_CHEST_SPAWNS,
+  MEOWLAND_MAINLAND_TRIAL_SHRINES,
   type Vec3Town,
 } from '../engine/catTownWorld';
 import { resolveAnchoredGroundY } from '../engine/catPhysicsEngine';
@@ -265,9 +266,11 @@ export interface MeowlandDynamicLayer {
   pickupHitMeshes: THREE.Mesh[];
   trinketHitMeshes: THREE.Mesh[];
   chestHitMeshes: THREE.Mesh[];
+  trialHitMeshes: THREE.Mesh[];
   syncPickupCooldowns: (cooldowns: Record<string, number>, nowMs: number) => void;
   syncScavengerTrinkets: (foundIds: string[], highlightTrinketId?: string | null) => void;
   syncChests: (openedChestIds: string[]) => void;
+  syncTrials: (completedTrialIds: string[]) => void;
   triggerChestOpenAnimation: (chestId: string, nowMs?: number) => void;
   syncPlacedProps: (props: PlacedWorldProp[]) => void;
   spawnSocialBurst: (pos: Vec3Town, fxKind: MeowlandFxKind, nowMs?: number) => void;
@@ -724,6 +727,121 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     slot.sparkOrb.visible = false;
   };
 
+  // --- 1d. Grounded 3D Mainland Sanctuary Trial Shrines ---
+  const trialHitMeshes: THREE.Mesh[] = [];
+  const shrinePlinthGeo = trackGeo(new THREE.CylinderGeometry(0.68, 0.84, 0.62, 8));
+  const shrineStepGeo = trackGeo(new THREE.CylinderGeometry(0.88, 0.96, 0.16, 8));
+  const shrineHaloGeo = trackGeo(new THREE.RingGeometry(0.95, 1.24, 28));
+  const shrineCrystalGeo = trackGeo(new THREE.OctahedronGeometry(0.36, 0));
+  const shrineRingGeo = trackGeo(new THREE.TorusGeometry(0.56, 0.04, 8, 24));
+  const shrineHitGeo = trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 2.5, 12));
+  const shrineStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72, metalness: 0.08 })
+  );
+  const shrineClearedColorHex = 0xfbbf24;
+
+  interface TrialShrineSlot {
+    id: string;
+    accentHex: string;
+    cleared: boolean;
+    crystal: THREE.Mesh;
+    crystalMat: THREE.MeshStandardMaterial;
+    orbitRing: THREE.Mesh;
+    haloRing: THREE.Mesh;
+    haloMat: THREE.MeshBasicMaterial;
+    phase: number;
+  }
+
+  const trialShrineSlots: TrialShrineSlot[] = MEOWLAND_MAINLAND_TRIAL_SHRINES.map((shrine, idx) => {
+    const groundY = resolveAnchoredGroundY(
+      shrine.pos.x,
+      shrine.pos.z,
+      getGrandWorldTerrainHeight
+    );
+    const holder = new THREE.Group();
+    holder.position.set(shrine.pos.x, groundY - 0.1, shrine.pos.z);
+
+    const step = new THREE.Mesh(shrineStepGeo, shrineStoneMat);
+    step.position.y = 0.08;
+    step.receiveShadow = true;
+
+    const plinth = new THREE.Mesh(shrinePlinthGeo, shrineStoneMat);
+    plinth.position.y = 0.45;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+
+    const crystalMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: shrine.accentHex,
+        emissive: shrine.accentHex,
+        emissiveIntensity: 0.65,
+        roughness: 0.2,
+        metalness: 0.3,
+      })
+    );
+    const crystal = new THREE.Mesh(shrineCrystalGeo, crystalMat);
+    crystal.position.y = 1.48;
+    crystal.castShadow = true;
+
+    const orbitRing = new THREE.Mesh(shrineRingGeo, crystalMat);
+    orbitRing.position.y = 1.48;
+    orbitRing.rotation.x = Math.PI * 0.35;
+
+    const haloMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: shrine.accentHex,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+      })
+    );
+    const haloRing = new THREE.Mesh(shrineHaloGeo, haloMat);
+    haloRing.rotation.x = -Math.PI / 2;
+    haloRing.position.y = 0.14;
+
+    const hitMesh = new THREE.Mesh(shrineHitGeo, pickupHitMat);
+    hitMesh.position.y = 1.25;
+    hitMesh.userData.trialId = shrine.id;
+    trialHitMeshes.push(hitMesh);
+
+    holder.add(step, plinth, crystal, orbitRing, haloRing, hitMesh);
+    root.add(holder);
+
+    return {
+      id: shrine.id,
+      accentHex: shrine.accentHex,
+      cleared: false,
+      crystal,
+      crystalMat,
+      orbitRing,
+      haloRing,
+      haloMat,
+      phase: idx * 1.3,
+    };
+  });
+
+  const syncTrials = (completedTrialIds: string[]) => {
+    const doneSet = new Set(completedTrialIds);
+    for (const slot of trialShrineSlots) {
+      const cleared = doneSet.has(slot.id);
+      if (cleared === slot.cleared) continue;
+      slot.cleared = cleared;
+      if (cleared) {
+        slot.crystalMat.color.setHex(shrineClearedColorHex);
+        slot.crystalMat.emissive.setHex(shrineClearedColorHex);
+        slot.crystalMat.emissiveIntensity = 1.05;
+        slot.haloMat.color.setHex(shrineClearedColorHex);
+        slot.haloMat.opacity = 0.85;
+      } else {
+        slot.crystalMat.color.set(slot.accentHex);
+        slot.crystalMat.emissive.set(slot.accentHex);
+        slot.crystalMat.emissiveIntensity = 0.65;
+        slot.haloMat.color.set(slot.accentHex);
+        slot.haloMat.opacity = 0.55;
+      }
+    }
+  };
+
   // --- 2. Placed World Props ---
   const blanketTex = createBlanketTexture();
   const propGeos: THREE.BufferGeometry[] = [
@@ -1058,6 +1176,24 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       }
     }
 
+    for (const slot of trialShrineSlots) {
+      if (reducedMotion) {
+        slot.crystal.position.y = 1.48;
+        slot.crystal.rotation.y = 0.4;
+        slot.orbitRing.rotation.z = 0.2;
+        slot.haloRing.scale.setScalar(1);
+      } else {
+        slot.crystal.position.y = 1.48 + Math.sin(elapsed * 2.2 + slot.phase) * 0.1;
+        slot.crystal.rotation.y = elapsed * (slot.cleared ? 1.5 : 0.75) + slot.phase;
+        slot.orbitRing.rotation.z = elapsed * 0.9 + slot.phase;
+        slot.orbitRing.rotation.x = Math.PI * 0.35 + Math.sin(elapsed * 1.1 + slot.phase) * 0.2;
+        const hp = slot.cleared
+          ? 1.08 + Math.sin(elapsed * 2.8 + slot.phase) * 0.08
+          : 1.0 + Math.sin(elapsed * 2.2 + slot.phase) * 0.06;
+        slot.haloRing.scale.setScalar(hp);
+      }
+    }
+
     for (const b of burstPool) {
       if (!b.active) continue;
       const ageSec = (nowMs - b.startedAt) / 1000;
@@ -1138,9 +1274,11 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     pickupHitMeshes,
     trinketHitMeshes,
     chestHitMeshes,
+    trialHitMeshes,
     syncPickupCooldowns,
     syncScavengerTrinkets,
     syncChests,
+    syncTrials,
     triggerChestOpenAnimation,
     syncPlacedProps,
     spawnSocialBurst,

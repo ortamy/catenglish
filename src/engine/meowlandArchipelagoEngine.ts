@@ -207,6 +207,8 @@ export const ARCHIPELAGO_SAILOR_MILESTONES: ArchipelagoSailorMilestone[] = [
   { requiredBeacons: 1, outfitId: 'sailor-scarf', label: 'Harbor Neckerchief' },
   { requiredBeacons: 2, outfitId: 'sailor-hat', label: 'Harbor Sailor Cap' },
   { requiredBeacons: 4, outfitId: 'sailor-jacket', label: 'Harbor Sailor Jacket' },
+  { requiredBeacons: 6, outfitId: 'pilot-goggles', label: 'Navigator Sea Goggles' },
+  { requiredBeacons: 8, outfitId: 'emblem-cape', label: 'Grand Voyager Crest Cape' },
 ];
 
 export const ARCHIPELAGO_OFFSHORE_IDS: Exclude<ArchipelagoIslandId, 'lighthouse-port'>[] = [
@@ -1990,6 +1992,49 @@ function resolvePointInsideIslandCircleOrPier(
   };
 }
 
+export interface ArchipelagoTrialShrineSpec {
+  id: 'trial-mist-lantern' | 'trial-frost-sanctum' | 'trial-aurora-vault';
+  islandId: Exclude<ArchipelagoIslandId, 'lighthouse-port'>;
+  label: string;
+  accentHex: string;
+  dx: number;
+  dz: number;
+}
+
+/** Single-source registry for Sanctuary Trial shrines mounted on offshore CEFR islands. */
+export const ARCHIPELAGO_TRIAL_SHRINE_SPECS: readonly ArchipelagoTrialShrineSpec[] = [
+  {
+    id: 'trial-mist-lantern',
+    islandId: 'mist-observatory',
+    label: 'Cloudcrest Mist Shrine',
+    accentHex: '#38BDF8',
+    dx: 5.2,
+    dz: -4.8,
+  },
+  {
+    id: 'trial-frost-sanctum',
+    islandId: 'frost-hearth',
+    label: 'Frost Hearth Runic Sanctum Shrine',
+    accentHex: '#06B6D4',
+    dx: 5.2,
+    dz: -4.8,
+  },
+  {
+    id: 'trial-aurora-vault',
+    islandId: 'aurora-citadel',
+    label: 'Aurora Citadel Rhetorical Vault Shrine',
+    accentHex: '#A855F7',
+    dx: 5.2,
+    dz: -4.8,
+  },
+];
+
+export function getArchipelagoTrialShrineSpec(
+  islandId: ArchipelagoIslandId
+): ArchipelagoTrialShrineSpec | null {
+  return ARCHIPELAGO_TRIAL_SHRINE_SPECS.find((s) => s.islandId === islandId) ?? null;
+}
+
 const layoutCache = new Map<ArchipelagoIslandId, WorldPhysicsLayout>();
 
 export function getArchipelagoIslandPhysicsLayout(
@@ -2178,6 +2223,26 @@ export function getArchipelagoIslandPhysicsLayout(
       kind: 'prop',
     });
     cylinders.push(entity.collider);
+  }
+
+  // Optional Sanctuary Trial Shrine (anchored with minYPad on island slope)
+  const trialShrine = getArchipelagoTrialShrineSpec(spec.id);
+  if (trialShrine) {
+    const sx = Number((spec.center.x + trialShrine.dx).toFixed(2));
+    const sz = Number((spec.center.z + trialShrine.dz).toFixed(2));
+    const shrineEntity = createAnchoredCylinderEntity({
+      id: `shrine-${trialShrine.id}`,
+      label: trialShrine.label,
+      x: sx,
+      z: sz,
+      radius: 0.85,
+      height: 2.4,
+      terrainHeightAt,
+      sinkOffset: 0.14,
+      minYPad: 0.45,
+      kind: 'prop',
+    });
+    cylinders.push(shrineEntity.collider);
   }
 
   const layout: WorldPhysicsLayout = {
@@ -2398,26 +2463,39 @@ export function evaluateBoatVoyageFrame(
 
 const PREFERRED_TO_ISLAND: Record<
   PreferredCefrChoice,
-  Exclude<ArchipelagoIslandId, 'lighthouse-port'>
+  Exclude<ArchipelagoIslandId, 'lighthouse-port'>[]
 > = {
-  A1: 'lantern-cove',
-  A2: 'lantern-cove',
-  'B1+': 'compass-atoll',
+  A1: ['lantern-cove', 'oasis-dunes'],
+  A2: ['lantern-cove', 'oasis-dunes', 'coral-lagoon'],
+  'B1+': ['compass-atoll', 'coral-lagoon', 'mist-observatory', 'citrus-harbor', 'frost-hearth', 'aurora-citadel'],
 };
 
 export function getRecommendedIslandForProgress(
   progress: UserProgress
 ): Exclude<ArchipelagoIslandId, 'lighthouse-port'> {
   const lit = new Set(progress.meowlandProgress?.archipelago?.litBeaconIslandIds ?? []);
-  const baseline = progress.preferredCefrLevel
-    ? PREFERRED_TO_ISLAND[progress.preferredCefrLevel]
-    : progress.xp >= 1200
+  if (progress.preferredCefrLevel) {
+    const bucket = PREFERRED_TO_ISLAND[progress.preferredCefrLevel];
+    const unlitInBucket = bucket.find((id) => !lit.has(id));
+    if (unlitInBucket) return unlitInBucket;
+  }
+
+  const baseline: Exclude<ArchipelagoIslandId, 'lighthouse-port'> =
+    progress.xp >= 1500
       ? 'aurora-citadel'
-      : progress.xp >= 650
-        ? 'mist-observatory'
-        : progress.xp >= 260
-          ? 'compass-atoll'
-          : 'lantern-cove';
+      : progress.xp >= 1100
+        ? 'frost-hearth'
+        : progress.xp >= 820
+          ? 'citrus-harbor'
+          : progress.xp >= 600
+            ? 'mist-observatory'
+            : progress.xp >= 420
+              ? 'coral-lagoon'
+              : progress.xp >= 260
+                ? 'compass-atoll'
+                : progress.xp >= 120
+                  ? 'oasis-dunes'
+                  : 'lantern-cove';
 
   if (!lit.has(baseline)) return baseline;
   const nextUnlit = ARCHIPELAGO_OFFSHORE_IDS.find((id) => !lit.has(id));
@@ -2604,8 +2682,14 @@ export function completeIslandChallengeInProgress(
     : [...baseArch.litBeaconIslandIds];
 
   // Award proportional XP + Coins through canonical activity pipeline
-  const xpReward = alreadyCompleted ? 5 : beaconJustLit ? 32 : 18;
-  const coinReward = alreadyCompleted ? 3 : beaconJustLit ? 22 : 10;
+  const existingClaims = prev.claimedRewardIds ?? [];
+  const allBeaconsLitJustNow =
+    beaconJustLit &&
+    litBeaconIslandIds.length >= ARCHIPELAGO_TOTAL_BEACONS &&
+    !existingClaims.includes('archipelago-master-voyager');
+  const xpReward = (alreadyCompleted ? 5 : beaconJustLit ? 32 : 18) + (allBeaconsLitJustNow ? 35 : 0);
+  const coinReward =
+    (alreadyCompleted ? 3 : beaconJustLit ? 22 : 10) + (allBeaconsLitJustNow ? 40 : 0);
 
   let next = updateMeowlandProgressInProgress(prev, (cur) => {
     const curArch = cur.archipelago ?? createDefaultArchipelagoProgress();
@@ -2631,9 +2715,13 @@ export function completeIslandChallengeInProgress(
       newlyUnlockedOutfits.push(milestone.outfitId);
     }
   }
+  const nextClaims = allBeaconsLitJustNow
+    ? Array.from(new Set([...(next.claimedRewardIds ?? []), 'archipelago-master-voyager']))
+    : next.claimedRewardIds;
   next = {
     ...next,
     ownedOutfitIds: nextOwned,
+    claimedRewardIds: nextClaims,
     totalCorrectAnswers: (next.totalCorrectAnswers ?? 0) + 1,
     totalAnswers: (next.totalAnswers ?? 0) + 1,
   };

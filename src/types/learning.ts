@@ -726,7 +726,7 @@ export interface AiProviderConfig {
   localModel: string;
 }
 
-export type TalkDifficultyPreference = 'auto' | 'kids' | 'easy-a2' | 'natural-b1';
+export type TalkDifficultyPreference = 'auto' | 'kids' | 'easy-a2' | 'natural-b1' | 'fluent-c1';
 
 export type TalkFocusMode = 'friendly' | 'coach' | 'quiz';
 
@@ -754,6 +754,31 @@ export interface ArchipelagoProgressState {
   voyageStatus?: 'boarded' | 'returned' | 'skipped';
 }
 
+export interface OpenSeaRematchMarker {
+  id: string;
+  wordOrTag: string;
+  prompt: string;
+  correctAnswer: string;
+  lessonId: string;
+  x: number;
+  z: number;
+  source: 'pirate' | 'merchant' | 'bottle';
+  createdAtIso: string;
+}
+
+export interface OpenSeaProgressState {
+  hull: number;
+  maxHull: number;
+  planks: number;
+  cargoCapacity: number;
+  cardFragments: number;
+  exploredCells: string[];
+  collectedPickupIds: string[];
+  clearedEncounterIds: string[];
+  rematchMarkers: OpenSeaRematchMarker[];
+  lastBoatPos?: { x: number; z: number; yaw: number } | null;
+}
+
 export interface MeowlandProgressState {
   cityQuests: {
     visitedDistrictIds: GrandWorldDistrictId[];
@@ -772,6 +797,11 @@ export interface MeowlandProgressState {
   openedChestIds?: string[];
   pendingMilestoneChests?: PendingMilestoneChest[];
   archipelago?: ArchipelagoProgressState;
+  completedTrialIds?: string[];
+  trialBestStars?: Record<string, number>;
+  dailyPatrolDateIso?: string | null;
+  dailyPatrolCount?: number;
+  openSea?: OpenSeaProgressState;
 }
 
 export type CatToyId =
@@ -907,6 +937,8 @@ export interface UserProgress {
   gambitBestScore?: number;
   gambitRunsCompleted?: number;
   gambitRunsWon?: number;
+  meowthonBestScore?: number;
+  meowthonRunsCompleted?: number;
   vocabSrs: Record<string, VocabCardProgress>;
   customVocabCards?: VocabCardEntry[];
   memoryAnchorsByCardId?: Record<string, VocabMemoryAnchor>;

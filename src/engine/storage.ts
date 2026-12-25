@@ -294,6 +294,14 @@ export function loadProgress(): UserProgress {
         typeof parsed.gambitRunsWon === 'number' && parsed.gambitRunsWon >= 0
           ? Math.round(parsed.gambitRunsWon)
           : 0,
+      meowthonBestScore:
+        typeof parsed.meowthonBestScore === 'number' && parsed.meowthonBestScore >= 0
+          ? Math.round(parsed.meowthonBestScore)
+          : 0,
+      meowthonRunsCompleted:
+        typeof parsed.meowthonRunsCompleted === 'number' && parsed.meowthonRunsCompleted >= 0
+          ? Math.round(parsed.meowthonRunsCompleted)
+          : 0,
       lastDailyGoalCoinDateIso:
         typeof parsed.lastDailyGoalCoinDateIso === 'string'
           ? parsed.lastDailyGoalCoinDateIso
@@ -471,6 +479,10 @@ function sanitizeOrMigrateMeowlandProgress(
         'compass-atoll',
         'mist-observatory',
         'aurora-citadel',
+        'oasis-dunes',
+        'coral-lagoon',
+        'citrus-harbor',
+        'frost-hearth',
       ]);
       const rawArch = raw?.archipelago;
       const currentIslandId: ArchipelagoIslandId =
@@ -510,11 +522,99 @@ function sanitizeOrMigrateMeowlandProgress(
         voyageStatus,
       };
     })(),
+    completedTrialIds: sanitizeStringList(raw?.completedTrialIds),
+    trialBestStars: (() => {
+      const out: Record<string, number> = {};
+      const src = raw?.trialBestStars;
+      if (src && typeof src === 'object' && !Array.isArray(src)) {
+        for (const [k, v] of Object.entries(src)) {
+          if (typeof k === 'string' && k.trim() && typeof v === 'number' && Number.isFinite(v)) {
+            out[k] = Math.max(0, Math.min(3, Math.round(v)));
+          }
+        }
+      }
+      return out;
+    })(),
+    dailyPatrolDateIso:
+      typeof raw?.dailyPatrolDateIso === 'string' && raw.dailyPatrolDateIso.trim()
+        ? raw.dailyPatrolDateIso.trim()
+        : null,
+    dailyPatrolCount:
+      typeof raw?.dailyPatrolCount === 'number' && Number.isFinite(raw.dailyPatrolCount)
+        ? Math.max(0, Math.round(raw.dailyPatrolCount))
+        : 0,
+    openSea: (() => {
+      const s = raw?.openSea;
+      const maxHull =
+        typeof s?.maxHull === 'number' && Number.isFinite(s.maxHull)
+          ? Math.max(60, Math.min(200, Math.round(s.maxHull)))
+          : 100;
+      const hull =
+        typeof s?.hull === 'number' && Number.isFinite(s.hull)
+          ? Math.max(0, Math.min(maxHull, Math.round(s.hull)))
+          : maxHull;
+      const rematchMarkers = Array.isArray(s?.rematchMarkers)
+        ? s.rematchMarkers
+            .filter(
+              (m): m is NonNullable<typeof s.rematchMarkers>[number] =>
+                Boolean(m) &&
+                typeof m.id === 'string' &&
+                typeof m.wordOrTag === 'string' &&
+                typeof m.prompt === 'string' &&
+                typeof m.correctAnswer === 'string' &&
+                typeof m.x === 'number' &&
+                Number.isFinite(m.x) &&
+                typeof m.z === 'number' &&
+                Number.isFinite(m.z)
+            )
+            .slice(-12)
+        : [];
+      const bp = s?.lastBoatPos;
+      const lastBoatPos =
+        bp &&
+        typeof bp.x === 'number' &&
+        Number.isFinite(bp.x) &&
+        typeof bp.z === 'number' &&
+        Number.isFinite(bp.z) &&
+        typeof bp.yaw === 'number' &&
+        Number.isFinite(bp.yaw)
+          ? { x: bp.x, z: bp.z, yaw: bp.yaw }
+          : { x: -12, z: 62, yaw: Math.PI };
+      return {
+        hull,
+        maxHull,
+        planks:
+          typeof s?.planks === 'number' && Number.isFinite(s.planks)
+            ? Math.max(0, Math.min(99, Math.round(s.planks)))
+            : 2,
+        cargoCapacity:
+          typeof s?.cargoCapacity === 'number' && Number.isFinite(s.cargoCapacity)
+            ? Math.max(4, Math.min(30, Math.round(s.cargoCapacity)))
+            : 6,
+        cardFragments:
+          typeof s?.cardFragments === 'number' && Number.isFinite(s.cardFragments)
+            ? Math.max(0, Math.min(999, Math.round(s.cardFragments)))
+            : 0,
+        exploredCells: Array.isArray(s?.exploredCells)
+          ? sanitizeStringList(s.exploredCells)
+          : ['-1:1', '-1:0', '0:2', '-1:2'],
+        collectedPickupIds: sanitizeStringList(s?.collectedPickupIds),
+        clearedEncounterIds: sanitizeStringList(s?.clearedEncounterIds),
+        rematchMarkers,
+        lastBoatPos,
+      };
+    })(),
   };
 }
 
 function sanitizeTalkDifficultyPreference(raw: unknown): TalkDifficultyPreference {
-  if (raw === 'kids' || raw === 'easy-a2' || raw === 'natural-b1' || raw === 'auto') {
+  if (
+    raw === 'kids' ||
+    raw === 'easy-a2' ||
+    raw === 'natural-b1' ||
+    raw === 'fluent-c1' ||
+    raw === 'auto'
+  ) {
     return raw;
   }
   return 'auto';

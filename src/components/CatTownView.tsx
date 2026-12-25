@@ -121,6 +121,7 @@ import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { findDeckWordsInText } from '../engine/vocabMatcher';
 import {
+  ARCHIPELAGO_ISLAND_CHALLENGES,
   ARCHIPELAGO_TOTAL_BEACONS,
   type ArchipelagoIslandDistrictSpec,
   completeIslandChallengeInProgress,
@@ -129,9 +130,43 @@ import {
   recordArchipelagoVoyageInProgress,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
+import {
+  claimDailyMeowlandPatrolInProgress,
+  completeSanctuaryTrialRunInProgress,
+  getDailyPatrolStatus,
+  getMeowlandTrialById,
+  type MeowlandTrialId,
+} from '../engine/meowlandTrialsEngine';
 import { trackProductEvent } from '../engine/productAnalytics';
 import { CatOutfitId, MeowlandProgressState, UserProgress } from '../types/learning';
 import { ArchipelagoVoyageModal } from './ArchipelagoVoyageModal';
+import { MeowlandTrialModal, type TrialRunSummary } from './MeowlandTrialModal';
+import { OpenSeaHUD, type SeaHudMode } from './OpenSeaHUD';
+import { OpenSeaEventModal } from './OpenSeaEventModal';
+import {
+  SEA_DERELICTS,
+  SEA_MERCHANTS,
+  SEA_MICRO_ISLANDS,
+  SEA_PIRATES,
+  type SeaLanguageQuestion,
+} from '../data/openSeaConfig';
+import {
+  collectSeaPickupInProgress,
+  ensureOpenSeaState,
+  evaluateMerchantPosition,
+  evaluatePiratePosition,
+  generateOpenSeaPickups,
+  getBottleQuestById,
+  markSeaCellExploredInProgress,
+  OPEN_SEA_BOAT_DEFAULT_POS,
+  resolveDerelictSceneInProgress,
+  resolveMerchantBargainInProgress,
+  resolveMicroIslandRepairInProgress,
+  resolvePirateCombatHitInProgress,
+  resolveRematchMarkerInProgress,
+  resolveWhirlpoolEscapeInProgress,
+  type OpenSeaActiveEvent,
+} from '../engine/openSeaEngine';
 import { InteractiveText } from './InteractiveText';
 import { MeowlandLauncherView } from './MeowlandLauncherView';
 import {
@@ -184,6 +219,14 @@ interface CatTownViewProps {
   onUpdateMeowlandProgress?: (
     updater: (prev: MeowlandProgressState) => MeowlandProgressState
   ) => void;
+  onRecordOpenSeaMiss?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onRecordArchipelagoVoyage?: (islandId: ArchipelagoIslandId) => void;
   onSubmitArchipelagoChallenge?: (
     challengeId: string,
@@ -194,6 +237,16 @@ interface CatTownViewProps {
     awardedCoins: number;
     beaconJustLit: boolean;
     newlyUnlockedOutfits: CatOutfitId[];
+  };
+  onCompleteSanctuaryTrial?: (payload: {
+    trialId: MeowlandTrialId;
+    correctCount: number;
+    missedStageIds: string[];
+  }) => TrialRunSummary;
+  onClaimDailyPatrol?: () => {
+    awarded: boolean;
+    awardedXp: number;
+    awardedCoins: number;
   };
   onAwardBonusProgress?: (xp: number, coins: number) => void;
   onSpendCoins?: (amount: number) => boolean;
@@ -231,8 +284,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onCompleteTownChallenge,
   onVisitLandmark,
   onUpdateMeowlandProgress,
+  onRecordOpenSeaMiss,
   onRecordArchipelagoVoyage,
   onSubmitArchipelagoChallenge,
+  onCompleteSanctuaryTrial,
+  onClaimDailyPatrol,
   onAwardBonusProgress,
   onSpendCoins,
   onSyncMeowlandUnlockToShop,
@@ -321,6 +377,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
   const [dpadOpen, setDpadOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [activeTrialId, setActiveTrialId] = useState<MeowlandTrialId | null>(null);
   const [activeToolSheet, setActiveToolSheet] = useState<MeowlandToolSheet | null>(() => {
     if (typeof window !== 'undefined') {
       const roomParam = new URLSearchParams(window.location.search).get('room');
@@ -1074,6 +1131,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       advanceCityQuests({
         interactionVerb: resolved.verb,
         completedHotspotId: target.hotspotId ?? null,
+        catCareTriggered: Boolean(resolved.itemId),
       });
 
       let extraFavorCoins = 0;
@@ -1751,6 +1809,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setActiveToolSheet(null);
       setDpadOpen(false);
       setIsVoyaging(true);
+      setOpenSeaHelmMode('autopilot');
+      setActiveSeaEvent(null);
       trackProductEvent('boat_voyage_started', {
         fromId: activeIslandId,
         toId: destId,
@@ -1784,6 +1844,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       const spec = getArchipelagoIslandSpec(destId);
       setActiveIslandId(destId);
       setIsVoyaging(false);
+      setOpenSeaHelmMode('land');
       setVoyageRequest(null);
       setCatPos({ ...spec.spawnPos });
       trackProductEvent('boat_voyage_completed', {
@@ -1819,6 +1880,325 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     handleOpenArchipelagoModal(activeIslandId);
   }, [activeIslandId, handleOpenArchipelagoModal, onMeow]);
 
+  // --- Open Sea state & handlers ---
+  const openSeaState = useMemo(
+    () => ensureOpenSeaState({ ...progress, meowlandProgress: meowlandState }),
+    [progress, meowlandState]
+  );
+  const [openSeaHelmMode, setOpenSeaHelmMode] = useState<
+    'land' | 'autopilot' | 'free-sail' | 'paused-event'
+  >('land');
+  const [prevHelmBeforeEvent, setPrevHelmBeforeEvent] = useState<'autopilot' | 'free-sail'>(
+    'free-sail'
+  );
+  const [seaBoatPos, setSeaBoatPos] = useState<{ x: number; z: number; yaw: number }>(
+    openSeaState.lastBoatPos ?? OPEN_SEA_BOAT_DEFAULT_POS
+  );
+  const [seaActiveWeatherId, setSeaActiveWeatherId] = useState<string | null>(null);
+  const [seaNearEvent, setSeaNearEvent] = useState<OpenSeaActiveEvent | null>(null);
+  const [activeSeaEvent, setActiveSeaEvent] = useState<OpenSeaActiveEvent | null>(null);
+  const lastExploredCellRef = useRef<string | null>(null);
+
+  const seaHudMode: SeaHudMode = useMemo(() => {
+    if (activeSeaEvent) {
+      return activeSeaEvent.kind === 'pirate' || activeSeaEvent.kind === 'whirlpool'
+        ? 'combat'
+        : 'trade';
+    }
+    if (openSeaHelmMode === 'free-sail') return 'explore';
+    if (openSeaHelmMode === 'autopilot') return 'autopilot';
+    return 'docked';
+  }, [activeSeaEvent, openSeaHelmMode]);
+
+  const seaClockRef = useRef(0);
+  useEffect(() => {
+    if (seaHudMode === 'docked') return;
+    const id = window.setInterval(() => {
+      seaClockRef.current += 1;
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [seaHudMode]);
+
+  const handleOpenSeaTakeHelm = useCallback(() => {
+    setIsVoyaging(false);
+    setVoyageRequest(null);
+    setActiveSeaEvent(null);
+    setOpenSeaHelmMode('free-sail');
+    onMeow('happy');
+  }, [onMeow]);
+
+  const handleOpenSeaResumeCourse = useCallback(() => {
+    setArchipelagoFocusIslandId(activeIslandId === 'lighthouse-port' ? 'lantern-cove' : activeIslandId);
+    setArchipelagoModalOpen(true);
+  }, [activeIslandId]);
+
+  const handleOpenSeaDockAtPort = useCallback(() => {
+    setActiveSeaEvent(null);
+    setSeaNearEvent(null);
+    setIsVoyaging(false);
+    setVoyageRequest(null);
+    setOpenSeaHelmMode('land');
+    setActiveIslandId('lighthouse-port');
+    onMeow('friendly');
+  }, [onMeow]);
+
+  const handleOpenSeaBoatSample = useCallback(
+    (sample: {
+      x: number;
+      z: number;
+      yaw: number;
+      exploredCellKey: string;
+      activeWeatherId: string | null;
+      nearEvent: OpenSeaActiveEvent | null;
+    }) => {
+      const qx = Math.round(sample.x);
+      const qz = Math.round(sample.z);
+      const qy = Math.round(sample.yaw * 10) / 10;
+      setSeaBoatPos((prev) =>
+        prev.x === qx && prev.z === qz && prev.yaw === qy ? prev : { x: qx, z: qz, yaw: qy }
+      );
+      setSeaActiveWeatherId((prev) =>
+        prev === sample.activeWeatherId ? prev : sample.activeWeatherId
+      );
+      setSeaNearEvent((prev) => {
+        if (!prev && !sample.nearEvent) return prev;
+        if (
+          prev &&
+          sample.nearEvent &&
+          prev.kind === sample.nearEvent.kind &&
+          JSON.stringify(prev) === JSON.stringify(sample.nearEvent)
+        ) {
+          return prev;
+        }
+        return sample.nearEvent;
+      });
+      if (lastExploredCellRef.current !== sample.exploredCellKey) {
+        lastExploredCellRef.current = sample.exploredCellKey;
+        mutateMeowland((cur) => {
+          const next = markSeaCellExploredInProgress(
+            { ...progress, meowlandProgress: cur },
+            sample.exploredCellKey,
+            { x: sample.x, z: sample.z, yaw: sample.yaw }
+          );
+          return next.meowlandProgress ?? cur;
+        });
+      }
+    },
+    [mutateMeowland, progress]
+  );
+
+  const handleOpenSeaEventOpen = useCallback(
+    (evt: OpenSeaActiveEvent) => {
+      if (openSeaHelmMode === 'autopilot' || openSeaHelmMode === 'free-sail') {
+        setPrevHelmBeforeEvent(openSeaHelmMode);
+      }
+      setOpenSeaHelmMode('paused-event');
+      setActiveSeaEvent(evt);
+    },
+    [openSeaHelmMode]
+  );
+
+  const handleOpenSeaEventClose = useCallback(() => {
+    setActiveSeaEvent(null);
+    if (openSeaHelmMode === 'paused-event') {
+      setOpenSeaHelmMode(prevHelmBeforeEvent === 'autopilot' && isVoyaging ? 'autopilot' : 'free-sail');
+    }
+  }, [isVoyaging, openSeaHelmMode, prevHelmBeforeEvent]);
+
+  const handleOpenSeaAutoTrigger = useCallback(
+    (evt: { kind: 'pirate' | 'whirlpool' | 'mine' | 'flotsam'; id: string }) => {
+      if (evt.kind === 'mine' || evt.kind === 'flotsam') {
+        const pickup = generateOpenSeaPickups().find((p) => p.id === evt.id);
+        if (!pickup) return;
+        const outcome = collectSeaPickupInProgress(
+          { ...progress, meowlandProgress: latestMeowlandRef.current },
+          pickup
+        );
+        mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+        if (evt.kind === 'mine') {
+          playWrongSound(progress.soundEnabled);
+          setQuestToast(`Sea mine! -${outcome.hullDamage} hull`);
+        } else {
+          playCorrectSound(progress.soundEnabled);
+          if (outcome.awardedCoins > 0 || outcome.awardedXp > 0) {
+            onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+          }
+          setQuestToast(`Flotsam! +${outcome.awardedCoins} coins`);
+        }
+        window.setTimeout(() => setQuestToast(null), 2600);
+        return;
+      }
+      handleOpenSeaEventOpen({ kind: evt.kind, id: evt.id });
+    },
+    [handleOpenSeaEventOpen, mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const enqueueOpenSeaMiss = useCallback(
+    (q: SeaLanguageQuestion) => {
+      onRecordOpenSeaMiss?.({
+        id: `opensea:${q.id}`,
+        lessonId: q.lessonId,
+        exerciseId: q.id,
+        reviewTag: q.reviewTag,
+        prompt: q.prompt,
+        correctAnswer: q.correctAnswer,
+      });
+    },
+    [onRecordOpenSeaMiss]
+  );
+
+  const handleMerchantResolve = useCallback(
+    (merchantId: string, correct: boolean, buyItem: boolean) => {
+      const m = SEA_MERCHANTS.find((it) => it.id === merchantId);
+      if (!m) return;
+      const pos = evaluateMerchantPosition(m, seaClockRef.current);
+      const outcome = resolveMerchantBargainInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        m,
+        correct,
+        buyItem,
+        pos
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (outcome.paidCoins > 0) onSpendCoins?.(outcome.paidCoins);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(24, 0);
+      } else {
+        playWrongSound(progress.soundEnabled);
+        enqueueOpenSeaMiss(m.bargainQuestion);
+      }
+    },
+    [enqueueOpenSeaMiss, mutateMeowland, onAwardBonusProgress, onSpendCoins, progress]
+  );
+
+  const handlePirateSlotResolve = useCallback(
+    (pirateId: string, slot: SeaLanguageQuestion, correct: boolean, finalVictory: boolean) => {
+      const p = SEA_PIRATES.find((it) => it.id === pirateId);
+      if (!p) return;
+      const pos = evaluatePiratePosition(p, seaClockRef.current);
+      const outcome = resolvePirateCombatHitInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        p,
+        slot,
+        correct,
+        pos,
+        finalVictory
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+      } else {
+        playWrongSound(progress.soundEnabled);
+        enqueueOpenSeaMiss(slot);
+      }
+    },
+    [enqueueOpenSeaMiss, mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const handleDerelictSceneResolve = useCallback(
+    (derelictId: string, question: SeaLanguageQuestion, correct: boolean, allScenesDone: boolean) => {
+      const d = SEA_DERELICTS.find((it) => it.id === derelictId);
+      if (!d) return;
+      const outcome = resolveDerelictSceneInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        derelictId,
+        question,
+        correct,
+        d.pos,
+        allScenesDone
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        if (outcome.awardedCoins > 0 || outcome.awardedXp > 0) {
+          onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+        }
+      } else {
+        playWrongSound(progress.soundEnabled);
+        enqueueOpenSeaMiss(question);
+      }
+    },
+    [enqueueOpenSeaMiss, mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const handleMicroIslandResolve = useCallback(
+    (islandId: string, correct: boolean, usePlank: boolean) => {
+      const outcome = resolveMicroIslandRepairInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        islandId,
+        correct,
+        usePlank
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+      } else {
+        playWrongSound(progress.soundEnabled);
+        const micro = SEA_MICRO_ISLANDS.find((m) => m.id === islandId);
+        if (micro) enqueueOpenSeaMiss(micro.question);
+      }
+    },
+    [enqueueOpenSeaMiss, mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const handleWhirlpoolResolve = useCallback(
+    (escapedCleanly: boolean) => {
+      const outcome = resolveWhirlpoolEscapeInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        escapedCleanly
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (escapedCleanly) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(outcome.awardedXp, 10);
+      } else {
+        playWrongSound(progress.soundEnabled);
+      }
+    },
+    [mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const handleBottleResolve = useCallback(
+    (pickupId: string, correct: boolean) => {
+      const pickup = generateOpenSeaPickups().find((p) => p.id === pickupId);
+      if (!pickup) return;
+      const outcome = collectSeaPickupInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        pickup,
+        { bottleCorrect: correct }
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+      } else {
+        playWrongSound(progress.soundEnabled);
+        const q = pickup.bottleQuestId ? getBottleQuestById(pickup.bottleQuestId) : undefined;
+        if (q) enqueueOpenSeaMiss(q.question);
+      }
+    },
+    [enqueueOpenSeaMiss, mutateMeowland, onAwardBonusProgress, progress]
+  );
+
+  const handleRematchResolve = useCallback(
+    (markerId: string, correct: boolean) => {
+      const outcome = resolveRematchMarkerInProgress(
+        { ...progress, meowlandProgress: latestMeowlandRef.current },
+        markerId,
+        correct
+      );
+      mutateMeowland(() => outcome.nextProgress.meowlandProgress ?? latestMeowlandRef.current);
+      if (correct) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(outcome.awardedXp, outcome.awardedCoins);
+      }
+    },
+    [mutateMeowland, onAwardBonusProgress, progress]
+  );
+
   const handleArchipelagoChallengeSubmit = useCallback(
     (challengeId: string, selectedOption: string) => {
       const result = onSubmitArchipelagoChallenge
@@ -1841,6 +2221,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       if (result.correct) {
         playCorrectSound(progress.soundEnabled);
         if (result.beaconJustLit) {
+          const chSpec = ARCHIPELAGO_ISLAND_CHALLENGES.find((c) => c.id === challengeId);
+          advanceCityQuests({
+            litBeaconIslandId: chSpec?.islandId ?? null,
+          });
           setCelebrationFxRequest((prev) => ({
             pos: { ...catPos },
             nonce: (prev?.nonce ?? 0) + 1,
@@ -1858,8 +2242,87 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       }
       return result;
     },
-    [catPos, mutateMeowland, onSubmitArchipelagoChallenge, progress, t]
+    [advanceCityQuests, catPos, mutateMeowland, onSubmitArchipelagoChallenge, progress, t]
   );
+
+  const handleOpenTrial = useCallback((trialId: string) => {
+    const spec = getMeowlandTrialById(trialId);
+    if (!spec) return;
+    setActiveTrialId(spec.id);
+    onMeow('curious');
+  }, [onMeow]);
+
+  const handleCompleteTrialRun = useCallback(
+    (payload: {
+      trialId: MeowlandTrialId;
+      correctCount: number;
+      missedStageIds: string[];
+    }): TrialRunSummary => {
+      const outcome = onCompleteSanctuaryTrial
+        ? onCompleteSanctuaryTrial(payload)
+        : (() => {
+            const localRes = completeSanctuaryTrialRunInProgress(
+              { ...progress, meowlandProgress: latestMeowlandRef.current },
+              payload
+            );
+            mutateMeowland(
+              () => localRes.nextProgress.meowlandProgress ?? latestMeowlandRef.current
+            );
+            return {
+              cleared: localRes.cleared,
+              stars: localRes.stars,
+              newlyCleared: localRes.newlyCleared,
+              awardedXp: localRes.awardedXp,
+              awardedCoins: localRes.awardedCoins,
+              chestGranted: localRes.chestGranted,
+              dailyPatrolAwarded: localRes.dailyPatrolAwarded,
+            };
+          })();
+
+      if (outcome.cleared) {
+        playCorrectSound(progress.soundEnabled);
+        advanceCityQuests({ completedTrialId: payload.trialId });
+        setCelebrationFxRequest((prev) => ({
+          pos: { ...catPos },
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } else {
+        playWrongSound(progress.soundEnabled);
+      }
+      return outcome;
+    },
+    [advanceCityQuests, catPos, mutateMeowland, onCompleteSanctuaryTrial, progress]
+  );
+
+  const handleClaimDailyPatrolLocal = useCallback(() => {
+    const res = onClaimDailyPatrol
+      ? onClaimDailyPatrol()
+      : (() => {
+          const localRes = claimDailyMeowlandPatrolInProgress({
+            ...progress,
+            meowlandProgress: latestMeowlandRef.current,
+          });
+          mutateMeowland(
+            () => localRes.nextProgress.meowlandProgress ?? latestMeowlandRef.current
+          );
+          return {
+            awarded: localRes.awarded,
+            awardedXp: localRes.awardedXp,
+            awardedCoins: localRes.awardedCoins,
+          };
+        })();
+    if (res.awarded) {
+      playCorrectSound(progress.soundEnabled);
+      setCelebrationFxRequest((prev) => ({
+        pos: { ...catPos },
+        nonce: (prev?.nonce ?? 0) + 1,
+      }));
+      const msg = `${t('meowland.patrol.title')} · +${res.awardedXp} XP · +${res.awardedCoins}`;
+      setQuestToast(msg);
+      setFullscreenCoachNote(msg);
+      window.setTimeout(() => setQuestToast(null), 4200);
+    }
+  }, [catPos, mutateMeowland, onClaimDailyPatrol, progress, t]);
 
   const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
     setActiveIslandId('lighthouse-port');
@@ -2142,11 +2605,45 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onVoyageComplete={isGrandWorld ? handleVoyageComplete : undefined}
                   onArchipelagoBeaconClick={isGrandWorld ? handleArchipelagoBeaconClick : undefined}
                   onArchipelagoFerryClick={isGrandWorld ? handleArchipelagoFerryClick : undefined}
+                  completedTrialIds={isGrandWorld ? (meowlandState.completedTrialIds ?? []) : []}
+                  onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
+                  helmMode={isGrandWorld ? openSeaHelmMode : 'land'}
+                  openSeaState={isGrandWorld ? openSeaState : undefined}
+                  onOpenSeaBoatSample={isGrandWorld ? handleOpenSeaBoatSample : undefined}
+                  onOpenSeaAutoTrigger={isGrandWorld ? handleOpenSeaAutoTrigger : undefined}
+                  onOpenSeaObjectClick={isGrandWorld ? handleOpenSeaEventOpen : undefined}
+                  inputLocked={
+                    Boolean(
+                      activeSeaEvent ||
+                        archipelagoModalOpen ||
+                        activeTrialId ||
+                        openSeaHelmMode === 'paused-event'
+                    )
+                  }
                   className={isFullscreen ? 'w-full h-full' : ''}
                 />
 
-                {/* Fullscreen Top-Left Minimal Status Badge (strictly avoids top-right 4-icon cluster) */}
-                {isFullscreen && (
+                {isGrandWorld && (
+                  <OpenSeaHUD
+                    hudMode={seaHudMode}
+                    isFullscreen={isFullscreen}
+                    boatPos={seaBoatPos}
+                    openSea={openSeaState}
+                    litBeaconIds={litBeaconIslandIds}
+                    activeWeatherId={seaActiveWeatherId}
+                    nearEvent={seaNearEvent}
+                    soundEnabled={progress.soundEnabled}
+                    onOpenVocab={onOpenVocabDeck}
+                    onTakeHelm={handleOpenSeaTakeHelm}
+                    onResumeCourse={handleOpenSeaResumeCourse}
+                    onDockAtPort={handleOpenSeaDockAtPort}
+                    onOpenEvent={handleOpenSeaEventOpen}
+                    onSelectLessonIsland={handleSailToIsland}
+                  />
+                )}
+
+                {/* Fullscreen Top-Left Minimal Status Badge (hidden during active sailing so OpenSeaHUD owns Top-Left) */}
+                {isFullscreen && seaHudMode === 'docked' && (
                   <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 max-w-[calc(100%-240px)]">
                     <div className="pointer-events-auto rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs min-w-0">
                       <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
@@ -2196,10 +2693,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 {/* Contextual Top-Center Quest Toast (non-overlapping, ephemeral) */}
                 {questToast && (
-                  <div className="pointer-events-none absolute top-16 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 flex justify-center">
+                  <div
+                    className={`pointer-events-none absolute left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 flex justify-center ${
+                      seaHudMode === 'explore' || seaHudMode === 'autopilot'
+                        ? 'top-[104px]'
+                        : 'top-16'
+                    }`}
+                  >
                     <span
                       data-testid="town-quest-toast"
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-md text-center"
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm text-center"
                     >
                       {questToast}
                     </span>
@@ -2742,6 +3245,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       quickCheckFeedback={quickCheckFeedback}
                       onQuickCheckAnswer={handleQuickCheckAnswer}
                       onAdvanceCityQuests={advanceCityQuests}
+                      completedTrialIds={meowlandState.completedTrialIds ?? []}
+                      trialBestStars={meowlandState.trialBestStars ?? {}}
+                      dailyPatrolCompletedToday={getDailyPatrolStatus({
+                        ...progress,
+                        meowlandProgress: meowlandState,
+                      }).completedToday}
+                      dailyPatrolCount={meowlandState.dailyPatrolCount ?? 0}
+                      onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
+                      onClaimDailyPatrol={isGrandWorld ? handleClaimDailyPatrolLocal : undefined}
                       mp={mp}
                       scavengerState={scavengerState}
                       onSelectHintTrinket={handleSelectHintTrinket}
@@ -3357,6 +3869,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   quickCheckFeedback={quickCheckFeedback}
                   onQuickCheckAnswer={handleQuickCheckAnswer}
                   onAdvanceCityQuests={advanceCityQuests}
+                  completedTrialIds={meowlandState.completedTrialIds ?? []}
+                  trialBestStars={meowlandState.trialBestStars ?? {}}
+                  dailyPatrolCompletedToday={getDailyPatrolStatus({
+                    ...progress,
+                    meowlandProgress: meowlandState,
+                  }).completedToday}
+                  dailyPatrolCount={meowlandState.dailyPatrolCount ?? 0}
+                  onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
+                  onClaimDailyPatrol={isGrandWorld ? handleClaimDailyPatrolLocal : undefined}
                   mp={mp}
                   scavengerState={scavengerState}
                   onSelectHintTrinket={handleSelectHintTrinket}
@@ -3394,6 +3915,36 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
               onSubmitChallenge={handleArchipelagoChallengeSubmit}
               onSpeak={onSpeak}
               onMeow={onMeow}
+              onOpenTrial={handleOpenTrial}
+            />
+          )}
+
+          {isGrandWorld && (
+            <MeowlandTrialModal
+              trial={activeTrialId ? getMeowlandTrialById(activeTrialId) : null}
+              progress={{ ...progress, meowlandProgress: meowlandState }}
+              onClose={() => setActiveTrialId(null)}
+              onCompleteTrialRun={handleCompleteTrialRun}
+              onSpeak={onSpeak}
+              onMeow={onMeow}
+            />
+          )}
+
+          {isGrandWorld && activeSeaEvent && (
+            <OpenSeaEventModal
+              event={activeSeaEvent}
+              openSea={openSeaState}
+              coins={coins}
+              onSpeak={onSpeak}
+              onClose={handleOpenSeaEventClose}
+              onMerchantResolve={handleMerchantResolve}
+              onPirateSlotResolve={handlePirateSlotResolve}
+              onDerelictSceneResolve={handleDerelictSceneResolve}
+              onMicroIslandResolve={handleMicroIslandResolve}
+              onWhirlpoolResolve={handleWhirlpoolResolve}
+              onBottleResolve={handleBottleResolve}
+              onRematchResolve={handleRematchResolve}
+              onSailToIsland={handleSailToIsland}
             />
           )}
         </div>

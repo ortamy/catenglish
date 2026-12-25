@@ -176,7 +176,12 @@ const FALLBACK_TARGET_POOL: TalkTargetWord[] = [
 
 export function resolveTalkDifficultyFromSettings(progress: UserProgress): TalkDifficulty {
   const pref = progress.talkDifficultyPreference ?? 'auto';
-  if (pref === 'kids' || pref === 'easy-a2' || pref === 'natural-b1') {
+  if (
+    pref === 'kids' ||
+    pref === 'easy-a2' ||
+    pref === 'natural-b1' ||
+    pref === 'fluent-c1'
+  ) {
     return pref;
   }
   return getDifficultyDefaultFromTrack(progress.track);
@@ -185,12 +190,14 @@ export function resolveTalkDifficultyFromSettings(progress: UserProgress): TalkD
 export function difficultyToCefrLevel(difficulty: TalkDifficulty): CefrLevel {
   if (difficulty === 'kids') return 'A1';
   if (difficulty === 'easy-a2') return 'A2';
+  if (difficulty === 'fluent-c1') return 'C1';
   return 'B1';
 }
 
 export function formatTalkDifficultyLabel(difficulty: TalkDifficulty): string {
   if (difficulty === 'kids') return 'Kids (A1)';
   if (difficulty === 'easy-a2') return 'Easy (A2)';
+  if (difficulty === 'fluent-c1') return 'Fluent (B2–C2)';
   return 'Natural (B1)';
 }
 
@@ -232,6 +239,9 @@ export function extractActiveTargetWords(
       const score = (lvl: CefrLevel) => {
         if (difficulty === 'kids') return lvl === 'A1' ? 0 : 1;
         if (difficulty === 'easy-a2') return lvl === 'A2' ? 0 : 1;
+        if (difficulty === 'fluent-c1') {
+          return lvl === 'C1' || lvl === 'C2' || lvl === 'B2' ? 0 : 1;
+        }
         return lvl === 'B1' || lvl === 'A2' ? 0 : 1;
       };
       return score(a.level) - score(b.level);
@@ -378,14 +388,23 @@ export function analyzeWritingTurn(
         ? 'I feel a bit sleepy, so let us take a cozy rest!'
         : difficulty === 'easy-a2'
           ? 'I am feeling a bit tired today, so I want to take it easy on the sofa.'
-          : 'My energy is running a little low today, so I could really use a quiet moment to unwind.';
-    saveablePhrase = difficulty === 'natural-b1' ? 'unwind after a busy day' : 'take it easy';
+          : difficulty === 'fluent-c1'
+            ? 'My focus has started flagging after an intense stretch, so I am carving out a quiet breather to recharge.'
+            : 'My energy is running a little low today, so I could really use a quiet moment to unwind.';
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'carve out a breather'
+        : difficulty === 'natural-b1'
+          ? 'unwind after a busy day'
+          : 'take it easy';
     saveableMeaning =
-      difficulty === 'natural-b1'
-        ? 'slowly relax after work or study'
-        : 'rest calmly without pressure';
+      difficulty === 'fluent-c1'
+        ? 'deliberately protect time for a short rest'
+        : difficulty === 'natural-b1'
+          ? 'slowly relax after work or study'
+          : 'rest calmly without pressure';
     if (!tip) {
-      tip = 'Using phrases like "running low" or "take it easy" sounds warm and natural.';
+      tip = 'Using phrases like "running low" or "carve out a breather" sounds warm and natural.';
     }
   } else if (/\b(tea|coffee|drink|water|breakfast|lunch|dinner|eat|snack)\b/.test(lower)) {
     naturalPhrasing =
@@ -393,12 +412,23 @@ export function analyzeWritingTurn(
         ? 'I had a yummy snack and a warm drink this morning!'
         : difficulty === 'easy-a2'
           ? 'Earlier today I enjoyed a warm cup of tea to start my morning.'
-          : 'I kicked off my day with a warm cup of tea, which always puts me in a good mood.';
-    saveablePhrase = difficulty === 'natural-b1' ? 'kick off the day' : 'a warm cup of tea';
+          : difficulty === 'fluent-c1'
+            ? 'I kicked off the morning with a soothing brew, which reliably sets an unhurried tone for the day.'
+            : 'I kicked off my day with a warm cup of tea, which always puts me in a good mood.';
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'set an unhurried tone'
+        : difficulty === 'natural-b1'
+          ? 'kick off the day'
+          : 'a warm cup of tea';
     saveableMeaning =
-      difficulty === 'natural-b1' ? 'start your morning nicely' : 'a comforting hot drink';
+      difficulty === 'fluent-c1'
+        ? 'begin peacefully without rushing'
+        : difficulty === 'natural-b1'
+          ? 'start your morning nicely'
+          : 'a comforting hot drink';
     if (!tip) {
-      tip = 'Adding "earlier today" or "which always..." links your idea smoothly.';
+      tip = 'Adding "earlier today" or "which reliably..." links your idea smoothly.';
     }
   } else if (/\b(happy|good|great|nice|fun|excited|love)\b/.test(lower)) {
     naturalPhrasing =
@@ -406,11 +436,18 @@ export function analyzeWritingTurn(
         ? 'I feel super happy today, and I am glad to chat with you!'
         : difficulty === 'easy-a2'
           ? 'I am in a really good mood today, and I am glad we can practice together.'
-          : 'I am in great spirits today — talking through everyday English like this really brightens my mood.';
-    saveablePhrase = difficulty === 'natural-b1' ? 'in great spirits' : 'in a good mood';
+          : difficulty === 'fluent-c1'
+            ? 'I am in remarkably high spirits today — engaging in thoughtful conversation always sharpens my mood.'
+            : 'I am in great spirits today — talking through everyday English like this really brightens my mood.';
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'in remarkably high spirits'
+        : difficulty === 'natural-b1'
+          ? 'in great spirits'
+          : 'in a good mood';
     saveableMeaning = 'feeling cheerful, positive, and relaxed';
     if (!tip) {
-      tip = '"In a good mood" is a high-frequency natural way to express feeling happy.';
+      tip = '"In high spirits" is a high-frequency natural way to express feeling upbeat.';
     }
   } else if (/\b(read|book|study|learn|work|school|homework|practice)\b/.test(lower)) {
     naturalPhrasing =
@@ -418,12 +455,21 @@ export function analyzeWritingTurn(
         ? 'I practiced reading a short story today, and it was fun!'
         : difficulty === 'easy-a2'
           ? 'I spent a little time practicing English today so I feel more confident.'
-          : 'I carved out a few quiet minutes to practice today, and it already feels smoother.';
-    saveablePhrase = difficulty === 'natural-b1' ? 'carve out a few minutes' : 'feel more confident';
+          : difficulty === 'fluent-c1'
+            ? 'I set aside an uninterrupted block to refine my phrasing today, albeit briefly, and the fluency payoff is clear.'
+            : 'I carved out a few quiet minutes to practice today, and it already feels smoother.';
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'set aside an uninterrupted block'
+        : difficulty === 'natural-b1'
+          ? 'carve out a few minutes'
+          : 'feel more confident';
     saveableMeaning =
-      difficulty === 'natural-b1'
-        ? 'make time in a busy schedule'
-        : 'become more sure and comfortable';
+      difficulty === 'fluent-c1'
+        ? 'reserve focused, distraction-free time'
+        : difficulty === 'natural-b1'
+          ? 'make time in a busy schedule'
+          : 'become more sure and comfortable';
     if (!tip) {
       tip = 'Notice how "spent time + -ing" pairs cleanly with study activities.';
     }
@@ -433,14 +479,23 @@ export function analyzeWritingTurn(
         ? `${finalCorrected} Tell me what you think!`
         : difficulty === 'easy-a2'
           ? `By the way, ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`
-          : `I was wondering — ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`;
-    saveablePhrase = difficulty === 'natural-b1' ? 'I was wondering' : 'by the way';
+          : difficulty === 'fluent-c1'
+            ? `Out of genuine curiosity, ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`
+            : `I was wondering — ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`;
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'out of genuine curiosity'
+        : difficulty === 'natural-b1'
+          ? 'I was wondering'
+          : 'by the way';
     saveableMeaning =
-      difficulty === 'natural-b1'
-        ? 'polite starter for asking a thoughtful question'
-        : 'friendly way to introduce a related question';
+      difficulty === 'fluent-c1'
+        ? 'thoughtful opener for an inquisitive question'
+        : difficulty === 'natural-b1'
+          ? 'polite starter for asking a thoughtful question'
+          : 'friendly way to introduce a related question';
     if (!tip) {
-      tip = 'Openers like "By the way" or "I was wondering" soften questions naturally.';
+      tip = 'Openers like "Out of genuine curiosity" or "I was wondering" elevate questions naturally.';
     }
   } else {
     naturalPhrasing =
@@ -448,14 +503,21 @@ export function analyzeWritingTurn(
         ? `${finalCorrected} That sounds really nice!`
         : difficulty === 'easy-a2'
           ? `${finalCorrected.replace(/[.!?]+$/, '')}, and it feels nice to share that here.`
-          : `Speaking of my day, ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`;
-    saveablePhrase = difficulty === 'natural-b1' ? 'speaking of that' : 'sounds really nice';
+          : difficulty === 'fluent-c1'
+            ? `On a related note, ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`
+            : `Speaking of my day, ${finalCorrected.charAt(0).toLowerCase()}${finalCorrected.slice(1)}`;
+    saveablePhrase =
+      difficulty === 'fluent-c1'
+        ? 'on a related note'
+        : difficulty === 'natural-b1'
+          ? 'speaking of that'
+          : 'sounds really nice';
     saveableMeaning =
-      difficulty === 'natural-b1'
+      difficulty === 'fluent-c1' || difficulty === 'natural-b1'
         ? 'connect smoothly to the current topic'
         : 'friendly reaction showing interest';
     if (!tip) {
-      tip = 'Connecting two short thoughts with "and" or "so" adds natural rhythm.';
+      tip = 'Connecting two short thoughts with discourse markers adds natural rhythm.';
     }
   }
 
@@ -590,6 +652,60 @@ export function buildQuickCheckForTurn(params: {
     return a2Checks[poolIndex];
   }
 
+  if (params.difficulty === 'fluent-c1') {
+    const c1Checks: TalkQuickCheck[] = [
+      {
+        id: `qc-c1-${params.turnIndex}`,
+        kind: 'mcq',
+        prompt: 'Quick Check (C1): Pick the accurately inverted negative opening:',
+        options: [
+          'Scarcely had I brewed the tea when the rain began.',
+          'Scarcely I had brewed the tea than the rain began.',
+          'Scarcely had I brewed the tea than the rain began.',
+        ],
+        correctAnswer: 'Scarcely had I brewed the tea when the rain began.',
+        explanation: '"Scarcely had + subject + past participle" pairs strictly with "when".',
+        xpReward: 18,
+        coinReward: 10,
+      },
+      {
+        id: `qc-c1-${params.turnIndex}`,
+        kind: 'fill-blank',
+        prompt: 'Complete the formal concession: "The evening walk was brief, ___ thoroughly restorative."',
+        correctAnswer: 'albeit',
+        acceptedAnswers: ['albeit'],
+        hint: 'One-word formal linker meaning "even though" before an adjective',
+        explanation: '"Albeit" introduces a concise qualifying concession directly before adjectives or phrases.',
+        xpReward: 18,
+        coinReward: 10,
+      },
+      {
+        id: `qc-c1-${params.turnIndex}`,
+        kind: 'mcq',
+        prompt: 'Quick Check (C2): Which formal subjunctive sounds most idiomatic?',
+        options: [
+          'She insisted that the harbor lantern remain lit overnight.',
+          'She insisted that the harbor lantern remains lit overnight.',
+          'She insisted the harbor lantern to remain lit overnight.',
+        ],
+        correctAnswer: 'She insisted that the harbor lantern remain lit overnight.',
+        explanation: 'Mandative "insist that + subject + bare infinitive" uses the uninflected subjunctive ("remain").',
+        xpReward: 18,
+        coinReward: 10,
+      },
+      {
+        id: `qc-c1-${params.turnIndex}`,
+        kind: 'mini-write',
+        prompt: `Mini Writing Prompt (B2–C2): Craft a nuanced 1–2 sentence reflection weaving in "${targetWord}" and a contrast ("albeit" / "whereas").`,
+        hint: `Pair "${targetWord}" with a subtle qualification to sharpen precision.`,
+        explanation: 'Excellent C1/C2 control — combining nuanced contrast with natural vocabulary elevates register.',
+        xpReward: 20,
+        coinReward: 12,
+      },
+    ];
+    return c1Checks[poolIndex];
+  }
+
   const b1Checks: TalkQuickCheck[] = [
     {
       id: `qc-b1-${params.turnIndex}`,
@@ -692,14 +808,18 @@ export function buildCozyLoungeIntentSeed(
       ? 'I feel happy today! How do you feel in the cozy lounge?'
       : difficulty === 'easy-a2'
         ? 'My day has been pretty nice so far. What do you enjoy doing in the lounge?'
-        : 'My day has been busy, so sitting here helps a lot. How do you usually unwind?';
+        : difficulty === 'fluent-c1'
+          ? 'It has been a fairly demanding afternoon, albeit rewarding. How do you usually shift gears into quiet focus?'
+          : 'My day has been busy, so sitting here helps a lot. How do you usually unwind?';
   }
   if (chipId === 'share-example') {
     return difficulty === 'kids'
       ? 'This morning I had a yummy snack and played with my cat.'
       : difficulty === 'easy-a2'
         ? 'Earlier today I drank warm tea and read for fifteen minutes.'
-        : 'Earlier this afternoon I stepped away from screens and enjoyed a quiet cup of tea.';
+        : difficulty === 'fluent-c1'
+          ? 'Earlier this afternoon I set screens aside for twenty minutes to steep tea and read undisturbed.'
+          : 'Earlier this afternoon I stepped away from screens and enjoyed a quiet cup of tea.';
   }
   if (chipId === 'use-target') {
     return difficulty === 'kids'
@@ -711,7 +831,9 @@ export function buildCozyLoungeIntentSeed(
       ? 'I went outside today. Then I came home to rest!'
       : difficulty === 'easy-a2'
         ? 'I finished my tasks early today. Now I am relaxing with warm tea.'
-        : 'I wrapped up a tough project earlier. Now I am taking it easy by the bookshelves.';
+        : difficulty === 'fluent-c1'
+          ? 'Having wrapped up a dense stretch of work ahead of schedule, I am now savoring an unhurried cup of tea.'
+          : 'I wrapped up a tough project earlier. Now I am taking it easy by the bookshelves.';
   }
   return 'Could you give me a quick English check question?';
 }
@@ -901,7 +1023,9 @@ function buildStudioSystemPrompt(params: {
       ? 'Kids (A1): very simple, playful 1-2 short sentences.'
       : params.difficulty === 'easy-a2'
         ? 'Easy (A2): clear everyday English in 1-2 warm sentences.'
-        : 'Natural (B1): warm, conversational English in 2 concise sentences.';
+        : params.difficulty === 'fluent-c1'
+          ? 'Fluent (B2–C2): nuanced, idiomatic English with varied clause structure in 2 concise sentences.'
+          : 'Natural (B1): warm, conversational English in 2 concise sentences.';
   const focusGuide =
     params.focusMode === 'coach'
       ? 'Prioritize gentle writing polish and phrasing upgrade.'

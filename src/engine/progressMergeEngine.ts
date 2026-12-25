@@ -331,6 +331,49 @@ function mergeMeowlandProgress(
               : 'skipped',
       };
     })(),
+    completedTrialIds: unionStrings(a.completedTrialIds, b.completedTrialIds),
+    trialBestStars: (() => {
+      const merged: Record<string, number> = {};
+      for (const key of new Set([
+        ...Object.keys(b.trialBestStars ?? {}),
+        ...Object.keys(a.trialBestStars ?? {}),
+      ])) {
+        merged[key] = Math.max(a.trialBestStars?.[key] ?? 0, b.trialBestStars?.[key] ?? 0);
+      }
+      return merged;
+    })(),
+    dailyPatrolDateIso:
+      pickLaterIso(a.dailyPatrolDateIso ?? undefined, b.dailyPatrolDateIso ?? undefined) ?? null,
+    dailyPatrolCount: Math.max(a.dailyPatrolCount ?? 0, b.dailyPatrolCount ?? 0),
+    openSea: (() => {
+      const sa = a.openSea;
+      const sb = b.openSea;
+      const maxHull = Math.max(sa?.maxHull ?? 100, sb?.maxHull ?? 100);
+      const markerMap = new Map<
+        string,
+        NonNullable<NonNullable<typeof sa>['rematchMarkers']>[number]
+      >();
+      for (const m of sb?.rematchMarkers ?? []) markerMap.set(m.id, m);
+      for (const m of sa?.rematchMarkers ?? []) markerMap.set(m.id, m);
+      return {
+        hull: Math.max(0, Math.min(maxHull, sa?.hull ?? sb?.hull ?? maxHull)),
+        maxHull,
+        planks: Math.max(sa?.planks ?? 2, sb?.planks ?? 2),
+        cargoCapacity: Math.max(sa?.cargoCapacity ?? 6, sb?.cargoCapacity ?? 6),
+        cardFragments: Math.max(sa?.cardFragments ?? 0, sb?.cardFragments ?? 0),
+        exploredCells: Array.from(
+          new Set([...(sb?.exploredCells ?? []), ...(sa?.exploredCells ?? [])])
+        ),
+        collectedPickupIds: Array.from(
+          new Set([...(sb?.collectedPickupIds ?? []), ...(sa?.collectedPickupIds ?? [])])
+        ),
+        clearedEncounterIds: Array.from(
+          new Set([...(sb?.clearedEncounterIds ?? []), ...(sa?.clearedEncounterIds ?? [])])
+        ),
+        rematchMarkers: Array.from(markerMap.values()).slice(-12),
+        lastBoatPos: sa?.lastBoatPos ?? sb?.lastBoatPos ?? { x: -12, z: 62, yaw: Math.PI },
+      };
+    })(),
   };
 }
 
@@ -684,6 +727,11 @@ export function mergeUserProgress(
       cloud.gambitRunsCompleted ?? 0
     ),
     gambitRunsWon: Math.max(local.gambitRunsWon ?? 0, cloud.gambitRunsWon ?? 0),
+    meowthonBestScore: Math.max(local.meowthonBestScore ?? 0, cloud.meowthonBestScore ?? 0),
+    meowthonRunsCompleted: Math.max(
+      local.meowthonRunsCompleted ?? 0,
+      cloud.meowthonRunsCompleted ?? 0
+    ),
     vocabSrs: mergeVocabSrs(local.vocabSrs, cloud.vocabSrs),
     customVocabCards: mergeCustomVocabCards(local.customVocabCards, cloud.customVocabCards),
     memoryAnchorsByCardId,

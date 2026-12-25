@@ -43,8 +43,8 @@ const CINEMA_LEVEL_PREFERENCE: Record<CefrLevel, string[]> = {
   A2: ['missing-fish-mystery', 'whiskers-corner-bookshop'],
   B1: ['two-sofas-one-purr', 'whiskers-corner-bookshop'],
   B2: ['professor-tiny-box-lab', 'pedestal-of-passive-fame'],
-  C1: ['pedestal-of-passive-fame', 'professor-tiny-box-lab'],
-  C2: ['pedestal-of-passive-fame', 'professor-tiny-box-lab'],
+  C1: ['the-lighthouse-symposium', 'pedestal-of-passive-fame'],
+  C2: ['the-lighthouse-symposium', 'pedestal-of-passive-fame'],
 };
 
 const DETECTIVE_BY_LEVEL: Record<CefrLevel, string[]> = {
@@ -178,6 +178,7 @@ export function getLessonBridgeForCinemaShow(
     'two-sofas-one-purr': 'bring-take',
     'professor-tiny-box-lab': 'b2-modal-perfects-blueprint',
     'pedestal-of-passive-fame': 'b1-passive-voice-blueprint',
+    'the-lighthouse-symposium': 'c1-register-hedging',
   };
 
   const exactId = preferredLessonIds[showId];
@@ -306,6 +307,7 @@ const CINEMA_PREFERRED_LESSON_IDS: Record<string, string> = {
   'two-sofas-one-purr': 'bring-take',
   'professor-tiny-box-lab': 'b2-modal-perfects-blueprint',
   'pedestal-of-passive-fame': 'b1-passive-voice-blueprint',
+  'the-lighthouse-symposium': 'c1-register-hedging',
 };
 
 const DETECTIVE_EXACT_LESSON_IDS: Record<string, string> = {

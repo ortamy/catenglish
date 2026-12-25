@@ -73,6 +73,7 @@ export interface CatTownEnvironment {
   setBallPosition: (pos: Vec3Town) => void;
   setTrajectoryPath: (points: Vec3Town[], endPos?: Vec3Town | null) => void;
   setLitArchipelagoBeacons: (litIds: ArchipelagoIslandId[]) => void;
+  setCompletedTrials: (completedTrialIds: string[]) => void;
   syncArchipelagoLod: (
     activeIslandId: ArchipelagoIslandId,
     targetIslandId: ArchipelagoIslandId | null,
@@ -81,6 +82,7 @@ export interface CatTownEnvironment {
   getArchipelagoHitMeshes: () => {
     terrainHitMeshes: THREE.Object3D[];
     beaconHitMeshes: THREE.Object3D[];
+    trialHitMeshes: THREE.Object3D[];
   };
   setArchipelagoFerryPose: (
     pose: {
@@ -2780,6 +2782,10 @@ export function buildCatTownEnvironment(
     archipelagoManager?.setLitBeacons(litIds);
   };
 
+  const setCompletedTrials = (completedTrialIds: string[]) => {
+    archipelagoManager?.setCompletedTrials(completedTrialIds);
+  };
+
   const syncArchipelagoLod = (
     activeIslandId: ArchipelagoIslandId,
     targetIslandId: ArchipelagoIslandId | null,
@@ -2794,6 +2800,7 @@ export function buildCatTownEnvironment(
   const getArchipelagoHitMeshes = () => ({
     terrainHitMeshes: archipelagoManager?.getActiveTerrainHitMeshes() ?? [],
     beaconHitMeshes: archipelagoManager?.getActiveBeaconHitMeshes() ?? archipelagoBeaconHitMeshes,
+    trialHitMeshes: archipelagoManager?.getActiveTrialHitMeshes() ?? [],
   });
 
   const setArchipelagoFerryPose = (
@@ -2917,6 +2924,7 @@ export function buildCatTownEnvironment(
     setBallPosition,
     setTrajectoryPath,
     setLitArchipelagoBeacons,
+    setCompletedTrials,
     syncArchipelagoLod,
     getArchipelagoHitMeshes,
     setArchipelagoFerryPose,

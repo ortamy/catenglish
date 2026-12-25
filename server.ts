@@ -898,6 +898,7 @@ async function startServer() {
     const difficulty =
       req.body?.difficulty === 'kids' ||
       req.body?.difficulty === 'natural-b1' ||
+      req.body?.difficulty === 'fluent-c1' ||
       req.body?.difficulty === 'easy-a2'
         ? req.body.difficulty
         : 'easy-a2';
@@ -955,7 +956,9 @@ async function startServer() {
         ? 'Use very simple, playful 1-2 short sentences suitable for young kids (A1).'
         : difficulty === 'natural-b1'
           ? 'Use warm, natural everyday B1 English in 2 concise sentences.'
-          : 'Use clear, friendly Easy/A2 English in 1-2 short sentences.';
+          : difficulty === 'fluent-c1'
+            ? 'Use nuanced, expressive B2–C2 English with idiomatic phrasing and natural discourse markers in 2 concise sentences.'
+            : 'Use clear, friendly Easy/A2 English in 1-2 short sentences.';
 
     const focusNote =
       focusMode === 'coach'

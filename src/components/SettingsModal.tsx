@@ -1094,13 +1094,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <label className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] block">
                   {t('settings.aiLevelLabel')}
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                   {(
                     [
                       { id: 'auto', label: 'Match Track' },
                       { id: 'kids', label: 'Kids (A1)' },
                       { id: 'easy-a2', label: 'Easy (A2)' },
                       { id: 'natural-b1', label: 'Natural (B1)' },
+                      { id: 'fluent-c1', label: 'Fluent (B2–C2)' },
                     ] as const
                   ).map((opt) => {
                     const selected = talkLevelPref === opt.id;

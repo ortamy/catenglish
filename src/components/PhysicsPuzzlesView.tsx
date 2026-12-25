@@ -19,7 +19,10 @@ import {
 import {
   buildPuzzlePreviewScene,
   evaluatePhysicsPuzzleAttempt,
+  filterPhysicsPuzzlesByLevel,
+  PHYSICS_LEVEL_FILTERS,
   PHYSICS_PUZZLES,
+  PhysicsLevelFilter,
   PhysicsPuzzleDefinition,
   PuzzleEvaluationResult,
 } from '../engine/physicsPuzzlesEngine';
@@ -51,6 +54,14 @@ interface PhysicsPuzzlesViewProps {
     awardedCoins?: number;
     dailyGoalCoinsAwarded?: number;
   };
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
 }
 
 function getInitialTunerValue(puzzle: PhysicsPuzzleDefinition): number | undefined {
@@ -67,15 +78,21 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
   onSpeak,
   onToggleRussian,
   onSolvePuzzle,
+  onRecordMistake,
 }) => {
+  const [levelFilter, setLevelFilter] = useState<PhysicsLevelFilter>('ALL');
+  const filteredPuzzles = useMemo(
+    () => filterPhysicsPuzzlesByLevel(levelFilter),
+    [levelFilter]
+  );
   const [activePuzzleId, setActivePuzzleId] = useState<string>(PHYSICS_PUZZLES[0].id);
   const puzzle = useMemo(
     () => PHYSICS_PUZZLES.find((p) => p.id === activePuzzleId) ?? PHYSICS_PUZZLES[0],
     [activePuzzleId]
   );
   const puzzleIndex = useMemo(
-    () => PHYSICS_PUZZLES.findIndex((p) => p.id === puzzle.id),
-    [puzzle.id]
+    () => filteredPuzzles.findIndex((p) => p.id === puzzle.id),
+    [filteredPuzzles, puzzle.id]
   );
 
   const [tunerValue, setTunerValue] = useState<number | undefined>(() =>
@@ -139,6 +156,14 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
       replay: true,
       autoEnableSlowMo: nextSlowMoArg,
     });
+  };
+
+  const handleSelectLevelFilter = (nextFilter: PhysicsLevelFilter) => {
+    setLevelFilter(nextFilter);
+    const list = filterPhysicsPuzzlesByLevel(nextFilter);
+    if (list.length > 0 && !list.some((p) => p.id === puzzle.id)) {
+      selectPuzzle(list[0]);
+    }
   };
 
   // Initial mount sync to Physics Puzzles stage
@@ -238,6 +263,16 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
       onSpeak(`${puzzle.sentenceBeforeGap} ${puzzle.correctPhrase} ${puzzle.sentenceAfterGap}`);
     } else {
       setAwardNotice(null);
+      if (selectedPhrase !== null) {
+        onRecordMistake?.({
+          id: `game:physics:${puzzle.id}`,
+          lessonId: 'meowphysics',
+          exerciseId: puzzle.id,
+          reviewTag: 'prepositions',
+          prompt: `${puzzle.sentenceBeforeGap} ___ ${puzzle.sentenceAfterGap}`.trim(),
+          correctAnswer: puzzle.correctPhrase,
+        });
+      }
     }
 
     onSyncPuzzleStage({
@@ -258,8 +293,9 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
 
   const isSolved = solvedPuzzleIds.includes(puzzle.id);
   const solvedCount = PHYSICS_PUZZLES.filter((p) => solvedPuzzleIds.includes(p.id)).length;
+  const navPool = filteredPuzzles.length > 0 ? filteredPuzzles : PHYSICS_PUZZLES;
   const nextPuzzle =
-    PHYSICS_PUZZLES[(puzzleIndex + 1) % PHYSICS_PUZZLES.length] ?? PHYSICS_PUZZLES[0];
+    navPool[((puzzleIndex >= 0 ? puzzleIndex : 0) + 1) % navPool.length] ?? navPool[0];
 
   const livePercent = liveTelemetry?.progressPercent ?? 0;
   const inTimingWindow =
@@ -297,13 +333,36 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
           </button>
         </div>
 
-        {/* Numbered Challenge Grid (all 10 levels visible cleanly without clipping) */}
+        {/* Compact CEFR Band Filter Strip */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter puzzles by CEFR level">
+          {PHYSICS_LEVEL_FILTERS.map((opt) => {
+            const active = levelFilter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                data-testid={`physics-level-${opt.id}`}
+                aria-pressed={active}
+                onClick={() => handleSelectLevelFilter(opt.id)}
+                className={`min-h-[28px] px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  active
+                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Numbered Challenge Grid */}
         <div
-          className="grid grid-cols-5 gap-1.5"
+          className="grid grid-cols-5 sm:grid-cols-6 gap-1.5"
           role="tablist"
           aria-label="Select physics puzzle challenge"
         >
-          {PHYSICS_PUZZLES.map((item) => {
+          {filteredPuzzles.map((item) => {
             const active = item.id === puzzle.id;
             const done = solvedPuzzleIds.includes(item.id);
             return (

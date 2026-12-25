@@ -20,6 +20,9 @@ export interface CityQuestStep {
   matchInteractionVerbs?: string[];
   matchPlacedPropTypes?: MeowlandPlaceableId[];
   matchCheckId?: string;
+  matchTrialIds?: string[];
+  matchLitBeaconIds?: string[];
+  matchCatCare?: boolean;
 }
 
 export interface CityQuestQuickCheck {
@@ -420,6 +423,236 @@ export const GRAND_WORLD_QUESTS: CityQuestSpec[] = [
       },
     ],
   },
+  {
+    id: 'quest-care-kindness-bridge',
+    title: 'Cozy Companion & Toy Care',
+    summary: 'Share a toy or cozy care item with neighbor cats and anchor a cushion in town.',
+    level: 'A2',
+    lessonId: 'phrasal-verbs-picture',
+    lessonTitle: 'Daily Care & Phrasal Actions',
+    coinReward: 40,
+    xpReward: 55,
+    quickCheck: {
+      id: 'qc-care-kindness',
+      prompt: 'Choose the most natural English way to cheer up a tired cat:',
+      options: [
+        'Let us wind down on the cozy cushion together.',
+        'Let us wind up on the cozy cushion forever.',
+        'Let us do tired on the cushion now.',
+      ],
+      correctAnswer: 'Let us wind down on the cozy cushion together.',
+      explanation: '"Wind down" means relax calmly after busy play or study.',
+      targetStepId: 'step-care-check',
+    },
+    steps: [
+      {
+        id: 'step-care-play',
+        label: 'Share Play or Gift With a Neighbor Cat',
+        cue: 'Use a toy or brush from your bag, or high-paw a neighbor cat.',
+        districtId: 'fountain-plaza',
+        matchInteractionVerbs: ['brush', 'toss', 'gift', 'greet', 'inspect'],
+        matchCatCare: true,
+      },
+      {
+        id: 'step-care-cushion',
+        label: 'Set Out a Cozy Cushion or Blanket',
+        cue: 'Place a cozy cushion or picnic blanket anywhere in Meowland.',
+        districtId: 'sunny-park',
+        matchPlacedPropTypes: ['cozy-cushion', 'picnic-blanket'],
+      },
+      {
+        id: 'step-care-check',
+        label: 'Complete the Cozy Care Quick Check',
+        cue: 'Answer the phrasal verb check in the Quests drawer.',
+        districtId: 'fountain-plaza',
+        matchCheckId: 'qc-care-kindness',
+      },
+    ],
+  },
+  {
+    id: 'quest-voyager-atoll',
+    title: 'Voyager of the Southern Beacons',
+    summary: 'Depart from Harbor Market Jetty, sail across open water, and light an offshore island beacon.',
+    level: 'B1',
+    lessonId: 'prepositions-of-place-metaphorical',
+    lessonTitle: 'Prepositions of Voyage & Bearing',
+    coinReward: 55,
+    xpReward: 75,
+    quickCheck: {
+      id: 'qc-voyager-bearing',
+      prompt: 'Which sentence uses natural maritime navigation phrasing?',
+      options: [
+        'We set sail across the channel toward Lantern Cove at dawn.',
+        'We sailed between the water into dawn boat.',
+        'We crossed over sail on the sea harbor.',
+      ],
+      correctAnswer: 'We set sail across the channel toward Lantern Cove at dawn.',
+      explanation: '"Set sail across ... toward ..." accurately expresses departure, surface traversal, and destination.',
+      targetStepId: 'step-voyager-check',
+    },
+    steps: [
+      {
+        id: 'step-voyager-harbor',
+        label: 'Board at Lighthouse Harbor Jetty',
+        cue: 'Head south to Harbor & Market Row to prepare for your voyage.',
+        districtId: 'harbor-market',
+        matchDistrict: 'harbor-market',
+        matchHotspotIds: ['hs-grand-harbor-pier'],
+      },
+      {
+        id: 'step-voyager-beacon',
+        label: 'Light Any Island Crystal Beacon',
+        cue: 'Sail to any archipelago island and solve its 3 beacon challenges.',
+        districtId: 'sunny-cove',
+        matchLitBeaconIds: [
+          'lantern-cove',
+          'compass-atoll',
+          'mist-observatory',
+          'aurora-citadel',
+          'oasis-dunes',
+          'coral-lagoon',
+          'citrus-harbor',
+          'frost-hearth',
+        ],
+      },
+      {
+        id: 'step-voyager-check',
+        label: 'Pass Maritime Phrasing Check',
+        cue: 'Solve the voyage bearing quick check in the Quests drawer.',
+        districtId: 'harbor-market',
+        matchCheckId: 'qc-voyager-bearing',
+      },
+    ],
+  },
+  {
+    id: 'quest-b2-nuance-discourse',
+    title: 'Reef Shrine & B2 Hedging Logic',
+    summary: 'Master balanced concession, idioms, and Emerald Cove or Mist Observatory trials.',
+    level: 'B2',
+    lessonId: 'b2-conditionals-hindsight',
+    lessonTitle: 'Conditionals & Balanced Concession',
+    coinReward: 65,
+    xpReward: 95,
+    quickCheck: {
+      id: 'qc-b2-concession',
+      prompt: 'Pick the clearest B2 diplomatic concession for a harbor briefing:',
+      options: [
+        'Compelling though the shortcut looks, coastal currents remain unpredictable.',
+        'Despite the shortcut looks compelling, currents unpredictable.',
+        'Although of the compelling shortcut, currents are risky.',
+      ],
+      correctAnswer: 'Compelling though the shortcut looks, coastal currents remain unpredictable.',
+      explanation: 'Adjective + "though" + subject + verb ("Compelling though it looks") is a crisp B2+ concessive structure.',
+      targetStepId: 'step-b2-check',
+    },
+    steps: [
+      {
+        id: 'step-b2-cove-visit',
+        label: 'Survey Emerald Cove Pier',
+        cue: 'Walk down to Emerald Cove to inspect tidal bearings.',
+        districtId: 'sunny-cove',
+        matchDistrict: 'sunny-cove',
+      },
+      {
+        id: 'step-b2-trial',
+        label: 'Clear Reef Shrine or Mist Trial',
+        cue: 'Enter a B1–B2 Sanctuary Trial shrine in 3D and clear all 3 stages.',
+        districtId: 'sunny-cove',
+        matchTrialIds: ['trial-reef-shrine', 'trial-mist-lantern', 'trial-citrus-trade'],
+      },
+      {
+        id: 'step-b2-check',
+        label: 'Pass B2 Concession Quick Check',
+        cue: 'Verify fronted concessive syntax in the Quests drawer.',
+        districtId: 'sunny-cove',
+        matchCheckId: 'qc-b2-concession',
+      },
+    ],
+  },
+  {
+    id: 'quest-c1-rhetoric-frost',
+    title: 'Clocktower & Frost Editorial Register',
+    summary: 'Navigate C1 inversion, hedging, and formal editorial synthesis across Library & Frost Hearth.',
+    level: 'C1',
+    lessonId: 'c1-register-hedging',
+    lessonTitle: 'C1 Academic Register & Hedging',
+    coinReward: 75,
+    xpReward: 115,
+    quickCheck: {
+      id: 'qc-c1-hedging',
+      prompt: 'Which opening best signals cautious C1 academic hedging?',
+      options: [
+        'Evidence tentatively suggests that trade winds shaped the cove harbor.',
+        'It is 100% completely obvious forever that trade winds shaped it.',
+        'Maybe sort of like trade winds did everything at the cove.',
+      ],
+      correctAnswer: 'Evidence tentatively suggests that trade winds shaped the cove harbor.',
+      explanation: '"Tentatively suggests" conveys measured scholarly evidence without overclaiming.',
+      targetStepId: 'step-c1-check',
+    },
+    steps: [
+      {
+        id: 'step-c1-trial',
+        label: 'Clear Clocktower Crypt or Frost Sanctum',
+        cue: 'Complete either the C1 Library Vault or Frost Hearth Sanctuary Trial.',
+        districtId: 'library-clocktower',
+        matchTrialIds: ['trial-clocktower-crypt', 'trial-frost-sanctum', 'trial-citrus-trade'],
+      },
+      {
+        id: 'step-c1-check',
+        label: 'Pass C1 Hedging Register Check',
+        cue: 'Answer the C1 register quick check in the Quests drawer.',
+        districtId: 'library-clocktower',
+        matchCheckId: 'qc-c1-hedging',
+      },
+    ],
+  },
+  {
+    id: 'quest-c2-aurora-summit',
+    title: 'Aurora Citadel Rhetorical Crown',
+    summary: 'Unlock C2 mastery across precision collocations, mandative subjunctives, and the Aurora Vault.',
+    level: 'C2',
+    lessonId: 'c2-precision-mastery',
+    lessonTitle: 'C2 Collocations & Subjunctive Nuance',
+    coinReward: 95,
+    xpReward: 140,
+    quickCheck: {
+      id: 'qc-c2-precision',
+      prompt: 'Identify the C2 sentence with idiomatic precision and zero redundancy:',
+      options: [
+        'Were the archive to lose its brass astrolabe, navigators would be left high and dry.',
+        'If the archive would lose its astrolabe, navigators will be in high and dry water.',
+        'Had the archive been losing its astrolabe tomorrow, they are left dry.',
+      ],
+      correctAnswer:
+        'Were the archive to lose its brass astrolabe, navigators would be left high and dry.',
+      explanation: 'Inverted hypothetical "Were [subject] to [verb]" paired cleanly with "high and dry" delivers natural C2 register.',
+      targetStepId: 'step-c2-check',
+    },
+    steps: [
+      {
+        id: 'step-c2-trial',
+        label: 'Conquer Aurora Vault or Pine Summit Sanctum',
+        cue: 'Complete the C2 Sanctuary Trial at Pine Peaks Summit or Aurora Citadel.',
+        districtId: 'pine-peaks',
+        matchTrialIds: ['trial-aurora-vault', 'trial-frost-sanctum'],
+      },
+      {
+        id: 'step-c2-beacon',
+        label: 'Illuminate Aurora Citadel Beacon',
+        cue: 'Sail to Aurora Citadel in the southern sea and light its crystal beacon.',
+        districtId: 'harbor-market',
+        matchLitBeaconIds: ['aurora-citadel'],
+      },
+      {
+        id: 'step-c2-check',
+        label: 'Pass C2 Rhetorical Check',
+        cue: 'Complete the final C2 precision check in the Quests drawer.',
+        districtId: 'library-clocktower',
+        matchCheckId: 'qc-c2-precision',
+      },
+    ],
+  },
 ];
 
 export function createInitialCityQuestState(): GrandWorldQuestProgressState {
@@ -439,6 +672,9 @@ export interface CityQuestEvalInput {
   interactionVerb?: string | null;
   placedPropType?: MeowlandPlaceableId | null;
   completedCheckId?: string | null;
+  completedTrialId?: string | null;
+  litBeaconIslandId?: string | null;
+  catCareTriggered?: boolean;
 }
 
 export function evaluateCityQuestProgress(
@@ -520,6 +756,25 @@ export function evaluateCityQuestProgress(
         event.completedCheckId &&
         step.matchCheckId === event.completedCheckId
       ) {
+        matched = true;
+      }
+      if (
+        !matched &&
+        step.matchTrialIds &&
+        event.completedTrialId &&
+        step.matchTrialIds.includes(event.completedTrialId)
+      ) {
+        matched = true;
+      }
+      if (
+        !matched &&
+        step.matchLitBeaconIds &&
+        event.litBeaconIslandId &&
+        step.matchLitBeaconIds.includes(event.litBeaconIslandId)
+      ) {
+        matched = true;
+      }
+      if (!matched && step.matchCatCare && event.catCareTriggered) {
         matched = true;
       }
 

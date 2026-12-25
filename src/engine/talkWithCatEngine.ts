@@ -6,7 +6,7 @@ import {
 } from '../types/learning';
 import { CAT_OUTFIT_CATALOG } from './catOutfitShopEngine';
 
-export type TalkDifficulty = 'kids' | 'easy-a2' | 'natural-b1';
+export type TalkDifficulty = 'kids' | 'easy-a2' | 'natural-b1' | 'fluent-c1';
 
 export type TalkTopicId = 'routine' | 'scene' | 'outfits' | 'roleplay';
 
@@ -84,6 +84,7 @@ export const TALK_DIFFICULTY_OPTIONS: {
   { id: 'kids', label: 'Kids', shortNote: 'Short & playful' },
   { id: 'easy-a2', label: 'Easy / A2', shortNote: 'Clear everyday English' },
   { id: 'natural-b1', label: 'Natural / B1', shortNote: 'Expressive chat' },
+  { id: 'fluent-c1', label: 'Fluent / B2–C2', shortNote: 'Nuanced & idiomatic' },
 ];
 
 export function getDifficultyDefaultFromTrack(track: AgeTrack): TalkDifficulty {
@@ -486,6 +487,7 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
       kids: 'Meow! Pull up a cozy sofa spot with us! How do you feel today, and what did you do this morning?',
       'easy-a2': 'Welcome to our cozy lounge! Get comfortable on the sofa — how is your day going so far?',
       'natural-b1': 'Make yourself comfortable in our chill lounge. Take a breath and tell me how your day has been feeling so far.',
+      'fluent-c1': 'Pull up a cushion in the lounge and catch your breath — what has stood out in your day or thoughts so far?',
     },
     hintsByDifficulty: {
       kids: [
@@ -506,6 +508,12 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
         'What is your favorite part of your daily routine?',
         'Let us stretch and get ready for the day!',
       ],
+      'fluent-c1': [
+        'It has been a relentless morning, albeit a productive one — time to unwind.',
+        'Even when my schedule fills up, I try to carve out twenty quiet minutes.',
+        'Which part of your own routine keeps you grounded?',
+        'Let us take a breather before tackling the next challenge!',
+      ],
     },
   },
   {
@@ -518,6 +526,7 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
       kids: 'Wheee! Watch me jump into the mint box! Tell me what I did, or ask me to jump over the fence!',
       'easy-a2': 'I just jumped into the mint box! Can you describe what happened, or ask me to run through the tunnel?',
       'natural-b1': 'Look at the 3D stage — I just leaped straight into the mint box! Describe my move, or challenge me with a new action and preposition.',
+      'fluent-c1': 'Notice the spatial precision on stage — I just vaulted neatly into the mint box! Narrate the trajectory or propose a trickier sequence.',
     },
     hintsByDifficulty: {
       kids: [
@@ -538,6 +547,12 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
         'Hide under the sofa so I can describe where you are.',
         'Show me how you calm down when your energy drops.',
       ],
+      'fluent-c1': [
+        'No sooner had you cleared the rim than you settled squarely inside the box.',
+        'Dash straight through the tunnel before clearing the fence in a single arc.',
+        'Tuck yourself beneath the sofa so we can contrast spatial boundaries.',
+        'Demonstrate how you wind down once your focus starts flagging.',
+      ],
     },
   },
   {
@@ -550,6 +565,7 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
       kids: 'Look at my cute outfit! Do you like my style today? Ask me how I feel!',
       'easy-a2': 'Check out my look on stage! Tell me what outfit you like, or ask how my energy feels today.',
       'natural-b1': 'Here I am in full studio style! What do you think of my accessories and mood right now?',
+      'fluent-c1': 'Here I am dressed for the occasion! Does this aesthetic suit our lounge mood, or would you swap an accessory?',
     },
     hintsByDifficulty: {
       kids: [
@@ -570,6 +586,12 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
         'Do you prefer wearing a wizard hat or fairy wings?',
         'How many coins do we need for a new accessory?',
       ],
+      'fluent-c1': [
+        'That ensemble strikes a charming balance — albeit a touch whimsical!',
+        'Whenever fatigue creeps in, let me see that tranquil low-battery posture.',
+        'Would you rather showcase an understated beret or something theatrical?',
+        'Let us earn enough coins to curate a cohesive studio wardrobe.',
+      ],
     },
   },
   {
@@ -582,6 +604,7 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
       kids: 'Meow, welcome to our cozy bookshelf room! Would you like warm tea or a relaxed chat?',
       'easy-a2': 'Welcome to the cozy lounge! We are both sitting by the bookshelves with warm tea. What is on your mind today?',
       'natural-b1': 'Settle into the quiet lounge — shelves of books, warm tea on the table, and plenty of space to talk. What would you like to chat about?',
+      'fluent-c1': 'Make yourself at home in our quiet sanctuary — warm tea steeped, bookshelves lined, and zero rush. What topic deserves our attention today?',
     },
     hintsByDifficulty: {
       kids: [
@@ -602,6 +625,12 @@ export const TALK_TOPICS: TalkTopicStarter[] = [
         'Why do you look so curious about that little bird outside?',
         'After a long afternoon, let us calm down and take it easy.',
       ],
+      'fluent-c1': [
+        'I could genuinely use a quiet brew and an unhurried exchange of ideas.',
+        'Given how hectic the week has been, let us put on subtle background music.',
+        'What caught your attention by the window — that perched bird outside?',
+        'Rarely do we get an uninterrupted hour just to reflect and recharge.',
+      ],
     },
   },
 ];
@@ -615,6 +644,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'Hi cat! I feel happy today.',
       'easy-a2': 'Hello! I feel pretty good today and ready to practice.',
       'natural-b1': 'Hey there! My day has been busy so far, and I am glad to chat.',
+      'fluent-c1': 'Good to be here — today has been rather intense, albeit rewarding overall.',
     },
     coinReward: 10,
     xpReward: 10,
@@ -627,6 +657,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'You jumped into the box!',
       'easy-a2': 'The cat ran through the mint tunnel.',
       'natural-b1': 'You leaped cleanly over the fence and landed on the far side.',
+      'fluent-c1': 'Scarcely had you vaulted over the fence when you tucked beneath the sofa.',
     },
     coinReward: 12,
     xpReward: 12,
@@ -639,6 +670,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'What do you like to eat?',
       'easy-a2': 'Where do you like to hide when you play?',
       'natural-b1': 'What makes you feel happiest after a long day of teaching?',
+      'fluent-c1': 'I was curious — what distinguishes a genuinely restorative break from a mere distraction?',
     },
     coinReward: 10,
     xpReward: 10,
@@ -651,6 +683,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'I feel sleepy. Calm down and nap!',
       'easy-a2': 'I feel tired today. Can you calm down and rest?',
       'natural-b1': 'My energy is running low, so let us calm down and rest quietly.',
+      'fluent-c1': 'My bandwidth is fairly depleted tonight — let us unwind quietly on the sofa.',
     },
     coinReward: 12,
     xpReward: 12,
@@ -663,6 +696,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'I love your cute bow and outfit!',
       'easy-a2': 'Your outfit looks awesome! Could I have some tea and music?',
       'natural-b1': 'Your studio look fits you well — shall we listen to music on the sofa?',
+      'fluent-c1': 'That understated studio outfit suits you — might we put on some lo-fi tea-time music?',
     },
     coinReward: 12,
     xpReward: 12,
@@ -675,6 +709,7 @@ export const TALK_MICRO_TASKS: TalkMicroTask[] = [
       kids: 'I like watching the little bird with you!',
       'easy-a2': 'The cat jumped over the fence because she saw a bird.',
       'natural-b1': 'After running through the tunnel, the cat curled up on the rug to rest.',
+      'fluent-c1': 'Whereas hurried sprints drain focus, deliberate conversation builds lasting fluency.',
     },
     coinReward: 15,
     xpReward: 15,
@@ -979,28 +1014,36 @@ export function generateLocalCatReply(params: {
         ? 'Purr... my battery is low too! Look, we are resting calmly on the sofas. Take a slow breath with me! How do you feel now?'
         : difficulty === 'easy-a2'
           ? 'Purr... let us slow down together on the sofas. Watch my energy drop into calm low-battery rest. What helps you relax when you feel tired?'
-          : 'Meow, I hear you — even busy cats run low on battery sometimes. Look at us settling into calm rest in the lounge. What is your favorite way to recharge?';
+          : difficulty === 'fluent-c1'
+            ? 'Even the sharpest minds need deliberate downtime. Look at us decompressing on the sofas — what genuinely restores your focus after a demanding stretch?'
+            : 'Meow, I hear you — even busy cats run low on battery sometimes. Look at us settling into calm rest in the lounge. What is your favorite way to recharge?';
   } else if (sceneResolution.actionId === 'box-jump' || sceneResolution.actionId === 'box-sit' || sceneResolution.actionId === 'box-out') {
     reply =
       difficulty === 'kids'
         ? 'Boing! I love my mint box! Did you see me jump cleanly? Try telling me to run through the tunnel next!'
         : difficulty === 'easy-a2'
           ? 'Look at that box move! Boxes are my favorite cozy spot. Can you describe where I am right now using "in" or "into"?'
-          : 'Nothing beats cardboard physics! Notice how "into" shows crossing the rim, while "in" shows resting inside. What should we try next?';
+          : difficulty === 'fluent-c1'
+            ? 'Notice the crisp contrast between dynamic entry ("into") and stationary containment ("in"). Which spatial boundary nuance shall we test next?'
+            : 'Nothing beats cardboard physics! Notice how "into" shows crossing the rim, while "in" shows resting inside. What should we try next?';
   } else if (sceneResolution.actionId === 'tunnel-run') {
     reply =
       difficulty === 'kids'
         ? 'Zoom! I ran straight through the mint tunnel! Where should I go next?'
         : difficulty === 'easy-a2'
           ? 'Whoosh — straight through from the entrance to the exit! What happens if I jump over the fence instead?'
-          : 'Full speed straight through the arched tunnel! Notice how "through" traces a line inside an enclosed space. Ready for another challenge?';
+          : difficulty === 'fluent-c1'
+            ? 'Right through from entrance to exit in one fluid trajectory — "through" captures traversal across an enclosed corridor. Care to escalate the sequence?'
+            : 'Full speed straight through the arched tunnel! Notice how "through" traces a line inside an enclosed space. Ready for another challenge?';
   } else if (sceneResolution.actionId === 'fence-jump') {
     reply =
       difficulty === 'kids'
         ? 'Hop! I jumped high over the fence! Did you like my big jump?'
         : difficulty === 'easy-a2'
           ? 'Up and over the wooden fence! That arc keeps my paws high above the rail. What can I try next?'
-          : 'Cleared the fence with room to spare! That high arc illustrates "over" without touching the top rail. Where to next?';
+          : difficulty === 'fluent-c1'
+            ? 'Cleared the barrier cleanly — albeit with just enough vertical margin! Ready to contrast "over" with another directional nuance?'
+            : 'Cleared the fence with room to spare! That high arc illustrates "over" without touching the top rail. Where to next?';
   } else if (
     sceneResolution.actionId === 'sofa-under' ||
     sceneResolution.actionId === 'sofa-behind' ||
@@ -1011,14 +1054,18 @@ export function generateLocalCatReply(params: {
         ? 'Hee-hee! The sofa is so cozy for hiding and sitting! Can you find me?'
         : difficulty === 'easy-a2'
           ? 'Sofa time! Notice the difference between sitting on top, hiding under, or peeking behind. Which spot is your favorite?'
-          : 'The studio sofa works for every preposition — perched on top, tucked underneath, or peeking behind the cushions. Which move do you want next?';
+          : difficulty === 'fluent-c1'
+            ? 'The studio sofa demonstrates subtle spatial distinctions — perched atop, tucked beneath, or concealed behind the upholstery. Which move next?'
+            : 'The studio sofa works for every preposition — perched on top, tucked underneath, or peeking behind the cushions. Which move do you want next?';
   } else if (sceneResolution.actionId === 'lounge-chat' || sceneResolution.actionId === 'lounge-listen') {
     reply =
       difficulty === 'kids'
         ? 'Purr! We love sitting on our two cozy sofas by the bookshelves! Tell us more about your day!'
         : difficulty === 'easy-a2'
           ? 'It feels so peaceful chatting together on the lounge sofas. Take your time — what else is on your mind today?'
-          : 'We are right here listening from the cozy lounge sofas. Feel free to share whatever is on your mind, or ask us to act out a 3D scene!';
+          : difficulty === 'fluent-c1'
+            ? 'There is something remarkably grounding about an unhurried exchange here in the lounge. Feel free to explore any nuanced topic or prompt a 3D scene.'
+            : 'We are right here listening from the cozy lounge sofas. Feel free to share whatever is on your mind, or ask us to act out a 3D scene!';
   } else if (sceneResolution.actionId === 'classroom-teach') {
     const styleLine =
       outfitNames.length > 0
@@ -1031,35 +1078,45 @@ export function generateLocalCatReply(params: {
         ? `Yay! ${styleLine}! Do you like how I look? Ask me what else we can wear from the shop!`
         : difficulty === 'easy-a2'
           ? `Thank you! ${styleLine}. We earn coins from micro-tasks right here to unlock more fun 3D outfits!`
-          : `Glad you noticed! ${styleLine}. Every micro-task we finish together adds coins toward new accessories in the Outfit Shop.`;
+          : difficulty === 'fluent-c1'
+            ? `Much appreciated — ${styleLine}. Every micro-task you master here translates directly into coins for curating new 3D accessories.`
+            : `Glad you noticed! ${styleLine}. Every micro-task we finish together adds coins toward new accessories in the Outfit Shop.`;
   } else if (sceneResolution.actionId === 'fish-eat' || sceneResolution.actionId === 'fish-hungry') {
     reply =
       difficulty === 'kids'
         ? 'Yum yum! Fish snacks make me purr! What is your favorite food?'
         : difficulty === 'easy-a2'
           ? 'Munch, crunch — fresh fish gives me energy for jumping! What do you enjoy eating for breakfast or lunch?'
-          : 'Nothing recharges a cat faster than a crispy fish snack. What is a meal you always look forward to?';
+          : difficulty === 'fluent-c1'
+            ? 'Few culinary treats rival a crisp fish snack for restoring feline focus. What kind of meal feels genuinely restorative to you?'
+            : 'Nothing recharges a cat faster than a crispy fish snack. What is a meal you always look forward to?';
   } else if (sceneResolution.actionId === 'music-listen') {
     reply =
       difficulty === 'kids'
         ? 'La la la! I love listening to music! What kind of songs make you smile?'
         : difficulty === 'easy-a2'
           ? 'Listening to steady beats helps me focus while practicing English. What music do you listen to?'
-          : 'Music sets such a great rhythm for conversation. Do you prefer calm lo-fi tunes or upbeat songs?';
+          : difficulty === 'fluent-c1'
+            ? 'A subtle instrumental backdrop sets a wonderfully steady cadence for thoughtful expression. Do you lean toward ambient music or lyric-driven tracks?'
+            : 'Music sets such a great rhythm for conversation. Do you prefer calm lo-fi tunes or upbeat songs?';
   } else if (sceneResolution.actionId === 'bird-watch') {
     reply =
       difficulty === 'kids'
         ? 'Chirp chirp! I see a tiny bird! Can you tell me what color it looks like?'
         : difficulty === 'easy-a2'
           ? 'Look at that little bird perching quietly! Remember: "watch" means looking closely at something moving.'
-          : 'I am keeping my eyes carefully on that little bird — notice how "watch" carries steady attention over time.';
+          : difficulty === 'fluent-c1'
+            ? 'Observing that perched sparrow intently — notice how "watch" implies sustained, deliberate attention rather than a fleeting glance.'
+            : 'I am keeping my eyes carefully on that little bird — notice how "watch" carries steady attention over time.';
   } else if (sceneResolution.actionId === 'table-brush' || sceneResolution.actionId === 'rug-stretch') {
     reply =
       difficulty === 'kids'
         ? 'Purr! Brushing and stretching feel so nice! What do you do every morning?'
         : difficulty === 'easy-a2'
           ? 'A quick morning brush and stretch wake up my whiskers! What is the first thing you do after waking up?'
-          : 'Starting the morning with a neat brush and a full stretch makes everything smoother. What habits start your day right?';
+          : difficulty === 'fluent-c1'
+            ? 'Beginning the morning with an unhurried ritual sets the tone for everything that follows. Which small habit anchors your own day?'
+            : 'Starting the morning with a neat brush and a full stretch makes everything smoother. What habits start your day right?';
   } else if (trimmedQuestionCheck(lower)) {
     const personaName = isPink ? 'Pink Teacher Cat' : 'Classic Cat';
     reply =
@@ -1067,7 +1124,9 @@ export function generateLocalCatReply(params: {
         ? `Great question! I am ${personaName}, and I love chatting with you on our cozy sofas! What should we talk about next?`
         : difficulty === 'easy-a2'
           ? `Good question! As ${personaName}, my friend and I love practicing English right here in our lounge. Ask me anything, or tell me to jump or calm down!`
-          : `I love that curiosity! Here in the cozy lounge as ${personaName}, we learn alongside you through relaxed conversation and 3D movement. What would you like to explore next?`;
+          : difficulty === 'fluent-c1'
+            ? `That is an intriguing angle! As ${personaName}, I enjoy unpacking subtle phrasing alongside playful 3D prompts here in the lounge. Where shall we steer the conversation next?`
+            : `I love that curiosity! Here in the cozy lounge as ${personaName}, we learn alongside you through relaxed conversation and 3D movement. What would you like to explore next?`;
   } else {
     const topicHint =
       topicId === 'routine'
@@ -1082,7 +1141,9 @@ export function generateLocalCatReply(params: {
         ? `Meow! That is super fun to hear! ${topicHint}`
         : difficulty === 'easy-a2'
           ? `Nice! Both of us love hearing that from the sofas. ${topicHint}`
-          : `That makes a lot of sense — thank you for sharing that with us. ${topicHint}`;
+          : difficulty === 'fluent-c1'
+            ? `Well articulated — I appreciate the nuance behind that thought. ${topicHint}`
+            : `That makes a lot of sense — thank you for sharing that with us. ${topicHint}`;
   }
 
   const followUpHints: string[] = [];

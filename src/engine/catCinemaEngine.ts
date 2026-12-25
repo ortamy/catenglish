@@ -1,7 +1,7 @@
 import { StageCameraAngle, StageReactionType } from '../three/CatStage';
 import { CatOutfitId, CatPersonaId, SceneSpec } from '../types/learning';
 
-export type CinemaLevel = 'Kids' | 'A2' | 'B1' | 'B2';
+export type CinemaLevel = 'Kids' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 
 export type CinemaSpeaker = 'Cat' | 'Ginger' | 'Professor';
 
@@ -29,6 +29,14 @@ export interface CinemaLine {
   meowMood?: 'friendly' | 'happy' | 'curious' | 'sleepy';
 }
 
+export interface CinemaComprehensionCheck {
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+  reviewTag?: string;
+}
+
 export interface CinemaEpisode {
   id: string;
   episodeNumber: number;
@@ -36,6 +44,7 @@ export interface CinemaEpisode {
   durationLabel: string;
   summary: string;
   cliffhangerTeaser?: string;
+  comprehensionCheck?: CinemaComprehensionCheck;
   lines: CinemaLine[];
 }
 
@@ -62,6 +71,7 @@ export const CINEMA_LEVEL_OPTIONS: { id: CinemaLevelFilter; label: string }[] = 
   { id: 'A2', label: 'A2' },
   { id: 'B1', label: 'B1' },
   { id: 'B2', label: 'B2' },
+  { id: 'C1', label: 'C1' },
 ];
 
 export function filterCinemaShows(
@@ -225,4 +235,43 @@ export function formatShowDurationLabel(episodes: CinemaEpisode[]): string {
   );
   return `${Math.max(4, totalMin)} min`;
 }
+
+const FALLBACK_DISTRACTOR_WORDS = [
+  'meanwhile',
+  'hesitate',
+  'staircase',
+  'backpack',
+  'umbrella',
+  'envelope',
+];
+
+export function getEpisodeComprehensionCheck(
+  show: CinemaShow,
+  episode: CinemaEpisode
+): CinemaComprehensionCheck {
+  if (episode.comprehensionCheck) {
+    return episode.comprehensionCheck;
+  }
+
+  const lineCorpus = episode.lines.map((l) => l.textEn.toLowerCase()).join(' ');
+  const matchedFeatured =
+    show.featuredWords.find((w) => lineCorpus.includes(w.toLowerCase())) ??
+    show.featuredWords[0] ??
+    'story';
+
+  const distractors = FALLBACK_DISTRACTOR_WORDS.filter(
+    (w) =>
+      w.toLowerCase() !== matchedFeatured.toLowerCase() &&
+      !show.featuredWords.some((fw) => fw.toLowerCase() === w.toLowerCase())
+  ).slice(0, 2);
+
+  return {
+    prompt: `Which featured keyword appeared in "${episode.title}"?`,
+    options: [matchedFeatured, ...distractors].sort(),
+    correctAnswer: matchedFeatured,
+    explanation: `"${matchedFeatured}" is a key expression spotlighted in ${show.title}.`,
+    reviewTag: `cinema-${show.level.toLowerCase()}`,
+  };
+}
+
 

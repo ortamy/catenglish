@@ -7,12 +7,15 @@ import {
   Cat,
   Check,
   CheckCircle2,
+  Coins,
   Compass,
   Copy,
   Flag,
   Gauge,
+  Gem,
   Hand,
   HelpCircle,
+  Star,
   LogOut,
   MapPin,
   MessageSquare,
@@ -61,6 +64,13 @@ import {
   type ArchipelagoIslandDistrictSpec,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
+import {
+  DAILY_PATROL_COINS,
+  DAILY_PATROL_XP,
+  MEOWLAND_SANCTUARY_TRIALS,
+  type MeowlandTrialId,
+} from '../engine/meowlandTrialsEngine';
+import { useI18n } from '../context/I18nContext';
 import { SlowMoPlaybackRate, formatPlaybackRateLabel } from '../engine/slowMoPhysicsEngine';
 import type { VoiceChallengePrompt } from '../engine/voiceCommandParser';
 import type {
@@ -130,6 +140,13 @@ interface MeowlandWorldDrawersProps {
   quickCheckFeedback: Record<string, 'correct' | 'wrong'>;
   onQuickCheckAnswer: (checkId: string, correct: boolean, answerText: string) => void;
   onAdvanceCityQuests: (input: CityQuestEvalInput) => void;
+  // Sanctuary Trials & Daily Patrol
+  completedTrialIds?: string[];
+  trialBestStars?: Record<string, number>;
+  dailyPatrolCompletedToday?: boolean;
+  dailyPatrolCount?: number;
+  onOpenTrial?: (trialId: MeowlandTrialId) => void;
+  onClaimDailyPatrol?: () => void;
   // Multiplayer / Friends
   mp: {
     connectionState: string;
@@ -247,6 +264,12 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   quickCheckFeedback,
   onQuickCheckAnswer,
   onAdvanceCityQuests,
+  completedTrialIds = [],
+  trialBestStars = {},
+  dailyPatrolCompletedToday = false,
+  dailyPatrolCount = 0,
+  onOpenTrial,
+  onClaimDailyPatrol,
   mp,
   scavengerState,
   onSelectHintTrinket,
@@ -268,6 +291,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   deckHighlightWords,
   onOpenVocabDeck,
 }) => {
+  const { t } = useI18n();
   const meta = SHEET_META[activeSheet];
   const activeHintTrinket =
     (scavengerState.activeHintTrinketId
@@ -762,6 +786,94 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 >
                   {mp.connectionState === 'connected' ? 'Co-Op Synced' : 'Buddy Co-Op'}
                 </span>
+              )}
+            </div>
+
+            {/* Daily Patrol + Sanctuary Trials Quick Console */}
+            <div
+              data-testid="town-trials-patrol-card"
+              className="rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/55 dark:bg-indigo-950/30 p-3 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                    {t('meowland.patrol.title')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-[10px] font-bold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap shrink-0 tabular-nums">
+                    <Coins className="w-3 h-3 text-amber-500" />
+                    +{DAILY_PATROL_XP} XP · +{DAILY_PATROL_COINS}
+                  </span>
+                </div>
+
+                {dailyPatrolCompletedToday ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-300 text-[11px] font-bold whitespace-nowrap shrink-0 tabular-nums">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {t('meowland.patrol.claimed')} ({dailyPatrolCount})
+                  </span>
+                ) : (
+                  onClaimDailyPatrol && (
+                    <button
+                      type="button"
+                      data-testid="town-claim-daily-patrol-btn"
+                      onClick={onClaimDailyPatrol}
+                      className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold whitespace-nowrap shrink-0"
+                    >
+                      {t('meowland.patrol.claimBtn')}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {onOpenTrial && (
+                <div className="space-y-1.5 pt-1 border-t border-indigo-200/70 dark:border-indigo-800/60">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-slate-800 dark:text-[var(--text-primary)] inline-flex items-center gap-1">
+                      <Gem className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      {t('meowland.trial.panelTitle')}
+                    </span>
+                    <span className="font-semibold text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
+                      {t('meowland.trial.panelProgress', {
+                        cleared: completedTrialIds.length,
+                        total: MEOWLAND_SANCTUARY_TRIALS.length,
+                      })}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {MEOWLAND_SANCTUARY_TRIALS.map((trial) => {
+                      const done = completedTrialIds.includes(trial.id);
+                      const best = trialBestStars[trial.id] ?? 0;
+                      return (
+                        <button
+                          key={trial.id}
+                          type="button"
+                          data-testid={`town-open-trial-${trial.id}`}
+                          onClick={() => onOpenTrial(trial.id)}
+                          className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-indigo-400 text-left flex items-center justify-between gap-1.5 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                              {trial.title}
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-500 dark:text-[var(--text-muted)]">
+                              {trial.level}
+                            </span>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 tabular-nums ${
+                              done
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : 'text-indigo-700 dark:text-indigo-300'
+                            }`}
+                          >
+                            {done && <Star className="w-3 h-3 fill-amber-400 text-amber-500" />}
+                            {best > 0 ? `${best}/3` : t('meowland.trial.enterBtn')}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
 

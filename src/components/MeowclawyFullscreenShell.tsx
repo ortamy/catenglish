@@ -36,10 +36,12 @@ import {
   cashOutGambitRun,
   computeVaultFillRatio,
   createInitialGambitRun,
+  GAMBIT_LEVEL_FILTERS,
   GAMBIT_MAX_ROUNDS,
   GAMBIT_QUESTION_KIND_LABELS,
   GAMBIT_SCAR_CATALOG,
   GAMBIT_SYNERGY_CATALOG,
+  type GambitLevelFilter,
   GambitRunState,
   GambitScarId,
   GambitSynergyId,
@@ -73,6 +75,14 @@ export interface MeowclawyFullscreenShellProps {
     awardedXp: number;
     dailyGoalCoinsAwarded: number;
   };
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onBackToGames: () => void;
   onExitFullscreen: () => void;
 }
@@ -90,6 +100,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
   onMeow,
   onOpenOutfitShop,
   onRecordRunFinish,
+  onRecordMistake,
   onBackToGames,
   onExitFullscreen,
 }) => {
@@ -98,6 +109,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
 
   const [layoutMode, setLayoutMode] = useState<'immersion' | 'split'>('immersion');
   const [seedCounter, setSeedCounter] = useState(1);
+  const [levelFilter, setLevelFilter] = useState<GambitLevelFilter>('ALL');
   const [run, setRun] = useState<GambitRunState>(() => {
     const autostart =
       typeof window !== 'undefined' &&
@@ -113,7 +125,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
         initialSeed = 1;
       }
     }
-    return createInitialGambitRun({ startImmediately: autostart, seed: initialSeed });
+    return createInitialGambitRun({ startImmediately: autostart, seed: initialSeed, levelFilter: 'ALL' });
   });
   const [localSoundEnabled, setLocalSoundEnabled] = useState(progress.soundEnabled);
   const [stageReactionNonce, setStageReactionNonce] = useState(0);
@@ -136,6 +148,7 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
   >([]);
 
   const recordedEndKeyRef = useRef<string | null>(null);
+  const recordedMistakeTurnRef = useRef<string | null>(null);
   const lastWholeSecRef = useRef<number>(Math.ceil(run.turnRemainingSec));
   const equippedOutfits = useMemo(
     () => resolveEffectiveEquippedOutfits(progress),
@@ -211,6 +224,24 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
     localSoundEnabled,
   ]);
 
+  // Enqueue missed/timed-out Gambit turns into Stumble Deck once per answered turn
+  useEffect(() => {
+    const fb = run.lastTurnFeedback;
+    if (!fb || fb.isCorrect || run.totalTurnsAnswered <= 0 || !onRecordMistake) return;
+    const turnKey = `${seedCounter}:${run.totalTurnsAnswered}`;
+    if (recordedMistakeTurnRef.current === turnKey) return;
+    recordedMistakeTurnRef.current = turnKey;
+    const challengeId = fb.challengeId ?? `turn-${run.totalTurnsAnswered}`;
+    onRecordMistake({
+      id: `game:gambit:${challengeId}`,
+      lessonId: 'meowclawy',
+      exerciseId: challengeId,
+      reviewTag: fb.reviewTag ?? 'grammar',
+      prompt: fb.prompt ?? fb.correctAnswer,
+      correctAnswer: fb.correctAnswer,
+    });
+  }, [run.lastTurnFeedback, run.totalTurnsAnswered, seedCounter, onRecordMistake]);
+
   // Timer tick pauses during lookup popover, Calm Window, Pause, and hidden browser tab
   useEffect(() => {
     if (run.phase !== 'playing' || isLookupPopoverOpen) return;
@@ -269,13 +300,34 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
     setPayoutReceipt(null);
     setRunHistory([]);
     recordedEndKeyRef.current = null;
-    const nextRun = createInitialGambitRun({ startImmediately: true, seed: nextSeed });
+    recordedMistakeTurnRef.current = null;
+    const nextRun = createInitialGambitRun({
+      startImmediately: true,
+      seed: nextSeed,
+      levelFilter,
+    });
     setRun(nextRun);
     lastWholeSecRef.current = Math.ceil(nextRun.turnRemainingSec);
     setStageReactionType('happy');
     setStageReactionNonce((n) => n + 1);
     playCatMeow(localSoundEnabled, 'happy');
-  }, [seedCounter, localSoundEnabled]);
+  }, [seedCounter, localSoundEnabled, levelFilter]);
+
+  const handleSelectLevelFilter = useCallback(
+    (nextFilter: GambitLevelFilter) => {
+      setLevelFilter(nextFilter);
+      setRun((prev) =>
+        prev.phase === 'title'
+          ? createInitialGambitRun({
+              startImmediately: false,
+              seed: prev.seed,
+              levelFilter: nextFilter,
+            })
+          : prev
+      );
+    },
+    []
+  );
 
   const handleSelectOption = useCallback(
     (option: string) => {
@@ -804,6 +856,27 @@ export const MeowclawyFullscreenShell: React.FC<MeowclawyFullscreenShellProps> =
                         Build your unbanked pot in fast 10–14s turns, chain domain synergies, then bank at the vault or take a permanent Pact Scar.
                       </p>
                     </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="CEFR difficulty filter">
+                    {GAMBIT_LEVEL_FILTERS.map((opt) => {
+                      const active = levelFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-testid={`gambit-level-${opt.id}`}
+                          aria-pressed={active}
+                          onClick={() => handleSelectLevelFilter(opt.id)}
+                          className={`h-8 px-2.5 rounded-lg border text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors ${
+                            active
+                              ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                              : 'bg-[var(--surface-sunken)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-muted)]">

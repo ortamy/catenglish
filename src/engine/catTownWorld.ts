@@ -2132,6 +2132,47 @@ export function getMeowlandChestSpawn(chestId: string): MeowlandChestSpawnSpec |
   return MEOWLAND_CHEST_SPAWNS.find((c) => c.id === chestId) ?? null;
 }
 
+export interface MainlandTrialShrineCoord {
+  id: 'trial-sunbeam-market' | 'trial-reef-shrine' | 'trial-clocktower-crypt';
+  label: string;
+  accentHex: string;
+  pos: Vec3Town;
+}
+
+/** Single-source anchored coordinates for mainland Meowland Sanctuary Trial shrines. */
+export const MEOWLAND_MAINLAND_TRIAL_SHRINES: readonly MainlandTrialShrineCoord[] = [
+  {
+    id: 'trial-sunbeam-market',
+    label: 'Sunbeam Bazaar Sanctuary Shrine',
+    accentHex: '#10B981',
+    pos: {
+      x: -11.2,
+      y: resolveAnchoredGroundY(-11.2, 7.2, getGrandWorldTerrainHeight),
+      z: 7.2,
+    },
+  },
+  {
+    id: 'trial-reef-shrine',
+    label: 'Emerald Reef Sanctuary Shrine',
+    accentHex: '#0EA5E9',
+    pos: {
+      x: 14.5,
+      y: resolveAnchoredGroundY(14.5, 21.0, getGrandWorldTerrainHeight),
+      z: 21.0,
+    },
+  },
+  {
+    id: 'trial-clocktower-crypt',
+    label: 'Clocktower Archive Crypt Shrine',
+    accentHex: '#6366F1',
+    pos: {
+      x: 8.5,
+      y: resolveAnchoredGroundY(8.5, -16.5, getGrandWorldTerrainHeight),
+      z: -16.5,
+    },
+  },
+];
+
 /** Single source of truth for all 58 Pine Peaks alpine pine trees ([x, z, scale]). */
 export const GRAND_WORLD_PINE_TREES: readonly [number, number, number][] = [
   [-42, -26, 1.2], [-37, -33, 1.35], [-31, -39, 1.15], [-28, -44, 1.4], [-15, -28, 1.1],
@@ -3244,6 +3285,22 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
         kind: 'prop',
       });
       boxes.push(chestEntity.collider);
+    });
+
+    MEOWLAND_MAINLAND_TRIAL_SHRINES.forEach((shrine) => {
+      const shrineEntity = createAnchoredCylinderEntity({
+        id: `shrine-${shrine.id}`,
+        label: shrine.label,
+        x: shrine.pos.x,
+        z: shrine.pos.z,
+        radius: 0.85,
+        height: 2.4,
+        terrainHeightAt: getGrandWorldTerrainHeight,
+        sinkOffset: 0.14,
+        minYPad: 0.45,
+        kind: 'prop',
+      });
+      cylinders.push(shrineEntity.collider);
     });
   }
 

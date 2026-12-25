@@ -79,6 +79,14 @@ interface SleuthpawyFullscreenShellProps {
   onSwitchToQuickView: () => void;
   onExit: () => void;
   onPracticeLesson?: (lessonId: string) => void;
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
 }
 
 function resolveInitialRoomId(caseId?: string): SleuthpawyRoomId {
@@ -102,6 +110,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
   onSolvePracticeRoom,
   onSwitchToQuickView,
   onExit,
+  onRecordMistake,
 }) => {
   const { t } = useI18n();
   const [roomId, setRoomId] = useState<SleuthpawyRoomId>(() =>
@@ -371,6 +380,14 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
           blockId: block.id,
           nonce: (prev?.nonce ?? 0) + 1,
         }));
+        onRecordMistake?.({
+          id: `game:detective:${activeRoom.caseId ?? activeRoom.id}:decoy`,
+          lessonId: 'word-parts-noun-suffixes',
+          exerciseId: `sleuthpawy-${activeRoom.id}-decoy-${block.id}`,
+          reviewTag: 'word-parts',
+          prompt: `Meowsleuth "${activeRoom.assembledWord}": avoid false part "${block.text}" (${activeRoom.clueSentence})`,
+          correctAnswer: activeRoom.assembledWord,
+        });
         showToast(outcome.feedbackText, 2200);
         return;
       }
@@ -387,7 +404,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
         showToast(outcome.feedbackText, 1800);
       }
     },
-    [activeRoom, collectedBlockIds, onSpeak, progress.soundEnabled, roomSolved, showToast]
+    [activeRoom, collectedBlockIds, onRecordMistake, onSpeak, progress.soundEnabled, roomSolved, showToast]
   );
 
   const handleInspectClueProp = useCallback(() => {
@@ -479,6 +496,15 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
           targetId: target.id,
           nonce: (prev?.nonce ?? 0) + 1,
         }));
+        const correctTarget = activeRoom.targets.find((t) => t.isCorrect);
+        onRecordMistake?.({
+          id: `game:detective:${activeRoom.caseId ?? activeRoom.id}`,
+          lessonId: 'word-parts-noun-suffixes',
+          exerciseId: `sleuthpawy-${activeRoom.id}`,
+          reviewTag: 'word-parts',
+          prompt: `Meowsleuth "${activeRoom.assembledWord}": ${activeRoom.clueSentence}`,
+          correctAnswer: correctTarget?.label ?? activeRoom.assembledWord,
+        });
         onSpeak(target.spokenLabel, { role: 'detective' });
         showToast(`Not “${target.label}” — doors shuffled!`, 2200);
         // Re-shuffle slots shortly after miss so player can't brute-force slot positions
@@ -494,6 +520,7 @@ export const SleuthpawyFullscreenShell: React.FC<SleuthpawyFullscreenShellProps>
     [
       activeRoom,
       handleSelectCinemaBeat,
+      onRecordMistake,
       onSolveCase,
       onSolvePracticeRoom,
       onSpeak,

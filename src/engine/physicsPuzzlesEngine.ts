@@ -915,7 +915,133 @@ export const PHYSICS_PUZZLES: PhysicsPuzzleDefinition[] = [
     successPhysicsNote:
       'Clause vector aligned! Coordinating "so" transfers impulse linearly from Cause into Result.',
   },
+  {
+    id: 'puzzle-concessive-vault-c2',
+    order: 17,
+    title: 'Albeit Fence Margin Arc',
+    level: 'C2',
+    mechanic: 'trajectory-tuner',
+    mechanicLabel: 'Concessive Margin',
+    xpReward: 40,
+    prompt: 'Tune the vault apex strictly inside the narrow clearance band (1.15–1.45 m) — cleared cleanly, albeit with minimal margin!',
+    ruPrompt: 'Настрой пик прыжка в узком коридоре 1.15–1.45 м — чисто, хотя и с минимальным запасом (albeit).',
+    physicsGoal: 'Peak height between 1.15 m and 1.45 m clears the 0.85 m rail without overshooting.',
+    hint: 'ALBEIT qualifies a success with a subtle caveat ("even though with minimal margin"); keep arc between 1.15 m and 1.45 m.',
+    ruHint: 'ALBEIT уточняет успех небольшой оговоркой («хотя и с минимальным запасом»). Диапазон: 1.15–1.45 м.',
+    sentenceBeforeGap: 'The agile cat cleared the wooden fence,',
+    sentenceAfterGap: 'with barely a whisper of height to spare.',
+    phraseOptions: ['albeit', 'lest', 'whereby', 'notwithstanding'],
+    correctPhrase: 'albeit',
+    baseScene: {
+      sceneId: 'fence',
+      action: 'jumpOver',
+      mood: 'happy',
+      stageTheme: 'garden',
+      accessibleText: 'Cat vaults over the wooden fence within a tight clearance margin.',
+      caption: 'Tune tight concessive clearance (1.15–1.45 m) above rail.',
+    },
+    targetMarker: { x: 0, y: 1.3, z: 0.72, label: 'Narrow Clear Zone' },
+    tunerConfig: {
+      paramKind: 'arcPeakY',
+      label: 'Vault Apex Height',
+      unit: 'm',
+      min: 0.65,
+      max: 1.9,
+      step: 0.05,
+      initialValue: 0.8,
+      validMin: 1.15,
+      validMax: 1.45,
+      barrierNote: 'Fence Top Rail y = 0.85 m',
+    },
+    successPhysicsNote:
+      'Precision margin mastered! Formal "albeit" attaches a crisp qualifying concession directly to the main clause.',
+  },
+  {
+    id: 'puzzle-inversion-bridge-c2',
+    order: 18,
+    title: 'Negative Inversion Pivot',
+    level: 'C2',
+    mechanic: 'vector-choice',
+    mechanicLabel: 'Inversion Pivot',
+    xpReward: 45,
+    prompt: 'Activate the inverted emphasis vector that fronts "Scarcely had..." before pairing with its correlative timing linker.',
+    ruPrompt: 'Выбери вектор инверсии для усиления «Scarcely had...» и подбери точный парный союз времени.',
+    physicsGoal: 'Fronted negative adverbial ("Scarcely had...") pulls spotlight emphasis back onto the inverted pivot plinth.',
+    hint: '"Scarcely / Hardly had..." pairs strictly with "when" (unlike "No sooner ... than").',
+    ruHint: 'Конструкция «Scarcely / Hardly had...» всегда требует парного союза «when» (а «No sooner» — «than»).',
+    sentenceBeforeGap: 'Scarcely had the harbor fog lifted',
+    sentenceAfterGap: 'the nimble cat dashed onto the stone bridge.',
+    phraseOptions: ['when', 'than', 'until', 'whereas'],
+    correctPhrase: 'when',
+    baseScene: {
+      sceneId: 'clause-bridge',
+      action: 'invertClauses',
+      mood: 'teaching',
+      clauseLabels: ['SCARCELY HAD...', 'WHEN →', 'CAT DASHED'],
+      stageTheme: 'arena',
+      accessibleText: 'Cat performs an inverted emphasis turn on the fronted clause plinth.',
+      caption: 'Pair negative inversion ("Scarcely had") with its exact vector & linker.',
+    },
+    targetMarker: { x: -0.98, y: 0.42, z: 0, label: 'Inverted Focus Plinth' },
+    vectorOptions: [
+      {
+        id: 'vec-inverted-pivot',
+        label: 'Fronted Inversion (Scarcely had... → when)',
+        vectorSummary: 'Pivots spotlight back to inverted auxiliary clause',
+        scene: {
+          sceneId: 'clause-bridge',
+          action: 'invertClauses',
+          mood: 'happy',
+          clauseLabels: ['SCARCELY HAD...', 'WHEN →', 'DASHED'],
+          stageTheme: 'arena',
+          accessibleText: 'Cat shifts onto the fronted inversion focus plinth.',
+          caption: 'Negative inversion locks dramatic immediacy onto the opening clause.',
+        },
+      },
+      {
+        id: 'vec-linear-forward',
+        label: 'Plain Chronological (Uninverted)',
+        vectorSummary: 'Standard left-to-right flow without fronted auxiliary',
+        scene: {
+          sceneId: 'clause-bridge',
+          action: 'linkCauseEffect',
+          mood: 'curious',
+          clauseLabels: ['PLAIN ORDER', 'SO →', 'DELAYED'],
+          stageTheme: 'arena',
+          accessibleText: 'Cat walks in standard uninverted order across the bridge.',
+          caption: 'Plain forward order misses the fronted negative inversion focus.',
+        },
+      },
+    ],
+    correctVectorId: 'vec-inverted-pivot',
+    successPhysicsNote:
+      'C2 Inversion mastered! "Scarcely had + subject + past participle ... when" creates immediate dramatic sequence.',
+  },
 ];
+
+export type PhysicsLevelFilter = 'ALL' | 'A1-A2' | 'B1-B2' | 'C1-C2';
+
+export const PHYSICS_LEVEL_FILTERS: Array<{ id: PhysicsLevelFilter; label: string }> = [
+  { id: 'ALL', label: 'All' },
+  { id: 'A1-A2', label: 'A1–A2' },
+  { id: 'B1-B2', label: 'B1–B2' },
+  { id: 'C1-C2', label: 'C1–C2' },
+];
+
+export function filterPhysicsPuzzlesByLevel(
+  levelFilter: PhysicsLevelFilter = 'ALL'
+): PhysicsPuzzleDefinition[] {
+  if (levelFilter === 'A1-A2') {
+    return PHYSICS_PUZZLES.filter((p) => p.level === 'A1' || p.level === 'A2');
+  }
+  if (levelFilter === 'B1-B2') {
+    return PHYSICS_PUZZLES.filter((p) => p.level === 'B1' || p.level === 'B2');
+  }
+  if (levelFilter === 'C1-C2') {
+    return PHYSICS_PUZZLES.filter((p) => p.level === 'C1' || p.level === 'C2');
+  }
+  return PHYSICS_PUZZLES;
+}
 
 export function buildPuzzlePreviewScene(
   puzzle: PhysicsPuzzleDefinition,

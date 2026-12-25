@@ -193,6 +193,13 @@ export const MEOWSCREENY_HALL_PALETTES: Record<string, MeowscreenyHallPalette> =
     reelHex: '#FBBF24',
     glowHex: 0xfbbf24,
   },
+  'the-lighthouse-symposium': {
+    accentHex: '#38BDF8',
+    screenTop: '#0F172A',
+    screenBottom: '#082F49',
+    reelHex: '#38BDF8',
+    glowHex: 0x38bdf8,
+  },
 };
 
 export const DEFAULT_HALL_PALETTE: MeowscreenyHallPalette = {
@@ -346,6 +353,9 @@ export function getHallById(hallId: string): MeowscreenyHallSpec {
 
 export function getHallForShowId(showId?: string | null): MeowscreenyHallSpec {
   if (!showId) return MEOWSCREENY_HALLS[0];
+  if (showId === 'the-lighthouse-symposium') {
+    return getHallById('hall-stage');
+  }
   return (
     MEOWSCREENY_HALLS.find((h) => h.defaultShowId === showId) ?? MEOWSCREENY_HALLS[0]
   );

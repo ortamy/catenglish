@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  playCelebrateSound,
   playCorrectSound,
   playCubePushSlide,
   playCubeTapPop,
@@ -107,6 +108,14 @@ export interface MeowbloxyFullscreenShellProps {
     awardedCoins?: number;
     dailyGoalCoinsAwarded?: number;
   };
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onBackToOverview: () => void;
   onBackToGames: () => void;
   onExitFullscreen: () => void;
@@ -142,6 +151,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
   onMeow,
   onCatTap,
   onRecordAlphabet,
+  onRecordMistake,
   onBackToOverview,
   onBackToGames,
   onExitFullscreen,
@@ -305,6 +315,14 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
           playWrongSound(progress.soundEnabled);
           onSyncScene(MEOWBLOXY_DEFAULT_SCENE, 'oops');
           speakForKid(`Oops! Try ${res.expectedChar}!`);
+          onRecordMistake?.({
+            id: `game:alphabet:spell:${activeWordItem.id}`,
+            lessonId: 'build-a-sentence',
+            exerciseId: `alphabet-spell-${activeWordItem.id}`,
+            reviewTag: 'phonics-spelling',
+            prompt: `Spell the picture word: ${activeWordItem.hint || activeWordItem.word}`,
+            correctAnswer: activeWordItem.word,
+          });
         }
         setSpellFeedback({
           tone: 'try',
@@ -347,6 +365,7 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
       activeWordItem,
       deliveryStyle,
       onRecordAlphabet,
+      onRecordMistake,
       onSyncScene,
       progress.soundEnabled,
       speakForKid,
@@ -408,20 +427,26 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
   const handlePickHuntCube = useCallback(
     (blockId: string) => {
       const res = evaluateHuntCubePick(huntRound.target.letter, huntRound.blocks, blockId);
-      setHuntStreak((prev) => stepHuntStreak(prev, res.accepted));
+      const nextStreak = stepHuntStreak(huntStreak, res.accepted);
+      setHuntStreak(nextStreak);
       if (res.accepted) {
         setHuntCollectedIds([blockId]);
-        playCorrectSound(progress.soundEnabled);
+        const isMilestone = nextStreak > 0 && (nextStreak === 3 || nextStreak % 5 === 0);
+        if (isMilestone) {
+          playCelebrateSound(progress.soundEnabled);
+        } else {
+          playCorrectSound(progress.soundEnabled);
+        }
         speakForKid(
           `Yes! ${huntRound.target.letter} is for ${huntRound.target.word}!`
         );
         const rec = onRecordAlphabet({
           letter: huntRound.target.letter,
-          xpReward: 10,
+          xpReward: isMilestone ? 15 : 10,
         });
         setHuntFeedback({
           tone: 'good',
-          message: res.feedback,
+          message: isMilestone ? `${nextStreak}-streak! ${res.feedback}` : res.feedback,
           awardedXp: rec.awardedXp,
           awardedCoins: rec.awardedCoins,
           dailyGoalCoinsAwarded: rec.dailyGoalCoinsAwarded,
@@ -430,6 +455,14 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
       } else {
         playWrongSound(progress.soundEnabled);
         speakForKid(`That is ${res.pickedLetter}. Find ${huntRound.target.letter}!`);
+        onRecordMistake?.({
+          id: `game:alphabet:hunt:${huntRound.target.letter}`,
+          lessonId: 'build-a-sentence',
+          exerciseId: `alphabet-hunt-${huntRound.target.letter}`,
+          reviewTag: 'phonics-sounds',
+          prompt: `Sound Hunt: find the "${huntRound.target.phonicsSound}" letter cube`,
+          correctAnswer: `${huntRound.target.letter} (${huntRound.target.word})`,
+        });
         setHuntFeedback({
           tone: 'try',
           message: res.feedback,
@@ -439,8 +472,11 @@ export const MeowbloxyFullscreenShell: React.FC<MeowbloxyFullscreenShellProps> =
     [
       huntRound.blocks,
       huntRound.target.letter,
+      huntRound.target.phonicsSound,
       huntRound.target.word,
+      huntStreak,
       onRecordAlphabet,
+      onRecordMistake,
       onReplayStage,
       progress.soundEnabled,
       speakForKid,

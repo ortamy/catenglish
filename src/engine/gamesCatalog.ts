@@ -5,6 +5,14 @@ import {
   countSolvedTownHotspots,
   GRAND_WORLD_DISTRICTS,
 } from './catTownWorld';
+import { PHYSICS_PUZZLES } from './physicsPuzzlesEngine';
+import {
+  DAILY_SPOTLIGHT_COINS,
+  DAILY_SPOTLIGHT_XP,
+  getDailySpotlightClaimId,
+  isDailyGameSpotlightClaimed,
+  resolveDailySpotlightModeId,
+} from './dailySpotlightEngine';
 import type { UserProgress } from '../types/learning';
 
 export type GameModeId =
@@ -222,7 +230,7 @@ export const GAME_MODES: GameModeSpec[] = [
       },
       {
         id: 'puzzles',
-        title: '10 Meowphysics',
+        title: `${PHYSICS_PUZZLES.length} Meowphysics`,
         description:
           'Adjust angle, force, and Slow-Mo playback speed to help the cat land cleanly on targets.',
       },
@@ -245,7 +253,7 @@ export const GAME_MODES: GameModeSpec[] = [
       {
         id: 'puzzles',
         label: 'Meowphysics',
-        description: 'Solve 10 trajectory challenges',
+        description: `Solve ${PHYSICS_PUZZLES.length} trajectory challenges`,
       },
     ],
   },
@@ -337,7 +345,7 @@ export const GAME_MODES: GameModeSpec[] = [
       'Watch episodic 3D cat stories with distinct character voices, interactive tappable subtitles that save directly to your Vocab Deck, and linked grammar lessons.',
     category: 'challenges',
     categoryLabel: '3D Interactive Cinema',
-    levelRange: 'Kids–B2',
+    levelRange: 'Kids–C1',
     formatLabel: `${CAT_CINEMA_SHOWS.length} Original Series`,
     rating: '4.9',
     playsFullscreen: false,
@@ -537,8 +545,8 @@ export function getGameModeProgressSummary(
     case 'lab': {
       const puzzlesSolved = (progress.solvedPuzzleIds ?? []).length;
       return puzzlesSolved > 0
-        ? `${puzzlesSolved}/10 physics puzzles solved`
-        : 'Verb Lab · 10 slow-mo puzzles';
+        ? `${puzzlesSolved}/${PHYSICS_PUZZLES.length} physics puzzles solved`
+        : `Verb Lab · ${PHYSICS_PUZZLES.length} slow-mo puzzles`;
     }
     case 'detective': {
       const solved = progress.solvedDetectiveIds.length;
@@ -563,7 +571,35 @@ export function getGameModeProgressSummary(
       const runs = progress.gambitRunsCompleted ?? 0;
       return runs > 0 ? `Best score ${best} · ${runs} runs` : '5-round streak runs';
     }
-    case 'meowthon':
-      return '2–4 player lesson marathon';
+    case 'meowthon': {
+      const best = progress.meowthonBestScore ?? 0;
+      const runs = progress.meowthonRunsCompleted ?? 0;
+      return runs > 0
+        ? `Best score ${best} · ${runs} runs`
+        : '2–4 player lesson marathon';
+    }
   }
 }
+
+export interface DailyGameSpotlight {
+  mode: GameModeSpec;
+  claimId: string;
+  claimed: boolean;
+  xpReward: number;
+  coinReward: number;
+}
+
+export function getDailyGameSpotlight(
+  todayIso: string,
+  progress: Pick<UserProgress, 'track' | 'claimedRewardIds'>
+): DailyGameSpotlight {
+  const modeId = resolveDailySpotlightModeId(todayIso, progress.track);
+  return {
+    mode: getGameModeSpec(modeId),
+    claimId: getDailySpotlightClaimId(todayIso),
+    claimed: isDailyGameSpotlightClaimed(progress.claimedRewardIds, todayIso),
+    xpReward: DAILY_SPOTLIGHT_XP,
+    coinReward: DAILY_SPOTLIGHT_COINS,
+  };
+}
+

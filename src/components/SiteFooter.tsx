@@ -256,7 +256,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                   type="button"
                   data-testid="footer-privacy-btn"
                   onClick={() => onOpenLegalDoc('privacy')}
-                  className={`text-[15px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer ${focusRingClass}`}
+                  className={`text-[15px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer text-left flex items-center justify-start ${focusRingClass}`}
                 >
                   {t('footer.privacy')}
                 </button>
@@ -266,7 +266,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                   type="button"
                   data-testid="footer-terms-btn"
                   onClick={() => onOpenLegalDoc('terms')}
-                  className={`text-[15px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer ${focusRingClass}`}
+                  className={`text-[15px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer text-left flex items-center justify-start ${focusRingClass}`}
                 >
                   {t('footer.terms')}
                 </button>

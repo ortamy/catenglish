@@ -203,6 +203,9 @@ export const TalkWithCatView: React.FC<TalkWithCatViewProps> = ({
     if (difficulty === 'easy-a2') {
       return 'Welcome to the Cozy Lounge! Grab a seat across from me — how is your day going so far?';
     }
+    if (difficulty === 'fluent-c1') {
+      return 'Settle into the Cozy Lounge — take a breather, and tell me what has been occupying your thoughts today.';
+    }
     return 'Make yourself comfortable in the Cozy Lounge. Take a breath and tell me how your day has been feeling so far.';
   }, [difficulty]);
 

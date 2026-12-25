@@ -84,3 +84,24 @@ South of the mainland breakwater across an expanded `960 × 780` open sea (`z = 
 - **Island Terrain & Anchored Collider Parity**: `getArchipelagoIslandTerrainHeight(islandId, x, z)` drives both radial heightfield meshes and per-island `getArchipelagoIslandPhysicsLayout(islandId)` colliders (`createAnchoredCylinderEntity` for beacon plinths, columns, boulders, palms, frosted pines with `radius >= 0.62 * scale` + `minYPad: 0.45..0.52`; `createAnchoredBoxEntity` for village buildings, `hearth-stove`, docks, piers, and rails).
 - **Curved Long-Haul Voyages & Two-Way Return**: `createArchipelagoBoatTrajectory()` + `evaluateBoatVoyageFrame()` interpolate boarding -> multi-waypoint curved sea crossing (`4.4s–8.0s`) -> disembarkation (`reducedMotion === true` snaps cleanly), while `catTownParser.ts` (`resolveBoatDestinationFromText()`) parses desert/tropical/subtropical/northern island names and mainland return (`(-17.2, 0.28, 44.2)`), persisted in `meowlandProgress.archipelago`.
 
+---
+
+## 6. Sanctuary Trial Shrines & Daily Patrol (`src/engine/meowlandTrialsEngine.ts`, `src/three/meowlandDynamicProps.ts`, `src/three/archipelagoIslandProps.ts`)
+
+Six multi-stage CEFR **Sanctuary Trials** (`A2`–`C2`, 3 strictly-English stages each) anchor physically in the 3D world with zero circular engine imports:
+- **Mainland (`MEOWLAND_MAINLAND_TRIAL_SHRINES` in `src/engine/catTownWorld.ts`)**: `trial-sunbeam-market` (`-11.2, 7.2`, A2), `trial-reef-shrine` (`14.5, 21.0`, B2), and `trial-clocktower-crypt` (`4.8, -14.8`, C1), rendered inside `meowlandDynamicProps.ts` (`trialHitMeshes`, `syncTrials()`).
+- **Offshore Islands (`ARCHIPELAGO_TRIAL_SHRINE_SPECS` in `src/engine/meowlandArchipelagoEngine.ts`)**: `trial-mist-lantern` (`mist-observatory`, B1–B2), `trial-frost-sanctum` (`frost-hearth`, C1), and `trial-aurora-vault` (`aurora-citadel`, C2), mounted on demand inside `archipelagoIslandProps.ts` (`getActiveTrialHitMeshes()`, `setCompletedTrials()`).
+- **Anchored Colliders**: Each shrine registers a `createAnchoredCylinderEntity` (`radius: 0.85`, `height: 2.4`, `sinkOffset: 0.14`, `minYPad: 0.45`, `kind: 'prop'`) in its owning physics layout. Cleared shrines shift to luminous gold, honor `reducedMotion`, queue missed stages to the Stumble Deck, grant idempotent 3★ pending milestone chests (`trial-chest:${trialId}`), and auto-trigger `daily-patrol:${todayIso}`.
+
+---
+
+## 7. Open Sea World, Vessels & Events (`src/data/openSeaConfig.ts`, `src/engine/openSeaEngine.ts`, `src/three/openSeaProps.ts`, `src/components/OpenSeaHUD.tsx`, `src/components/OpenSeaEventModal.tsx`)
+
+Extends the offshore Archipelago waters (`x: [-320, 300]`, `z: [42, 455]`) without touching mainland `GRAND_WORLD_SPEC.bounds` or any existing island geometry:
+- **Dual Sailing Modes**: Route autopilot (`Sail to Island` -> `helmMode: 'autopilot'`) stays intact while players can switch anytime to manual `free-sail` (`Take Helm` / `Course`) with WASD/Arrows steering, drag, island shoreline push-out, and whirlpool radial pull + tangential swirl. Entering pirate aggro radius or a whirlpool pauses autopilot automatically.
+- **Deterministic Seeded Generation**: `mulberry32(OPEN_SEA_WORLD_SEED)` places flotsam rafts (coins/planks/fragments), 4 message bottles pointing to lesson islands, and 8 sea mines guaranteed clear of all 9 archipelago islands, dock entrances (`boatDockPos`), 3 micro-islands, derelicts, and whirlpools.
+- **Composite 3D Assets (`openSeaProps.ts`)**: Lantern merchant brigs, striped-sail sailor pirates, tricorne captain galleons with shield aura, tilted derelict brig, 3 micro-island hubs (lighthouse outpost, smuggler cove, riddle atoll), swirling whirlpools, spiked mines, glowing bottles, and gold-violet SRS Rematch buoys — zero per-frame allocations, deterministic disposal, `reducedMotion`-safe.
+- **Weather Fog & SRS Rematch Sync**: Smooth `THREE.Fog` color/`near`/`far` interpolation inside `SEA_WEATHER_ZONES`, plus `meowlandProgress.openSea` persisted/merged/reconciled across `progressEngine.ts`, `storage.ts`, `progressMergeEngine.ts`, and `economySecurity.ts`. Every mistake in combat, bargaining, derelicts, micro-islands, or bottles enqueues into `reviewQueue` (`enqueueStumbleItemInProgress`) and drops a glowing Rematch marker on the sea chart & compass.
+
+
+

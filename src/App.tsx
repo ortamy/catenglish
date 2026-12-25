@@ -217,6 +217,7 @@ import {
   openPendingMilestoneChestInProgress,
   openWorldChestInProgress,
   awardActivityProgress,
+  awardDailyGameSpotlightInProgress,
   awardTalkStudioXpAndCoinsInProgress,
   calculateLessonCompletionBonus,
   completeCinemaEpisodeInProgress,
@@ -225,6 +226,7 @@ import {
   hasCompletedFirstLearningAction,
   recordCatGambitRunInProgress,
   recordKidsAlphabetProgressInProgress,
+  recordMeowthonBlockInProgress,
   recordSpatialQuizAnswerInProgress,
   recordTownChallengeInProgress,
   recordTownLandmarkVisitInProgress,
@@ -234,6 +236,7 @@ import {
   solveSleuthpawyPracticeRoomInProgress,
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
+import type { SpotlightGameModeId } from './engine/dailySpotlightEngine';
 import { trackProductEvent } from './engine/productAnalytics';
 import { hasSavedUserProfile, resolveInitialLandingState } from './engine/landingRouting';
 import {
@@ -241,6 +244,11 @@ import {
   recordArchipelagoVoyageInProgress,
   type ArchipelagoIslandId,
 } from './engine/meowlandArchipelagoEngine';
+import {
+  claimDailyMeowlandPatrolInProgress,
+  completeSanctuaryTrialRunInProgress,
+  type MeowlandTrialId,
+} from './engine/meowlandTrialsEngine';
 import {
   completeFirst60sOnboardingInProgress,
   completeQuickSessionInProgress,
@@ -1017,7 +1025,11 @@ export default function App() {
 
   const claimAuthoritativeEconomyReward = useCallback(
     async (
-      kind: 'first-60s-welcome' | 'quick-session-daily' | 'gift-drop-welcome',
+      kind:
+        | 'first-60s-welcome'
+        | 'quick-session-daily'
+        | 'daily-game-spotlight'
+        | 'gift-drop-welcome',
       claimId: string
     ) => {
       if (!linkedAccount) return;
@@ -1044,6 +1056,19 @@ export default function App() {
       }
     },
     [authToken, linkedAccount]
+  );
+
+  const maybeAwardDailyGameSpotlight = useCallback(
+    (modeId: SpotlightGameModeId) => {
+      const todayIso = getTodayIso();
+      const outcome = runProgressMutation((prev) =>
+        awardDailyGameSpotlightInProgress(prev, { modeId, todayIso })
+      );
+      if (outcome.awarded) {
+        void claimAuthoritativeEconomyReward('daily-game-spotlight', outcome.claimId);
+      }
+    },
+    [claimAuthoritativeEconomyReward, runProgressMutation]
   );
 
   const handleCompleteFirst60s = useCallback(
@@ -1080,11 +1105,33 @@ export default function App() {
       correctAnswer: string;
       missed?: boolean;
       hesitatedMs?: number;
+      sourceKind?: 'lesson' | 'game' | 'quick-session' | 'detective';
     }) => {
       updateProgress((prev) =>
         enqueueStumbleItemInProgress(prev, {
           ...payload,
-          sourceKind: 'lesson',
+          sourceKind: payload.sourceKind ?? 'lesson',
+          todayIso: getTodayIso(),
+        })
+      );
+    },
+    [updateProgress]
+  );
+
+  const handleRecordGameMistake = useCallback(
+    (payload: {
+      id: string;
+      lessonId: string;
+      exerciseId: string;
+      reviewTag: string;
+      prompt: string;
+      correctAnswer: string;
+    }) => {
+      updateProgress((prev) =>
+        enqueueStumbleItemInProgress(prev, {
+          ...payload,
+          missed: true,
+          sourceKind: 'game',
           todayIso: getTodayIso(),
         })
       );
@@ -1421,6 +1468,7 @@ export default function App() {
       if (!result.alreadyCompleted) {
         playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
+      maybeAwardDailyGameSpotlight('town');
       return {
         awardedCoins: result.awardedCoins,
         awardedXp: result.awardedXp,
@@ -1428,7 +1476,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleVisitLandmark = useCallback(
@@ -1441,6 +1489,26 @@ export default function App() {
   const handleUpdateMeowlandProgress = useCallback(
     (updater: (prev: MeowlandProgressState) => MeowlandProgressState) => {
       updateProgress((prev) => updateMeowlandProgressInProgress(prev, updater));
+    },
+    [updateProgress]
+  );
+
+  const handleRecordOpenSeaMiss = useCallback(
+    (payload: {
+      id: string;
+      lessonId: string;
+      exerciseId: string;
+      reviewTag: string;
+      prompt: string;
+      correctAnswer: string;
+    }) => {
+      updateProgress((prev) =>
+        enqueueStumbleItemInProgress(prev, {
+          ...payload,
+          missed: true,
+          sourceKind: 'game',
+        })
+      );
     },
     [updateProgress]
   );
@@ -1474,6 +1542,43 @@ export default function App() {
     [runProgressMutation]
   );
 
+  const handleCompleteSanctuaryTrial = useCallback(
+    (payload: {
+      trialId: MeowlandTrialId;
+      correctCount: number;
+      missedStageIds: string[];
+    }) => {
+      const outcome = runProgressMutation((prev) =>
+        completeSanctuaryTrialRunInProgress(prev, payload)
+      );
+      if (outcome.cleared) {
+        playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+      }
+      return {
+        cleared: outcome.cleared,
+        stars: outcome.stars,
+        newlyCleared: outcome.newlyCleared,
+        awardedXp: outcome.awardedXp,
+        awardedCoins: outcome.awardedCoins,
+        chestGranted: outcome.chestGranted,
+        dailyPatrolAwarded: outcome.dailyPatrolAwarded,
+      };
+    },
+    [runProgressMutation]
+  );
+
+  const handleClaimDailyPatrol = useCallback(() => {
+    const outcome = runProgressMutation((prev) => claimDailyMeowlandPatrolInProgress(prev));
+    if (outcome.awarded) {
+      playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
+    }
+    return {
+      awarded: outcome.awarded,
+      awardedXp: outcome.awardedXp,
+      awardedCoins: outcome.awardedCoins,
+    };
+  }, [runProgressMutation]);
+
   const handleAwardTalkBonus = useCallback(
     (xpReward: number, coinReward = 0) => {
       const result = runProgressMutation((prev) =>
@@ -1482,12 +1587,15 @@ export default function App() {
           coinReward,
         })
       );
+      if (xpReward > 0 || coinReward > 0) {
+        maybeAwardDailyGameSpotlight('talk');
+      }
       return {
         awardedXp: result.awardedXp,
         awardedCoins: result.awardedCoins,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleSaveTalkPhrase = useCallback(
@@ -1517,6 +1625,7 @@ export default function App() {
       if (!result.alreadyCompleted) {
         playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
+      maybeAwardDailyGameSpotlight('cinema');
       return {
         awardedXp: result.awardedXp,
         awardedCoins: result.awardedCoins,
@@ -1524,7 +1633,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleRecordGambitRunFinish = useCallback(
@@ -1540,13 +1649,22 @@ export default function App() {
       if (payload.won) {
         playCatMeow(latestProgressRef.current.soundEnabled, 'happy');
       }
+      maybeAwardDailyGameSpotlight('gambit');
       return {
         awardedCoins: result.awardedCoins,
         awardedXp: result.awardedXp,
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
+  );
+
+  const handleRecordMeowthonBlockFinish = useCallback(
+    (payload: { xp: number; coins: number; scoreValue?: number }) => {
+      runProgressMutation((prev) => recordMeowthonBlockInProgress(prev, payload));
+      maybeAwardDailyGameSpotlight('meowthon');
+    },
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleAwardMultiplayerReward = useCallback(
@@ -1558,8 +1676,9 @@ export default function App() {
           category: 'fluency',
         })
       );
+      maybeAwardDailyGameSpotlight('multiplayer');
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleUnlockCryptoItem = useCallback(
@@ -2294,6 +2413,7 @@ export default function App() {
       const result = runProgressMutation((prev) =>
         solveDetectiveCaseInProgress(prev, caseId, xpReward)
       );
+      maybeAwardDailyGameSpotlight('detective');
       return {
         awardedXp: result.awardedXp,
         alreadySolved: result.alreadySolved,
@@ -2301,7 +2421,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleSolveSleuthpawyPracticeRoom = useCallback(
@@ -2309,6 +2429,7 @@ export default function App() {
       const result = runProgressMutation((prev) =>
         solveSleuthpawyPracticeRoomInProgress(prev, roomId, xpReward)
       );
+      maybeAwardDailyGameSpotlight('detective');
       return {
         awardedXp: result.awardedXp,
         alreadySolved: result.alreadySolved,
@@ -2316,7 +2437,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleRecordKidsAlphabet = useCallback(
@@ -2324,6 +2445,9 @@ export default function App() {
       const result = runProgressMutation((prev) =>
         recordKidsAlphabetProgressInProgress(prev, payload)
       );
+      if (payload.wordId || payload.letter) {
+        maybeAwardDailyGameSpotlight('alphabet');
+      }
       return {
         awardedXp: result.awardedXp,
         alreadyRecorded: result.alreadyRecorded,
@@ -2331,7 +2455,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleSolvePuzzle = useCallback(
@@ -2339,6 +2463,7 @@ export default function App() {
       const result = runProgressMutation((prev) =>
         solvePhysicsPuzzleInProgress(prev, puzzleId, xpReward)
       );
+      maybeAwardDailyGameSpotlight('lab');
       return {
         awardedXp: result.awardedXp,
         alreadySolved: result.alreadySolved,
@@ -2346,7 +2471,7 @@ export default function App() {
         dailyGoalCoinsAwarded: result.dailyGoalCoinsAwarded,
       };
     },
-    [runProgressMutation]
+    [maybeAwardDailyGameSpotlight, runProgressMutation]
   );
 
   const handleSyncPuzzleStage = useCallback(
@@ -2823,8 +2948,11 @@ export default function App() {
             onCompleteTownChallenge={handleCompleteTownChallenge}
             onVisitLandmark={handleVisitLandmark}
             onUpdateMeowlandProgress={handleUpdateMeowlandProgress}
+            onRecordOpenSeaMiss={handleRecordOpenSeaMiss}
             onRecordArchipelagoVoyage={handleRecordArchipelagoVoyage}
             onSubmitArchipelagoChallenge={handleSubmitArchipelagoChallenge}
+            onCompleteSanctuaryTrial={handleCompleteSanctuaryTrial}
+            onClaimDailyPatrol={handleClaimDailyPatrol}
             onAwardBonusProgress={handleAwardMultiplayerReward}
             onSpendCoins={(amount: number) => {
               if (amount <= 0) return true;
@@ -2963,6 +3091,7 @@ export default function App() {
                 onSpeak={handleSpeak}
                 onSolveCase={handleSolveDetectiveCase}
                 onSolvePracticeRoom={handleSolveSleuthpawyPracticeRoom}
+                onRecordMistake={handleRecordGameMistake}
                 onSwitchToQuickView={() => {
                   exitFullscreenSync(
                     typeof document !== 'undefined' ? document : null,
@@ -3017,6 +3146,7 @@ export default function App() {
                       onSpeak={handleSpeak}
                       onToggleRussian={handleToggleRussianHints}
                       onSolveCase={handleSolveDetectiveCase}
+                      onRecordMistake={handleRecordGameMistake}
                       onPlayFullscreen={launchSleuthpawyFullscreen}
                       onBackToIntro={() => setDetectiveViewMode('intro')}
                       onPracticeLesson={handleOpenLessonById}
@@ -3214,6 +3344,7 @@ export default function App() {
                   onToggleRussian={handleToggleRussianHints}
                   onSyncPuzzleStage={handleSyncPuzzleStage}
                   onSolvePuzzle={handleSolvePuzzle}
+                  onRecordMistake={handleRecordGameMistake}
                   onSpeak={handleSpeak}
                   onCatTap={handleCatTap}
                   onStartLesson={handleStartLesson}
@@ -3249,6 +3380,7 @@ export default function App() {
                   onMeow={() => handleMeow('happy')}
                   onCatTap={handleCatTap}
                   onRecordAlphabet={handleRecordKidsAlphabet}
+                  onRecordMistake={handleRecordGameMistake}
                   onBackToOverview={exitGameHostFullscreen}
                   onBackToGames={() => handleTabSelect('games')}
                   onExitFullscreen={exitGameHostFullscreen}
@@ -3267,6 +3399,7 @@ export default function App() {
                   onCompleteEpisode={handleCompleteCinemaEpisode}
                   onOpenLessonById={handleOpenLessonById}
                   onOpenVocabDeck={handleOpenVocabDeck}
+                  onRecordMistake={handleRecordGameMistake}
                   onBackToOverview={exitGameHostFullscreen}
                   onBackToGames={() => handleTabSelect('games')}
                   onExitFullscreen={exitGameHostFullscreen}
@@ -3280,6 +3413,7 @@ export default function App() {
                   onMeow={handleMeow}
                   onOpenOutfitShop={handleOpenOutfitShop}
                   onRecordRunFinish={handleRecordGambitRunFinish}
+                  onRecordMistake={handleRecordGameMistake}
                   onBackToGames={() => handleTabSelect('games')}
                   onExitFullscreen={exitGameHostFullscreen}
                 />
@@ -3290,9 +3424,8 @@ export default function App() {
                   progress={progress}
                   onSpeak={handleSpeak}
                   onMeow={handleMeow}
-                  onAwardBlockReward={({ xp, coins }) =>
-                    handleAwardMultiplayerReward(xp, coins)
-                  }
+                  onAwardBlockReward={handleRecordMeowthonBlockFinish}
+                  onRecordMistake={handleRecordGameMistake}
                   onBackToGames={() => handleTabSelect('games')}
                   onExitFullscreen={exitGameHostFullscreen}
                 />

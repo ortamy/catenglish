@@ -1917,7 +1917,8 @@ export function resolveVoiceChallengeLevel(progress: UserProgress): 'A1' | 'A2' 
   const diff: TalkDifficulty =
     progress.talkDifficultyPreference === 'kids' ||
     progress.talkDifficultyPreference === 'easy-a2' ||
-    progress.talkDifficultyPreference === 'natural-b1'
+    progress.talkDifficultyPreference === 'natural-b1' ||
+    progress.talkDifficultyPreference === 'fluent-c1'
       ? progress.talkDifficultyPreference
       : getDifficultyDefaultFromTrack(progress.track);
   if (diff === 'kids') return 'A1';

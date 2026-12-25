@@ -96,6 +96,14 @@ export interface TinkerdenyFullscreenShellProps {
     awardedCoins?: number;
     dailyGoalCoinsAwarded?: number;
   };
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onSpeak: (text: string) => void;
   onCatTap: () => void;
   onStartLesson: (lesson: Lesson) => void;
@@ -140,6 +148,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
   onToggleRussian,
   onSyncPuzzleStage,
   onSolvePuzzle,
+  onRecordMistake,
   onSpeak,
   onCatTap,
   onStartLesson,
@@ -438,6 +447,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                     onSpeak={onSpeak}
                     onToggleRussian={onToggleRussian}
                     onSolvePuzzle={onSolvePuzzle}
+                    onRecordMistake={onRecordMistake}
                   />
                 ) : (
                   <CatLabView
@@ -794,6 +804,7 @@ export const TinkerdenyFullscreenShell: React.FC<TinkerdenyFullscreenShellProps>
                         onSpeak={onSpeak}
                         onToggleRussian={onToggleRussian}
                         onSolvePuzzle={onSolvePuzzle}
+                        onRecordMistake={onRecordMistake}
                       />
                     </m.aside>
                   )}

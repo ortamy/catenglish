@@ -23,6 +23,13 @@ import {
   evaluateMilestonesAndGrantRewards,
   rollChestReward,
 } from './chestDropEngine.ts';
+import {
+  DAILY_SPOTLIGHT_COINS,
+  DAILY_SPOTLIGHT_XP,
+  getDailySpotlightClaimId,
+  resolveDailySpotlightModeId,
+  type SpotlightGameModeId,
+} from './dailySpotlightEngine.ts';
 import { createDefaultSocialGrowthState } from './socialGrowthEngine.ts';
 
 export const DEFAULT_AI_PROVIDER_CONFIG: AiProviderConfig = {
@@ -72,6 +79,22 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
       isOnIsland: false,
       currentHarborId: 'grand-world',
       voyageStatus: 'skipped',
+    },
+    completedTrialIds: [],
+    trialBestStars: {},
+    dailyPatrolDateIso: null,
+    dailyPatrolCount: 0,
+    openSea: {
+      hull: 100,
+      maxHull: 100,
+      planks: 2,
+      cargoCapacity: 6,
+      cardFragments: 0,
+      exploredCells: ['-1:1', '-1:0', '0:2', '-1:2'],
+      collectedPickupIds: [],
+      clearedEncounterIds: [],
+      rematchMarkers: [],
+      lastBoatPos: { x: -12, z: 62, yaw: Math.PI },
     },
   };
 }
@@ -206,6 +229,8 @@ export function createInitialProgress(
     gambitBestScore: 0,
     gambitRunsCompleted: 0,
     gambitRunsWon: 0,
+    meowthonBestScore: 0,
+    meowthonRunsCompleted: 0,
     lessonRecords: {},
     solvedDetectiveIds: [],
     sleuthpawyPracticeSolvedIds: [],
@@ -1015,6 +1040,49 @@ export function ensureMeowlandProgress(
           ? 'boarded'
           : 'skipped'),
     },
+    completedTrialIds: cur.completedTrialIds ?? [],
+    trialBestStars: cur.trialBestStars ?? {},
+    dailyPatrolDateIso: cur.dailyPatrolDateIso ?? null,
+    dailyPatrolCount: Math.max(0, Math.round(cur.dailyPatrolCount ?? 0)),
+    openSea: cur.openSea
+      ? {
+          hull: Math.max(
+            0,
+            Math.min(
+              Math.max(60, Math.round(cur.openSea.maxHull ?? 100)),
+              Math.round(cur.openSea.hull ?? 100)
+            )
+          ),
+          maxHull: Math.max(60, Math.round(cur.openSea.maxHull ?? 100)),
+          planks: Math.max(0, Math.round(cur.openSea.planks ?? 2)),
+          cargoCapacity: Math.max(4, Math.round(cur.openSea.cargoCapacity ?? 6)),
+          cardFragments: Math.max(0, Math.round(cur.openSea.cardFragments ?? 0)),
+          exploredCells: Array.isArray(cur.openSea.exploredCells)
+            ? cur.openSea.exploredCells
+            : ['-1:1', '-1:0', '0:2', '-1:2'],
+          collectedPickupIds: Array.isArray(cur.openSea.collectedPickupIds)
+            ? cur.openSea.collectedPickupIds
+            : [],
+          clearedEncounterIds: Array.isArray(cur.openSea.clearedEncounterIds)
+            ? cur.openSea.clearedEncounterIds
+            : [],
+          rematchMarkers: Array.isArray(cur.openSea.rematchMarkers)
+            ? cur.openSea.rematchMarkers
+            : [],
+          lastBoatPos: cur.openSea.lastBoatPos ?? { x: -12, z: 62, yaw: Math.PI },
+        }
+      : {
+          hull: 100,
+          maxHull: 100,
+          planks: 2,
+          cargoCapacity: 6,
+          cardFragments: 0,
+          exploredCells: ['-1:1', '-1:0', '0:2', '-1:2'],
+          collectedPickupIds: [],
+          clearedEncounterIds: [],
+          rematchMarkers: [],
+          lastBoatPos: { x: -12, z: 62, yaw: Math.PI },
+        },
   };
 }
 
@@ -1493,6 +1561,44 @@ export function recordCatGambitRunInProgress(
   };
 }
 
+export function recordMeowthonBlockInProgress(
+  prev: UserProgress,
+  payload: {
+    xp: number;
+    coins: number;
+    scoreValue?: number;
+    todayIso?: string;
+  }
+): {
+  nextProgress: UserProgress;
+  awardedCoins: number;
+  awardedXp: number;
+  dailyGoalCoinsAwarded: number;
+} {
+  const awarded = awardActivityProgress(prev, {
+    xpReward: Math.max(0, Math.round(payload.xp)),
+    coinReward: Math.max(0, Math.round(payload.coins)),
+    category: 'fluency',
+    todayIso: payload.todayIso,
+  });
+
+  const nextBest = Math.max(
+    prev.meowthonBestScore ?? 0,
+    Math.max(0, Math.round(payload.scoreValue ?? 0))
+  );
+
+  return {
+    nextProgress: {
+      ...awarded.nextProgress,
+      meowthonBestScore: nextBest,
+      meowthonRunsCompleted: (prev.meowthonRunsCompleted ?? 0) + 1,
+    },
+    awardedCoins: awarded.awardedCoins,
+    awardedXp: awarded.awardedXp,
+    dailyGoalCoinsAwarded: awarded.dailyGoalCoinsAwarded,
+  };
+}
+
 export function completeCinemaEpisodeInProgress(
   prev: UserProgress,
   payload: {
@@ -1560,6 +1666,53 @@ export function completeCinemaEpisodeInProgress(
     awardedCoins,
     alreadyCompleted,
     dailyGoalCoinsAwarded,
+  };
+}
+
+export function awardDailyGameSpotlightInProgress(
+  prev: UserProgress,
+  payload: {
+    modeId: SpotlightGameModeId;
+    todayIso?: string;
+  }
+): {
+  nextProgress: UserProgress;
+  awarded: boolean;
+  awardedXp: number;
+  awardedCoins: number;
+  claimId: string;
+} {
+  const todayIso = payload.todayIso ?? getTodayIso();
+  const claimId = getDailySpotlightClaimId(todayIso);
+  const existingClaims = prev.claimedRewardIds ?? [];
+  const spotlightModeId = resolveDailySpotlightModeId(todayIso, prev.track);
+
+  if (payload.modeId !== spotlightModeId || existingClaims.includes(claimId)) {
+    return {
+      nextProgress: prev,
+      awarded: false,
+      awardedXp: 0,
+      awardedCoins: 0,
+      claimId,
+    };
+  }
+
+  const awarded = awardActivityProgress(prev, {
+    xpReward: DAILY_SPOTLIGHT_XP,
+    coinReward: DAILY_SPOTLIGHT_COINS,
+    category: 'fluency',
+    todayIso,
+  });
+
+  return {
+    nextProgress: {
+      ...awarded.nextProgress,
+      claimedRewardIds: [...(awarded.nextProgress.claimedRewardIds ?? existingClaims), claimId],
+    },
+    awarded: true,
+    awardedXp: awarded.awardedXp,
+    awardedCoins: awarded.awardedCoins,
+    claimId,
   };
 }
 

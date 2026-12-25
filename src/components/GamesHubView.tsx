@@ -1,6 +1,6 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { m } from 'motion/react';
-import { ArrowRight, Gamepad2, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Coins, Gamepad2, Sparkles, Star } from 'lucide-react';
 import { isMeowboundEnabled } from '../config/featureFlags';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { Skeleton } from './Skeleton';
@@ -12,10 +12,12 @@ import {
   GAME_MODE_CATEGORIES,
   GameModeCategory,
   GameModeId,
+  getDailyGameSpotlight,
   getGameModeProgressSummary,
   getOrderedGameModes,
   getRecommendedModeIds,
 } from '../engine/gamesCatalog';
+import { getTodayIso } from '../engine/progressEngine';
 import { useI18n } from '../context/I18nContext';
 import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
 import type { UserProgress } from '../types/learning';
@@ -40,6 +42,11 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
 
   const orderedModes = useMemo(() => getOrderedGameModes(progress), [progress]);
   const recommendedIds = useMemo(() => getRecommendedModeIds(progress), [progress]);
+  const todayIso = getTodayIso();
+  const dailySpotlight = useMemo(
+    () => getDailyGameSpotlight(todayIso, progress),
+    [progress, todayIso]
+  );
 
   const filteredModes = useMemo(() => {
     if (categoryFilter === 'all') return orderedModes;
@@ -91,7 +98,9 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                   ? t('games.filter.worlds')
                   : cat.id === 'speaking'
                     ? t('games.filter.speaking')
-                    : t('games.filter.puzzles');
+                    : cat.id === 'labs'
+                      ? t('games.filter.labs')
+                      : t('games.filter.challenges');
             return (
               <button
                 key={cat.id}
@@ -108,6 +117,80 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Daily Game Spotlight Loop */}
+      <section
+        data-testid="games-daily-spotlight"
+        className="rounded-2xl border border-amber-200 dark:border-amber-500/40 bg-amber-50/75 dark:bg-[#231d12] px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <GameModePortrait3D
+            modeId={dailySpotlight.mode.id}
+            sizeClassName="w-12 h-12 rounded-xl"
+            iconClassName="w-5 h-5"
+            hovered={hoveredModeId === dailySpotlight.mode.id}
+            reducedMotion={progress.reducedMotion}
+          />
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('games.spotlightBadge')}</span>
+              </span>
+              <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
+                {dailySpotlight.mode.title}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-snug">
+              {dailySpotlight.claimed
+                ? t('games.spotlightDone')
+                : t('games.spotlightGoal', {
+                    mode: dailySpotlight.mode.title,
+                    xp: dailySpotlight.xpReward,
+                    coins: dailySpotlight.coinReward,
+                  })}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+          <span
+            data-testid="games-spotlight-status"
+            className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 tabular-nums ${
+              dailySpotlight.claimed
+                ? 'border-emerald-300 dark:border-emerald-600/50 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                : 'border-amber-300 dark:border-amber-500/45 bg-white dark:bg-[var(--surface-card)] text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            {dailySpotlight.claimed ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            ) : (
+              <Coins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            )}
+            <span>
+              {dailySpotlight.claimed
+                ? t('games.spotlightReward', {
+                    xp: dailySpotlight.xpReward,
+                    coins: dailySpotlight.coinReward,
+                  })
+                : t('games.spotlightReward', {
+                    xp: dailySpotlight.xpReward,
+                    coins: dailySpotlight.coinReward,
+                  })}
+            </span>
+          </span>
+
+          <button
+            type="button"
+            data-testid="games-spotlight-play"
+            onClick={() => onSelectMode(dailySpotlight.mode.id)}
+            className="h-9 px-3.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1 leading-none whitespace-nowrap shrink-0 box-border transition-colors"
+          >
+            <span>{t('common.open')}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </button>
         </div>
       </section>
 

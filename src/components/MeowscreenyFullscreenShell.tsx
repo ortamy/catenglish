@@ -24,7 +24,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { stopSpeaking } from '../audio/soundEffects';
+import { playCorrectSound, playWrongSound, stopSpeaking } from '../audio/soundEffects';
 import type { SpeakOptions } from '../audio/ttsVoices';
 import { useWordLookup } from '../context/WordLookupContext';
 import { CAT_CINEMA_SHOWS } from '../data/catCinemaShows';
@@ -33,10 +33,12 @@ import {
   filterCinemaShows,
   getCinemaPlaybackState,
   getEffectiveLineDurationMs,
+  getEpisodeComprehensionCheck,
   type CinemaEpisode,
   type CinemaLevelFilter,
   type CinemaShow,
 } from '../engine/catCinemaEngine';
+import { shuffleDeterministically } from '../engine/progressEngine';
 import {
   formatOccupancyLabel,
   getFirstOpenSeat,
@@ -84,6 +86,14 @@ export interface MeowscreenyFullscreenShellProps {
   };
   onOpenLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
+  onRecordMistake?: (payload: {
+    id: string;
+    lessonId: string;
+    exerciseId: string;
+    reviewTag: string;
+    prompt: string;
+    correctAnswer: string;
+  }) => void;
   onBackToOverview: () => void;
   onBackToGames: () => void;
   onExitFullscreen: () => void;
@@ -100,6 +110,7 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
   onCompleteEpisode,
   onOpenLessonById,
   onOpenVocabDeck,
+  onRecordMistake,
   onBackToOverview,
   onBackToGames,
   onExitFullscreen,
@@ -138,6 +149,8 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
     awardedCoins: number;
     alreadyCompleted: boolean;
   } | null>(null);
+  const [quizAnswer, setQuizAnswer] = useState<string | null>(null);
+  const [quizResult, setQuizResult] = useState<'correct' | 'wrong' | null>(null);
 
   const pausedByLookupRef = useRef(false);
   const wasLookupOpenRef = useRef(false);
@@ -189,6 +202,14 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
     () => getLessonBridgeMetaForCinemaShow(selectedShow.id),
     [selectedShow.id]
   );
+  const comprehensionCheck = useMemo(
+    () => getEpisodeComprehensionCheck(selectedShow, selectedEpisode),
+    [selectedEpisode, selectedShow]
+  );
+  const shuffledCheckOptions = useMemo(
+    () => shuffleDeterministically(comprehensionCheck.options, selectedEpisode.id),
+    [comprehensionCheck.options, selectedEpisode.id]
+  );
 
   const activeSeat = useMemo(
     () =>
@@ -210,6 +231,8 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
     setSelectedEpisodeId(targetEp.id);
     setLineIndex(0);
     setEpisodeReward(null);
+    setQuizAnswer(null);
+    setQuizResult(null);
     setIsPlaying(true);
   }, [initialTarget?.nonce, initialTarget?.showId, initialTarget?.episodeId]);
 
@@ -313,12 +336,47 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
       setSelectedEpisodeId(nextEp.id);
       setLineIndex(0);
       setEpisodeReward(null);
+      setQuizAnswer(null);
+      setQuizResult(null);
       awardedEpisodeRef.current = null;
       setIsPlaying(true);
       setReelPickerOpen(false);
       stopSpeaking();
     },
     []
+  );
+
+  const handleAnswerComprehension = useCallback(
+    (option: string) => {
+      setQuizAnswer(option);
+      const isCorrect = option === comprehensionCheck.correctAnswer;
+      setQuizResult(isCorrect ? 'correct' : 'wrong');
+      if (isCorrect) {
+        playCorrectSound(progress.soundEnabled);
+        onMeow('happy');
+      } else {
+        playWrongSound(progress.soundEnabled);
+        onRecordMistake?.({
+          id: `game:cinema:${selectedEpisode.id}`,
+          lessonId: lessonBridge?.id ?? 'in-on-at',
+          exerciseId: `cinema-${selectedEpisode.id}`,
+          reviewTag: comprehensionCheck.reviewTag ?? `cinema-${selectedShow.level.toLowerCase()}`,
+          prompt: `${selectedShow.title} (${selectedEpisode.title}): ${comprehensionCheck.prompt}`,
+          correctAnswer: comprehensionCheck.correctAnswer,
+        });
+      }
+    },
+    [
+      comprehensionCheck,
+      lessonBridge?.id,
+      onMeow,
+      onRecordMistake,
+      progress.soundEnabled,
+      selectedEpisode.id,
+      selectedEpisode.title,
+      selectedShow.level,
+      selectedShow.title,
+    ]
   );
 
   const handleSwitchHall = useCallback(
@@ -831,6 +889,55 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                     );
                   })}
                 </div>
+
+                {playbackState.isLastLine && (
+                  <div
+                    data-testid="meowscreeny-comprehension-check-split"
+                    className="mt-2 rounded-xl border border-amber-500/40 bg-amber-950/35 p-3 space-y-2"
+                  >
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                      Episode Quick Check
+                    </p>
+                    <p className="text-xs font-semibold text-white leading-snug">
+                      {comprehensionCheck.prompt}
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {shuffledCheckOptions.map((option) => {
+                        const selected = quizAnswer === option;
+                        const isRight = option === comprehensionCheck.correctAnswer;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => handleAnswerComprehension(option)}
+                            className={`text-left px-2.5 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                              quizResult === null
+                                ? 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-amber-400/70'
+                                : selected && isRight
+                                  ? 'border-emerald-500 bg-emerald-950/60 text-emerald-200'
+                                  : selected && !isRight
+                                    ? 'border-rose-500 bg-rose-950/60 text-rose-200'
+                                    : isRight
+                                      ? 'border-emerald-500/60 bg-emerald-950/30 text-emerald-300'
+                                      : 'border-slate-800 bg-slate-950/40 text-slate-400'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {quizResult && (
+                      <p
+                        className={`text-[11px] leading-snug ${
+                          quizResult === 'correct' ? 'text-emerald-300' : 'text-amber-200'
+                        }`}
+                      >
+                        {comprehensionCheck.explanation}
+                      </p>
+                    )}
+                  </div>
+                )}
               </section>
             </div>
           )}
@@ -964,12 +1071,72 @@ export const MeowscreenyFullscreenShell: React.FC<MeowscreenyFullscreenShellProp
                             onClick={() => {
                               setLineIndex(0);
                               setEpisodeReward(null);
+                              setQuizAnswer(null);
+                              setQuizResult(null);
                               setIsPlaying(true);
                             }}
-                            className="text-[11px] font-bold text-white underline"
+                            className="text-[11px] font-bold text-white underline whitespace-nowrap shrink-0"
                           >
                             Replay
                           </button>
+                        </div>
+                      )}
+
+                      {/* Compact Episode Quick Check at End of Episode */}
+                      {playbackState.isLastLine && (
+                        <div
+                          data-testid="meowscreeny-comprehension-check"
+                          className="rounded-xl border border-amber-500/40 bg-slate-900/95 px-3 py-2 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                              Episode Check
+                            </span>
+                            {quizResult && (
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  quizResult === 'correct' ? 'text-emerald-300' : 'text-rose-300'
+                                }`}
+                              >
+                                {quizResult === 'correct' ? 'Spot on!' : 'Saved to review'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-semibold text-slate-100 leading-snug">
+                            {comprehensionCheck.prompt}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {shuffledCheckOptions.map((option) => {
+                              const selected = quizAnswer === option;
+                              const isRight = option === comprehensionCheck.correctAnswer;
+                              return (
+                                <button
+                                  key={option}
+                                  type="button"
+                                  data-testid={`meowscreeny-check-option-${option.slice(0, 12).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                                  onClick={() => handleAnswerComprehension(option)}
+                                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold text-left transition-colors ${
+                                    quizResult === null
+                                      ? 'border-slate-700 bg-slate-950 text-slate-200 hover:border-amber-400'
+                                      : selected && isRight
+                                        ? 'border-emerald-500 bg-emerald-950/70 text-emerald-200'
+                                        : selected && !isRight
+                                          ? 'border-rose-500 bg-rose-950/70 text-rose-200'
+                                          : isRight
+                                            ? 'border-emerald-500/60 bg-emerald-950/35 text-emerald-300'
+                                            : 'border-slate-800 bg-slate-950/50 text-slate-400'
+                                  }`}
+                                >
+                                  {option}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {quizResult && (
+                            <p className="text-[11px] text-slate-300 leading-snug">
+                              {comprehensionCheck.explanation}
+                            </p>
+                          )}
                         </div>
                       )}
 

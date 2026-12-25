@@ -56,7 +56,19 @@ import {
 import { isPlayerWithinGatherRadius } from '../engine/multiplayerEngine';
 import { useI18n } from '../context/I18nContext';
 import { SlowMoPlaybackRate } from '../engine/slowMoPhysicsEngine';
-import { CatOutfitId, CatPersonaId } from '../types/learning';
+import { CatOutfitId, CatPersonaId, OpenSeaProgressState } from '../types/learning';
+import {
+  getBottleQuestById,
+  generateOpenSeaPickups,
+  OPEN_SEA_BOAT_DEFAULT_POS,
+  stepFreeSailBoat,
+  getActiveWeatherZone,
+  type FreeSailBoatBody,
+  type OpenSeaActiveEvent,
+} from '../engine/openSeaEngine';
+import { createOpenSeaLayer, type OpenSeaInteractiveKind } from './openSeaProps';
+import { evaluatePiratePosition } from '../engine/openSeaEngine';
+import { SEA_PIRATES, SEA_WHIRLPOOLS } from '../data/openSeaConfig';
 import {
   buildPlacedPropColliders,
   findNearestInteractableCat,
@@ -173,6 +185,21 @@ interface CatTownStageProps {
   onArchipelagoFerryClick?: () => void;
   openedChestIds?: string[];
   onOpenChest?: (chestId: string) => void;
+  completedTrialIds?: string[];
+  onOpenTrial?: (trialId: string) => void;
+  helmMode?: 'land' | 'autopilot' | 'free-sail' | 'paused-event';
+  openSeaState?: OpenSeaProgressState;
+  onOpenSeaBoatSample?: (sample: {
+    x: number;
+    z: number;
+    yaw: number;
+    exploredCellKey: string;
+    activeWeatherId: string | null;
+    nearEvent: OpenSeaActiveEvent | null;
+  }) => void;
+  onOpenSeaAutoTrigger?: (evt: { kind: 'pirate' | 'whirlpool' | 'mine' | 'flotsam'; id: string }) => void;
+  onOpenSeaObjectClick?: (evt: OpenSeaActiveEvent) => void;
+  inputLocked?: boolean;
   className?: string;
 }
 
@@ -296,6 +323,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onArchipelagoFerryClick,
   openedChestIds = [],
   onOpenChest,
+  completedTrialIds = [],
+  onOpenTrial,
+  helmMode = 'land',
+  openSeaState,
+  onOpenSeaBoatSample,
+  onOpenSeaAutoTrigger,
+  onOpenSeaObjectClick,
+  inputLocked = false,
   className = '',
 }) => {
   const { t } = useI18n();
@@ -409,6 +444,23 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onArchipelagoFerryClick,
     openedChestIds,
     onOpenChest,
+    completedTrialIds,
+    onOpenTrial,
+    helmMode,
+    openSeaState,
+    onOpenSeaBoatSample,
+    onOpenSeaAutoTrigger,
+    onOpenSeaObjectClick,
+    inputLocked,
+    freeSailBody: {
+      x: openSeaState?.lastBoatPos?.x ?? OPEN_SEA_BOAT_DEFAULT_POS.x,
+      z: openSeaState?.lastBoatPos?.z ?? OPEN_SEA_BOAT_DEFAULT_POS.z,
+      yaw: openSeaState?.lastBoatPos?.yaw ?? OPEN_SEA_BOAT_DEFAULT_POS.yaw,
+      speed: 0,
+    } as FreeSailBoatBody,
+    lastHelmMode: helmMode,
+    lastSeaSampleMs: 0,
+    lastAutoTriggerMs: 0,
     recentTriggeredChestAt: new Map<string, number>(),
     syncAppearanceNow: null as (() => void) | null,
     syncRemotePlayersNow: null as (() => void) | null,
@@ -459,6 +511,52 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onArchipelagoFerryClick = onArchipelagoFerryClick;
     s.openedChestIds = openedChestIds;
     s.onOpenChest = onOpenChest;
+    s.completedTrialIds = completedTrialIds;
+    s.onOpenTrial = onOpenTrial;
+    s.helmMode = helmMode;
+    s.openSeaState = openSeaState;
+    s.onOpenSeaBoatSample = onOpenSeaBoatSample;
+    s.onOpenSeaAutoTrigger = onOpenSeaAutoTrigger;
+    s.onOpenSeaObjectClick = onOpenSeaObjectClick;
+    s.inputLocked = inputLocked;
+    if (inputLocked) {
+      s.keys.clear();
+      s.jumpQueued = false;
+    }
+    if (helmMode === 'free-sail' && s.lastHelmMode !== 'free-sail') {
+      if (s.activeVoyage) {
+        // Take Helm mid-voyage: inherit current boat position cleanly
+        const bf = evaluateBoatVoyageFrame(
+          s.activeVoyage.trajectory,
+          s.activeVoyage.elapsedSec,
+          true
+        );
+        s.freeSailBody = {
+          x: bf.boatPos.x,
+          z: bf.boatPos.z,
+          yaw: bf.boatYaw,
+          speed: 0,
+        };
+        s.activeVoyage = null;
+      } else if (s.lastHelmMode === 'land') {
+        const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
+        const startX =
+          s.activeIslandId === 'lighthouse-port'
+            ? (openSeaState?.lastBoatPos?.x ?? OPEN_SEA_BOAT_DEFAULT_POS.x)
+            : dockSpec.boatDockPos.x;
+        const startZ =
+          s.activeIslandId === 'lighthouse-port'
+            ? (openSeaState?.lastBoatPos?.z ?? OPEN_SEA_BOAT_DEFAULT_POS.z)
+            : dockSpec.boatDockPos.z + 6;
+        s.freeSailBody = {
+          x: startX,
+          z: startZ,
+          yaw: dockSpec.boatDockYaw,
+          speed: 0,
+        };
+      }
+    }
+    s.lastHelmMode = helmMode;
     if (!s.activeVoyage && activeIslandId) {
       s.activeIslandId = activeIslandId;
     }
@@ -673,6 +771,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onVoyageComplete,
     onArchipelagoBeaconClick,
     onArchipelagoFerryClick,
+    completedTrialIds,
+    onOpenTrial,
+    helmMode,
+    openSeaState,
+    onOpenSeaBoatSample,
+    onOpenSeaAutoTrigger,
+    onOpenSeaObjectClick,
+    inputLocked,
   ]);
 
   useEffect(() => {
@@ -741,6 +847,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const threeScene = new THREE.Scene();
     threeScene.background = new THREE.Color(mood.skyHex);
     threeScene.fog = new THREE.Fog(mood.fogHex, mood.fogNear, mood.fogFar);
+    const openSeaLayer =
+      locationId === 'grand-world' ? createOpenSeaLayer(threeScene) : null;
 
     const envTex = createRoomEnvironmentTexture(renderer);
     threeScene.environment = envTex;
@@ -1069,6 +1177,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }
         }
         townEnv.setLitArchipelagoBeacons(s.litBeaconIslandIds ?? []);
+        townEnv.setCompletedTrials(s.completedTrialIds ?? []);
         if (s.activeIslandId !== 'lighthouse-port') {
           activePhysicsLayout = getArchipelagoIslandPhysicsLayout(s.activeIslandId);
         } else {
@@ -1083,6 +1192,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, Date.now());
       dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
       dynamicLayer.syncChests(s.openedChestIds ?? []);
+      dynamicLayer.syncTrials(s.completedTrialIds ?? []);
       dynamicLayer.syncPlacedProps(s.placedProps ?? []);
       const perfNow = performance.now();
       if (s.celebrationFxRequest && s.celebrationFxRequest.nonce !== s.lastCelebrationNonce) {
@@ -1282,6 +1392,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     // Keyboard Controls (WASD / Arrow keys / Spacebar jump / [E] social interact; release on window blur)
     const onKeyDown = (e: KeyboardEvent) => {
+      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const key = e.key.toLowerCase();
@@ -1327,11 +1438,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let downY = 0;
 
     const onPointerDown = (e: PointerEvent) => {
+      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       downX = e.clientX;
       downY = e.clientY;
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
       const rect = renderer.domElement.getBoundingClientRect();
       _rayNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1414,6 +1527,20 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             return;
           }
         }
+
+        if (
+          stateRef.current.activeIslandId === 'lighthouse-port' &&
+          dynamicLayer.trialHitMeshes.length > 0
+        ) {
+          const trialHits = raycaster.intersectObjects(dynamicLayer.trialHitMeshes, false);
+          if (trialHits.length > 0) {
+            const trialId = trialHits[0].object.userData.trialId as string | undefined;
+            if (trialId && stateRef.current.onOpenTrial) {
+              stateRef.current.onOpenTrial(trialId);
+              return;
+            }
+          }
+        }
       }
 
       if (locationId === 'grand-world' && townEnv.archipelagoFerryHitMeshes.length > 0) {
@@ -1424,8 +1551,61 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      if (openSeaLayer && openSeaLayer.interactiveMeshes.length > 0) {
+        const seaHits = raycaster.intersectObjects(openSeaLayer.interactiveMeshes, false);
+        if (seaHits.length > 0) {
+          const ud = seaHits[0].object.userData as {
+            openSeaKind?: OpenSeaInteractiveKind;
+            openSeaId?: string;
+          };
+          if (ud.openSeaKind && ud.openSeaId && stateRef.current.onOpenSeaObjectClick) {
+            if (ud.openSeaKind === 'pickup') {
+              const pickup = generateOpenSeaPickups().find((p) => p.id === ud.openSeaId);
+              if (pickup?.kind === 'bottle' && pickup.bottleQuestId) {
+                const q = getBottleQuestById(pickup.bottleQuestId);
+                if (q) {
+                  stateRef.current.onOpenSeaObjectClick({
+                    kind: 'bottle',
+                    pickupId: pickup.id,
+                    questId: q.id,
+                  });
+                  return;
+                }
+              }
+            } else if (ud.openSeaKind === 'rematch') {
+              stateRef.current.onOpenSeaObjectClick({
+                kind: 'rematch',
+                markerId: ud.openSeaId,
+              });
+              return;
+            } else if (
+              ud.openSeaKind === 'merchant' ||
+              ud.openSeaKind === 'pirate' ||
+              ud.openSeaKind === 'derelict' ||
+              ud.openSeaKind === 'micro-island'
+            ) {
+              stateRef.current.onOpenSeaObjectClick({
+                kind: ud.openSeaKind,
+                id: ud.openSeaId,
+              });
+              return;
+            }
+          }
+        }
+      }
+
       const archHitMeshes =
         locationId === 'grand-world' ? townEnv.getArchipelagoHitMeshes() : null;
+      if (archHitMeshes && archHitMeshes.trialHitMeshes.length > 0) {
+        const trialHits = raycaster.intersectObjects(archHitMeshes.trialHitMeshes, false);
+        if (trialHits.length > 0) {
+          const trialId = trialHits[0].object.userData.trialId as string | undefined;
+          if (trialId && stateRef.current.onOpenTrial) {
+            stateRef.current.onOpenTrial(trialId);
+            return;
+          }
+        }
+      }
       if (archHitMeshes && archHitMeshes.beaconHitMeshes.length > 0) {
         const beaconHits = raycaster.intersectObjects(archHitMeshes.beaconHitMeshes, false);
         if (beaconHits.length > 0) {
@@ -1855,13 +2035,121 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         hitBounds: false,
       };
 
-      if (locationId === 'grand-world' && s.activeVoyage) {
+      if (locationId === 'grand-world' && s.helmMode === 'free-sail' && s.openSeaState) {
+        const throttle = -moveZ;
+        const steer = -moveX;
+        const step = stepFreeSailBoat(
+          s.freeSailBody,
+          { throttle, steer },
+          rawDt,
+          {
+            elapsedSec: elapsed,
+            openSea: s.openSeaState,
+            reducedMotion: s.reducedMotion,
+          }
+        );
+        s.freeSailBody = step.body;
+        const boatBob = s.reducedMotion ? 0 : Math.sin(elapsed * 2.1) * 0.08;
+        const boatRoll = s.reducedMotion
+          ? 0
+          : Math.sin(elapsed * 1.5) * 0.04 + steer * 0.06;
+        const boatY = -0.18 + boatBob;
+        townEnv.setArchipelagoFerryPose(
+          {
+            x: step.body.x,
+            y: boatY,
+            z: step.body.z,
+            yaw: step.body.yaw,
+            rollRad: boatRoll,
+            pitchRad: s.reducedMotion ? 0 : Math.cos(elapsed * 1.7) * 0.025,
+            wakeActive: Math.abs(step.body.speed) > 1.2,
+          },
+          elapsed,
+          s.reducedMotion
+        );
+        s.catPos.x = step.body.x;
+        s.catPos.y = boatY + 0.56;
+        s.catPos.z = step.body.z;
+        s.physicsBody.pos.x = s.catPos.x;
+        s.physicsBody.pos.y = s.catPos.y;
+        s.physicsBody.pos.z = s.catPos.z;
+        s.catYaw = step.body.yaw;
+        isMoving = Math.abs(step.body.speed) > 1.2;
+        s.cameraFocusTarget = { x: step.body.x, y: boatY + 0.5, z: step.body.z };
+
+        // Auto-trigger combat / whirlpool / mine (throttled so modal won't re-spam)
+        if (now - s.lastAutoTriggerMs > 1800) {
+          if (step.nearbyAggroPirateId) {
+            s.lastAutoTriggerMs = now;
+            s.onOpenSeaAutoTrigger?.({ kind: 'pirate', id: step.nearbyAggroPirateId });
+          } else if (step.hitWhirlpoolId) {
+            s.lastAutoTriggerMs = now;
+            s.onOpenSeaAutoTrigger?.({ kind: 'whirlpool', id: step.hitWhirlpoolId });
+          } else if (step.hitMineId) {
+            s.lastAutoTriggerMs = now;
+            s.onOpenSeaAutoTrigger?.({ kind: 'mine', id: step.hitMineId });
+          } else if (step.nearPickupId && step.nearPickupId.startsWith('pickup-flotsam-')) {
+            s.lastAutoTriggerMs = now;
+            s.onOpenSeaAutoTrigger?.({ kind: 'flotsam', id: step.nearPickupId });
+          }
+        }
+
+        // Emit periodic sample for HUD / compass / fog-of-war persistence
+        if (now - s.lastSeaSampleMs > 240) {
+          s.lastSeaSampleMs = now;
+          let nearEvent: OpenSeaActiveEvent | null = null;
+          if (step.nearMerchantId) {
+            nearEvent = { kind: 'merchant', id: step.nearMerchantId };
+          } else if (step.nearDerelictId) {
+            nearEvent = { kind: 'derelict', id: step.nearDerelictId };
+          } else if (step.nearMicroIslandId) {
+            nearEvent = { kind: 'micro-island', id: step.nearMicroIslandId };
+          } else if (step.nearRematchId) {
+            nearEvent = { kind: 'rematch', markerId: step.nearRematchId };
+          } else if (step.nearPickupId) {
+            const p = generateOpenSeaPickups().find((it) => it.id === step.nearPickupId);
+            if (p?.kind === 'bottle' && p.bottleQuestId) {
+              nearEvent = { kind: 'bottle', pickupId: p.id, questId: p.bottleQuestId };
+            }
+          }
+          s.onOpenSeaBoatSample?.({
+            x: step.body.x,
+            z: step.body.z,
+            yaw: step.body.yaw,
+            exploredCellKey: step.exploredCellKey,
+            activeWeatherId: step.activeWeather?.id ?? null,
+            nearEvent,
+          });
+        }
+      } else if (locationId === 'grand-world' && s.helmMode === 'paused-event') {
+        const boatBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.4) * 0.05;
+        townEnv.setArchipelagoFerryPose(
+          {
+            x: s.freeSailBody.x,
+            y: -0.18 + boatBob,
+            z: s.freeSailBody.z,
+            yaw: s.freeSailBody.yaw,
+            rollRad: 0,
+            pitchRad: 0,
+            wakeActive: false,
+          },
+          elapsed,
+          s.reducedMotion
+        );
+        s.catPos.x = s.freeSailBody.x;
+        s.catPos.y = -0.18 + boatBob + 0.56;
+        s.catPos.z = s.freeSailBody.z;
+        s.catYaw = s.freeSailBody.yaw;
+      } else if (locationId === 'grand-world' && s.activeVoyage) {
         s.activeVoyage.elapsedSec += rawDt;
         const boatFrame = evaluateBoatVoyageFrame(
           s.activeVoyage.trajectory,
           s.activeVoyage.elapsedSec,
           s.reducedMotion
         );
+        s.freeSailBody.x = boatFrame.boatPos.x;
+        s.freeSailBody.z = boatFrame.boatPos.z;
+        s.freeSailBody.yaw = boatFrame.boatYaw;
         townEnv.setArchipelagoFerryPose(
           {
             x: boatFrame.boatPos.x,
@@ -1875,6 +2163,36 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           elapsed,
           s.reducedMotion
         );
+        // Pause autopilot automatically if encountering an active pirate or whirlpool
+        if (s.openSeaState && now - s.lastAutoTriggerMs > 2600) {
+          const clearedSet = new Set(s.openSeaState.clearedEncounterIds);
+          let autoTriggered = false;
+          for (const pirate of SEA_PIRATES) {
+            if (clearedSet.has(pirate.id)) continue;
+            const pPos = evaluatePiratePosition(pirate, elapsed);
+            if (
+              Math.hypot(boatFrame.boatPos.x - pPos.x, boatFrame.boatPos.z - pPos.z) <=
+              pirate.aggroRadius
+            ) {
+              s.lastAutoTriggerMs = now;
+              s.onOpenSeaAutoTrigger?.({ kind: 'pirate', id: pirate.id });
+              autoTriggered = true;
+              break;
+            }
+          }
+          if (!autoTriggered) {
+            for (const wp of SEA_WHIRLPOOLS) {
+              if (
+                Math.hypot(boatFrame.boatPos.x - wp.pos.x, boatFrame.boatPos.z - wp.pos.z) <=
+                wp.innerRadius + 3.4
+              ) {
+                s.lastAutoTriggerMs = now;
+                s.onOpenSeaAutoTrigger?.({ kind: 'whirlpool', id: wp.id });
+                break;
+              }
+            }
+          }
+        }
         const lodRes = townEnv.syncArchipelagoLod(
           s.activeVoyage.trajectory.fromId,
           s.activeVoyage.trajectory.toId,
@@ -2318,7 +2636,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       dynamicLayer?.update(elapsed, now, s.reducedMotion || s.staticSceneMode);
 
       if (locationId === 'grand-world') {
-        if (!s.activeVoyage) {
+        openSeaLayer?.update(elapsed, s.openSeaState, s.reducedMotion || s.staticSceneMode);
+        if (!s.activeVoyage && s.helmMode !== 'free-sail' && s.helmMode !== 'paused-event') {
           const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
           const dockBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.55) * 0.045;
           const dockRoll = s.reducedMotion ? 0 : Math.sin(elapsed * 1.2) * 0.03;
@@ -2337,13 +2656,21 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           );
         }
 
+        const activeWeather =
+          s.helmMode === 'free-sail' || s.helmMode === 'paused-event' || s.activeVoyage
+            ? getActiveWeatherZone(s.catPos.x, s.catPos.z)
+            : null;
         const moodTargetId = s.activeVoyage
           ? s.activeVoyage.trajectory.toId
           : s.activeIslandId;
         const moodSpec = getArchipelagoIslandSpec(moodTargetId);
         const lerpAlpha = s.reducedMotion ? 1 : Math.min(1, rawDt * 2.2);
-        _targetSkyColor.setHex(moodSpec.lightingMood.skyHex);
-        _targetFogColor.setHex(moodSpec.lightingMood.fogHex);
+        _targetSkyColor.setHex(
+          activeWeather ? activeWeather.fogHex : moodSpec.lightingMood.skyHex
+        );
+        _targetFogColor.setHex(
+          activeWeather ? activeWeather.fogHex : moodSpec.lightingMood.fogHex
+        );
         _targetHemiColor.setHex(moodSpec.lightingMood.ambientHex);
         _targetSunColor.setHex(moodSpec.lightingMood.sunHex);
         if (threeScene.background instanceof THREE.Color) {
@@ -2351,6 +2678,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
         if (threeScene.fog instanceof THREE.Fog) {
           threeScene.fog.color.lerp(_targetFogColor, lerpAlpha);
+          const targetNear = activeWeather ? activeWeather.fogNear : mood.fogNear;
+          const targetFar = activeWeather ? activeWeather.fogFar : mood.fogFar;
+          threeScene.fog.near = THREE.MathUtils.lerp(threeScene.fog.near, targetNear, lerpAlpha);
+          threeScene.fog.far = THREE.MathUtils.lerp(threeScene.fog.far, targetFar, lerpAlpha);
         }
         hemiLight.color.lerp(_targetHemiColor, lerpAlpha);
         sunLight.color.lerp(_targetSunColor, lerpAlpha);
@@ -2433,6 +2764,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         if (dynamicLayer && locationId === 'grand-world') {
           dynamicLayer.syncScavengerTrinkets(s.foundTrinketIds ?? [], s.highlightTrinketId ?? null);
           dynamicLayer.syncChests(s.openedChestIds ?? []);
+          dynamicLayer.syncTrials(s.completedTrialIds ?? []);
+          townEnv.setCompletedTrials(s.completedTrialIds ?? []);
           if (s.onCollectTrinket) {
             const nearTrinket = findNearestUnfoundTrinket(
               s.catPos,
@@ -2675,6 +3008,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         beaconGroup.visible = false;
       }
 
+      controls.enabled = !s.inputLocked && s.helmMode !== 'paused-event';
       controls.update();
       renderer.render(threeScene, camera);
 
@@ -2764,6 +3098,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       islandNpcSlots.forEach((n) => n.rig.dispose());
       islandNpcSlots.length = 0;
       dynamicLayer?.dispose();
+      openSeaLayer?.dispose();
       townEnv.dispose();
       mats.dispose();
       envTex.dispose();
@@ -2842,8 +3177,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         </div>
       )}
 
-      {/* Compact Top-Left Location & Physics Readout (non-fullscreen; fullscreen renders its own unified HUD) */}
-      {!isFullscreen && (
+      {/* Compact Top-Left Location & Physics Readout (hidden in fullscreen or active open-sea sailing so HUD stays single-source) */}
+      {!isFullscreen && helmMode === 'land' && (
         <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-164px)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white/95 dark:bg-[var(--stage-control-bg)] px-2.5 sm:px-3 py-1.5 shadow-xs flex items-center gap-2 text-xs">
           <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">{locSpec.shortName}</span>
           <span className="text-slate-300 hidden lg:inline" aria-hidden="true">·</span>
@@ -2932,8 +3267,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         )}
       </div>
 
-      {/* Bottom Controls Hint (only when not fullscreen so fullscreen HUD stays clean) */}
-      {!isFullscreen && (
+      {/* Bottom Controls Hint (hidden in fullscreen and active sailing so bottom dock has zero overlap) */}
+      {!isFullscreen && helmMode === 'land' && (
         <div className="pointer-events-none hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-1 text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)] shadow-xs whitespace-nowrap">
           WASD / Arrow keys to move · Space to jump · Click ground to walk · Tap glowing hotspots
         </div>
