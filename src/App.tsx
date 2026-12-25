@@ -3787,7 +3787,7 @@ export default function App() {
         !dismissedVoiceNotice && (
           <div
             data-testid="tts-loading-tooltip"
-            className="fixed bottom-20 md:bottom-4 right-4 z-40 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white/95 dark:bg-[var(--stage-control-bg)] backdrop-blur-sm shadow-lg px-3 py-2 flex items-center gap-2 text-xs text-slate-700 dark:text-[var(--text-secondary)]"
+            className="fixed bottom-[max(5rem,calc(var(--hud-dock-h,0px)+0.75rem))] md:bottom-[max(1rem,calc(var(--hud-dock-h,0px)+0.75rem))] right-4 z-40 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--stage-control-bg)] shadow-md px-3 py-2 flex items-center gap-2 text-xs text-slate-800 dark:text-[var(--text-primary)]"
           >
             <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-700 dark:text-emerald-400 shrink-0" />
             <span className="font-medium tabular-nums">

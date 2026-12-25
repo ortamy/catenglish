@@ -14,12 +14,16 @@ import {
   ChevronUp,
   Coins,
   Compass,
+  Eye,
+  EyeOff,
   Gamepad2,
   Gauge,
+  Keyboard,
   MapPin,
   MessageSquare,
   Mic,
   MicOff,
+  MoreHorizontal,
   Send,
   Ship,
   Sparkles,
@@ -377,6 +381,17 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
   const [dpadOpen, setDpadOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [hudMinimalMode, setHudMinimalMode] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('catenglish.hudMinimal') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [windowedMoreOpen, setWindowedMoreOpen] = useState(false);
+  const [mobileCmdExpanded, setMobileCmdExpanded] = useState(false);
+  const [seaDockHeightPx, setSeaDockHeightPx] = useState(60);
   const [activeTrialId, setActiveTrialId] = useState<MeowlandTrialId | null>(null);
   const [activeToolSheet, setActiveToolSheet] = useState<MeowlandToolSheet | null>(() => {
     if (typeof window !== 'undefined') {
@@ -399,6 +414,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     nonce: number;
   } | null>(null);
   const worldContainerRef = useRef<HTMLDivElement | null>(null);
+  const landDockRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const roundHubsRef = useRef<HTMLDivElement | null>(null);
+  const windowedMoreRef = useRef<HTMLDivElement | null>(null);
   const nativeFullscreenActiveRef = useRef(false);
   const [playerYaw, setPlayerYaw] = useState(0);
   const [inventoryState, setInventoryState] = useState<MeowlandLocalInventoryState>(() => {
@@ -1919,6 +1938,121 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     return () => window.clearInterval(id);
   }, [seaHudMode]);
 
+  const toggleHudMinimalMode = useCallback(() => {
+    setHudMinimalMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('catenglish.hudMinimal', next ? '1' : '0');
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSeaDockHeightChange = useCallback((heightPx: number) => {
+    setSeaDockHeightPx((prev) => (prev === heightPx ? prev : heightPx));
+  }, []);
+
+  // Dynamically measure active dock height and publish --hud-dock-h to container + documentElement
+  useEffect(() => {
+    const applyHeight = (px: number) => {
+      const safePx = Math.max(0, Math.round(px));
+      const val = `${safePx}px`;
+      worldContainerRef.current?.style.setProperty('--hud-dock-h', val);
+      document.documentElement.style.setProperty('--hud-dock-h', val);
+    };
+
+    if (!isFullscreen) {
+      applyHeight(0);
+      return;
+    }
+
+    if (seaHudMode === 'explore' || seaHudMode === 'autopilot') {
+      applyHeight(seaDockHeightPx);
+      return;
+    }
+
+    if (seaHudMode !== 'docked') {
+      applyHeight(0);
+      return;
+    }
+
+    const measureLandDock = () => {
+      const dockEl = landDockRef.current;
+      const rootEl = worldContainerRef.current;
+      if (!dockEl) {
+        applyHeight(0);
+        return;
+      }
+      if (rootEl) {
+        const rootRect = rootEl.getBoundingClientRect();
+        const dockRect = dockEl.getBoundingClientRect();
+        applyHeight(Math.max(0, rootRect.bottom - dockRect.top));
+      } else {
+        applyHeight(dockEl.getBoundingClientRect().height + 12);
+      }
+    };
+
+    measureLandDock();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measureLandDock);
+      return () => window.removeEventListener('resize', measureLandDock);
+    }
+    const ro = new ResizeObserver(measureLandDock);
+    if (landDockRef.current) ro.observe(landDockRef.current);
+    window.addEventListener('resize', measureLandDock);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measureLandDock);
+    };
+  }, [isFullscreen, seaHudMode, seaDockHeightPx, dockCollapsed, hudMinimalMode, mobileCmdExpanded]);
+
+  // Reset global CSS variable on unmount so App.tsx tooltips return to default offset
+  useEffect(() => {
+    return () => {
+      document.documentElement.style.setProperty('--hud-dock-h', '0px');
+    };
+  }, []);
+
+  // Dismiss More popovers on Escape or click outside
+  useEffect(() => {
+    if (!moreMenuOpen && !windowedMoreOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMoreMenuOpen(false);
+        setWindowedMoreOpen(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (
+        moreMenuOpen &&
+        !moreMenuRef.current?.contains(target) &&
+        !roundHubsRef.current?.contains(target)
+      ) {
+        setMoreMenuOpen(false);
+      }
+      if (windowedMoreOpen && !windowedMoreRef.current?.contains(target)) {
+        setWindowedMoreOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [moreMenuOpen, windowedMoreOpen]);
+
+  // Auto-close More menu when switching into sailing/combat/trade
+  useEffect(() => {
+    if (seaHudMode !== 'docked') {
+      setMoreMenuOpen(false);
+    }
+  }, [seaHudMode]);
+
   const handleOpenSeaTakeHelm = useCallback(() => {
     setIsVoyaging(false);
     setVoyageRequest(null);
@@ -2627,6 +2761,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <OpenSeaHUD
                     hudMode={seaHudMode}
                     isFullscreen={isFullscreen}
+                    minimalMode={hudMinimalMode}
+                    onToggleMinimalMode={toggleHudMinimalMode}
+                    onDockHeightChange={handleSeaDockHeightChange}
                     boatPos={seaBoatPos}
                     openSea={openSeaState}
                     litBeaconIds={litBeaconIslandIds}
@@ -2642,10 +2779,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   />
                 )}
 
-                {/* Fullscreen Top-Left Minimal Status Badge (hidden during active sailing so OpenSeaHUD owns Top-Left) */}
+                {/* Fullscreen Top-Left Minimal Status Badge (≤ 4 chips, flex-nowrap, hidden during active sailing) */}
                 {isFullscreen && seaHudMode === 'docked' && (
-                  <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 max-w-[calc(100%-240px)]">
-                    <div className="pointer-events-auto rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 shadow-sm flex items-center gap-2 text-xs min-w-0">
+                  <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-nowrap items-center gap-1.5 max-w-[calc(100%-116px)] lg:max-w-[calc(100%-224px)]">
+                    <div className="pointer-events-auto rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 shadow-sm flex flex-nowrap items-center gap-2 text-xs min-w-0">
                       <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {isVoyaging && voyageRequest
                           ? t('archipelago.sailingStatus', {
@@ -2660,22 +2797,24 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums shrink-0">
                         {solvedInActive}/{totalInActive}
                       </span>
-                      {isGrandWorld && (
+                      {!hudMinimalMode && isGrandWorld && (
                         <span
                           data-testid="town-archipelago-beacons-badge"
-                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 dark:text-sky-300 tabular-nums shrink-0 pl-1 border-l border-slate-200 dark:border-[var(--border-hairline)]"
+                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 dark:text-sky-300 tabular-nums shrink-0 pl-1.5 border-l border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap"
                         >
-                          <Anchor className="w-3 h-3 text-sky-700 dark:text-sky-400" />
+                          <Anchor className="w-3 h-3 text-sky-700 dark:text-sky-400 shrink-0" />
                           {litBeaconIslandIds.length}/{ARCHIPELAGO_TOTAL_BEACONS}
                         </span>
                       )}
-                      <span
-                        data-testid="town-coin-balance"
-                        className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 tabular-nums shrink-0 pl-1 border-l border-slate-200 dark:border-[var(--border-hairline)]"
-                      >
-                        <Coins className="w-3 h-3 text-amber-600" />
-                        {coins}
-                      </span>
+                      {!hudMinimalMode && (
+                        <span
+                          data-testid="town-coin-balance"
+                          className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 tabular-nums shrink-0 pl-1.5 border-l border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap"
+                        >
+                          <Coins className="w-3 h-3 text-amber-600 shrink-0" />
+                          {coins}
+                        </span>
+                      )}
                     </div>
 
                     <button
@@ -2684,9 +2823,25 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       onClick={() => onMeow('friendly')}
                       aria-label="Meow"
                       title="Meow"
-                      className="pointer-events-auto min-w-[40px] min-h-[40px] px-2.5 rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-900 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-sm shrink-0"
+                      className="pointer-events-auto min-w-[36px] min-h-[36px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center justify-center shadow-sm shrink-0"
                     >
                       <Cat className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-hud-minimal-toggle"
+                      onClick={toggleHudMinimalMode}
+                      aria-pressed={hudMinimalMode}
+                      aria-label={hudMinimalMode ? 'Show full HUD' : 'Minimal HUD'}
+                      title={hudMinimalMode ? 'Standard HUD' : 'Minimal HUD'}
+                      className={`pointer-events-auto min-w-[36px] min-h-[36px] rounded-xl border inline-flex items-center justify-center shadow-sm shrink-0 transition-colors ${
+                        hudMinimalMode
+                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white'
+                      }`}
+                    >
+                      {hudMinimalMode ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
                   </div>
                 )}
@@ -2696,7 +2851,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <div
                     className={`pointer-events-none absolute left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 flex justify-center ${
                       seaHudMode === 'explore' || seaHudMode === 'autopilot'
-                        ? 'top-[104px]'
+                        ? 'top-[104px] lg:top-16'
                         : 'top-16'
                     }`}
                   >
@@ -2956,8 +3111,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 {/* Contextual Proximity Interact Card / Active NPC & Cat Interaction Cards */}
                 {(nearInteractTarget || activeNpcDialogue || activeInteractCard || voiceCorrection || voiceSuccessBanner || micFallbackNote) && (
                   <div
-                    className={`pointer-events-none absolute z-20 left-3 right-3 sm:left-4 sm:right-auto sm:max-w-md space-y-2 ${
-                      isFullscreen ? 'bottom-[132px] sm:bottom-[118px]' : 'bottom-3'
+                    className={`pointer-events-none absolute z-20 left-3 right-3 sm:left-16 sm:right-auto sm:max-w-md space-y-2 ${
+                      isFullscreen ? 'bottom-[calc(var(--hud-dock-h,96px)+12px)]' : 'bottom-3'
                     }`}
                   >
                     {activeNpcDialogue && (
@@ -3197,16 +3352,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   </div>
                 )}
 
-                {/* Fullscreen On-Demand Floating D-Pad (Bottom Left when toggled) */}
+                {/* Fullscreen On-Demand Floating D-Pad (Bottom Left strictly above --hud-dock-h) */}
                 {isFullscreen && dpadOpen && (
-                  <div className="pointer-events-auto absolute bottom-[126px] left-3 z-20 bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg">
+                  <div className="pointer-events-auto absolute bottom-[calc(var(--hud-dock-h,96px)+12px)] left-3 z-20 bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg">
                     {touchDpadPad}
                   </div>
                 )}
 
                 {/* Fullscreen On-Demand Progressive-Disclosure Drawer Sheet */}
                 {isFullscreen && activeToolSheet && (
-                  <div className="pointer-events-auto absolute bottom-[126px] left-3 right-3 sm:left-auto sm:right-3 sm:w-[430px] z-30">
+                  <div className="pointer-events-auto absolute bottom-[calc(var(--hud-dock-h,96px)+12px)] left-3 right-3 sm:left-auto sm:right-3 sm:w-[430px] z-30">
                     <MeowlandWorldDrawers
                       activeSheet={activeToolSheet}
                       onClose={() => setActiveToolSheet(null)}
@@ -3278,13 +3433,134 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   </div>
                 )}
 
-                {/* Fullscreen Compact Collapsible Bottom Dock */}
-                {isFullscreen && (
+                {/* Fullscreen Variant 2 Left Vertical Round Hubs (sm+ rail, mobile drawer inside More ▾) */}
+                {isFullscreen && seaHudMode === 'docked' && isGrandWorld && (
+                  <div
+                    ref={roundHubsRef}
+                    data-testid="town-round-hubs"
+                    className={
+                      moreMenuOpen
+                        ? 'pointer-events-auto absolute left-3 right-3 bottom-[calc(var(--hud-dock-h,88px)+60px)] z-30 grid grid-cols-4 gap-2 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white/95 dark:bg-[var(--stage-control-bg)] p-2.5 shadow-lg sm:left-3 sm:right-auto sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:flex sm:flex-col sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:z-20'
+                        : 'pointer-events-auto hidden sm:flex sm:flex-col sm:gap-2 sm:absolute sm:left-3 sm:top-1/2 sm:-translate-y-1/2 z-20'
+                    }
+                  >
+                    <button
+                      type="button"
+                      data-testid="town-minimap-toggle"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        toggleToolSheet('districts');
+                      }}
+                      aria-expanded={activeToolSheet === 'districts'}
+                      aria-label="Districts"
+                      title="Districts"
+                      className={`group relative mx-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
+                        activeToolSheet === 'districts'
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
+                      }`}
+                    >
+                      <Compass className="w-4 h-4" />
+                      {!hudMinimalMode && (
+                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
+                          Map
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-bag-toggle"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        toggleToolSheet('bag');
+                      }}
+                      aria-expanded={activeToolSheet === 'bag'}
+                      aria-label="Bag"
+                      title="Bag"
+                      className={`group relative mx-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
+                        activeToolSheet === 'bag'
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
+                      }`}
+                    >
+                      <Backpack className="w-4 h-4" />
+                      {!hudMinimalMode && (
+                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
+                          Bag
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-quests-toggle"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        toggleToolSheet('quests');
+                      }}
+                      aria-expanded={activeToolSheet === 'quests'}
+                      aria-label={`Quests ${completedQuestsCount}/${GRAND_WORLD_QUESTS.length}`}
+                      title={`Quests ${completedQuestsCount}/${GRAND_WORLD_QUESTS.length}`}
+                      className={`group relative mx-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
+                        activeToolSheet === 'quests'
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
+                      }`}
+                    >
+                      <Award className="w-4 h-4" />
+                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold inline-flex items-center justify-center tabular-nums ring-1 ring-white">
+                        {completedQuestsCount}
+                      </span>
+                      {!hudMinimalMode && (
+                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm tabular-nums">
+                          Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="town-friends-toggle"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        toggleToolSheet('friends');
+                      }}
+                      aria-expanded={activeToolSheet === 'friends'}
+                      aria-label="Friends"
+                      title="Friends"
+                      className={`group relative mx-auto w-11 h-11 sm:w-10 sm:h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
+                        activeToolSheet === 'friends'
+                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
+                      }`}
+                    >
+                      <Users className="w-4 h-4" />
+                      {mp.remotePlayers.length > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold inline-flex items-center justify-center tabular-nums ring-1 ring-white">
+                          {mp.remotePlayers.length}
+                        </span>
+                      )}
+                      {!hudMinimalMode && (
+                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
+                          Friends
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Fullscreen Variant 2 Compact Bottom Command Dock (hidden during active sailing so OpenSeaHUD owns bottom center!) */}
+                {isFullscreen && seaHudMode === 'docked' && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5 sm:p-3 flex justify-center">
-                    <div className="pointer-events-auto w-full max-w-2xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg space-y-1.5">
-                      {/* Tool Tabs Strip + Dock Collapse */}
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pb-0.5">
+                    <div
+                      ref={landDockRef}
+                      data-testid="town-bottom-dock"
+                      className="pointer-events-auto relative w-full max-w-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] rounded-2xl p-2 shadow-lg space-y-1.5"
+                    >
+                      {/* Primary Action Row: ZERO overflow-x-auto, strictly ≤ 5 single-word buttons */}
+                      <div className="flex flex-nowrap items-center justify-between gap-1.5">
+                        <div className="flex flex-nowrap items-center gap-1 min-w-0">
                           {isGrandWorld && (
                             <>
                               {isOnIsland ? (
@@ -3294,10 +3570,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                   disabled={isVoyaging}
                                   onClick={handleReturnByBoat}
                                   aria-label={t('archipelago.sailBackMainland')}
-                                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                                  className="h-9 px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
                                 >
-                                  <Ship className="w-3.5 h-3.5" />
-                                  <span>{t('archipelago.returnByBoat')}</span>
+                                  <Ship className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Return</span>
                                 </button>
                               ) : (
                                 <button
@@ -3306,10 +3582,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                   disabled={isVoyaging}
                                   onClick={() => handleSailToIsland(recommendedIslandId)}
                                   aria-label={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
-                                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                                  className="h-9 px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-[11px] font-bold text-white inline-flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
                                 >
-                                  <Ship className="w-3.5 h-3.5" />
-                                  <span>{t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}</span>
+                                  <Ship className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Sail</span>
                                 </button>
                               )}
 
@@ -3317,79 +3593,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 type="button"
                                 data-testid="town-voyage-toggle"
                                 onClick={() => handleOpenArchipelagoModal(activeIslandId)}
-                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                aria-label={t('archipelago.voyageBtn')}
+                                className={`h-9 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                                   archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
                                     ? 'bg-sky-700 border-sky-700 text-white'
                                     : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-300 hover:bg-sky-100'
                                 }`}
                               >
-                                <Ship className="w-3.5 h-3.5" />
-                                <span>{t('archipelago.voyageBtn')}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid="town-minimap-toggle"
-                                onClick={() => toggleToolSheet('districts')}
-                                aria-expanded={activeToolSheet === 'districts'}
-                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                                  activeToolSheet === 'districts'
-                                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                                }`}
-                              >
-                                <Compass className="w-3.5 h-3.5" />
-                                <span>Districts</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid="town-bag-toggle"
-                                onClick={() => toggleToolSheet('bag')}
-                                aria-expanded={activeToolSheet === 'bag'}
-                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                                  activeToolSheet === 'bag'
-                                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                                }`}
-                              >
-                                <Backpack className="w-3.5 h-3.5" />
-                                <span>Bag</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid="town-quests-toggle"
-                                onClick={() => toggleToolSheet('quests')}
-                                aria-expanded={activeToolSheet === 'quests'}
-                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                                  activeToolSheet === 'quests'
-                                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                                }`}
-                              >
-                                <Award className="w-3.5 h-3.5" />
-                                <span className="tabular-nums">
-                                  Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
-                                </span>
-                              </button>
-
-                              <button
-                                type="button"
-                                data-testid="town-friends-toggle"
-                                onClick={() => toggleToolSheet('friends')}
-                                aria-expanded={activeToolSheet === 'friends'}
-                                className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                                  activeToolSheet === 'friends'
-                                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                                }`}
-                              >
-                                <Users className="w-3.5 h-3.5" />
-                                <span>
-                                  {mp.remotePlayers.length > 0
-                                    ? `Friends (${mp.remotePlayers.length})`
-                                    : 'Friends'}
+                                <Anchor className="w-3.5 h-3.5 shrink-0" />
+                                <span className={hudMinimalMode ? 'hidden' : 'hidden min-[440px]:inline'}>
+                                  Islands
                                 </span>
                               </button>
                             </>
@@ -3400,56 +3613,101 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             data-testid="town-fullscreen-hotspots-toggle"
                             onClick={() => toggleToolSheet('hotspots')}
                             aria-expanded={activeToolSheet === 'hotspots'}
-                            className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                            aria-label="Tasks"
+                            className={`h-9 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'hotspots'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
                                 : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
-                            <MapPin className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Tasks</span>
+                            <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span className={hudMinimalMode ? 'hidden' : 'hidden min-[440px]:inline'}>
+                              Tasks
+                            </span>
                           </button>
 
-                          <button
-                            type="button"
-                            data-testid="town-coach-drawer-toggle"
-                            onClick={() => toggleToolSheet('coach')}
-                            aria-expanded={activeToolSheet === 'coach'}
-                            className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                              activeToolSheet === 'coach'
-                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                            }`}
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Coach</span>
-                          </button>
+                          {/* Secondary Tools Popover Trigger (More ▾) */}
+                          <div ref={moreMenuRef} className="relative shrink-0">
+                            <button
+                              type="button"
+                              data-testid="town-more-menu-toggle"
+                              onClick={() => setMoreMenuOpen((v) => !v)}
+                              aria-expanded={moreMenuOpen}
+                              aria-label="More"
+                              className={`h-9 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                moreMenuOpen
+                                  ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                  : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
+                              }`}
+                            >
+                              <MoreHorizontal className="w-3.5 h-3.5 shrink-0" />
+                              <span className={hudMinimalMode ? 'hidden' : 'hidden sm:inline'}>
+                                More
+                              </span>
+                            </button>
 
-                          <button
-                            type="button"
-                            data-testid="town-fullscreen-dpad-toggle"
-                            onClick={() => setDpadOpen((v) => !v)}
-                            aria-expanded={dpadOpen}
-                            className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                              dpadOpen
-                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                            }`}
-                          >
-                            <Gamepad2 className="w-3.5 h-3.5" />
-                            <span>D-Pad</span>
-                          </button>
+                            <div
+                              className={
+                                moreMenuOpen
+                                  ? 'absolute bottom-[calc(100%+8px)] right-0 z-30 flex items-center gap-1 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--stage-control-bg)] p-1.5 shadow-lg'
+                                  : 'hidden'
+                              }
+                            >
+                              <button
+                                type="button"
+                                data-testid="town-coach-drawer-toggle"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  toggleToolSheet('coach');
+                                }}
+                                aria-expanded={activeToolSheet === 'coach'}
+                                className={`h-9 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                  activeToolSheet === 'coach'
+                                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                                }`}
+                              >
+                                <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                <span>Coach</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-testid="town-fullscreen-dpad-toggle"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  setDpadOpen((v) => !v);
+                                }}
+                                aria-expanded={dpadOpen}
+                                className={`h-9 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                  dpadOpen
+                                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                                }`}
+                              >
+                                <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>D-Pad</span>
+                              </button>
+                            </div>
+                          </div>
                         </div>
 
                         <button
                           type="button"
                           data-testid="town-dock-collapse-btn"
-                          onClick={() => setDockCollapsed((v) => !v)}
-                          aria-label={dockCollapsed ? 'Expand command bar' : 'Minimize command bar'}
-                          title={dockCollapsed ? 'Expand command bar' : 'Minimize command bar'}
-                          className="min-w-[36px] min-h-[36px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
+                          onClick={() => {
+                            if (hudMinimalMode) {
+                              toggleHudMinimalMode();
+                              setDockCollapsed(false);
+                            } else {
+                              setDockCollapsed((v) => !v);
+                            }
+                          }}
+                          aria-label={dockCollapsed || hudMinimalMode ? 'Expand command bar' : 'Minimize command bar'}
+                          title={dockCollapsed || hudMinimalMode ? 'Expand command bar' : 'Minimize command bar'}
+                          className="w-9 h-9 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
                         >
-                          {dockCollapsed ? (
+                          {dockCollapsed || hudMinimalMode ? (
                             <ChevronUp className="w-4 h-4" />
                           ) : (
                             <ChevronDown className="w-4 h-4" />
@@ -3457,8 +3715,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Compact Voice + Text Command Bar */}
-                      {!dockCollapsed && (
+                      {/* Compact Voice + Text Command Bar (auto-collapsed in minimal mode; input expands on demand <640px) */}
+                      {!dockCollapsed && !hudMinimalMode && (
                         <>
                           {statusLine && (
                             <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 truncate px-1">
@@ -3471,14 +3729,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               e.preventDefault();
                               void handleRunCommand(chatInput);
                             }}
-                            className="flex items-center gap-1.5"
+                            className="flex flex-wrap sm:flex-nowrap items-center gap-1.5"
                           >
                             <button
                               type="button"
                               data-testid="town-voice-mic-btn"
                               onClick={handleToggleVoiceMic}
                               aria-label={isListeningMic ? 'Stop listening' : 'Speak to Move'}
-                              className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
+                              className={`min-w-[38px] h-9 px-2.5 rounded-xl inline-flex items-center justify-center shrink-0 transition-colors ${
                                 isListeningMic
                                   ? 'bg-rose-600 text-white'
                                   : 'bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-[#6ED3A7]'
@@ -3497,11 +3755,27 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                                 data-testid="town-voice-stop-btn"
                                 onClick={handleStopVoiceMotion}
                                 aria-label="Stop cat"
-                                className="min-w-[40px] min-h-[40px] px-2 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-rose-600 inline-flex items-center justify-center shrink-0"
+                                className="min-w-[38px] h-9 px-2 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-rose-600 inline-flex items-center justify-center shrink-0"
                               >
                                 <Square className="w-3.5 h-3.5 fill-current" />
                               </button>
                             )}
+
+                            {/* Mobile on-demand command input toggle (<640px) */}
+                            <button
+                              type="button"
+                              data-testid="town-cmd-expand-btn"
+                              onClick={() => setMobileCmdExpanded((v) => !v)}
+                              aria-expanded={mobileCmdExpanded}
+                              className={`sm:hidden flex-1 h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                                mobileCmdExpanded
+                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
+                                  : 'border-slate-300 bg-white text-slate-600'
+                              }`}
+                            >
+                              <Keyboard className="w-3.5 h-3.5 shrink-0" />
+                              <span>{mobileCmdExpanded ? 'Hide' : 'Command'}</span>
+                            </button>
 
                             <input
                               type="text"
@@ -3516,7 +3790,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               }}
                               placeholder={`Command cat, e.g. "${activeLocationSpec.suggestedCommands[0]}"`}
                               aria-label="Enter an English cat command"
-                              className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                              className={`${
+                                mobileCmdExpanded ? 'flex order-last w-full sm:order-none sm:w-auto' : 'hidden sm:flex'
+                              } flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-base sm:text-xs text-slate-900 dark:text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:border-emerald-500`}
                             />
 
                             <button
@@ -3524,7 +3800,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               data-testid="town-chat-submit"
                               disabled={isInterpreting || !chatInput.trim()}
                               aria-label="Send command"
-                              className="min-w-[40px] min-h-[40px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center shrink-0"
+                              className={`${
+                                mobileCmdExpanded ? 'inline-flex order-last sm:order-none' : 'hidden sm:inline-flex'
+                              } min-w-[38px] h-9 px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold items-center justify-center shrink-0`}
                             >
                               <Send className="w-4 h-4" />
                             </button>
@@ -3533,7 +3811,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               type="button"
                               data-testid="town-jump-btn"
                               onClick={() => setJumpNonce((n) => n + 1)}
-                              className="min-h-[40px] px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
+                              className="h-9 px-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 text-xs font-bold whitespace-nowrap shrink-0"
                             >
                               Hop
                             </button>
@@ -3624,8 +3902,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                       </button>
                     </form>
 
-                    {/* Progressive Disclosure Drawer Pills (1 open at a time) */}
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:overflow-x-auto pb-0.5">
+                    {/* Windowed Mode Tool Bar: ZERO overflow-x-auto, ≤ 5 single-word buttons + More ▾ popover */}
+                    <div className="flex flex-nowrap items-center gap-1.5">
                       {isGrandWorld && (
                         <>
                           {isOnIsland ? (
@@ -3635,10 +3913,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               disabled={isVoyaging}
                               onClick={handleReturnByBoat}
                               aria-label={t('archipelago.sailBackMainland')}
-                              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                              className="h-9 px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
                             >
-                              <Ship className="w-4 h-4 shrink-0" />
-                              <span>{t('archipelago.returnByBoat')}</span>
+                              <Ship className="w-3.5 h-3.5 shrink-0" />
+                              <span>Return</span>
                             </button>
                           ) : (
                             <button
@@ -3647,10 +3925,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               disabled={isVoyaging}
                               onClick={() => handleSailToIsland(recommendedIslandId)}
                               aria-label={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
-                              className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                              className="h-9 px-3 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
                             >
-                              <Ship className="w-4 h-4 shrink-0" />
-                              <span>{t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}</span>
+                              <Ship className="w-3.5 h-3.5 shrink-0" />
+                              <span>Sail</span>
                             </button>
                           )}
 
@@ -3658,14 +3936,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             type="button"
                             data-testid="town-voyage-toggle"
                             onClick={() => handleOpenArchipelagoModal(activeIslandId)}
-                            className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                            aria-label={t('archipelago.voyageBtn')}
+                            className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
                               archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
                                 ? 'bg-sky-700 border-sky-700 text-white'
                                 : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-300 hover:bg-sky-100'
                             }`}
                           >
-                            <Ship className="w-3.5 h-3.5" />
-                            <span>{t('archipelago.voyageBtn')}</span>
+                            <Anchor className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden min-[420px]:inline">Islands</span>
                           </button>
 
                           <button
@@ -3673,14 +3952,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             data-testid="town-minimap-toggle"
                             onClick={() => toggleToolSheet('districts')}
                             aria-expanded={activeToolSheet === 'districts'}
-                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                            aria-label="Map"
+                            className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'districts'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
                                 : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
-                            <Compass className="w-3.5 h-3.5" />
-                            <span>Districts</span>
+                            <Compass className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden min-[420px]:inline">Map</span>
                           </button>
 
                           <button
@@ -3688,115 +3968,161 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                             data-testid="town-bag-toggle"
                             onClick={() => toggleToolSheet('bag')}
                             aria-expanded={activeToolSheet === 'bag'}
-                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                            aria-label="Bag"
+                            className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                               activeToolSheet === 'bag'
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
                                 : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
                             }`}
                           >
-                            <Backpack className="w-3.5 h-3.5" />
-                            <span>Bag &amp; Props</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid="town-quests-toggle"
-                            onClick={() => toggleToolSheet('quests')}
-                            aria-expanded={activeToolSheet === 'quests'}
-                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                              activeToolSheet === 'quests'
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                            }`}
-                          >
-                            <Award className="w-3.5 h-3.5" />
-                            <span className="tabular-nums">
-                              Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            data-testid="town-friends-toggle"
-                            onClick={() => toggleToolSheet('friends')}
-                            aria-expanded={activeToolSheet === 'friends'}
-                            className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                              activeToolSheet === 'friends'
-                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                            }`}
-                          >
-                            <Users className="w-3.5 h-3.5" />
-                            <span>
-                              {mp.remotePlayers.length > 0
-                                ? `Friends · ${mp.remotePlayers.length}`
-                                : 'Friends'}
-                            </span>
+                            <Backpack className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden min-[420px]:inline">Bag</span>
                           </button>
                         </>
                       )}
 
-                      <button
-                        type="button"
-                        data-testid="town-mobile-hotspots-toggle"
-                        onClick={() => toggleToolSheet('hotspots')}
-                        aria-expanded={activeToolSheet === 'hotspots'}
-                        className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                          activeToolSheet === 'hotspots'
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        <MapPin className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="tabular-nums">
-                          Hotspots {solvedInActive}/{totalInActive}
-                        </span>
-                      </button>
+                      <div ref={windowedMoreRef} className="relative shrink-0">
+                        <button
+                          type="button"
+                          data-testid="town-windowed-more-toggle"
+                          onClick={() => setWindowedMoreOpen((v) => !v)}
+                          aria-expanded={windowedMoreOpen}
+                          aria-label="More"
+                          className={`h-9 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                            windowedMoreOpen
+                              ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                              : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
+                          }`}
+                        >
+                          <MoreHorizontal className="w-3.5 h-3.5 shrink-0" />
+                          <span>More</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        data-testid="town-chat-toggle"
-                        onClick={() => toggleToolSheet('coach')}
-                        aria-expanded={activeToolSheet === 'coach'}
-                        className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                          activeToolSheet === 'coach'
-                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Coach ({messages.length})</span>
-                      </button>
+                        <div
+                          className={
+                            windowedMoreOpen
+                              ? 'absolute left-0 top-[calc(100%+6px)] z-30 flex flex-wrap items-center gap-1.5 w-64 sm:w-auto sm:flex-nowrap rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--stage-control-bg)] p-2 shadow-lg'
+                              : 'hidden'
+                          }
+                        >
+                          {isGrandWorld && (
+                            <>
+                              <button
+                                type="button"
+                                data-testid="town-quests-toggle"
+                                onClick={() => {
+                                  setWindowedMoreOpen(false);
+                                  toggleToolSheet('quests');
+                                }}
+                                aria-expanded={activeToolSheet === 'quests'}
+                                className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                  activeToolSheet === 'quests'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                                }`}
+                              >
+                                <Award className="w-3.5 h-3.5 shrink-0" />
+                                <span className="tabular-nums">
+                                  Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
+                                </span>
+                              </button>
 
-                      <button
-                        type="button"
-                        data-testid="town-dpad-toggle"
-                        onClick={() => setDpadOpen((v) => !v)}
-                        aria-expanded={dpadOpen}
-                        className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                          dpadOpen
-                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                            : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        <Gamepad2 className="w-3.5 h-3.5" />
-                        <span>D-Pad</span>
-                      </button>
+                              <button
+                                type="button"
+                                data-testid="town-friends-toggle"
+                                onClick={() => {
+                                  setWindowedMoreOpen(false);
+                                  toggleToolSheet('friends');
+                                }}
+                                aria-expanded={activeToolSheet === 'friends'}
+                                className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                                  activeToolSheet === 'friends'
+                                    ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                    : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                                }`}
+                              >
+                                <Users className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {mp.remotePlayers.length > 0
+                                    ? `Friends ${mp.remotePlayers.length}`
+                                    : 'Friends'}
+                                </span>
+                              </button>
+                            </>
+                          )}
 
-                      <button
-                        type="button"
-                        data-testid="town-slowmo-btn"
-                        onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
-                        title="Toggle Slow-Mo physics playback speed"
-                        className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                          playbackRate < 1
-                            ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
-                            : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        <Gauge className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-                        {formatPlaybackRateLabel(playbackRate)}
-                      </button>
+                          <button
+                            type="button"
+                            data-testid="town-mobile-hotspots-toggle"
+                            onClick={() => {
+                              setWindowedMoreOpen(false);
+                              toggleToolSheet('hotspots');
+                            }}
+                            aria-expanded={activeToolSheet === 'hotspots'}
+                            className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                              activeToolSheet === 'hotspots'
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                            }`}
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span className="tabular-nums">
+                              Tasks {solvedInActive}/{totalInActive}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="town-chat-toggle"
+                            onClick={() => {
+                              setWindowedMoreOpen(false);
+                              toggleToolSheet('coach');
+                            }}
+                            aria-expanded={activeToolSheet === 'coach'}
+                            className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                              activeToolSheet === 'coach'
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                            }`}
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                            <span>Coach</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="town-dpad-toggle"
+                            onClick={() => {
+                              setWindowedMoreOpen(false);
+                              setDpadOpen((v) => !v);
+                            }}
+                            aria-expanded={dpadOpen}
+                            className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                              dpadOpen
+                                ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                                : 'bg-slate-50 dark:bg-[var(--surface-subtle)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100'
+                            }`}
+                          >
+                            <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                            <span>D-Pad</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="town-slowmo-btn"
+                            onClick={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
+                            title="Toggle Slow-Mo physics playback speed"
+                            className={`h-9 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                              playbackRate < 1
+                                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-900 dark:text-emerald-300'
+                                : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            <Gauge className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                            {formatPlaybackRateLabel(playbackRate)}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </section>
 

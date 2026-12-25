@@ -12,6 +12,7 @@ import {
   Crosshair,
   Maximize2,
   Minimize2,
+  MoreVertical,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -111,6 +112,12 @@ import {
   type HeldItemAttachment,
   type MeowlandDynamicLayer,
 } from './meowlandDynamicProps';
+import {
+  attachNpcModularOutfits,
+  createNpcOutfitAssetPool,
+  resolveNpcModularPreset,
+  type AttachedNpcModularOutfit,
+} from './npcModularOutfits';
 
 export interface CatTownStageSample {
   pos: Vec3Town;
@@ -338,7 +345,28 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const friendOverlayRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [webglFallback, setWebglFallback] = useState(false);
+  const [camMenuOpen, setCamMenuOpen] = useState(false);
+  const camMenuRef = useRef<HTMLDivElement | null>(null);
   const [hudCoords, setHudCoords] = useState<Vec3Town>(locSpec.spawn.position);
+
+  useEffect(() => {
+    if (!camMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCamMenuOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (camMenuRef.current && target && !camMenuRef.current.contains(target)) {
+        setCamMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [camMenuOpen]);
   const [hudNearHotspot, setHudNearHotspot] = useState<string | null>(null);
   const [hudPhysics, setHudPhysics] = useState<{
     grounded: boolean;
@@ -955,6 +983,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       spec.spawn.position.z
     );
 
+    // Shared modular NPC outfit pool (reused geometries/materials across all NPCs & companions)
+    const npcOutfitPool = createNpcOutfitAssetPool();
+
     // Companion NPC cats: all hotspots in Grand Open World (16), 2 in standalone locations
     interface StageNpcSlot {
       rig: CatRig;
@@ -964,15 +995,23 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       greetCooldownUntil: number;
       waveUntil: number;
       activeSocialAnim: ActiveSocialAnim | null;
+      modularOutfit?: AttachedNpcModularOutfit;
     }
     const npcLimit = locationId === 'grand-world' ? spec.hotspots.length : 2;
     const npcSlots: StageNpcSlot[] = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
       const rig = buildCatRig(mats, hs.npcVariant);
       rig.root.scale.setScalar(hs.npcVariant === 'companionA' ? 0.84 : 0.82);
+      const preset = resolveNpcModularPreset({
+        id: hs.id,
+        name: hs.npcName,
+        roleTitle: hs.title,
+        existingOutfits: hs.npcOutfits,
+      });
       rig.applyAppearance({
         persona: 'classic',
-        equippedOutfits: hs.npcOutfits ?? [],
+        equippedOutfits: preset.stripLegacyHeroOutfits ? [] : (hs.npcOutfits ?? []),
       });
+      const modularOutfit = attachNpcModularOutfits(rig, preset, npcOutfitPool);
       rig.root.position.set(hs.npcPos.x, hs.npcPos.y, hs.npcPos.z);
       rig.root.rotation.y = hs.npcYaw;
       threeScene.add(rig.root);
@@ -984,6 +1023,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         greetCooldownUntil: 0,
         waveUntil: 0,
         activeSocialAnim: null as ActiveSocialAnim | null,
+        modularOutfit,
       };
     });
 
@@ -1096,6 +1136,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const syncIslandNpcsForMountedIsland = (mountedId: ArchipelagoIslandId) => {
       if (mountedId === currentMountedNpcIslandId) return;
       for (const slot of islandNpcSlots) {
+        slot.modularOutfit?.detach();
         threeScene.remove(slot.rig.root);
         slot.rig.dispose();
       }
@@ -1135,10 +1176,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           };
           const rig = buildCatRig(mats, npc.variant);
           rig.root.scale.setScalar(npc.variant === 'companionA' ? 0.84 : 0.82);
+          const preset = resolveNpcModularPreset({
+            id: npc.id,
+            name: npc.name,
+            roleTitle: npc.roleTitle,
+            existingOutfits: npc.outfits,
+          });
           rig.applyAppearance({
             persona: 'classic',
-            equippedOutfits: npc.outfits,
+            equippedOutfits: preset.stripLegacyHeroOutfits ? [] : npc.outfits,
           });
+          const modularOutfit = attachNpcModularOutfits(rig, preset, npcOutfitPool);
           rig.root.position.set(npcPos.x, npcPos.y, npcPos.z);
           rig.root.rotation.y = npc.yaw;
           threeScene.add(rig.root);
@@ -1150,6 +1198,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             greetCooldownUntil: 0,
             waveUntil: 0,
             activeSocialAnim: null,
+            modularOutfit,
           });
           islandNpcColliderPool.push({
             id: `island-npc-${npc.id}`,
@@ -3094,9 +3143,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       remoteSlots.clear();
       playerHeldItem.dispose();
       playerCat.dispose();
-      npcSlots.forEach((n) => n.rig.dispose());
-      islandNpcSlots.forEach((n) => n.rig.dispose());
+      npcSlots.forEach((n) => {
+        n.modularOutfit?.detach();
+        n.rig.dispose();
+      });
+      islandNpcSlots.forEach((n) => {
+        n.modularOutfit?.detach();
+        n.rig.dispose();
+      });
       islandNpcSlots.length = 0;
+      npcOutfitPool.dispose();
       dynamicLayer?.dispose();
       openSeaLayer?.dispose();
       townEnv.dispose();
@@ -3196,62 +3252,95 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         </div>
       )}
 
-      {/* Compact Top-Right Camera, Full Screen & Exit Controls */}
-      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
-        <button
-          type="button"
-          data-testid="town-recenter-cat"
-          onClick={() => {
-            stateRef.current.cameraResetRequested = true;
-          }}
-          title="Center Cat"
-          aria-label="Center Cat"
-          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center shadow-xs transition-colors"
+      {/* Compact Top-Right Camera, Full Screen & Exit Controls (≤ 4 icons on lg+, ≤ 2 on <lg via Menu popover) */}
+      <div
+        ref={camMenuRef}
+        className="absolute top-3 right-3 z-20 flex items-center gap-1.5"
+      >
+        <div
+          className={
+            camMenuOpen
+              ? 'absolute top-[calc(100%+6px)] right-0 z-30 flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--stage-control-bg)] p-1.5 shadow-lg lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none'
+              : 'hidden lg:flex lg:items-center lg:gap-1.5'
+          }
         >
-          <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-        </button>
-        <button
-          type="button"
-          data-testid="town-reset-spawn"
-          onClick={() => {
-            stateRef.current.scriptedCommand = null;
-            stateRef.current.voicePlan = null;
-            stateRef.current.voiceRuntime = null;
-            stateRef.current.voiceVerification = null;
-            stateRef.current.clickTarget = null;
-            stateRef.current.jumpQueued = false;
-            const resetSpawn =
-              locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
-                ? getArchipelagoIslandSpec(stateRef.current.activeIslandId).spawnPos
-                : locSpec.spawn.position;
-            stateRef.current.physicsBody = createCatPhysicsBody(resetSpawn);
-            stateRef.current.catPos = { ...resetSpawn };
-            stateRef.current.catYaw =
-              locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
-                ? 0
-                : locSpec.spawn.yaw;
-            stateRef.current.ballInBox = false;
-            stateRef.current.lastPassedPortalId = null;
-            stateRef.current.cameraFocusTarget = { ...resetSpawn };
-          }}
-          title="Reset cat & view"
-          aria-label="Reset cat and view"
-          className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shadow-xs transition-colors"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-        {onToggleFullscreen && (
           <button
             type="button"
-            data-testid="town-fullscreen-btn"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
-            title={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
+            data-testid="town-recenter-cat"
+            onClick={() => {
+              stateRef.current.cameraResetRequested = true;
+              setCamMenuOpen(false);
+            }}
+            title="Center Cat"
+            aria-label="Center Cat"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] inline-flex items-center justify-center shadow-xs transition-colors"
+          >
+            <Crosshair className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+          </button>
+          <button
+            type="button"
+            data-testid="town-reset-spawn"
+            onClick={() => {
+              stateRef.current.scriptedCommand = null;
+              stateRef.current.voicePlan = null;
+              stateRef.current.voiceRuntime = null;
+              stateRef.current.voiceVerification = null;
+              stateRef.current.clickTarget = null;
+              stateRef.current.jumpQueued = false;
+              const resetSpawn =
+                locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
+                  ? getArchipelagoIslandSpec(stateRef.current.activeIslandId).spawnPos
+                  : locSpec.spawn.position;
+              stateRef.current.physicsBody = createCatPhysicsBody(resetSpawn);
+              stateRef.current.catPos = { ...resetSpawn };
+              stateRef.current.catYaw =
+                locationId === 'grand-world' && stateRef.current.activeIslandId !== 'lighthouse-port'
+                  ? 0
+                  : locSpec.spawn.yaw;
+              stateRef.current.ballInBox = false;
+              stateRef.current.lastPassedPortalId = null;
+              stateRef.current.cameraFocusTarget = { ...resetSpawn };
+              setCamMenuOpen(false);
+            }}
+            title="Reset cat & view"
+            aria-label="Reset cat and view"
             className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shadow-xs transition-colors"
           >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            <RotateCcw className="w-4 h-4" />
           </button>
-        )}
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              data-testid="town-fullscreen-btn"
+              onClick={() => {
+                setCamMenuOpen(false);
+                onToggleFullscreen();
+              }}
+              aria-label={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
+              title={isFullscreen ? 'Minimize to windowed view' : 'Full Screen'}
+              className="min-w-[40px] min-h-[40px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] flex items-center justify-center shadow-xs transition-colors"
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          data-testid="town-cam-menu-toggle"
+          onClick={() => setCamMenuOpen((v) => !v)}
+          aria-expanded={camMenuOpen}
+          aria-label="Camera controls"
+          title="Camera controls"
+          className={`lg:hidden min-w-[40px] min-h-[40px] rounded-xl border inline-flex items-center justify-center shadow-xs transition-colors ${
+            camMenuOpen
+              ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+              : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white'
+          }`}
+        >
+          <MoreVertical className="w-4 h-4" />
+        </button>
+
         {isFullscreen && onExitWorld && (
           <button
             type="button"
@@ -3262,7 +3351,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             className="min-h-[40px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-[#6ED3A7] text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-xs transition-colors"
           >
             <X className="w-4 h-4 shrink-0" />
-            <span>{t('common.exit')}</span>
+            <span className="hidden sm:inline">{t('common.exit')}</span>
           </button>
         )}
       </div>

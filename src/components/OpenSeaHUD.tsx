@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Anchor,
   BookOpen,
   Compass,
+  Eye,
+  EyeOff,
   Flag,
   Hammer,
   Heart,
@@ -44,6 +46,9 @@ export type SeaHudMode = 'docked' | 'explore' | 'autopilot' | 'trade' | 'combat'
 interface OpenSeaHUDProps {
   hudMode: SeaHudMode;
   isFullscreen?: boolean;
+  minimalMode?: boolean;
+  onToggleMinimalMode?: () => void;
+  onDockHeightChange?: (heightPx: number) => void;
   boatPos: { x: number; z: number; yaw: number };
   openSea: OpenSeaProgressState;
   litBeaconIds: ArchipelagoIslandId[];
@@ -85,6 +90,9 @@ function bearingArrow(bearingRad: number): string {
 const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
   hudMode,
   isFullscreen = false,
+  minimalMode = false,
+  onToggleMinimalMode,
+  onDockHeightChange,
   boatPos,
   openSea,
   litBeaconIds,
@@ -101,8 +109,14 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
 }) => {
   const { t } = useI18n();
   const [chartOpen, setChartOpen] = useState(false);
-  const [weatherOpen, setWeatherOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [compassOpen, setCompassOpen] = useState(false);
   const [patrolSec, setPatrolSec] = useState(0);
+
+  const hudRootRef = useRef<HTMLDivElement | null>(null);
+  const bottomDockRef = useRef<HTMLDivElement | null>(null);
+  const statusPopoverRef = useRef<HTMLDivElement | null>(null);
+  const compassRef = useRef<HTMLDivElement | null>(null);
 
   // Isolated 1Hz leaf timer — never forces parent CatTownView re-renders!
   useEffect(() => {
@@ -117,9 +131,71 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
   useEffect(() => {
     if (hudMode === 'combat' || hudMode === 'trade' || hudMode === 'docked') {
       setChartOpen(false);
-      setWeatherOpen(false);
+      setStatusOpen(false);
+      setCompassOpen(false);
     }
   }, [hudMode]);
+
+  // Measure active sailing dock offset dynamically for --hud-dock-h
+  useEffect(() => {
+    if (!onDockHeightChange) return;
+    if (hudMode !== 'explore' && hudMode !== 'autopilot') return;
+    const report = () => {
+      const dockEl = bottomDockRef.current;
+      const rootEl = hudRootRef.current;
+      if (!dockEl) {
+        onDockHeightChange(0);
+        return;
+      }
+      if (rootEl) {
+        const rootRect = rootEl.getBoundingClientRect();
+        const dockRect = dockEl.getBoundingClientRect();
+        const offset = Math.max(0, Math.round(rootRect.bottom - dockRect.top));
+        onDockHeightChange(offset);
+      } else {
+        onDockHeightChange(Math.round(dockEl.getBoundingClientRect().height + 12));
+      }
+    };
+    report();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', report);
+      return () => window.removeEventListener('resize', report);
+    }
+    const ro = new ResizeObserver(report);
+    if (bottomDockRef.current) ro.observe(bottomDockRef.current);
+    if (hudRootRef.current) ro.observe(hudRootRef.current);
+    window.addEventListener('resize', report);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', report);
+    };
+  }, [hudMode, minimalMode, onDockHeightChange]);
+
+  // Dismiss compass (+N) & status popovers on Escape or click outside
+  useEffect(() => {
+    if (!statusOpen && !compassOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStatusOpen(false);
+        setCompassOpen(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (statusOpen && statusPopoverRef.current && target && !statusPopoverRef.current.contains(target)) {
+        setStatusOpen(false);
+      }
+      if (compassOpen && compassRef.current && target && !compassRef.current.contains(target)) {
+        setCompassOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [statusOpen, compassOpen]);
 
   // Keyboard shortcut [E] triggers contextual dock/trade/board button in explore/autopilot
   useEffect(() => {
@@ -190,7 +266,7 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
         <div
           className="pointer-events-auto absolute flex items-center gap-1.5"
           style={{
-            top: isFullscreen ? 'max(3.75rem, calc(env(safe-area-inset-top) + 3.25rem))' : '3.25rem',
+            top: isFullscreen ? 'max(3.6rem, calc(env(safe-area-inset-top) + 3.05rem))' : '3.25rem',
             left: 'max(0.75rem, env(safe-area-inset-left))',
           }}
         >
@@ -221,183 +297,306 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
     );
   }
 
-  // 3. Active sailing (`explore` | `autopilot`): 4 locked corner anchors + contextual bottom slot
+  // 3. Active sailing (`explore` | `autopilot`): Variant 3 compact HUD, zero horizontal scroll
   const hullPct = Math.max(0, Math.min(100, Math.round((openSea.hull / openSea.maxHull) * 100)));
+  const primaryCompassTargets = compassTargets.slice(0, minimalMode ? 1 : 2);
+  const hasRematches = openSea.rematchMarkers.length > 0;
+  const openCompassTarget = (target: (typeof compassTargets)[number]) => {
+    setCompassOpen(false);
+    if (target.kind === 'lesson') {
+      onSelectLessonIsland(target.id as ArchipelagoIslandId);
+    } else if (target.kind === 'rematch') {
+      onOpenEvent({ kind: 'rematch', markerId: target.id });
+    } else if (target.kind === 'merchant') {
+      onOpenEvent({ kind: 'merchant', id: target.id });
+    } else if (target.kind === 'pirate') {
+      onOpenEvent({ kind: 'pirate', id: target.id });
+    } else {
+      const isDerelict = SEA_DERELICTS.some((d) => d.id === target.id);
+      onOpenEvent({
+        kind: isDerelict ? 'derelict' : 'micro-island',
+        id: target.id,
+      });
+    }
+  };
+  const getTargetMeta = (kind: (typeof compassTargets)[number]['kind']) => {
+    const Icon =
+      kind === 'lesson'
+        ? Flag
+        : kind === 'merchant'
+          ? Store
+          : kind === 'pirate'
+            ? Skull
+            : kind === 'rematch'
+              ? RotateCcw
+              : Sparkles;
+    const colorCls =
+      kind === 'lesson'
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : kind === 'merchant'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : kind === 'pirate'
+            ? 'bg-rose-50 text-rose-700 border-rose-200'
+            : kind === 'rematch'
+              ? 'bg-purple-50 text-purple-700 border-purple-200'
+              : 'bg-sky-50 text-sky-700 border-sky-200';
+    return { Icon, colorCls };
+  };
 
   return (
     <div
+      ref={hudRootRef}
       data-testid="open-sea-hud"
       data-hud-mode={hudMode}
+      data-hud-minimal={minimalMode ? 'true' : 'false'}
       className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
     >
-      {/* ANCHOR 1: Top-Left — Compact Boat Status & SRS Counter (never touches Top-Right 40px icons) */}
+      {/* ANCHOR 1: Top-Left — Strictly ≤ 4 chips, flex-nowrap, zero wrap/scroll */}
       <div
-        className="pointer-events-auto absolute flex max-w-[calc(100%-172px)] flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 shadow-sm"
+        ref={statusPopoverRef}
+        className="pointer-events-auto absolute"
         style={{
           top: 'max(0.75rem, env(safe-area-inset-top))',
           left: 'max(0.75rem, env(safe-area-inset-left))',
+          maxWidth: 'calc(100% - 6.75rem)',
         }}
       >
-        <span
-          className={`inline-flex h-6 items-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
-            hudMode === 'autopilot'
-              ? 'bg-sky-100 text-sky-800'
-              : 'bg-amber-100 text-amber-800'
-          }`}
-        >
-          {hudMode === 'autopilot' ? (
-            <Navigation className="h-3 w-3 shrink-0" />
+        <div className="flex flex-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2 py-1 shadow-sm">
+          {/* Chip 1: Mode */}
+          <span
+            className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
+              hudMode === 'autopilot'
+                ? 'bg-sky-100 text-sky-800'
+                : 'bg-amber-100 text-amber-800'
+            }`}
+          >
+            {hudMode === 'autopilot' ? (
+              <Navigation className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Ship className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className={minimalMode ? 'hidden' : 'hidden sm:inline'}>
+              {hudMode === 'autopilot' ? t('openSea.modeAutopilot') : t('openSea.modeExplore')}
+            </span>
+          </span>
+
+          {/* Chip 2: Hull */}
+          <span
+            data-testid="open-sea-hull-pill"
+            className="inline-flex h-7 items-center gap-1 rounded-lg bg-rose-50 px-2 text-[11px] font-extrabold text-rose-700 whitespace-nowrap shrink-0 tabular-nums"
+          >
+            <Heart className="h-3.5 w-3.5 shrink-0" />
+            <span>{openSea.hull}</span>
+            {!minimalMode && (
+              <span className="hidden xl:inline-block h-1.5 w-8 overflow-hidden rounded-full bg-rose-200">
+                <span className="block h-full bg-rose-500" style={{ width: `${hullPct}%` }} />
+              </span>
+            )}
+          </span>
+
+          {/* Chip 3: SRS Rematch alert when active, else Planks (hidden <480px) */}
+          {hasRematches ? (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenEvent({ kind: 'rematch', markerId: openSea.rematchMarkers[0].id })
+              }
+              title={t('openSea.rematchHint')}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2 text-[11px] font-extrabold text-purple-700 whitespace-nowrap shrink-0 tabular-nums hover:bg-purple-100"
+            >
+              <RotateCcw className="h-3 w-3 shrink-0" />
+              <span>{openSea.rematchMarkers.length}</span>
+            </button>
           ) : (
-            <Ship className="h-3 w-3 shrink-0" />
+            <span className="hidden min-[480px]:inline-flex h-7 items-center gap-1 rounded-lg bg-amber-50 px-2 text-[11px] font-extrabold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
+              <Hammer className="h-3 w-3 shrink-0" />
+              <span>{openSea.planks}</span>
+            </span>
           )}
-          <span className="hidden sm:inline">
-            {hudMode === 'autopilot' ? t('openSea.modeAutopilot') : t('openSea.modeExplore')}
-          </span>
-        </span>
 
-        <span
-          data-testid="open-sea-hull-pill"
-          className="inline-flex h-6 items-center gap-1 rounded-lg bg-rose-50 px-2 text-[11px] font-extrabold text-rose-700 whitespace-nowrap shrink-0 tabular-nums"
-        >
-          <Heart className="h-3 w-3 shrink-0" />
-          <span>{openSea.hull}</span>
-          <span className="hidden md:inline-block h-1.5 w-8 overflow-hidden rounded-full bg-rose-200">
-            <span className="block h-full bg-rose-500" style={{ width: `${hullPct}%` }} />
-          </span>
-        </span>
-
-        <span className="inline-flex h-6 items-center gap-1 rounded-lg bg-amber-50 px-1.5 text-[11px] font-extrabold text-amber-800 whitespace-nowrap shrink-0 tabular-nums">
-          <Hammer className="h-3 w-3 shrink-0" />
-          {openSea.planks}
-        </span>
-
-        <span className="hidden sm:inline-flex h-6 items-center gap-1 rounded-lg bg-sky-50 px-1.5 text-[11px] font-extrabold text-sky-800 whitespace-nowrap shrink-0 tabular-nums">
-          <Package className="h-3 w-3 shrink-0" />
-          {openSea.cardFragments}/{openSea.cargoCapacity}
-        </span>
-
-        {openSea.rematchMarkers.length > 0 && (
+          {/* Chip 4: Cargo, Weather & HUD Details Popover Trigger */}
           <button
             type="button"
-            onClick={() =>
-              onOpenEvent({ kind: 'rematch', markerId: openSea.rematchMarkers[0].id })
-            }
-            title={t('openSea.rematchHint')}
-            className="inline-flex h-6 items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-1.5 text-[11px] font-extrabold text-purple-700 whitespace-nowrap shrink-0 tabular-nums"
-          >
-            <RotateCcw className="h-3 w-3 shrink-0" />
-            {openSea.rematchMarkers.length}
-          </button>
-        )}
-
-        {activeWeather && (
-          <button
-            type="button"
-            onClick={() => setWeatherOpen((v) => !v)}
+            data-testid="open-sea-status-popover-btn"
+            aria-expanded={statusOpen}
             aria-label={t('openSea.weatherHintBtn')}
-            className="inline-flex h-6 items-center gap-1 rounded-lg bg-slate-800 px-1.5 text-[10px] font-extrabold text-sky-200 whitespace-nowrap shrink-0"
+            onClick={() => {
+              setCompassOpen(false);
+              setStatusOpen((v) => !v);
+            }}
+            className={`relative inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-extrabold whitespace-nowrap shrink-0 transition ${
+              statusOpen
+                ? 'bg-slate-900 text-white'
+                : activeWeather
+                  ? 'bg-slate-800 text-sky-200 hover:bg-slate-700'
+                  : 'bg-sky-50 text-sky-800 hover:bg-sky-100'
+            }`}
           >
-            <Wind className="h-3 w-3 shrink-0" />
-            <span className="hidden md:inline">{activeWeather.kind}</span>
+            {activeWeather ? (
+              <Wind className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Package className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className={minimalMode ? 'hidden' : 'hidden xl:inline tabular-nums'}>
+              {openSea.cardFragments}/{openSea.cargoCapacity}
+            </span>
+            {activeWeather && (
+              <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-sky-400 ring-1 ring-white" />
+            )}
           </button>
+        </div>
+
+        {/* Details Popover: Cargo, Planks, Weather Hint & Minimal HUD Toggle */}
+        {statusOpen && (
+          <div
+            role="dialog"
+            aria-label="Ship status details"
+            className="mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] text-slate-800 shadow-lg space-y-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-extrabold text-slate-900">Ship</span>
+              <button
+                type="button"
+                onClick={() => setStatusOpen(false)}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                aria-label={t('common.close')}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 font-bold tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-amber-800 whitespace-nowrap">
+                <Hammer className="h-3 w-3 shrink-0" />
+                {openSea.planks}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-sky-800 whitespace-nowrap">
+                <Package className="h-3 w-3 shrink-0" />
+                {openSea.cardFragments}/{openSea.cargoCapacity}
+              </span>
+            </div>
+            {activeWeather && (
+              <div className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-slate-100 space-y-0.5">
+                <p className="flex items-center gap-1 font-extrabold text-sky-300">
+                  <Wind className="h-3 w-3 shrink-0" />
+                  <span>{activeWeather.kind}</span>
+                </p>
+                <p className="text-[11px] font-medium leading-snug text-slate-200">
+                  {activeWeather.bearingHint}
+                </p>
+              </div>
+            )}
+            {onToggleMinimalMode && (
+              <button
+                type="button"
+                data-testid="open-sea-minimal-toggle"
+                onClick={onToggleMinimalMode}
+                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+              >
+                {minimalMode ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                <span>{minimalMode ? 'Standard' : 'Minimal'}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Collapsible Weather Tooltip (anchored cleanly below Top-Left, zero permanent banner clutter) */}
-      {activeWeather && weatherOpen && (
-        <div
-          className="pointer-events-auto absolute max-w-xs rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-[11px] font-semibold text-slate-100 shadow-sm"
-          style={{
-            top: 'max(3.6rem, calc(env(safe-area-inset-top) + 3rem))',
-            left: 'max(0.75rem, env(safe-area-inset-left))',
-          }}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <span>{activeWeather.bearingHint}</span>
-            <button
-              type="button"
-              onClick={() => setWeatherOpen(false)}
-              className="text-slate-400 hover:text-white"
-              aria-label={t('common.close')}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ANCHOR 2: Top-Center — Ultra-Thin Compass Strip (guaranteed clearance below Top-Left on narrow screens, inline on xl) */}
+      {/* ANCHOR 2: Top-Center — Max 2 targets + "+N" popover, ZERO overflow-x-auto */}
       {compassTargets.length > 0 && (
         <div
-          className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/90 bg-white/95 px-2 py-1 shadow-sm"
-          style={{
-            top: 'max(3.5rem, calc(env(safe-area-inset-top) + 2.85rem))',
-            maxWidth: 'clamp(220px, 86vw, 460px)',
-          }}
+          ref={compassRef}
+          className="pointer-events-auto absolute left-1/2 -translate-x-1/2 top-[max(3.35rem,calc(env(safe-area-inset-top)+2.75rem))] lg:top-[max(0.75rem,env(safe-area-inset-top))]"
         >
-          <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          {compassTargets.map((target) => {
-            const Icon =
-              target.kind === 'lesson'
-                ? Flag
-                : target.kind === 'merchant'
-                  ? Store
-                  : target.kind === 'pirate'
-                    ? Skull
-                    : target.kind === 'rematch'
-                      ? RotateCcw
-                      : Sparkles;
-            const colorCls =
-              target.kind === 'lesson'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : target.kind === 'merchant'
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : target.kind === 'pirate'
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : target.kind === 'rematch'
-                      ? 'bg-purple-50 text-purple-700 border-purple-200'
-                      : 'bg-sky-50 text-sky-700 border-sky-200';
-            return (
+          <div className="flex flex-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2 py-1 shadow-sm">
+            <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            {primaryCompassTargets.map((target, idx) => {
+              const { Icon, colorCls } = getTargetMeta(target.kind);
+              const responsiveCls = idx === 1 ? 'hidden md:inline-flex' : 'inline-flex';
+              return (
+                <button
+                  key={`${target.kind}-${target.id}`}
+                  type="button"
+                  onClick={() => openCompassTarget(target)}
+                  className={`${responsiveCls} h-6 items-center gap-1 rounded-lg border px-1.5 text-[11px] font-bold whitespace-nowrap shrink-0 tabular-nums transition hover:opacity-85 ${colorCls}`}
+                >
+                  <Icon className="h-3 w-3 shrink-0" />
+                  <span>{bearingArrow(target.bearingRad)}</span>
+                  <span className="max-w-[78px] truncate">{target.label}</span>
+                  <span className="opacity-70">{target.distance}m</span>
+                </button>
+              );
+            })}
+            {compassTargets.length > 1 && (
               <button
-                key={`${target.kind}-${target.id}`}
                 type="button"
+                data-testid="open-sea-compass-more-btn"
+                aria-expanded={compassOpen}
                 onClick={() => {
-                  if (target.kind === 'lesson') {
-                    onSelectLessonIsland(target.id as ArchipelagoIslandId);
-                  } else if (target.kind === 'rematch') {
-                    onOpenEvent({ kind: 'rematch', markerId: target.id });
-                  } else if (target.kind === 'merchant') {
-                    onOpenEvent({ kind: 'merchant', id: target.id });
-                  } else if (target.kind === 'pirate') {
-                    onOpenEvent({ kind: 'pirate', id: target.id });
-                  } else {
-                    const isDerelict = SEA_DERELICTS.some((d) => d.id === target.id);
-                    onOpenEvent({
-                      kind: isDerelict ? 'derelict' : 'micro-island',
-                      id: target.id,
-                    });
-                  }
+                  setStatusOpen(false);
+                  setCompassOpen((v) => !v);
                 }}
-                className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap shrink-0 tabular-nums transition hover:opacity-85 ${colorCls}`}
+                className={`${
+                  compassTargets.length <= 2 && !minimalMode ? 'inline-flex md:hidden' : 'inline-flex'
+                } h-6 items-center rounded-lg border px-1.5 text-[11px] font-extrabold whitespace-nowrap shrink-0 tabular-nums transition ${
+                  compassOpen
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <Icon className="h-3 w-3 shrink-0" />
-                <span>{bearingArrow(target.bearingRad)}</span>
-                <span className="max-w-[78px] truncate">{target.label}</span>
-                <span className="opacity-70">{target.distance}m</span>
+                <span className={minimalMode ? 'inline' : 'md:hidden'}>
+                  +{Math.max(1, compassTargets.length - 1)}
+                </span>
+                {!minimalMode && compassTargets.length > 2 && (
+                  <span className="hidden md:inline">+{compassTargets.length - 2}</span>
+                )}
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          {/* Full Compass Targets Popover (Escape & click-outside dismiss) */}
+          {compassOpen && (
+            <div
+              data-testid="open-sea-compass-popover"
+              role="dialog"
+              aria-label="Compass targets"
+              className="mt-1.5 w-64 max-w-[88vw] rounded-xl border border-slate-200 bg-white p-2 shadow-lg space-y-1"
+            >
+              <div className="mb-1 flex items-center justify-between px-1">
+                <span className="text-[11px] font-extrabold text-slate-900">Targets</span>
+                <button
+                  type="button"
+                  onClick={() => setCompassOpen(false)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                  aria-label={t('common.close')}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {compassTargets.map((target) => {
+                const { Icon, colorCls } = getTargetMeta(target.kind);
+                return (
+                  <button
+                    key={`pop-${target.kind}-${target.id}`}
+                    type="button"
+                    onClick={() => openCompassTarget(target)}
+                    className={`flex h-8 w-full items-center justify-between gap-2 rounded-lg border px-2 text-[11px] font-bold transition hover:opacity-85 ${colorCls}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{bearingArrow(target.bearingRad)}</span>
+                      <span className="truncate">{target.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums opacity-75">{target.distance}m</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* CONTEXTUAL SLOT: Dock / Board / Read / Rematch strictly above Bottom-Center Dock */}
+      {/* CONTEXTUAL SLOT: Dock / Board / Read / Rematch strictly above --hud-dock-h */}
       {nearEvent && !chartOpen && (
-        <div
-          className="pointer-events-auto absolute left-1/2 -translate-x-1/2"
-          style={{
-            bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.4rem)',
-          }}
-        >
+        <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(var(--hud-dock-h,60px)+12px)]">
           <button
             type="button"
             data-testid="open-sea-near-action-btn"
@@ -427,12 +626,11 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
         </div>
       )}
 
-      {/* Collapsible Fog-of-War Sea Chart (anchored cleanly above Bottom-Center Dock) */}
+      {/* Collapsible Fog-of-War Sea Chart (anchored cleanly above --hud-dock-h) */}
       {chartOpen && (
         <div
-          className="pointer-events-auto absolute left-1/2 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-3 shadow-md"
+          className="pointer-events-auto absolute left-1/2 -translate-x-1/2 bottom-[calc(var(--hud-dock-h,60px)+12px)] rounded-2xl border border-slate-200 bg-white p-3 shadow-md"
           style={{
-            bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.6rem)',
             width: 'clamp(250px, 84vw, 340px)',
           }}
         >
@@ -554,9 +752,10 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
         </div>
       )}
 
-      {/* ANCHOR 3: Bottom-Center — Minimal Roblox-Style Action Dock */}
+      {/* ANCHOR 3: Bottom-Center — Variant 3 Compact Sailing Dock (≤ 5 single-word buttons, zero scroll) */}
       <div
-        className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-slate-200/90 bg-white/95 p-1 shadow-sm"
+        ref={bottomDockRef}
+        className="pointer-events-auto absolute left-1/2 flex -translate-x-1/2 flex-nowrap items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 p-1 shadow-sm"
         style={{
           bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
           maxWidth: 'calc(100% - 1.5rem)',
@@ -570,7 +769,9 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
             className="inline-flex h-9 items-center gap-1 rounded-xl bg-sky-600 px-3 text-xs font-extrabold text-white transition hover:bg-sky-700 whitespace-nowrap shrink-0"
           >
             <Navigation className="h-3.5 w-3.5 shrink-0" />
-            <span>{t('openSea.courseBtn')}</span>
+            <span className={minimalMode ? 'hidden sm:inline' : 'inline'}>
+              {t('openSea.courseBtn')}
+            </span>
           </button>
         ) : (
           <button
@@ -580,13 +781,16 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
             className="inline-flex h-9 items-center gap-1 rounded-xl bg-amber-500 px-3 text-xs font-extrabold text-white transition hover:bg-amber-600 whitespace-nowrap shrink-0"
           >
             <Ship className="h-3.5 w-3.5 shrink-0" />
-            <span>{t('openSea.helmBtn')}</span>
+            <span className={minimalMode ? 'hidden sm:inline' : 'inline'}>
+              {t('openSea.helmBtn')}
+            </span>
           </button>
         )}
 
         <button
           type="button"
           onClick={() => setChartOpen((v) => !v)}
+          aria-label={t('openSea.mapBtn')}
           className={`inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold transition whitespace-nowrap shrink-0 ${
             chartOpen
               ? 'bg-sky-100 text-sky-800'
@@ -594,17 +798,18 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
           }`}
         >
           <MapIcon className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-          <span className="hidden sm:inline">{t('openSea.mapBtn')}</span>
+          <span className={minimalMode ? 'hidden' : 'hidden sm:inline'}>{t('openSea.mapBtn')}</span>
         </button>
 
         {onOpenVocab && (
           <button
             type="button"
             onClick={onOpenVocab}
+            aria-label={t('openSea.srsBtn')}
             className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-purple-600" />
-            <span className="hidden sm:inline">{t('openSea.srsBtn')}</span>
+            <span className={minimalMode ? 'hidden' : 'hidden sm:inline'}>{t('openSea.srsBtn')}</span>
           </button>
         )}
 
@@ -626,10 +831,11 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
         <button
           type="button"
           onClick={onDockAtPort}
+          aria-label={t('openSea.portBtn')}
           className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
         >
           <Anchor className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-          <span className="hidden sm:inline">{t('openSea.portBtn')}</span>
+          <span className={minimalMode ? 'hidden' : 'hidden sm:inline'}>{t('openSea.portBtn')}</span>
         </button>
       </div>
     </div>
