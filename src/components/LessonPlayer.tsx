@@ -1108,7 +1108,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {lesson.estimatedLevel === 'A1' &&
                 stage === 'choose' &&
                 exerciseIdx === 0 &&
-                !scaffolding.englishImmersionOnly &&
+                showRuNotes &&
                 (currentExercise.ruPromptHint || currentExercise.ruHint) && (
                   <p
                     data-testid="lesson-first-a1-ru-hint"

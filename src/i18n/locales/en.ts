@@ -1,4 +1,16 @@
 export const EN_TRANSLATIONS = {
+  // Foundation: WebGL recovery and safe checkout
+  'stage.retry3d': 'Retry 3D',
+  'stage.lessonFallback': '3D is unavailable. You can continue your lesson.',
+  'stage.worldFallbackTitle': '{world}: 3D view unavailable',
+  'stage.worldFallbackBody': 'Your saved progress is kept. Retry 3D or exit to choose a lesson without a live 3D world.',
+  'landing.tryWarmup': 'Try a 60-second lesson',
+  'landing.continueLearning': 'Continue learning',
+  'crypto.unavailable': 'Crypto checkout is currently unavailable.',
+  'crypto.unavailableBody': 'Do not send a payment. Preview the item for free. If you already paid, contact support@catenglish.app about your transaction.',
+  'crypto.previewOnly': 'Preview',
+  'crypto.equipPreview': 'Equip',
+
   // Brand & Top Navigation
   'brand.name': 'Catenglish',
   'brand.tagline': '3D English Playground',

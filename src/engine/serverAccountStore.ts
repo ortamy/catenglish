@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { CryptoItemId } from '../types/cryptoStore.ts';
+import { isValidCryptoItemId, isValidTronTxid } from './cryptoStoreEngine.ts';
 import type { CatOutfitId, UserProgress } from '../types/learning.ts';
 import type { ClaimSocialCrateServerResponse, GrowthStatusResponse } from '../types/growth.ts';
 import type { LinkedAccountSummary } from '../types/multiplayer.ts';
@@ -16,7 +17,7 @@ import {
   reconcileSyncedProgressWithServer,
   resolveAuthoritativeRewardSpec,
 } from './economySecurity.ts';
-import { awardActivityProgress, getTodayIso } from './progressEngine.ts';
+import { awardActivityProgress, shiftIsoDate } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
 import {
   REFERRAL_INVITER_COINS,
@@ -772,8 +773,26 @@ export class ServerAccountStore {
   > {
     return this.withLock(async () => {
       const nowMs = params.nowMs ?? Date.now();
-      const todayIso = params.todayIso ?? getTodayIso(new Date(nowMs));
-      const specResult = resolveAuthoritativeRewardSpec(params.kind, params.claimId, todayIso);
+      // The authoritative reward day is derived from server time, not a client clock.
+      // An adjacent local date is accepted only as an alias for this same UTC day,
+      // so time-zone differences do not create an extra spendable daily reward.
+      const todayIso = new Date(nowMs).toISOString().slice(0, 10);
+      const dailyPrefixes: Partial<Record<EconomyRewardKind, string>> = {
+        'quick-session-daily': 'quick-session',
+        'daily-micro-challenge': 'daily-micro',
+        'daily-game-spotlight': 'daily-game',
+      };
+      const prefix = dailyPrefixes[params.kind];
+      let claimId = params.claimId;
+      if (prefix) {
+        const clientDay = params.todayIso ?? todayIso;
+        const validLocalDays = [shiftIsoDate(todayIso, -1), todayIso, shiftIsoDate(todayIso, 1)];
+        if (!validLocalDays.includes(clientDay) || claimId !== `${prefix}:${clientDay}`) {
+          return { ok: false, status: 400, error: 'Daily reward date does not match the current server day.' };
+        }
+        claimId = `${prefix}:${todayIso}`;
+      }
+      const specResult = resolveAuthoritativeRewardSpec(params.kind, claimId, todayIso);
       if (!specResult.ok) {
         return { ok: false, status: 400, error: specResult.error };
       }
@@ -837,28 +856,40 @@ export class ServerAccountStore {
   async recordVerifiedCryptoUnlock(params: {
     token?: string | null;
     itemId: CryptoItemId;
+    txid: string;
     nowMs?: number;
-  }): Promise<void> {
-    if (!params.token) return;
-    await this.withLock(async () => {
+  }): Promise<{ ok: true; alreadyRedeemed: boolean } | { ok: false; status: number; error: string }> {
+    if (!isValidTronTxid(params.txid) || !isValidCryptoItemId(params.itemId)) {
+      return { ok: false, status: 400, error: 'Invalid verified payment reference.' };
+    }
+    if (!params.token) return { ok: false, status: 401, error: 'Sign in to redeem a verified payment.' };
+    const txid = params.txid.toLowerCase();
+    return this.withLock(async () => {
       const store = await this.adapter.load();
-      const session = this.findValidSessionInStore(store, params.token, params.nowMs ?? Date.now());
-      if (!session) return;
+      const nowMs = params.nowMs ?? Date.now();
+      const session = this.findValidSessionInStore(store, params.token, nowMs);
+      if (!session) return { ok: false, status: 401, error: 'Sign in to redeem a verified payment.' };
       const record = store.accounts[session.emailNormalized];
-      if (!record) return;
-      const nextVerified = Array.from(
-        new Set<CryptoItemId>([...(record.verifiedCryptoItemIds ?? []), params.itemId])
-      );
-      const nextOwned = Array.from(
-        new Set<CryptoItemId>([...(record.progress.ownedCryptoItemIds ?? []), params.itemId])
-      );
+      if (!record) return { ok: false, status: 401, error: 'Account not found.' };
+      const prior = store.claimedCryptoPayments[txid];
+      if (prior) {
+        if (prior.emailNormalized === session.emailNormalized && prior.itemId === params.itemId) {
+          return { ok: true, alreadyRedeemed: true };
+        }
+        return { ok: false, status: 409, error: 'This transaction has already been redeemed.' };
+      }
+      const nextVerified = Array.from(new Set<CryptoItemId>([...(record.verifiedCryptoItemIds ?? []), params.itemId]));
+      const nextOwned = Array.from(new Set<CryptoItemId>([...(record.progress.ownedCryptoItemIds ?? []), params.itemId]));
       record.verifiedCryptoItemIds = nextVerified;
-      record.progress = {
-        ...record.progress,
-        ownedCryptoItemIds: nextOwned,
+      record.progress = { ...record.progress, ownedCryptoItemIds: nextOwned };
+      record.lastSyncedAt = new Date(nowMs).toISOString();
+      store.claimedCryptoPayments[txid] = {
+        emailNormalized: session.emailNormalized,
+        itemId: params.itemId,
+        redeemedAt: record.lastSyncedAt,
       };
-      record.lastSyncedAt = new Date(params.nowMs ?? Date.now()).toISOString();
       await this.adapter.save(store);
+      return { ok: true, alreadyRedeemed: false };
     });
   }
 

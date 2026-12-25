@@ -5,7 +5,7 @@ let cachedSoftwareWebGL: boolean | null = null;
 let cachedWebGLSupported: boolean | null = null;
 let webglContextBlocked = false;
 
-const BLOCKED_ERROR_PATTERN = /blocked|disabled|BindToCurrentSequence|too many|could not create/i;
+const BLOCKED_ERROR_PATTERN = /\bblocked\b|\bdisabled\b/i;
 const SOFTWARE_GPU_PATTERN = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i;
 
 export interface WebGLCapabilityReport {
@@ -61,11 +61,7 @@ export function probeWebGLCapability(): WebGLCapabilityReport {
       failIfMajorPerformanceCaveat: false,
     });
     if (!gl) {
-      cachedWebGLSupported = false;
-      cachedSoftwareWebGL = true;
-      if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg)) {
-        webglContextBlocked = true;
-      }
+      if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg)) markWebGLContextBlocked();
       return { supported: false, isSoftwareGl: true, blocked: webglContextBlocked };
     }
 
@@ -76,11 +72,7 @@ export function probeWebGLCapability(): WebGLCapabilityReport {
     cachedSoftwareWebGL = SOFTWARE_GPU_PATTERN.test(gpu);
     return { supported: true, isSoftwareGl: cachedSoftwareWebGL, blocked: false };
   } catch {
-    cachedWebGLSupported = false;
-    cachedSoftwareWebGL = true;
-    if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg)) {
-      webglContextBlocked = true;
-    }
+    if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg)) markWebGLContextBlocked();
     return { supported: false, isSoftwareGl: true, blocked: webglContextBlocked };
   } finally {
     probeCanvas.removeEventListener('webglcontextcreationerror', onCreationError);
@@ -162,7 +154,7 @@ export function createSafeWebGLRenderer(
     }
 
     if (!gl) {
-      if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg) || !targetCanvas.getContext('webgl2')) {
+      if (BLOCKED_ERROR_PATTERN.test(creationErrorMsg)) {
         markWebGLContextBlocked();
       }
       return null;

@@ -49,7 +49,6 @@ export interface GameModeSpec {
   categoryLabel: string;
   levelRange: string;
   formatLabel: string;
-  rating: string;
   playsFullscreen: boolean;
   iconGradient: string;
   badgeAccent: string;
@@ -90,7 +89,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: '3D Open World',
     levelRange: 'A1–C2',
     formatLabel: 'Fullscreen 3D World',
-    rating: '4.9',
     playsFullscreen: true,
     iconGradient: 'from-emerald-500 to-teal-700',
     badgeAccent: 'bg-emerald-50 dark:bg-[#122621] border-emerald-200 dark:border-emerald-500/45 text-emerald-800 dark:text-emerald-200',
@@ -130,7 +128,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Speaking & AI Coach',
     levelRange: 'A1–C2',
     formatLabel: 'Voice & Text Chat',
-    rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-sky-500 to-indigo-700',
     badgeAccent: 'bg-sky-50 dark:bg-[#122434] border-sky-200 dark:border-sky-500/45 text-sky-800 dark:text-sky-200',
@@ -170,7 +167,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Co-op & Speaking Club',
     levelRange: 'A1–C2',
     formatLabel: 'Multiplayer 3D Room',
-    rating: '4.8',
     playsFullscreen: false,
     iconGradient: 'from-teal-500 to-emerald-700',
     badgeAccent: 'bg-teal-50 dark:bg-[#122726] border-teal-200 dark:border-teal-500/45 text-teal-800 dark:text-teal-200',
@@ -210,7 +206,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: '3D Sandbox & Physics',
     levelRange: 'A1–C2',
     formatLabel: '3 Sandboxes Inside',
-    rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-amber-500 to-orange-700',
     badgeAccent: 'bg-amber-50 dark:bg-[#241e13] border-amber-200 dark:border-amber-500/45 text-amber-800 dark:text-amber-200',
@@ -267,7 +262,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Morphology Detective',
     levelRange: 'A1–C2',
     formatLabel: 'Fullscreen & Quick View',
-    rating: '4.9',
     playsFullscreen: true,
     iconGradient: 'from-violet-600 to-indigo-800',
     badgeAccent: 'bg-violet-50 dark:bg-[#211936] border-violet-200 dark:border-violet-500/45 text-violet-800 dark:text-violet-200',
@@ -307,7 +301,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Phonics & First Words',
     levelRange: 'Kids · A1',
     formatLabel: 'Interactive 3D Cubes',
-    rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-rose-500 to-pink-700',
     badgeAccent: 'bg-rose-50 dark:bg-[#2a1920] border-rose-200 dark:border-rose-500/45 text-rose-800 dark:text-rose-200',
@@ -347,7 +340,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: '3D Interactive Cinema',
     levelRange: 'Kids–C1',
     formatLabel: `${CAT_CINEMA_SHOWS.length} Original Series`,
-    rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-indigo-500 to-sky-700',
     badgeAccent: 'bg-indigo-50 dark:bg-[#1b1f33] border-indigo-200 dark:border-indigo-500/45 text-indigo-800 dark:text-indigo-200',
@@ -387,7 +379,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Strategy & Speed Rounds',
     levelRange: 'A2–C2',
     formatLabel: '3D Arena Runs',
-    rating: '4.8',
     playsFullscreen: false,
     iconGradient: 'from-slate-800 to-amber-700',
     badgeAccent: 'bg-amber-50 dark:bg-[#241e13] border-amber-200 dark:border-amber-500/45 text-amber-900 dark:text-amber-200',
@@ -427,7 +418,6 @@ export const GAME_MODES: GameModeSpec[] = [
     categoryLabel: 'Co-op Lesson Marathon',
     levelRange: 'A1–C2',
     formatLabel: '2–4 Players · Local',
-    rating: '4.9',
     playsFullscreen: false,
     iconGradient: 'from-emerald-600 to-cyan-700',
     badgeAccent: 'bg-emerald-50 dark:bg-[#122621] border-emerald-200 dark:border-emerald-500/45 text-emerald-900 dark:text-emerald-200',

@@ -1,6 +1,18 @@
 import type { UiDictionary } from './en.ts';
 
 export const RU_TRANSLATIONS: Partial<UiDictionary> = {
+  // Foundation: WebGL recovery and safe checkout
+  'stage.retry3d': 'Повторить 3D',
+  'stage.lessonFallback': '3D недоступно. Вы можете продолжить урок.',
+  'stage.worldFallbackTitle': '{world}: 3D недоступно',
+  'stage.worldFallbackBody': 'Сохранённый прогресс не потерян. Повторите 3D или выйдите, чтобы выбрать урок без живого 3D-мира.',
+  'landing.tryWarmup': 'Попробовать урок за минуту',
+  'landing.continueLearning': 'Продолжить обучение',
+  'crypto.unavailable': 'Оплата криптовалютой пока недоступна.',
+  'crypto.unavailableBody': 'Не отправляйте оплату. Предмет можно посмотреть бесплатно. Если вы уже оплатили, свяжитесь с support@catenglish.app по поводу транзакции.',
+  'crypto.previewOnly': 'Примерка',
+  'crypto.equipPreview': 'Надеть',
+
   // Brand & Top Navigation
   'brand.name': 'Catenglish',
   'brand.tagline': '3D-тренажёр английского',
