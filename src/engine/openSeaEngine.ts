@@ -141,7 +141,11 @@ export function ensureOpenSeaState(progress: UserProgress): OpenSeaProgressState
   const existing = progress.meowlandProgress?.openSea;
   if (!existing) return createDefaultOpenSeaState();
   const maxHull = Math.max(60, Math.round(existing.maxHull ?? OPEN_SEA_DEFAULT_MAX_HULL));
-  const hull = Math.max(0, Math.min(maxHull, Math.round(existing.hull ?? OPEN_SEA_DEFAULT_HULL)));
+  const rawHull =
+    typeof existing.hull === 'number' && Number.isFinite(existing.hull) && existing.hull > 0
+      ? existing.hull
+      : OPEN_SEA_DEFAULT_HULL;
+  const hull = Math.max(1, Math.min(maxHull, Math.round(rawHull)));
   return {
     hull,
     maxHull,

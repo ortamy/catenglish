@@ -645,8 +645,14 @@ export function createArchipelagoIslandManager(
       const wz = island.center.z + lz;
       const dist = Math.hypot(lx, lz);
       const rawH = getArchipelagoIslandTerrainHeight(island.id, wx, wz);
-      const finalY = dist >= island.radius - 0.35 ? -0.95 : rawH;
-      tPos.setY(i, finalY);
+      const safeH = Number.isFinite(rawH) ? rawH : 0.2;
+      const skirtStart = Math.max(0.5, island.radius - 0.5);
+      let finalY = safeH;
+      if (dist >= skirtStart) {
+        const t = Math.min(1, (dist - skirtStart) / Math.max(0.1, island.radius - skirtStart));
+        finalY = safeH * (1 - t) - 1.15 * t;
+      }
+      tPos.setY(i, Number.isFinite(finalY) ? finalY : -1.0);
 
       if (rawH < 0.32) {
         cMix.copy(cSand);

@@ -504,7 +504,7 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
       {compassTargets.length > 0 && (
         <div
           ref={compassRef}
-          className="pointer-events-auto absolute left-1/2 -translate-x-1/2 top-[max(3.35rem,calc(env(safe-area-inset-top)+2.75rem))] lg:top-[max(0.75rem,env(safe-area-inset-top))]"
+          className="pointer-events-auto absolute left-1/2 -translate-x-1/2 top-[max(3.85rem,calc(env(safe-area-inset-top)+3.25rem))] lg:top-[max(0.75rem,env(safe-area-inset-top))]"
         >
           <div className="flex flex-nowrap items-center gap-1 rounded-xl border border-slate-200 bg-white/95 px-2 py-1 shadow-sm">
             <Compass className="h-3.5 w-3.5 shrink-0 text-slate-400" />
