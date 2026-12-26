@@ -46,6 +46,12 @@ export interface StoredSocialActorQuota {
   claimCount: number;
 }
 
+export interface StoredCryptoRedemption {
+  emailNormalized: string;
+  itemId: CryptoItemId;
+  redeemedAt: string;
+}
+
 export interface StoredAccountFile {
   version: 3;
   accounts: Record<string, StoredAccountRecord>;
@@ -53,6 +59,7 @@ export interface StoredAccountFile {
   referralCodes: Record<string, string>;
   claimedSocialPosts: Record<string, StoredClaimedSocialPost>;
   socialCooldownByActor: Record<string, StoredSocialActorQuota>;
+  claimedCryptoPayments: Record<string, StoredCryptoRedemption>;
 }
 
 export interface AccountPersistenceAdapter {
@@ -70,6 +77,7 @@ export function createEmptyStoredAccountFile(): StoredAccountFile {
     referralCodes: {},
     claimedSocialPosts: {},
     socialCooldownByActor: {},
+    claimedCryptoPayments: {},
   };
 }
 
@@ -116,9 +124,19 @@ export function migrateStoredAccountFile(raw: unknown): StoredAccountFile {
     }
   }
 
+  const claimedCryptoPayments: Record<string, StoredCryptoRedemption> = {};
+  for (const [txid, redemption] of Object.entries(parsed.claimedCryptoPayments ?? {})) {
+    if (/^[0-9a-f]{64}$/i.test(txid) && redemption &&
+        typeof redemption.emailNormalized === 'string' &&
+        typeof redemption.itemId === 'string' && typeof redemption.redeemedAt === 'string') {
+      claimedCryptoPayments[txid.toLowerCase()] = redemption;
+    }
+  }
+
   return {
     version: 3,
     accounts,
+    claimedCryptoPayments,
     sessions,
     referralCodes,
     claimedSocialPosts:

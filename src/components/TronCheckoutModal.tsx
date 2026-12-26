@@ -11,6 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useI18n } from '../context/I18nContext';
 import { CRYPTO_WALLET_CONFIG } from '../config/cryptoWalletConfig';
 import { estimateTrxAmount, isValidTronTxid } from '../engine/cryptoStoreEngine';
 import { QUIET_BACKDROP_PRESET, QUIET_DIALOG_PRESET } from '../engine/quietMotion';
@@ -51,6 +52,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   onEquipAndPreview,
   trackingHooks,
 }) => {
+  const { t } = useI18n();
+  const [checkoutAvailable, setCheckoutAvailable] = useState(false);
   const [checkoutState, setCheckoutState] = useState<CryptoCheckoutState>('Ready');
   const [verificationStatus, setVerificationStatus] = useState<CryptoVerificationStatus>('idle');
   const [txidInput, setTxidInput] = useState('');
@@ -92,6 +95,20 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     return () => document.removeEventListener('keydown', handleKey);
   }, [item, onClose]);
 
+  useEffect(() => {
+    setCheckoutAvailable(false);
+    if (!item || alreadyUnlocked) return;
+    const controller = new AbortController();
+    void fetch('/api/crypto/status', { credentials: 'same-origin', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const status = await response.json();
+        if (!controller.signal.aborted) setCheckoutAvailable(status.checkoutAvailable === true);
+      })
+      .catch(() => { /* Fail closed if the checkout status cannot be verified. */ });
+    return () => controller.abort();
+  }, [item?.id, alreadyUnlocked]);
+
   const qrMatrix = useMemo(
     () => generateQrCodeMatrix(CRYPTO_WALLET_CONFIG.recipientAddress),
     []
@@ -122,7 +139,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
   };
 
   const handleVerifyOnChainPayment = async () => {
-    if (!item) return;
+    if (!item || !checkoutAvailable) return;
     const cleanTxid = txidInput.trim();
     if (!isValidTronTxid(cleanTxid)) {
       setVerificationStatus('invalid_txid');
@@ -163,7 +180,8 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
     try {
       const response = await fetch('/api/crypto/verify-tron', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'CatenglishApp' },
+        credentials: 'same-origin',
         body: JSON.stringify({
           itemId: item.id,
           txid: cleanTxid,
@@ -296,6 +314,19 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           </button>
         </div>
 
+        {!checkoutAvailable ? (
+          <div className="p-5 space-y-3" data-testid="tron-checkout-unavailable" role="status">
+            {alreadyUnlocked ? (
+              <button type="button" onClick={() => onEquipAndPreview(item)} className="w-full min-h-11 rounded-xl bg-emerald-600 text-white font-semibold">{t('crypto.equipPreview')}</button>
+            ) : (
+              <>
+                <p className="font-semibold">{t('crypto.unavailable')}</p>
+                <p className="text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('crypto.unavailableBody')}</p>
+                <button type="button" onClick={handleDemoPreview} className="w-full min-h-11 rounded-xl border border-emerald-500 text-emerald-700 dark:text-emerald-300 font-semibold">{t('crypto.previewOnly')}</button>
+              </>
+            )}
+          </div>
+        ) : (
         <div className="p-4 sm:p-5 space-y-4">
           {/* Payment Stepper */}
           <div
@@ -556,6 +587,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
             </div>
           )}
         </div>
+        )}
           </m.div>
         </m.div>
       )}

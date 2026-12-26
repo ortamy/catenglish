@@ -105,3 +105,6 @@ Extends the offshore Archipelago waters (`x: [-320, 300]`, `z: [42, 455]`) witho
 
 
 
+
+### Foundation 2.0 renderer recovery
+The world renderer retains its canvas across WebGL context loss so the browser can restore the same context. The frame loop pauses on loss, input keys clear, and successful restoration resumes gameplay without recreating the world. Explicit Retry 3D recreates the renderer and may respawn the cat; persistent progress is preserved. No terrain coordinates, colliders, NPC registries or animations were changed. Real-device context-loss and performance validation remain release gates.

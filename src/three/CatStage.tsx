@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../context/I18nContext';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   createRoomEnvironmentTexture,
   createSafeWebGLRenderer,
   detectSoftwareWebGL,
+  resetSoftwareWebGLCache,
   scheduleWebGLFrame,
 } from './webglLifecycle';
 import {
@@ -45,7 +47,6 @@ import {
   resolveStageMotion,
   StagePhysicsOverride,
 } from './sceneMotion';
-import { StaticSceneFallback } from './StaticSceneFallback';
 import { buildShopPropsStage } from './shopPropsStage';
 import { createWordAssemblyStage } from './wordAssemblyStage';
 
@@ -234,9 +235,15 @@ export const CatStage: React.FC<CatStageProps> = ({
   frameless = false,
   className = '',
 }) => {
+  const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const thinkingBubbleRef = useRef<HTMLDivElement | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [rendererAttempt, setRendererAttempt] = useState(0);
+  const retryRenderer = () => {
+    resetSoftwareWebGLCache();
+    setRendererAttempt((attempt) => attempt + 1);
+  };
   const [viewportReady, setViewportReady] = useState(!deferUntilViewport);
   const [localFullscreen, setLocalFullscreen] = useState(false);
   const [osReducedMotion, setOsReducedMotion] = useState<boolean>(() => {
@@ -255,11 +262,9 @@ export const CatStage: React.FC<CatStageProps> = ({
   }, []);
 
   const effectiveReducedMotion = Boolean(
-    reducedMotion || osReducedMotion || (preferStatic3DFrame && staticSceneMode)
+    reducedMotion || osReducedMotion || staticSceneMode
   );
-  const effectiveStaticMode = preferStatic3DFrame
-    ? false
-    : Boolean(staticSceneMode || osReducedMotion);
+  const effectiveStaticMode = Boolean(staticSceneMode || osReducedMotion || (preferStatic3DFrame && reducedMotion));
 
   const isControlledFullscreen = typeof onToggleFullscreen === 'function';
   const effectiveFullscreen = isControlledFullscreen
@@ -607,7 +612,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   }, [deferUntilViewport, viewportReady]);
 
   useEffect(() => {
-    if (effectiveStaticMode || !viewportReady) return;
+    if (!viewportReady) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -622,6 +627,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       return;
     }
     const renderer: THREE.WebGLRenderer = safeRenderer;
+    setWebglFallback(false);
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -993,19 +999,24 @@ export const CatStage: React.FC<CatStageProps> = ({
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
+    let contextLost = false;
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      contextLost = true;
+      pauseLoop();
       setWebglFallback(true);
     };
     const onContextRestored = () => {
+      contextLost = false;
       setWebglFallback(false);
+      resumeLoop();
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry) return;
+      if (!entry || contextLost) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       camera.aspect = w / h;
@@ -1030,7 +1041,11 @@ export const CatStage: React.FC<CatStageProps> = ({
     };
 
     const resumeLoop = () => {
-      if (disposed || !isInViewport || isDocHidden || isLoopActive) return;
+      if (disposed || contextLost || !isInViewport || isDocHidden || isLoopActive) return;
+      if (effectiveStaticMode) {
+        forceRenderFrameRef.current?.();
+        return;
+      }
       lastTime = performance.now();
       tick();
     };
@@ -1222,7 +1237,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     }
 
     function tick() {
-      if (disposed || !isInViewport || isDocHidden) return;
+      if (disposed || contextLost || !isInViewport || isDocHidden) return;
       const now = performance.now();
       const rawDt = Math.max(0, (now - lastTime) / 1000);
       lastTime = now;
@@ -2133,12 +2148,12 @@ export const CatStage: React.FC<CatStageProps> = ({
         }
       }
 
-      if (!disposed && isInViewport && !isDocHidden) {
+      if (!disposed && !contextLost && isInViewport && !isDocHidden && !effectiveStaticMode) {
         isLoopActive = true;
         cancelPendingFrame = scheduleWebGLFrame(
           renderer,
           isSoftwareGl,
-          () => disposed || !isInViewport || isDocHidden,
+          () => disposed || contextLost || !isInViewport || isDocHidden || effectiveStaticMode,
           tick,
           85
         );
@@ -2148,7 +2163,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     }
 
     forceRenderFrameRef.current = () => {
-      if (disposed) return;
+      if (disposed || contextLost) return;
       const s = stateRef.current;
       const spec = s.sceneSpec;
       const activeWordPlan = s.wordPlan;
@@ -2387,7 +2402,8 @@ export const CatStage: React.FC<CatStageProps> = ({
       }
     };
 
-    tick();
+    if (effectiveStaticMode) forceRenderFrameRef.current?.();
+    else tick();
 
     return () => {
       disposed = true;
@@ -2430,7 +2446,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       envTex.dispose();
       renderer.dispose();
     };
-  }, [effectiveStaticMode, viewportReady, frameless]);
+  }, [effectiveStaticMode, viewportReady, frameless, rendererAttempt]);
 
   const handleResetView = () => {
     stateRef.current.cameraResetRequested = true;
@@ -2524,18 +2540,23 @@ export const CatStage: React.FC<CatStageProps> = ({
           : sceneSpec.accessibleText}
       </span>
 
-      {!webglFallback && !effectiveStaticMode ? (
-        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      ) : frameless ? (
+      {/* Keep the mounted canvas alive on context loss so WebGL can restore it. */}
+      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" aria-hidden={webglFallback} />
+      {webglFallback && (frameless ? (
         <div
           data-testid="cat-3d-frameless-fallback"
           role="img"
           aria-label={sceneSpec.accessibleText}
-          className="w-full h-full bg-transparent"
+          className="absolute inset-0 bg-transparent"
         />
       ) : (
-        <StaticSceneFallback scene={sceneSpec} onReplay={onReplay} />
-      )}
+        <div className="absolute inset-0 z-10 bg-white dark:bg-[var(--surface-card)] flex flex-col items-center justify-center gap-3 p-5 text-center" role="status">
+          <Cat className="h-9 w-9 text-emerald-600" aria-hidden="true" />
+          <p className="text-sm font-semibold">{sceneSpec.accessibleText}</p>
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">{t('stage.lessonFallback')}</p>
+          <button type="button" onClick={retryRenderer} className="min-h-11 px-4 rounded-xl border border-emerald-500 font-semibold text-emerald-700 dark:text-emerald-300">{t('stage.retry3d')}</button>
+        </div>
+      ))}
 
       {/* 3D-Projected Floating Thinking / Typing Bubble above active cat */}
       {!frameless && !webglFallback && !effectiveStaticMode && (

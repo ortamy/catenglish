@@ -114,7 +114,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onMeow,
   onSpeak,
 }) => {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const demoSectionRef = useRef<HTMLElement | null>(null);
   const scrollTrackedRef = useRef(false);
 
@@ -131,7 +131,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
     Object.values(progress.lessonRecords ?? {}).some((record) => record.completedCount > 0) ||
     Boolean(progress.onboardingConfirmed);
 
-  const dashboardCtaLabel = isReturning ? 'Continue learning' : 'Open Dashboard';
+  const dashboardCtaLabel = isReturning ? t('landing.continueLearning') : t('nav.dashboard');
+  const handleHeroCta = () => {
+    if (isReturning || !onFooterNavigate) {
+      handleOpenDashboardCta('hero');
+      return;
+    }
+    trackProductEvent('hero_cta_click', { source: 'hero', returning: false });
+    onFooterNavigate('warmup');
+  };
   const disableMotion = Boolean(progress.reducedMotion || progress.staticSceneMode);
 
   useEffect(() => {
@@ -241,10 +249,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <button
               type="button"
               data-testid="landing-hero-cta"
-              onClick={() => handleOpenDashboardCta('hero')}
+              onClick={handleHeroCta}
               className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <span>{dashboardCtaLabel}</span>
+              <span>{isReturning ? dashboardCtaLabel : t('landing.tryWarmup')}</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>

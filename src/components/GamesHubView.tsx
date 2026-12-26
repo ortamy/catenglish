@@ -1,6 +1,6 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { m } from 'motion/react';
-import { ArrowRight, CheckCircle2, Coins, Gamepad2, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Coins, Gamepad2, Sparkles } from 'lucide-react';
 import { isMeowboundEnabled } from '../config/featureFlags';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { Skeleton } from './Skeleton';
@@ -254,10 +254,6 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                       <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
                         {mode.title}
                       </h2>
-                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-700 dark:text-amber-400 tabular-nums shrink-0">
-                        {mode.rating}
-                        <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                      </span>
                     </div>
 
                     <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">

@@ -9,7 +9,6 @@ import {
   Compass,
   MapPin,
   Play,
-  Star,
   Users,
 } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
@@ -164,10 +163,6 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
                   <h1 className="font-display text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
                     Meowland
                   </h1>
-                  <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
-                    <span>4.9</span>
-                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                  </span>
                   <span className="inline-flex items-center rounded-lg bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 px-2 py-0.5 font-mono text-xs font-bold text-emerald-800 dark:text-emerald-300 whitespace-nowrap shrink-0">
                     {GRAND_WORLD_SPEC.level}
                   </span>

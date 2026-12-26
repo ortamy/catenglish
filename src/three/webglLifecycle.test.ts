@@ -210,3 +210,23 @@ test('Landing below-the-fold 3D scenes defer WebGL initialization until near vie
     assert.ok(src.includes('IntersectionObserver'), `${rel} uses IntersectionObserver`);
   }
 });
+
+test('transient WebGL context allocation failure does not permanently disable other stages', () => {
+  resetSoftwareWebGLCache();
+  const prevDoc = (globalThis as { document?: unknown }).document;
+  let fail = true;
+  const gl = { RENDERER: 0x1f01, getExtension: () => null, getParameter: () => 'GPU' };
+  const canvas = { addEventListener() {}, removeEventListener() {}, getContext: () => fail ? null : gl };
+  (globalThis as { document: unknown }).document = { createElement: () => canvas };
+  const fakeModule = { WebGLRenderer: class FakeRenderer {} as unknown as new () => never };
+  try {
+    assert.equal(createSafeWebGLRenderer({}, fakeModule), null);
+    assert.equal(isWebGLContextBlocked(), false);
+    fail = false;
+    assert.ok(createSafeWebGLRenderer({}, fakeModule));
+  } finally {
+    resetSoftwareWebGLCache();
+    if (prevDoc === undefined) delete (globalThis as { document?: unknown }).document;
+    else (globalThis as { document: unknown }).document = prevDoc;
+  }
+});

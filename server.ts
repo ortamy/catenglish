@@ -1218,6 +1218,21 @@ async function startServer() {
     });
   });
 
+  app.get('/api/crypto/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (isProd || process.env.TRON_STAGING_REDEMPTION_ENABLED !== 'true') {
+      res.json({ checkoutAvailable: false });
+      return;
+    }
+    try {
+      const { token } = extractSessionToken(req);
+      const authenticated = Boolean(token && (await accountStore.getSessionAccount(token)).ok);
+      res.json({ checkoutAvailable: authenticated });
+    } catch {
+      res.status(503).json({ checkoutAvailable: false });
+    }
+  });
+
   app.post('/api/crypto/verify-tron', async (req, res) => {
     if (!enforceIpRateLimit(verifyTronRateLimiter, req, res)) return;
 
@@ -1244,6 +1259,23 @@ async function startServer() {
     }
 
     const cleanTxid = rawTxid.toLowerCase();
+    // The snapshot ledger is serialized inside one server instance only. On-chain
+    // redemptions remain disabled unless a single-replica staging operator opts in.
+    if (isProd || process.env.TRON_STAGING_REDEMPTION_ENABLED !== 'true') {
+      res.status(503).json({ verified: false, verificationStatus: 'network_unavailable', error: 'Crypto redemption is unavailable. Do not send a payment.' });
+      return;
+    }
+    const { token: sessionToken, viaCookie } = extractSessionToken(req);
+    if (viaCookie && !verifyCookieCsrf(req, res)) return;
+    try {
+      if (!sessionToken || !(await accountStore.getSessionAccount(sessionToken)).ok) {
+        res.status(401).json({ verified: false, error: 'Sign in before redeeming a verified payment.' });
+        return;
+      }
+    } catch {
+      res.status(503).json({ verified: false, error: 'Account verification is temporarily unavailable.' });
+      return;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
 
@@ -1291,12 +1323,14 @@ async function startServer() {
         return;
       }
 
-      const { token: sessionToken } = extractSessionToken(req);
-      if (sessionToken) {
-        await accountStore.recordVerifiedCryptoUnlock({
-          token: sessionToken,
-          itemId: item.id,
-        });
+      const redemption = await accountStore.recordVerifiedCryptoUnlock({
+        token: sessionToken,
+        itemId: item.id,
+        txid: cleanTxid,
+      });
+      if (!redemption.ok) {
+        res.status(redemption.status).json({ verified: false, error: redemption.error });
+        return;
       }
 
       res.json({

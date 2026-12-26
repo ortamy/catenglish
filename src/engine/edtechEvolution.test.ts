@@ -280,7 +280,7 @@ test('Upgrade 3: Economy anti-spoofing, ServerAccountStore idempotent claims, an
   }
 
   // Server-verified crypto unlock survives subsequent client sync without unverified spoofs
-  await store.recordVerifiedCryptoUnlock({ token: reg.token, itemId: 'aurora-halo-ring' });
+  await store.recordVerifiedCryptoUnlock({ token: reg.token, itemId: 'aurora-halo-ring', txid: 'a'.repeat(64) });
   const syncAfterSpoof = await store.syncProgress(reg.token, {
     ...reg.progress,
     ownedCryptoItemIds: ['aurora-halo-ring', 'neon-rooftop-night'],

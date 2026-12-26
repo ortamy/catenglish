@@ -5,6 +5,7 @@ import {
   createRoomEnvironmentTexture,
   createSafeWebGLRenderer,
   detectSoftwareWebGL,
+  resetSoftwareWebGLCache,
   scheduleWebGLFrame,
 } from './webglLifecycle';
 import {
@@ -345,6 +346,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const friendOverlayRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [webglFallback, setWebglFallback] = useState(false);
+  const [rendererAttempt, setRendererAttempt] = useState(0);
+  const retryRenderer = () => {
+    resetSoftwareWebGLCache();
+    setRendererAttempt((attempt) => attempt + 1);
+  };
   const [camMenuOpen, setCamMenuOpen] = useState(false);
   const camMenuRef = useRef<HTMLDivElement | null>(null);
   const [hudCoords, setHudCoords] = useState<Vec3Town>(locSpec.spawn.position);
@@ -849,6 +855,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       return;
     }
     const renderer: THREE.WebGLRenderer = safeRenderer;
+    setWebglFallback(false);
 
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);
@@ -1737,19 +1744,27 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
+    let contextLost = false;
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      contextLost = true;
+      cancelPending?.();
+      cancelPending = null;
+      stateRef.current.keys.clear();
       setWebglFallback(true);
     };
     const onContextRestored = () => {
+      contextLost = false;
       setWebglFallback(false);
+      lastTime = performance.now();
+      tick();
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (!entry) return;
+      if (!entry || contextLost) return;
       const w = Math.max(1, Math.floor(entry.contentRect.width));
       const h = Math.max(1, Math.floor(entry.contentRect.height));
       camera.aspect = w / h;
@@ -2021,7 +2036,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let camAnchorY = spec.spawn.position.y;
 
     function tick() {
-      if (disposed || pausedForHidden) return;
+      if (disposed || contextLost || pausedForHidden) return;
       const now = performance.now();
       const s = stateRef.current;
       const rawDt = Math.min(isSoftwareGl ? 0.1 : 0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -3084,11 +3099,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      if (!pausedForHidden && !stateRef.current.staticSceneMode) {
+      if (!contextLost && !pausedForHidden && !stateRef.current.staticSceneMode) {
         cancelPending = scheduleWebGLFrame(
           renderer,
           isSoftwareGl,
-          () => disposed || pausedForHidden || stateRef.current.staticSceneMode,
+          () => disposed || contextLost || pausedForHidden || stateRef.current.staticSceneMode,
           tick,
           80
         );
@@ -3160,7 +3175,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       envTex.dispose();
       renderer.dispose();
     };
-  }, [locationId]);
+  }, [locationId, rendererAttempt]);
 
   const isDarkAtmosphere = locSpec.atmosphere !== 'day';
 
@@ -3180,17 +3195,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)]'
       } ${isDarkAtmosphere ? 'bg-slate-950' : 'bg-[#eef5f1] dark:bg-[var(--stage-backdrop)]'} ${className}`}
     >
-      {!webglFallback ? (
-        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-50 dark:bg-[var(--surface-subtle)]">
-          <Cat className="w-8 h-8 text-emerald-600 mb-2" />
-          <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">
-            {locSpec.title} 3D stage is in fallback view
+      {/* Preserve the lost canvas for the browser's context-restored event. */}
+      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" aria-hidden={webglFallback} />
+      {webglFallback && (
+        <div className="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-3 p-8 text-center bg-[var(--surface-canvas)]" role="status">
+          <Cat className="w-10 h-10 text-emerald-600" aria-hidden="true" />
+          <p className="font-display text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
+            {t('stage.worldFallbackTitle', { world: locSpec.title })}
           </p>
-          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1">
-            Use the hotspots and Action Chat console to practice English commands here.
+          <p className="max-w-sm text-sm text-slate-600 dark:text-[var(--text-muted)]">
+            {t('stage.worldFallbackBody')}
           </p>
+          <button type="button" onClick={retryRenderer} className="min-h-11 px-4 rounded-xl border border-emerald-500 font-semibold text-emerald-700 dark:text-emerald-300">{t('stage.retry3d')}</button>
         </div>
       )}
 
