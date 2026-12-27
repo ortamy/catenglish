@@ -236,7 +236,8 @@ export function resolveCircleVsCylinder(
 export function resolveSupportSurface(
   pos: PhysicsVec3,
   layout: WorldPhysicsLayout,
-  footAllowance = 0.22
+  footAllowance = 0.22,
+  maxWalkableY = Infinity
 ): { y: number; surfaceId: string | null; surfaceLabel: string | null } {
   const terrainY = layout.terrainHeightAt ? layout.terrainHeightAt(pos.x, pos.z) : 0;
   let bestY = terrainY;
@@ -254,7 +255,7 @@ export function resolveSupportSurface(
       const denom = ramp.lowX - ramp.highX || 1;
       const t = clamp((pos.x - ramp.highX) / denom, 0, 1);
       const rampY = ramp.highY + t * (ramp.lowY - ramp.highY);
-      if (pos.y >= rampY - 0.35 && rampY >= bestY) {
+      if (pos.y >= rampY - 0.35 && rampY >= bestY && rampY <= maxWalkableY) {
         bestY = rampY;
         surfaceId = ramp.id;
         surfaceLabel = ramp.label;
@@ -268,7 +269,7 @@ export function resolveSupportSurface(
     const withinX = pos.x >= box.minX - footAllowance && pos.x <= box.maxX + footAllowance;
     const withinZ = pos.z >= box.minZ - footAllowance && pos.z <= box.maxZ + footAllowance;
     const stepTolerance = box.stepUpTolerance ?? 0.22;
-    if (withinX && withinZ && pos.y >= topY - stepTolerance && topY >= bestY) {
+    if (withinX && withinZ && pos.y >= topY - stepTolerance && topY >= bestY && topY <= maxWalkableY) {
       bestY = topY;
       surfaceId = box.id;
       surfaceLabel = box.label;
@@ -282,7 +283,7 @@ export function resolveSupportSurface(
     const dz = pos.z - cyl.z;
     const reach = cyl.radius + footAllowance;
     const stepTolerance = cyl.stepUpTolerance ?? 0.22;
-    if (dx * dx + dz * dz <= reach * reach && pos.y >= topY - stepTolerance && topY >= bestY) {
+    if (dx * dx + dz * dz <= reach * reach && pos.y >= topY - stepTolerance && topY >= bestY && topY <= maxWalkableY) {
       bestY = topY;
       surfaceId = cyl.id;
       surfaceLabel = cyl.label;
@@ -459,6 +460,9 @@ export function resolveCatWorldCollisions(
         continue;
       }
 
+      // Broad phase avoids allocating closest-point results for distant scenery.
+      if (x <= box.minX - catRadius || x >= box.maxX + catRadius ||
+          z <= box.minZ - catRadius || z >= box.maxZ + catRadius) continue;
       const res = resolveCircleVsBox(x, z, catRadius, box);
       if (res.collided) {
         passCollided = true;
@@ -482,6 +486,10 @@ export function resolveCatWorldCollisions(
         continue;
       }
 
+      const reach = catRadius + cyl.radius;
+      const dx = x - cyl.x;
+      const dz = z - cyl.z;
+      if (dx * dx + dz * dz >= reach * reach) continue;
       const res = resolveCircleVsCylinder(x, z, catRadius, cyl.x, cyl.z, cyl.radius);
       if (res.collided) {
         passCollided = true;
@@ -501,6 +509,10 @@ export function resolveCatWorldCollisions(
       if (catMaxY <= actorMinY + 0.06 || catMinY >= actorMaxY - 0.25) {
         continue;
       }
+      const reach = catRadius + actor.radius;
+      const dx = x - actor.x;
+      const dz = z - actor.z;
+      if (dx * dx + dz * dz >= reach * reach) continue;
       const res = resolveCircleVsCylinder(x, z, catRadius, actor.x, actor.z, actor.radius);
       if (res.collided) {
         passCollided = true;
@@ -523,20 +535,24 @@ export function resolveCatWorldCollisions(
     if (x < minX) {
       x = minX;
       hitBounds = true;
+      passCollided = true;
     } else if (x > maxX) {
       x = maxX;
       hitBounds = true;
+      passCollided = true;
     }
 
     if (z < minZ) {
       z = minZ;
       hitBounds = true;
+      passCollided = true;
     } else if (z > maxZ) {
       z = maxZ;
       hitBounds = true;
+      passCollided = true;
     }
 
-    if (!passCollided && pass >= 2) {
+    if (!passCollided) {
       break;
     }
   }
@@ -674,11 +690,15 @@ export function stepCatPhysics(
       body.velY -= CAT_PHYSICS_GRAVITY * subDt;
       const nextY = body.pos.y + body.velY * subDt;
 
-      // Re-check support at nextY when descending so we never tunnel past a stepped plinth tier or sloped terrain.
+      // Sweep from the previous foot height when descending, rather than merely
+      // testing the next point.  A fast fall can cross a thin surface by more
+      // than its step-up tolerance in one fixed step.
       const terrainFloorY = layout.terrainHeightAt ? layout.terrainHeightAt(body.pos.x, body.pos.z) : 0;
       const landingSupport = resolveSupportSurface(
-        { x: body.pos.x, y: Math.max(terrainFloorY, nextY), z: body.pos.z },
-        layout
+        { x: body.pos.x, y: Math.max(terrainFloorY, body.pos.y), z: body.pos.z },
+        layout,
+        0.22,
+        body.pos.y + 0.001
       );
 
       if (nextY <= landingSupport.y && body.velY <= 0) {

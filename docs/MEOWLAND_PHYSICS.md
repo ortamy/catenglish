@@ -9,7 +9,7 @@
   - Golden sandy beach gently slopes below `y = 0` into shallow wading surf (`z < 34.4`), bordered by `deep-ocean-barrier`.
   - Timber Ocean Pier (`x = -19.5`, `y = 0.24`) extends south to Lighthouse Breakwater Island (`y = 0.28`, `z >= 41.2`).
 
-Walkable elevated surfaces (`BoxCollider.topSurfaceY`, `CylinderCollider.topSurfaceY`, `RampCollider`) are resolved in `resolveSupportSurface()` (`src/engine/catPhysicsEngine.ts`) before gravity integration.
+Walkable elevated surfaces (`BoxCollider.topSurfaceY`, `CylinderCollider.topSurfaceY`, `RampCollider`) are resolved in `resolveSupportSurface()` (`src/engine/catPhysicsEngine.ts`) before gravity integration. Descending fixed steps sweep from the previous foot height, so thin decks are not missed when the next foot position crosses their step-up allowance; tops above the previous foot height cannot cause an upward landing snap.
 
 Server multiplayer rooms (`MultiplayerRoomManager` in `src/engine/multiplayerRoomManager.ts`) clamp `'grand-world'` coordinates to `[-54, 54] × [-46, 46]` with Y in `[-0.5, 6.5]` (allowing both Emerald Cove shallow wading and Pine Peaks Summit Overlook props/players), while compact rooms clamp Y to `[0, 4.5]`.
 
@@ -27,8 +27,9 @@ All new static props, biome obstacles, and player-placed solids use explicit gro
 - **`mergeDynamicLayoutColliders(baseLayout, extra)`**: Non-destructively augments static location layouts with live runtime colliders (e.g., player-placed props from `buildPlacedPropColliders()`).
 
 ### Collision & Unstuck Safeguards (`resolveCatWorldCollisions`)
-- Iterative circle-vs-AABB and circle-vs-cylinder projection runs up to **6 convergence passes** (breaking early after pass 2 once zero penetration occurs), eliminating corner wedging across dense clusters (pines + boulders + walls + other cats) while preserving tangential slide movement.
+- Iterative circle-vs-AABB and circle-vs-cylinder projection runs up to **6 convergence passes** (breaking immediately after a pass without penetration or boundary correction), eliminating corner wedging across dense clusters (pines + boulders + walls + other cats) while preserving tangential slide movement.
 - `CatActorCollider` proxies guard player-vs-NPC and player-vs-remote-friend spacing (`radius = 0.38m`).
+- Box/cylinder/actor broad-phase rejection skips distant primitives before allocating detailed collision projections. Boundary correction forces another convergence pass, preserving contact resolution.
 
 ---
 
@@ -108,3 +109,8 @@ Extends the offshore Archipelago waters (`x: [-320, 300]`, `z: [42, 455]`) witho
 
 ### Foundation 2.0 renderer recovery
 The world renderer retains its canvas across WebGL context loss so the browser can restore the same context. The frame loop pauses on loss, input keys clear, and successful restoration resumes gameplay without recreating the world. Explicit Retry 3D recreates the renderer and may respawn the cat; persistent progress is preserved. No terrain coordinates, colliders, NPC registries or animations were changed. Real-device context-loss and performance validation remain release gates.
+
+### Gameplay / rendering pass (night 2026-12-27)
+- Mainland terrain stays 280 × 280m with 140 × 140 quads (**39,200 triangles**): remapped that unchanged budget to 1.00 × 0.86m central cells across the playable area, coarser distant terrain, using the existing analytical height function. Tests compare triangle interpolation with collision height over >25k samples and require reduced mean error. Deterministic, ±3% world-space tint adds subdued grass/sand variation without extra assets or draw calls. Semantic biome palettes, colliders, island coordinates, bounds and props remain unchanged.
+- In the Meowland stage reduced-motion translation follows the same fixed physics steps as usual; click destinations never teleport through solid obstacles. Decorative gait, camera sweeps, orbit damping and unsolicited jumps remain suppressed. UI-focused fields and buttons retain native keyboard semantics; input-locked scenes ignore touch motion and clear pending jumps/click paths.
+- Static scene setting is observed without rebuilding WebGL. Visibility/intersection changes cancel the live frame chain; resumption resets the time origin and starts at most one chain. Context recovery uses the same path. Static mode remains a paused 3D render, not a flat fallback. The release still requires real-device WebGL/FPS validation; tests here cover deterministic engine math and source integration.

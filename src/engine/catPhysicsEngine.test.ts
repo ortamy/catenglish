@@ -517,3 +517,41 @@ test('Anchored entity factories & placed prop colliders enforce bottom-center gr
 
 
 
+
+test('Fast descending cats land on a thin raised top even when one step crosses its tolerance', () => {
+  const platform = createAnchoredBoxEntity({
+    id: 'thin-platform', label: 'Thin platform', x: 0, z: 0,
+    halfX: 1, halfZ: 1, baseY: 0.9, height: 0.1,
+    walkableTop: true, stepUpTolerance: 0.05,
+  }).collider;
+  const layout = {
+    locationId: 'thin-platform', bounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3, margin: 0.4 },
+    boxes: [platform], cylinders: [], ramps: [], portals: [],
+  };
+  const body = createCatPhysicsBody({ x: 0, y: 1.08, z: 0 });
+  body.grounded = false;
+  body.velY = -10;
+  const event = stepCatPhysics(body, layout, { rawDt: CAT_PHYSICS_FIXED_DT, moveDir: { x: 0, z: 0 } });
+  assert.equal(body.pos.y, 1);
+  assert.equal(body.velY, 0);
+  assert.equal(event.justLanded, true);
+  assert.equal(event.standingOnSurfaceId, 'thin-platform');
+  const below = createCatPhysicsBody({ x: 0, y: 0.8, z: 0 });
+  below.grounded = false;
+  below.velY = -4;
+  stepCatPhysics(below, layout, { rawDt: CAT_PHYSICS_FIXED_DT, moveDir: { x: 0, z: 0 } });
+  assert.ok(below.pos.y < 0.8, 'falling below the top cannot snap upwards');
+});
+
+test('Bounds projection still rechecks nearby solids, while distant scenery converges after one pass', () => {
+  const layout = {
+    locationId: 'bounds', bounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4, margin: 0.4 },
+    boxes: [], cylinders: [{ id: 'away', label: 'Away', x: -2, z: 2, radius: 0.4, minY: 0, maxY: 2 }],
+    ramps: [], portals: [],
+  };
+  const clear = resolveCatWorldCollisions({ x: 0, y: 0, z: 0 }, layout);
+  assert.deepEqual({ x: clear.x, z: clear.z, blocked: clear.blockedByColliderId }, { x: 0, z: 0, blocked: null });
+  const clamped = resolveCatWorldCollisions({ x: 4.5, y: 0, z: 0 }, layout);
+  assert.equal(clamped.x, 3.6);
+  assert.equal(clamped.hitBounds, true);
+});

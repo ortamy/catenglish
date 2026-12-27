@@ -499,6 +499,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     syncAppearanceNow: null as (() => void) | null,
     syncRemotePlayersNow: null as (() => void) | null,
     syncMeowlandDynamicNow: null as (() => void) | null,
+    refreshRenderModeNow: null as (() => void) | null,
   });
 
   useEffect(() => {
@@ -508,6 +509,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.equippedOutfits = equippedOutfits;
     s.professorAccessories = professorAccessories;
     s.reducedMotion = reducedMotion;
+    if (reducedMotion) {
+      s.jumpQueued = false;
+      s.physicsBody.jumpBuffered = false;
+    }
     s.staticSceneMode = staticSceneMode;
     s.playbackRate = playbackRate;
     s.activeHotspotId = activeHotspotId;
@@ -556,6 +561,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     if (inputLocked) {
       s.keys.clear();
       s.jumpQueued = false;
+      s.physicsBody.jumpBuffered = false;
+      s.clickTarget = null;
     }
     if (helmMode === 'free-sail' && s.lastHelmMode !== 'free-sail') {
       if (s.activeVoyage) {
@@ -763,6 +770,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     equippedOutfits,
     professorAccessories,
     reducedMotion,
+    staticSceneMode,
     playbackRate,
     activeHotspotId,
     focusDestination,
@@ -814,6 +822,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onOpenSeaObjectClick,
     inputLocked,
   ]);
+
+  // Keep the scene and its player position alive while changing the render
+  // preference; do not rebuild WebGL or silently leave the loop stopped.
+  useEffect(() => {
+    stateRef.current.refreshRenderModeNow?.();
+  }, [staticSceneMode]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -1450,8 +1464,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const key = e.key.toLowerCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+          (e.target as HTMLElement | null)?.isContentEditable ||
+          (tag === 'BUTTON' && (key === ' ' || key.startsWith('arrow')))) return;
       if (key === 'e') {
         const st = stateRef.current;
         if (st.currentNearInteractTarget && st.onInteractRequested) {
@@ -1474,6 +1490,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             st.jumpQueued = true;
           }
         } else {
+          e.preventDefault();
           stateRef.current.keys.add(key);
         }
       }
@@ -1751,13 +1768,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       cancelPending?.();
       cancelPending = null;
       stateRef.current.keys.clear();
+      stateRef.current.jumpQueued = false;
+      stateRef.current.physicsBody.jumpBuffered = false;
       setWebglFallback(true);
     };
     const onContextRestored = () => {
       contextLost = false;
       setWebglFallback(false);
-      lastTime = performance.now();
-      tick();
+      refreshRenderMode();
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
@@ -1777,6 +1795,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let cancelPending: (() => void) | null = null;
     let disposed = false;
     let pausedForHidden = typeof document !== 'undefined' ? document.hidden : false;
+    let pausedForOffscreen = false;
     let lastTime = performance.now();
     let elapsed = 0;
 
@@ -2036,7 +2055,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let camAnchorY = spec.spawn.position.y;
 
     function tick() {
-      if (disposed || contextLost || pausedForHidden) return;
+      if (disposed || contextLost || pausedForHidden || pausedForOffscreen) return;
       const now = performance.now();
       const s = stateRef.current;
       const rawDt = Math.min(isSoftwareGl ? 0.1 : 0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -2077,8 +2096,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       });
 
       // Gather manual WASD / Arrow / Touch input
-      let moveX = s.touchVectorRef?.current.x ?? 0;
-      let moveZ = s.touchVectorRef?.current.z ?? 0;
+      let moveX = s.inputLocked ? 0 : s.touchVectorRef?.current.x ?? 0;
+      let moveZ = s.inputLocked ? 0 : s.touchVectorRef?.current.z ?? 0;
       if (s.keys.has('w') || s.keys.has('arrowup')) moveZ -= 1;
       if (s.keys.has('s') || s.keys.has('arrowdown')) moveZ += 1;
       if (s.keys.has('a') || s.keys.has('arrowleft')) moveX -= 1;
@@ -2299,12 +2318,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
         latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
           rawDt,
-          playbackRate: s.playbackRate,
+          playbackRate: s.reducedMotion ? 1 : s.playbackRate,
           moveDir: moveVec,
           moveSpeed: 4.6,
           jumpRequested: jumpReq,
           otherCats: allOtherCatsPool,
-          reducedMotion: s.reducedMotion,
+          reducedMotion: false,
         });
 
         s.catPos.x = s.physicsBody.pos.x;
@@ -2312,7 +2331,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.catPos.z = s.physicsBody.pos.z;
 
         const desiredYaw = Math.atan2(moveX, moveZ);
-        s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * Math.min(1, 12 * dt);
+        s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * (s.reducedMotion ? 1 : Math.min(1, 12 * dt));
         isMoving = true;
       } else if (s.voicePlan && s.voiceRuntime) {
         // Real Fixed-Step Physics Voice Command Controller (slides around colliders, climbs plinths, crosses portals)
@@ -2471,34 +2490,28 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           moveVec.z = 0;
           latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
             rawDt,
-            playbackRate: s.playbackRate,
+            playbackRate: s.reducedMotion ? 1 : s.playbackRate,
             moveDir: moveVec,
             jumpRequested: jumpReq,
             otherCats: allOtherCatsPool,
-            reducedMotion: s.reducedMotion,
+            reducedMotion: false,
           });
-        } else if (s.reducedMotion) {
-          const snapped = resolveCatWorldCollisions(s.clickTarget, activePhysicsLayout, {
-            otherCats: allOtherCatsPool,
-          });
-          s.physicsBody.pos.x = snapped.x;
-          s.physicsBody.pos.z = snapped.z;
-          s.clickTarget = null;
-          townEnv.setTrajectoryPath([], null);
         } else {
+          // Reduced motion disables decorative sweeps, not world collision.
+          // A pointer destination is never teleported through a wall.
           moveVec.x = dx / dist;
           moveVec.z = dz / dist;
           latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
             rawDt,
-            playbackRate: s.playbackRate,
+            playbackRate: s.reducedMotion ? 1 : s.playbackRate,
             moveDir: moveVec,
             moveSpeed: 4.4,
             jumpRequested: jumpReq,
             otherCats: allOtherCatsPool,
-            reducedMotion: s.reducedMotion,
+            reducedMotion: false,
           });
           const desiredYaw = Math.atan2(dx, dz);
-          s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * Math.min(1, 12 * dt);
+          s.catYaw += shortestAngleDiff(s.catYaw, desiredYaw) * (s.reducedMotion ? 1 : Math.min(1, 12 * dt));
           isMoving = true;
 
           // Clear target if blocked against an obstacle close to target
@@ -2523,11 +2536,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
         latestPhysics = stepCatPhysics(s.physicsBody, activePhysicsLayout, {
           rawDt,
-          playbackRate: s.playbackRate,
+          playbackRate: s.reducedMotion ? 1 : s.playbackRate,
           moveDir: moveVec,
           jumpRequested: jumpReq,
           otherCats: allOtherCatsPool,
-          reducedMotion: s.reducedMotion,
+          reducedMotion: false,
         });
         s.catPos.x = s.physicsBody.pos.x;
         s.catPos.y = s.physicsBody.pos.y;
@@ -3073,6 +3086,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       controls.enabled = !s.inputLocked && s.helmMode !== 'paused-event';
+      controls.enableDamping = !isSoftwareGl && !s.reducedMotion;
       controls.update();
       renderer.render(threeScene, camera);
 
@@ -3099,28 +3113,50 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
-      if (!contextLost && !pausedForHidden && !stateRef.current.staticSceneMode) {
+      if (!contextLost && !pausedForHidden && !pausedForOffscreen && !stateRef.current.staticSceneMode) {
         cancelPending = scheduleWebGLFrame(
           renderer,
           isSoftwareGl,
-          () => disposed || contextLost || pausedForHidden || stateRef.current.staticSceneMode,
+          () => disposed || contextLost || pausedForHidden || pausedForOffscreen || stateRef.current.staticSceneMode,
           tick,
           80
         );
       }
     }
 
-    const onVisibilityChange = () => {
-      pausedForHidden = typeof document !== 'undefined' && document.hidden;
-      if (pausedForHidden) {
-        cancelPending?.();
-        cancelPending = null;
+    function refreshRenderMode() {
+      cancelPending?.();
+      cancelPending = null;
+      if (disposed || contextLost || pausedForHidden || pausedForOffscreen ||
+          stateRef.current.staticSceneMode) {
         stateRef.current.keys.clear();
-      } else {
-        lastTime = performance.now();
-        tick();
+        stateRef.current.jumpQueued = false;
+        stateRef.current.physicsBody.jumpBuffered = false;
+        if (!disposed && !contextLost && !pausedForHidden && !pausedForOffscreen) {
+          renderer.render(threeScene, camera);
+        }
+        return;
       }
+      // Restart precisely one chain; discard time spent paused.
+      lastTime = performance.now();
+      tick();
+    }
+    stateRef.current.refreshRenderModeNow = refreshRenderMode;
+    const onVisibilityChange = () => {
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (hidden === pausedForHidden) return;
+      pausedForHidden = hidden;
+      refreshRenderMode();
     };
+    const intersectionObserver = typeof IntersectionObserver === 'undefined' ? null :
+      new IntersectionObserver(([entry]) => {
+        if (!entry) return;
+        const offscreen = !entry.isIntersecting;
+        if (offscreen === pausedForOffscreen) return;
+        pausedForOffscreen = offscreen;
+        refreshRenderMode();
+      });
+    intersectionObserver?.observe(container);
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
@@ -3132,6 +3168,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       stateRef.current.syncAppearanceNow = null;
       stateRef.current.syncRemotePlayersNow = null;
       stateRef.current.syncMeowlandDynamicNow = null;
+      stateRef.current.refreshRenderModeNow = null;
+      intersectionObserver?.disconnect();
       cancelPending?.();
       cancelPending = null;
       if (typeof document !== 'undefined') {

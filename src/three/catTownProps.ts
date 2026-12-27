@@ -10,6 +10,7 @@ import {
   GRAND_WORLD_PALM_TREES,
   GRAND_WORLD_PINE_TREES,
   GRAND_WORLD_WATER_LEVEL,
+  GRAND_WORLD_SPEC,
   LOCATION_TREE_POSITIONS,
   TownHotspot,
   TownLocationId,
@@ -27,6 +28,7 @@ import {
 } from './archipelagoIslandProps';
 import { TUNNEL_DIMENSIONS } from './catEnergyState';
 import { CatMaterialLibrary } from './catMaterials';
+import { MAINLAND_TERRAIN_HALF_EXTENT, MAINLAND_TERRAIN_SEGMENTS, mainlandTerrainCoordinate, mainlandTerrainTint } from './meowlandTerrainMesh';
 
 export interface TownHotspotVisual {
   hotspot: TownHotspot;
@@ -349,18 +351,26 @@ export function buildCatTownEnvironment(
   }[] = [];
 
   if (locationId === 'grand-world') {
-    // Sculpted 280x280 continuous heightfield terrain with per-vertex biome colors (meadow, sand cove, seabed, granite, snow)
-    const terrainGeo = trackGeo(new THREE.PlaneGeometry(280, 280, 140, 140));
+    // Sculpted heightfield: spend the same triangles on reachable coast, ridges,
+    // bridges and paths instead of uniform distant terrain.
+    const terrainGeo = trackGeo(new THREE.PlaneGeometry(
+      MAINLAND_TERRAIN_HALF_EXTENT * 2, MAINLAND_TERRAIN_HALF_EXTENT * 2,
+      MAINLAND_TERRAIN_SEGMENTS, MAINLAND_TERRAIN_SEGMENTS
+    ));
     terrainGeo.rotateX(-Math.PI / 2);
     const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(posAttr.count * 3);
     const tmpColor = new THREE.Color();
+    const wetSand = new THREE.Color(0xd9ba78);
+    const alpineGreen = new THREE.Color(0x529b6b);
+    const granite = new THREE.Color(0x8b9aa6);
+    const snow = new THREE.Color(0xf6fafe);
 
     for (let i = 0; i < posAttr.count; i++) {
-      const vx = posAttr.getX(i);
-      const vz = posAttr.getZ(i);
+      const vx = mainlandTerrainCoordinate(posAttr.getX(i), GRAND_WORLD_SPEC.bounds.maxX);
+      const vz = mainlandTerrainCoordinate(posAttr.getZ(i), GRAND_WORLD_SPEC.bounds.maxZ);
       const vy = getGrandWorldTerrainHeight(vx, vz);
-      posAttr.setY(i, vy);
+      posAttr.setXYZ(i, vx, vy, vz);
 
       // Biome vertex coloring
       const streamCenter = -3.2 + Math.sin(vz * 0.14) * 1.8;
@@ -370,25 +380,26 @@ export function buildCatTownEnvironment(
         tmpColor.setHex(0x2890a4); // Teal coastal seabed
       } else if (vz > 20.4 && vx > 1.2 && vy < 0.08) {
         const wetFactor = Math.max(0, Math.min(1, (-vy) / 0.24));
-        tmpColor.setHex(0xf3dfac).lerp(new THREE.Color(0xd9ba78), wetFactor * 0.65); // Golden beach sand
+        tmpColor.setHex(0xf3dfac).lerp(wetSand, wetFactor * 0.65); // Golden beach sand
       } else if (inStream) {
         tmpColor.setHex(0x5bb2c7); // Mountain stream water/pebbles
       } else if (vy <= 0.04) {
         tmpColor.setHex(0xd4ebdd); // Core city soft park grass
       } else if (vy <= 4.75) {
         const t = Math.min(1, vy / 4.75);
-        tmpColor.setHex(0x88cc99).lerp(new THREE.Color(0x529b6b), t); // Alpine meadow green
+        tmpColor.setHex(0x88cc99).lerp(alpineGreen, t); // Alpine meadow green
       } else if (vy <= 14.5) {
         const t = Math.min(1, (vy - 4.75) / 9.75);
-        tmpColor.setHex(0x6d9379).lerp(new THREE.Color(0x8b9aa6), t); // Granite slopes
+        tmpColor.setHex(0x6d9379).lerp(granite, t); // Granite slopes
       } else {
         const t = Math.min(1, (vy - 14.5) / 4.5);
-        tmpColor.setHex(0x98a6b3).lerp(new THREE.Color(0xf6fafe), t); // Snow-dusted mountain peaks
+        tmpColor.setHex(0x98a6b3).lerp(snow, t); // Snow-dusted mountain peaks
       }
 
-      colors[i * 3] = tmpColor.r;
-      colors[i * 3 + 1] = tmpColor.g;
-      colors[i * 3 + 2] = tmpColor.b;
+      tmpColor.multiplyScalar(mainlandTerrainTint(vx, vz));
+      colors[i * 3] = Math.min(1, tmpColor.r);
+      colors[i * 3 + 1] = Math.min(1, tmpColor.g);
+      colors[i * 3 + 2] = Math.min(1, tmpColor.b);
     }
 
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
