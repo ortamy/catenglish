@@ -675,6 +675,377 @@ export function playBouncePopSound(enabled: boolean): void {
   playTone(760, 0.14, 'sine', 0.06, 0.08);
 }
 
+export interface SpatialAudioParams {
+  pan: number;
+  gainScale: number;
+  distance: number;
+}
 
+/**
+ * Pure stereo pan & distance rolloff calculator for 3D Web Audio cues.
+ * Zero allocations when caller passes an optional `out` object.
+ */
+export function computeSpatialMix(
+  sourceX: number,
+  sourceY: number,
+  sourceZ: number,
+  listenerX: number,
+  listenerY: number,
+  listenerZ: number,
+  listenerRightX: number,
+  listenerRightZ: number,
+  refDist = 5,
+  maxDist = 46,
+  out?: SpatialAudioParams
+): SpatialAudioParams {
+  const target = out ?? { pan: 0, gainScale: 1, distance: 0 };
+  if (
+    !Number.isFinite(sourceX) ||
+    !Number.isFinite(sourceY) ||
+    !Number.isFinite(sourceZ) ||
+    !Number.isFinite(listenerX) ||
+    !Number.isFinite(listenerY) ||
+    !Number.isFinite(listenerZ)
+  ) {
+    target.pan = 0;
+    target.gainScale = 0;
+    target.distance = 0;
+    return target;
+  }
 
+  const dx = sourceX - listenerX;
+  const dy = sourceY - listenerY;
+  const dz = sourceZ - listenerZ;
+  const dist = Math.hypot(dx, dy, dz);
+  target.distance = dist;
 
+  if (dist >= maxDist) {
+    target.pan = 0;
+    target.gainScale = 0;
+    return target;
+  }
+
+  const safeRef = Math.max(0.5, refDist);
+  const atten = 1 / (1 + Math.pow(dist / safeRef, 1.15));
+  const taper = dist > maxDist * 0.72 ? Math.max(0, (maxDist - dist) / (maxDist * 0.28)) : 1;
+  target.gainScale = Math.max(0, Math.min(1, atten * taper));
+
+  const horizDist = Math.hypot(dx, dz);
+  const rightLen = Math.hypot(listenerRightX, listenerRightZ);
+  if (horizDist > 0.05 && rightLen > 0.001) {
+    const dot = (dx / horizDist) * (listenerRightX / rightLen) + (dz / horizDist) * (listenerRightZ / rightLen);
+    target.pan = Math.max(-1, Math.min(1, dot));
+  } else {
+    target.pan = 0;
+  }
+  return target;
+}
+
+function connectWithSpatialPan(
+  ctx: AudioContext,
+  node: AudioNode,
+  pan: number
+): AudioNode {
+  if (typeof ctx.createStereoPanner === 'function') {
+    const panner = ctx.createStereoPanner();
+    const clampedPan = Math.max(-1, Math.min(1, Number.isFinite(pan) ? pan : 0));
+    if (panner.pan && typeof panner.pan.setValueAtTime === 'function') {
+      panner.pan.setValueAtTime(clampedPan, ctx.currentTime);
+    } else if (panner.pan) {
+      panner.pan.value = clampedPan;
+    }
+    node.connect(panner);
+    panner.connect(ctx.destination);
+    return panner;
+  }
+  node.connect(ctx.destination);
+  return node;
+}
+
+let lastSpatialSplashMs = 0;
+let splashParity = 0;
+
+/**
+ * Dual-layer spatial boat water splash & bow spray Foley (hull wash + crisp spray crest),
+ * panned and distance-attenuated relative to the listener camera.
+ */
+export function playSpatialBoatSplash(
+  enabled: boolean,
+  speedRatio: number,
+  turningAbs = 0,
+  spatial: SpatialAudioParams = { pan: 0, gainScale: 1, distance: 0 },
+  isImpactSplash = false
+): void {
+  if (!enabled || spatial.gainScale < 0.03) return;
+  if (!isImpactSplash && speedRatio < 0.07 && turningAbs < 0.15) return;
+
+  const nowWall = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const minInterval = isImpactSplash ? 110 : 390 - Math.min(1, speedRatio) * 185;
+  if (nowWall - lastSpatialSplashMs < minInterval) return;
+  lastSpatialSplashMs = nowWall;
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const clampedSpeed = Math.max(0.08, Math.min(1.35, speedRatio));
+    const turnBoost = Math.min(0.45, Math.max(0, turningAbs) * 0.35);
+    const jitter = splashParity === 0 ? 1.0 : 0.91;
+    splashParity = 1 - splashParity;
+
+    const noiseBuf = getProceduralNoiseBuffer(ctx);
+
+    // Layer 1: Low-mid hull wake wash
+    const washSrc = ctx.createBufferSource();
+    washSrc.buffer = noiseBuf;
+    const washFilter = ctx.createBiquadFilter();
+    washFilter.type = 'bandpass';
+    washFilter.frequency.setValueAtTime((310 + clampedSpeed * 440 + turnBoost * 360) * jitter, now);
+    washFilter.frequency.exponentialRampToValueAtTime(210 + clampedSpeed * 210, now + (isImpactSplash ? 0.38 : 0.28));
+    washFilter.Q.value = 0.9;
+    const washGain = ctx.createGain();
+    const washPeak = Math.min(
+      0.085,
+      (isImpactSplash ? 0.068 : 0.015 + clampedSpeed * 0.034 + turnBoost * 0.022) * spatial.gainScale
+    );
+    washGain.gain.setValueAtTime(0.0001, now);
+    washGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, washPeak), now + (isImpactSplash ? 0.02 : 0.05));
+    washGain.gain.exponentialRampToValueAtTime(0.0001, now + (isImpactSplash ? 0.42 : 0.32));
+    washSrc.connect(washFilter);
+    washFilter.connect(washGain);
+    connectWithSpatialPan(ctx, washGain, spatial.pan);
+    washSrc.start(now);
+    washSrc.stop(now + (isImpactSplash ? 0.44 : 0.35));
+
+    // Layer 2: Higher crisp bow spray crest
+    if (isImpactSplash || clampedSpeed > 0.24 || turnBoost > 0.1) {
+      const spraySrc = ctx.createBufferSource();
+      spraySrc.buffer = noiseBuf;
+      const sprayFilter = ctx.createBiquadFilter();
+      sprayFilter.type = 'bandpass';
+      sprayFilter.frequency.setValueAtTime((1520 + clampedSpeed * 860) * jitter, now);
+      sprayFilter.frequency.exponentialRampToValueAtTime(920, now + 0.18);
+      sprayFilter.Q.value = 1.45;
+      const sprayGain = ctx.createGain();
+      const sprayPeak = Math.min(
+        0.055,
+        (isImpactSplash ? 0.048 : 0.008 + clampedSpeed * 0.022 + turnBoost * 0.015) * spatial.gainScale
+      );
+      sprayGain.gain.setValueAtTime(0.0001, now);
+      sprayGain.gain.exponentialRampToValueAtTime(Math.max(0.0002, sprayPeak), now + 0.018);
+      sprayGain.gain.exponentialRampToValueAtTime(0.0001, now + (isImpactSplash ? 0.26 : 0.2));
+      spraySrc.connect(sprayFilter);
+      sprayFilter.connect(sprayGain);
+      connectWithSpatialPan(ctx, sprayGain, spatial.pan);
+      spraySrc.start(now);
+      spraySrc.stop(now + 0.28);
+    }
+  } catch {
+    // Ignore audio context edge states
+  }
+}
+
+interface BoatEnginePurrNodes {
+  ctx: AudioContext;
+  baseOsc: OscillatorNode;
+  subOsc: OscillatorNode;
+  lfoOsc: OscillatorNode;
+  lfoGain: GainNode;
+  filter: BiquadFilterNode;
+  masterGain: GainNode;
+  panner: StereoPannerNode | null;
+}
+
+let boatEnginePurr: BoatEnginePurrNodes | null = null;
+
+function setParamSmooth(
+  param: AudioParam | undefined,
+  value: number,
+  now: number,
+  tau = 0.08
+): void {
+  if (!param) return;
+  if (typeof param.setTargetAtTime === 'function') {
+    param.setTargetAtTime(value, now, tau);
+  } else if (typeof param.setValueAtTime === 'function') {
+    param.setValueAtTime(value, now);
+  } else {
+    param.value = value;
+  }
+}
+
+/**
+ * Starts or smoothly modulates the cozy cat-boat engine purr (dual low oscillators + ~24Hz purr LFO),
+ * with real-time spatial stereo panning and distance gain attenuation.
+ */
+export function updateSpatialBoatEnginePurr(
+  enabled: boolean,
+  active: boolean,
+  speedRatio: number,
+  throttleAbs = 0,
+  spatial: SpatialAudioParams = { pan: 0, gainScale: 1, distance: 0 }
+): void {
+  if (!enabled || !active || spatial.gainScale < 0.01) {
+    stopSpatialBoatEnginePurr();
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    if (!boatEnginePurr || boatEnginePurr.ctx !== ctx) {
+      stopSpatialBoatEnginePurr();
+      const baseOsc = ctx.createOscillator();
+      const subOsc = ctx.createOscillator();
+      const lfoOsc = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const masterGain = ctx.createGain();
+
+      baseOsc.type = 'sawtooth';
+      subOsc.type = 'triangle';
+      lfoOsc.type = 'sine';
+      baseOsc.frequency.value = 54;
+      subOsc.frequency.value = 27;
+      lfoOsc.frequency.value = 22;
+      lfoGain.gain.value = 0.01;
+
+      filter.type = 'lowpass';
+      filter.frequency.value = 140;
+      filter.Q.value = 1.6;
+
+      masterGain.gain.value = 0.0001;
+
+      let panner: StereoPannerNode | null = null;
+      lfoOsc.connect(lfoGain);
+      lfoGain.connect(masterGain.gain);
+      baseOsc.connect(filter);
+      subOsc.connect(filter);
+      filter.connect(masterGain);
+
+      if (typeof ctx.createStereoPanner === 'function') {
+        panner = ctx.createStereoPanner();
+        masterGain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        masterGain.connect(ctx.destination);
+      }
+
+      baseOsc.start();
+      subOsc.start();
+      lfoOsc.start();
+      boatEnginePurr = { ctx, baseOsc, subOsc, lfoOsc, lfoGain, filter, masterGain, panner };
+    }
+
+    const now = ctx.currentTime;
+    const drive = Math.max(0, Math.min(1.2, Math.max(speedRatio, throttleAbs * 0.75)));
+    const targetGain = Math.min(0.055, (0.014 + drive * 0.032) * spatial.gainScale);
+    setParamSmooth(boatEnginePurr.baseOsc.frequency, 48 + drive * 38, now, 0.09);
+    setParamSmooth(boatEnginePurr.subOsc.frequency, 24 + drive * 19, now, 0.09);
+    setParamSmooth(boatEnginePurr.lfoOsc.frequency, 20 + drive * 9, now, 0.12);
+    setParamSmooth(boatEnginePurr.lfoGain.gain, 0.005 + drive * 0.009 * spatial.gainScale, now, 0.1);
+    setParamSmooth(boatEnginePurr.filter.frequency, 125 + drive * 185, now, 0.1);
+    setParamSmooth(boatEnginePurr.masterGain.gain, targetGain, now, 0.08);
+    if (boatEnginePurr.panner) {
+      setParamSmooth(
+        boatEnginePurr.panner.pan,
+        Math.max(-1, Math.min(1, spatial.pan)),
+        now,
+        0.06
+      );
+    }
+  } catch {
+    // Ignore audio context edge states
+  }
+}
+
+export function stopSpatialBoatEnginePurr(): void {
+  const nodes = boatEnginePurr;
+  if (!nodes) return;
+  boatEnginePurr = null;
+  try {
+    const now = nodes.ctx.currentTime;
+    setParamSmooth(nodes.masterGain.gain, 0.0001, now, 0.04);
+    nodes.baseOsc.stop(now + 0.08);
+    nodes.subOsc.stop(now + 0.08);
+    nodes.lfoOsc.stop(now + 0.08);
+  } catch {
+    // Already stopped or disconnected
+  }
+}
+
+/**
+ * Spatial chest opening chime: wooden latch clack + bright ascending golden chime arpeggio
+ * + sparkling coin-clink tail matching the rising coin particle burst.
+ */
+export function playSpatialChestOpenChime(
+  enabled: boolean,
+  kind: 'common' | 'rare' = 'common',
+  spatial: SpatialAudioParams = { pan: 0, gainScale: 1, distance: 0 }
+): void {
+  if (!enabled || spatial.gainScale < 0.03) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const volScale = spatial.gainScale;
+    const notes =
+      kind === 'rare'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
+        : [392.0, 523.25, 659.25, 783.99, 1046.5];
+
+    // Latch click
+    const latchOsc = ctx.createOscillator();
+    const latchGain = ctx.createGain();
+    latchOsc.type = 'square';
+    latchOsc.frequency.setValueAtTime(kind === 'rare' ? 240 : 195, now);
+    latchOsc.frequency.exponentialRampToValueAtTime(92, now + 0.055);
+    latchGain.gain.setValueAtTime(0.0001, now);
+    latchGain.gain.exponentialRampToValueAtTime(0.04 * volScale, now + 0.008);
+    latchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    latchOsc.connect(latchGain);
+    connectWithSpatialPan(ctx, latchGain, spatial.pan);
+    latchOsc.start(now);
+    latchOsc.stop(now + 0.08);
+
+    // Ascending chime arpeggio
+    notes.forEach((freq, idx) => {
+      const start = now + 0.04 + idx * 0.058;
+      const dur = 0.22 + idx * 0.04;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx >= notes.length - 2 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      const peak = (idx === notes.length - 1 ? 0.085 : 0.072) * volScale;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      connectWithSpatialPan(ctx, gain, spatial.pan);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    });
+
+    // Subtle metallic coin-clink shimmer tail matching spawned rising coins
+    const coinClinks = kind === 'rare' ? [2093.0, 2637.02, 2349.32, 3135.96] : [1760.0, 2217.46, 2637.02];
+    coinClinks.forEach((freq, idx) => {
+      const start = now + 0.14 + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.032 * volScale), start + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+      osc.connect(gain);
+      connectWithSpatialPan(ctx, gain, Math.max(-1, Math.min(1, spatial.pan + (idx - 1) * 0.08)));
+      osc.start(start);
+      osc.stop(start + 0.16);
+    });
+  } catch {
+    // Ignore audio context edge states
+  }
+}

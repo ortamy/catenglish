@@ -2206,6 +2206,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     onMeow('friendly');
   }, [onMeow]);
 
+  const handleExitBoatKeepIsland = useCallback(() => {
+    setActiveSeaEvent(null);
+    setSeaNearEvent(null);
+    setSeaBoundaryWarnFactor(0);
+    setIsVoyaging(false);
+    setVoyageRequest(null);
+    setOpenSeaHelmMode('land');
+    onMeow('friendly');
+  }, [onMeow]);
+
   const handleOpenSeaBoatSample = useCallback(
     (sample: {
       x: number;
@@ -2994,6 +3004,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onOpenSeaBoatSample={isGrandWorld ? handleOpenSeaBoatSample : undefined}
                   onOpenSeaAutoTrigger={isGrandWorld ? handleOpenSeaAutoTrigger : undefined}
                   onOpenSeaObjectClick={isGrandWorld ? handleOpenSeaEventOpen : undefined}
+                  onRequestBoardBoat={isGrandWorld ? handleOpenSeaTakeHelm : undefined}
+                  onRequestExitBoat={isGrandWorld ? handleExitBoatKeepIsland : undefined}
                   inputLocked={
                     Boolean(
                       activeSeaEvent ||

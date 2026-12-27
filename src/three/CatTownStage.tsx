@@ -9,8 +9,10 @@ import {
   scheduleWebGLFrame,
 } from './webglLifecycle';
 import {
+  Anchor,
   Cat,
   Crosshair,
+  Footprints,
   Maximize2,
   Minimize2,
   MoreVertical,
@@ -28,6 +30,33 @@ import {
   stepCatPhysics,
   type WorldPhysicsLayout,
 } from '../engine/catPhysicsEngine';
+import {
+  BOAT_BOARDING_RADIUS,
+  BOAT_HOP_ARC_HEIGHT,
+  BOAT_HOP_DURATION_SEC,
+  type BoatControlState,
+  type BoatHopRuntime,
+  computeBoatSeatWorldPose,
+  computeNearestSafeAnchor,
+  createRecoveryWatchdogRuntime,
+  evaluateParabolicHop,
+  findSafeDismountPoint,
+  isCatStateInvalid,
+  isFiniteVec3,
+  stepTerrainRecoveryWatchdog,
+  TERRAIN_CLAMP_EPSILON,
+  TERRAIN_UNDER_TOLERANCE,
+} from '../engine/catBoatAndRecovery';
+import type { MeowlandQualityTier } from '../engine/meowlandQualityEngine';
+import type { IslandPuzzleSpec } from '../engine/meowlandPuzzlesEngine';
+import type { LostCompassQuestState } from '../engine/lostCompassQuestEngine';
+import {
+  computeSpatialMix,
+  playSpatialBoatSplash,
+  playSpatialChestOpenChime,
+  stopSpatialBoatEnginePurr,
+  updateSpatialBoatEnginePurr,
+} from '../audio/soundEffects';
 import { ParsedCatTownCommand } from '../engine/catTownParser';
 import {
   advanceVoicePlanPhysics,
@@ -120,6 +149,14 @@ import {
   type AttachedNpcModularOutfit,
 } from './npcModularOutfits';
 
+export type LostCompassStageEvent =
+  | { type: 'enter-follow' }
+  | { type: 'light-stone'; stoneIndex: number }
+  | { type: 'off-path' }
+  | { type: 'activate-push' }
+  | { type: 'activate-open' }
+  | { type: 'finish-reveal' };
+
 export interface CatTownStageSample {
   pos: Vec3Town;
   yaw: number;
@@ -207,6 +244,16 @@ interface CatTownStageProps {
   }) => void;
   onOpenSeaAutoTrigger?: (evt: { kind: 'pirate' | 'whirlpool' | 'mine' | 'flotsam'; id: string }) => void;
   onOpenSeaObjectClick?: (evt: OpenSeaActiveEvent) => void;
+  onRequestBoardBoat?: () => void;
+  onRequestExitBoat?: () => void;
+  lostCompassSteps?: ReadonlyArray<string>;
+  lostCompassState?: LostCompassQuestState;
+  onLostCompassEvent?: (evt: LostCompassStageEvent) => void;
+  solvedIslandPuzzleIds?: string[];
+  onSolveIslandPuzzle?: (puzzle: IslandPuzzleSpec) => void;
+  onTrapHit?: (trapId: string) => void;
+  qualityTier?: MeowlandQualityTier;
+  soundEnabled?: boolean;
   inputLocked?: boolean;
   className?: string;
 }
@@ -219,6 +266,9 @@ const _targetSkyColor = new THREE.Color();
 const _targetFogColor = new THREE.Color();
 const _targetHemiColor = new THREE.Color();
 const _targetSunColor = new THREE.Color();
+const _seatPose = { x: 0, y: 0, z: 0, yaw: 0, pitchRad: 0, rollRad: 0 };
+const _hopPose = { x: 0, y: 0, z: 0, yaw: 0, scaleXZ: 1, scaleY: 1 };
+const _spatialTmp = { pan: 0, gainScale: 1, distance: 0 };
 
 function applyFriendRigPose(
   rig: CatRig,
@@ -338,6 +388,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onOpenSeaBoatSample,
   onOpenSeaAutoTrigger,
   onOpenSeaObjectClick,
+  onRequestBoardBoat,
+  onRequestExitBoat,
+  soundEnabled = true,
   inputLocked = false,
   className = '',
 }) => {
@@ -374,6 +427,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     };
   }, [camMenuOpen]);
   const [hudNearHotspot, setHudNearHotspot] = useState<string | null>(null);
+  const [boatPrompt, setBoatPrompt] = useState<'board' | 'exit' | null>(null);
   const [hudPhysics, setHudPhysics] = useState<{
     grounded: boolean;
     surfaceId: string | null;
@@ -485,6 +539,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onOpenSeaBoatSample,
     onOpenSeaAutoTrigger,
     onOpenSeaObjectClick,
+    onRequestBoardBoat,
+    onRequestExitBoat,
+    soundEnabled,
     inputLocked,
     freeSailBody: {
       x: openSeaState?.lastBoatPos?.x ?? OPEN_SEA_BOAT_DEFAULT_POS.x,
@@ -493,6 +550,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       speed: 0,
     } as FreeSailBoatBody,
     lastHelmMode: helmMode,
+    boatState: (helmMode === 'free-sail' || helmMode === 'paused-event'
+      ? 'piloting'
+      : 'on_foot') as BoatControlState,
+    boatHopRuntime: null as BoatHopRuntime | null,
+    lastBoatPrompt: null as 'board' | 'exit' | null,
+    lastCameraBoatMode: (helmMode === 'free-sail' || helmMode === 'paused-event'
+      ? 'boat'
+      : 'foot') as 'foot' | 'boat',
+    watchdogRuntime: createRecoveryWatchdogRuntime(),
+    triggerBoatToggleNow: null as (() => void) | null,
     lastSeaSampleMs: 0,
     lastAutoTriggerMs: 0,
     recentTriggeredChestAt: new Map<string, number>(),
@@ -557,6 +624,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onOpenSeaBoatSample = onOpenSeaBoatSample;
     s.onOpenSeaAutoTrigger = onOpenSeaAutoTrigger;
     s.onOpenSeaObjectClick = onOpenSeaObjectClick;
+    s.onRequestBoardBoat = onRequestBoardBoat;
+    s.onRequestExitBoat = onRequestExitBoat;
+    s.soundEnabled = soundEnabled;
     s.inputLocked = inputLocked;
     if (inputLocked) {
       s.keys.clear();
@@ -579,7 +649,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           speed: 0,
         };
         s.activeVoyage = null;
-      } else if (s.lastHelmMode === 'land') {
+      } else if (
+        s.lastHelmMode === 'land' &&
+        s.boatState !== 'piloting' &&
+        s.boatState !== 'boarding'
+      ) {
         const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
         const startX =
           s.activeIslandId === 'lighthouse-port'
@@ -595,6 +669,15 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           yaw: dockSpec.boatDockYaw,
           speed: 0,
         };
+      }
+      if (s.boatState !== 'boarding') {
+        s.boatState = 'piloting';
+        s.boatHopRuntime = null;
+      }
+    } else if (helmMode === 'land' && s.lastHelmMode !== 'land') {
+      if (s.boatState === 'piloting') {
+        s.boatState = 'on_foot';
+        s.boatHopRuntime = null;
       }
     }
     s.lastHelmMode = helmMode;
@@ -820,6 +903,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onOpenSeaBoatSample,
     onOpenSeaAutoTrigger,
     onOpenSeaObjectClick,
+    onRequestBoardBoat,
+    onRequestExitBoat,
+    soundEnabled,
     inputLocked,
   ]);
 
@@ -857,6 +943,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.clickTarget = null;
     stateRef.current.ballInBox = false;
     stateRef.current.lastPassedPortalId = null;
+    stateRef.current.boatState =
+      stateRef.current.helmMode === 'free-sail' || stateRef.current.helmMode === 'paused-event'
+        ? 'piloting'
+        : 'on_foot';
+    stateRef.current.boatHopRuntime = null;
+    stateRef.current.watchdogRuntime.invalidSec = 0;
 
     const isSoftwareGl = detectSoftwareWebGL();
     const safeRenderer = createSafeWebGLRenderer({
@@ -929,6 +1021,37 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       spec.spawn.position.z + spec.cameraTargetOffset.z
     );
     controls.update();
+
+    // Immediately yield to user drag/touch/zoom — never fight or spring back
+    const onControlsStart = () => {
+      stateRef.current.cameraResetRequested = false;
+      stateRef.current.cameraFocusTarget = null;
+    };
+    controls.addEventListener('start', onControlsStart);
+
+    // Zero-allocation camera-relative spatial mix helper (uses matrixWorld X-column right vector)
+    const sampleSpatialAt = (
+      x: number,
+      y: number,
+      z: number,
+      refDist = 5.5,
+      maxDist = 48
+    ) => {
+      const m = camera.matrixWorld.elements;
+      return computeSpatialMix(
+        x,
+        y,
+        z,
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+        m[0],
+        m[2],
+        refDist,
+        maxDist,
+        _spatialTmp
+      );
+    };
 
     const hemiLight = new THREE.HemisphereLight(
       mood.hemiSkyHex,
@@ -1470,6 +1593,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           (tag === 'BUTTON' && (key === ' ' || key.startsWith('arrow')))) return;
       if (key === 'e') {
         const st = stateRef.current;
+        if (locationId === 'grand-world' && !st.activeVoyage) {
+          if (
+            st.boatState === 'piloting' ||
+            st.helmMode === 'free-sail' ||
+            (!st.currentNearInteractTarget && st.lastBoatPrompt === 'board')
+          ) {
+            e.preventDefault();
+            st.triggerBoatToggleNow?.();
+            return;
+          }
+        }
         if (st.currentNearInteractTarget && st.onInteractRequested) {
           e.preventDefault();
           st.onInteractRequested(st.currentNearInteractTarget);
@@ -1594,6 +1728,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             dynamicLayer.triggerChestOpenAnimation(chestId, nowPerf);
             if (spawn) {
               dynamicLayer.spawnCelebrationBurst(spawn.pos, nowPerf);
+              playSpatialChestOpenChime(
+                stateRef.current.soundEnabled,
+                spawn.kind === 'rare' ? 'rare' : 'common',
+                sampleSpatialAt(spawn.pos.x, spawn.pos.y + 0.5, spawn.pos.z, 6, 46)
+              );
             }
             stateRef.current.recentTriggeredChestAt.set(chestId, nowPerf);
             stateRef.current.onOpenChest?.(chestId);
@@ -2052,7 +2191,146 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     }
 
     const moveVec = { x: 0, z: 0 };
-    let camAnchorY = spec.spawn.position.y;
+    let camAnchorX = initialSpawn.x;
+    let camAnchorY = initialSpawn.y;
+    let camAnchorZ = initialSpawn.z;
+
+    const sampleCurrentTerrainHeight = (x: number, z: number): number => {
+      if (locationId !== 'grand-world') return 0;
+      const st = stateRef.current;
+      return st.activeIslandId !== 'lighthouse-port'
+        ? getArchipelagoIslandTerrainHeight(st.activeIslandId, x, z)
+        : getGrandWorldTerrainHeight(x, z);
+    };
+
+    const getCurrentDockSafeAnchor = (): Vec3Town => {
+      if (locationId !== 'grand-world') return { ...spec.spawn.position };
+      const st = stateRef.current;
+      const dockSpec = getArchipelagoIslandSpec(st.activeIslandId);
+      const safeX = dockSpec.spawnPos.x;
+      const safeZ = dockSpec.spawnPos.z;
+      const safeTy = sampleCurrentTerrainHeight(safeX, safeZ);
+      return {
+        x: safeX,
+        y: Math.max(dockSpec.spawnPos.y, Number.isFinite(safeTy) ? safeTy + TERRAIN_CLAMP_EPSILON : 0.25),
+        z: safeZ,
+      };
+    };
+
+    const isDismountSpotBlocked = (x: number, z: number, y: number): boolean => {
+      for (let i = 0; i < activePhysicsLayout.boxes.length; i++) {
+        const b = activePhysicsLayout.boxes[i];
+        if (
+          x > b.minX - 0.4 &&
+          x < b.maxX + 0.4 &&
+          z > b.minZ - 0.4 &&
+          z < b.maxZ + 0.4 &&
+          y < b.maxY - 0.08 &&
+          y + 1.4 > b.minY
+        ) {
+          return true;
+        }
+      }
+      for (let i = 0; i < activePhysicsLayout.cylinders.length; i++) {
+        const c = activePhysicsLayout.cylinders[i];
+        if (y < c.maxY - 0.08 && y + 1.4 > c.minY) {
+          const dx = x - c.x;
+          const dz = z - c.z;
+          const r = c.radius + 0.4;
+          if (dx * dx + dz * dz < r * r) return true;
+        }
+      }
+      return false;
+    };
+
+    const getDockedBoatCenter = (dockSpec: ReturnType<typeof getArchipelagoIslandSpec>): Vec3Town => ({
+      x: dockSpec.boatDockPos.x,
+      y: dockSpec.boatDockPos.y,
+      z: dockSpec.boatDockPos.z,
+    });
+
+    const triggerBoatToggle = () => {
+      const st = stateRef.current;
+      if (locationId !== 'grand-world' || st.activeVoyage || st.inputLocked) return;
+      if (st.boatState === 'boarding' || st.boatState === 'dismounting') return;
+
+      const dockSpec = getArchipelagoIslandSpec(st.activeIslandId);
+      if (st.boatState === 'on_foot' && st.helmMode === 'land') {
+        const boatCenter = getDockedBoatCenter(dockSpec);
+        const dist = Math.hypot(st.catPos.x - boatCenter.x, st.catPos.z - boatCenter.z);
+        if (dist > BOAT_BOARDING_RADIUS) return;
+
+        st.keys.clear();
+        st.clickTarget = null;
+        st.scriptedCommand = null;
+        st.voicePlan = null;
+        st.voiceRuntime = null;
+        st.voiceVerification = null;
+        st.jumpQueued = false;
+        st.physicsBody.jumpBuffered = false;
+        st.freeSailBody = {
+          x: boatCenter.x,
+          z: boatCenter.z,
+          yaw: dockSpec.boatDockYaw,
+          speed: 0,
+        };
+        computeBoatSeatWorldPose(
+          boatCenter.x,
+          boatCenter.y,
+          boatCenter.z,
+          dockSpec.boatDockYaw,
+          0,
+          0,
+          _seatPose
+        );
+        st.boatState = 'boarding';
+        st.boatHopRuntime = {
+          mode: 'boarding',
+          elapsedSec: 0,
+          durationSec: st.reducedMotion ? 0.01 : BOAT_HOP_DURATION_SEC,
+          arcHeight: st.reducedMotion ? 0 : BOAT_HOP_ARC_HEIGHT,
+          from: { ...st.catPos },
+          to: { x: _seatPose.x, y: _seatPose.y, z: _seatPose.z },
+          fromYaw: st.catYaw,
+          toYaw: dockSpec.boatDockYaw,
+        };
+        st.lastBoatPrompt = null;
+        setBoatPrompt(null);
+        return;
+      }
+
+      if (st.boatState === 'piloting' || st.helmMode === 'free-sail') {
+        const dockAnchor = getCurrentDockSafeAnchor();
+        const safeTarget = findSafeDismountPoint(
+          st.freeSailBody.x,
+          st.freeSailBody.z,
+          st.freeSailBody.yaw,
+          dockAnchor,
+          sampleCurrentTerrainHeight,
+          isDismountSpotBlocked,
+          0
+        );
+        st.keys.clear();
+        st.clickTarget = null;
+        st.jumpQueued = false;
+        st.physicsBody.jumpBuffered = false;
+        st.freeSailBody.speed = 0;
+        st.boatState = 'dismounting';
+        st.boatHopRuntime = {
+          mode: 'dismounting',
+          elapsedSec: 0,
+          durationSec: st.reducedMotion ? 0.01 : BOAT_HOP_DURATION_SEC,
+          arcHeight: st.reducedMotion ? 0 : BOAT_HOP_ARC_HEIGHT,
+          from: { ...st.catPos },
+          to: safeTarget,
+          fromYaw: st.catYaw,
+          toYaw: Math.atan2(safeTarget.x - st.catPos.x, safeTarget.z - st.catPos.z),
+        };
+        st.lastBoatPrompt = null;
+        setBoatPrompt(null);
+      }
+    };
+    stateRef.current.triggerBoatToggleNow = triggerBoatToggle;
 
     function tick() {
       if (disposed || contextLost || pausedForHidden || pausedForOffscreen) return;
@@ -2118,7 +2396,119 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         hitBounds: false,
       };
 
-      if (locationId === 'grand-world' && s.helmMode === 'free-sail' && s.openSeaState) {
+      let boatVisualPitch = 0;
+      let boatVisualRoll = 0;
+      let catHopScaleXZ = 1;
+      let catHopScaleY = 1;
+
+      if (locationId === 'grand-world' && s.boatState === 'boarding' && s.boatHopRuntime) {
+        const hop = s.boatHopRuntime;
+        hop.elapsedSec += rawDt;
+        const tNorm = Math.min(1, hop.elapsedSec / Math.max(0.01, hop.durationSec));
+        const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
+        const boatBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.55) * 0.045;
+        const boatRoll = s.reducedMotion ? 0 : Math.sin(elapsed * 1.2) * 0.03;
+        const boatY = dockSpec.boatDockPos.y + boatBob;
+        computeBoatSeatWorldPose(
+          s.freeSailBody.x,
+          boatY,
+          s.freeSailBody.z,
+          s.freeSailBody.yaw,
+          boatRoll,
+          0,
+          _seatPose
+        );
+        hop.to.x = _seatPose.x;
+        hop.to.y = _seatPose.y;
+        hop.to.z = _seatPose.z;
+        townEnv.setArchipelagoFerryPose(
+          {
+            x: s.freeSailBody.x,
+            y: boatY,
+            z: s.freeSailBody.z,
+            yaw: s.freeSailBody.yaw,
+            rollRad: boatRoll,
+            pitchRad: 0,
+            wakeActive: false,
+          },
+          elapsed,
+          s.reducedMotion
+        );
+        evaluateParabolicHop(hop.from, hop.to, hop.fromYaw, hop.toYaw, tNorm, hop.arcHeight, _hopPose);
+        s.catPos.x = _hopPose.x;
+        s.catPos.y = _hopPose.y;
+        s.catPos.z = _hopPose.z;
+        s.physicsBody.pos.x = _hopPose.x;
+        s.physicsBody.pos.y = _hopPose.y;
+        s.physicsBody.pos.z = _hopPose.z;
+        s.physicsBody.velY = 0;
+        s.catYaw = _hopPose.yaw;
+        catHopScaleXZ = _hopPose.scaleXZ;
+        catHopScaleY = _hopPose.scaleY;
+        isMoving = false;
+        latestPhysics.grounded = false;
+        latestPhysics.airborne = true;
+
+        if (tNorm >= 1) {
+          s.boatHopRuntime = null;
+          s.boatState = 'piloting';
+          playSpatialBoatSplash(
+            s.soundEnabled,
+            0.6,
+            0,
+            sampleSpatialAt(s.freeSailBody.x, boatY, s.freeSailBody.z, 5.5, 48),
+            true
+          );
+          s.onRequestBoardBoat?.();
+        }
+      } else if (locationId === 'grand-world' && s.boatState === 'dismounting' && s.boatHopRuntime) {
+        const hop = s.boatHopRuntime;
+        hop.elapsedSec += rawDt;
+        const tNorm = Math.min(1, hop.elapsedSec / Math.max(0.01, hop.durationSec));
+        const boatBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.45) * 0.04;
+        townEnv.setArchipelagoFerryPose(
+          {
+            x: s.freeSailBody.x,
+            y: -0.18 + boatBob,
+            z: s.freeSailBody.z,
+            yaw: s.freeSailBody.yaw,
+            rollRad: 0,
+            pitchRad: 0,
+            wakeActive: false,
+          },
+          elapsed,
+          s.reducedMotion
+        );
+        evaluateParabolicHop(hop.from, hop.to, hop.fromYaw, hop.toYaw, tNorm, hop.arcHeight, _hopPose);
+        s.catPos.x = _hopPose.x;
+        s.catPos.y = _hopPose.y;
+        s.catPos.z = _hopPose.z;
+        s.physicsBody.pos.x = _hopPose.x;
+        s.physicsBody.pos.y = _hopPose.y;
+        s.physicsBody.pos.z = _hopPose.z;
+        s.physicsBody.velY = 0;
+        s.catYaw = _hopPose.yaw;
+        catHopScaleXZ = _hopPose.scaleXZ;
+        catHopScaleY = _hopPose.scaleY;
+        isMoving = false;
+        latestPhysics.grounded = false;
+        latestPhysics.airborne = true;
+
+        if (tNorm >= 1) {
+          const landPos = { ...hop.to };
+          s.boatHopRuntime = null;
+          s.boatState = 'on_foot';
+          s.physicsBody = createCatPhysicsBody(landPos);
+          s.catPos = landPos;
+          s.onRequestExitBoat?.();
+        }
+      } else if (
+        locationId === 'grand-world' &&
+        (s.helmMode === 'free-sail' || s.boatState === 'piloting') &&
+        s.helmMode !== 'paused-event' &&
+        s.openSeaState
+      ) {
+        s.boatState = 'piloting';
         const throttle = -moveZ;
         const steer = -moveX;
         const step = stepFreeSailBoat(
@@ -2136,7 +2526,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         const boatRoll = s.reducedMotion
           ? 0
           : Math.sin(elapsed * 1.5) * 0.04 + steer * 0.06;
+        const boatPitch = s.reducedMotion ? 0 : Math.cos(elapsed * 1.7) * 0.025;
         const boatY = -0.18 + boatBob;
+        boatVisualPitch = boatPitch;
+        boatVisualRoll = boatRoll;
         townEnv.setArchipelagoFerryPose(
           {
             x: step.body.x,
@@ -2144,21 +2537,53 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             z: step.body.z,
             yaw: step.body.yaw,
             rollRad: boatRoll,
-            pitchRad: s.reducedMotion ? 0 : Math.cos(elapsed * 1.7) * 0.025,
+            pitchRad: boatPitch,
             wakeActive: Math.abs(step.body.speed) > 1.2,
           },
           elapsed,
           s.reducedMotion
         );
-        s.catPos.x = step.body.x;
-        s.catPos.y = boatY + 0.56;
-        s.catPos.z = step.body.z;
-        s.physicsBody.pos.x = s.catPos.x;
-        s.physicsBody.pos.y = s.catPos.y;
-        s.physicsBody.pos.z = s.catPos.z;
-        s.catYaw = step.body.yaw;
-        isMoving = Math.abs(step.body.speed) > 1.2;
-        s.cameraFocusTarget = { x: step.body.x, y: boatY + 0.5, z: step.body.z };
+        // Lock cat transform strictly to boat local seat anchor (ignores gravity/terrain push)
+        computeBoatSeatWorldPose(
+          step.body.x,
+          boatY,
+          step.body.z,
+          step.body.yaw,
+          boatRoll,
+          boatPitch,
+          _seatPose
+        );
+        s.catPos.x = _seatPose.x;
+        s.catPos.y = _seatPose.y;
+        s.catPos.z = _seatPose.z;
+        s.physicsBody.pos.x = _seatPose.x;
+        s.physicsBody.pos.y = _seatPose.y;
+        s.physicsBody.pos.z = _seatPose.z;
+        s.physicsBody.velY = 0;
+        s.physicsBody.grounded = true;
+        s.catYaw = _seatPose.yaw;
+        isMoving = false;
+        latestPhysics.grounded = true;
+        latestPhysics.airborne = false;
+        latestPhysics.standingOnSurfaceId = 'boat-deck';
+        latestPhysics.standingOnLabel = 'Boat Deck';
+
+        // Spatial boat engine purr + dual-layer water splash scaled by hull speed and steering
+        const boatSpeedRatio = Math.min(1.25, Math.abs(step.body.speed) / 8.5);
+        const boatSpatial = sampleSpatialAt(step.body.x, boatY, step.body.z, 6.5, 52);
+        updateSpatialBoatEnginePurr(
+          s.soundEnabled,
+          !s.inputLocked,
+          boatSpeedRatio,
+          Math.abs(throttle),
+          boatSpatial
+        );
+        playSpatialBoatSplash(
+          s.soundEnabled,
+          boatSpeedRatio,
+          Math.abs(steer),
+          boatSpatial
+        );
 
         // Auto-trigger combat / whirlpool / mine (throttled so modal won't re-spam)
         if (now - s.lastAutoTriggerMs > 1800) {
@@ -2206,10 +2631,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       } else if (locationId === 'grand-world' && s.helmMode === 'paused-event') {
         const boatBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.4) * 0.05;
+        const boatY = -0.18 + boatBob;
         townEnv.setArchipelagoFerryPose(
           {
             x: s.freeSailBody.x,
-            y: -0.18 + boatBob,
+            y: boatY,
             z: s.freeSailBody.z,
             yaw: s.freeSailBody.yaw,
             rollRad: 0,
@@ -2219,10 +2645,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           elapsed,
           s.reducedMotion
         );
-        s.catPos.x = s.freeSailBody.x;
-        s.catPos.y = -0.18 + boatBob + 0.56;
-        s.catPos.z = s.freeSailBody.z;
-        s.catYaw = s.freeSailBody.yaw;
+        computeBoatSeatWorldPose(
+          s.freeSailBody.x,
+          boatY,
+          s.freeSailBody.z,
+          s.freeSailBody.yaw,
+          0,
+          0,
+          _seatPose
+        );
+        s.catPos.x = _seatPose.x;
+        s.catPos.y = _seatPose.y;
+        s.catPos.z = _seatPose.z;
+        s.catYaw = _seatPose.yaw;
       } else if (locationId === 'grand-world' && s.activeVoyage) {
         s.activeVoyage.elapsedSec += rawDt;
         const boatFrame = evaluateBoatVoyageFrame(
@@ -2246,6 +2681,25 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           elapsed,
           s.reducedMotion
         );
+        if (boatFrame.wakeActive) {
+          const voyageSpatial = sampleSpatialAt(
+            boatFrame.boatPos.x,
+            boatFrame.boatPos.y,
+            boatFrame.boatPos.z,
+            7,
+            56
+          );
+          updateSpatialBoatEnginePurr(s.soundEnabled, true, 0.78, 0.65, voyageSpatial);
+          playSpatialBoatSplash(s.soundEnabled, 0.78, 0.2, voyageSpatial);
+        } else {
+          updateSpatialBoatEnginePurr(
+            s.soundEnabled,
+            true,
+            0.12,
+            0,
+            sampleSpatialAt(boatFrame.boatPos.x, boatFrame.boatPos.y, boatFrame.boatPos.z, 7, 56)
+          );
+        }
         // Pause autopilot automatically if encountering an active pirate or whirlpool
         if (s.openSeaState && now - s.lastAutoTriggerMs > 2600) {
           const clearedSet = new Set(s.openSeaState.clearedEncounterIds);
@@ -2577,23 +3031,117 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      // Cat & Terrain Clamping + >0.5s Failsafe Recovery Watchdog
+      const isSeatedOrInBoat =
+        locationId === 'grand-world' &&
+        (s.boatState === 'boarding' ||
+          s.boatState === 'piloting' ||
+          s.boatState === 'dismounting' ||
+          Boolean(s.activeVoyage) ||
+          s.helmMode === 'free-sail' ||
+          s.helmMode === 'paused-event');
+
+      if (!isSeatedOrInBoat) {
+        const terrainY = isFiniteVec3(s.catPos)
+          ? sampleCurrentTerrainHeight(s.catPos.x, s.catPos.z)
+          : NaN;
+        const invalid = isCatStateInvalid(
+          s.catPos,
+          activePhysicsLayout.bounds,
+          sampleCurrentTerrainHeight
+        );
+        if (Number.isFinite(terrainY) && !invalid) {
+          const minY = terrainY + TERRAIN_CLAMP_EPSILON;
+          if (s.catPos.y < minY && s.catPos.y >= minY - TERRAIN_UNDER_TOLERANCE) {
+            s.catPos.y = minY;
+            s.physicsBody.pos.y = minY;
+            if (s.physicsBody.velY < 0) s.physicsBody.velY = 0;
+          }
+        }
+        if (stepTerrainRecoveryWatchdog(s.watchdogRuntime, false, invalid, rawDt)) {
+          const dockAnchor = getCurrentDockSafeAnchor();
+          const spawnAnchor =
+            locationId === 'grand-world' && s.activeIslandId !== 'lighthouse-port'
+              ? getArchipelagoIslandSpec(s.activeIslandId).spawnPos
+              : spec.spawn.position;
+          const safeAnchor = computeNearestSafeAnchor(
+            s.catPos,
+            [spawnAnchor, dockAnchor],
+            spawnAnchor
+          );
+          const safeTy = sampleCurrentTerrainHeight(safeAnchor.x, safeAnchor.z);
+          if (Number.isFinite(safeTy)) {
+            safeAnchor.y = Math.max(safeAnchor.y, safeTy + TERRAIN_CLAMP_EPSILON);
+          }
+          s.physicsBody = createCatPhysicsBody(safeAnchor);
+          s.catPos = { ...safeAnchor };
+          s.clickTarget = null;
+          s.scriptedCommand = null;
+          s.voicePlan = null;
+          s.voiceRuntime = null;
+          s.voiceVerification = null;
+          s.jumpQueued = false;
+          s.cameraFocusTarget = { ...safeAnchor };
+          s.cameraResetRequested = true;
+        }
+      } else {
+        stepTerrainRecoveryWatchdog(s.watchdogRuntime, true, false, rawDt);
+        if (
+          !Number.isFinite(s.catPos.x) ||
+          !Number.isFinite(s.catPos.y) ||
+          !Number.isFinite(s.catPos.z)
+        ) {
+          const fallback = getCurrentDockSafeAnchor();
+          s.catPos = { ...fallback };
+          s.physicsBody = createCatPhysicsBody(fallback);
+          s.boatState = 'on_foot';
+          s.boatHopRuntime = null;
+        }
+      }
+
+      // Silence continuous boat engine purr whenever player is on foot or paused in event modal
+      const boatEngineActive =
+        locationId === 'grand-world' &&
+        s.helmMode !== 'paused-event' &&
+        !s.inputLocked &&
+        (s.boatState === 'piloting' || s.helmMode === 'free-sail' || Boolean(s.activeVoyage));
+      if (!boatEngineActive) {
+        stopSpatialBoatEnginePurr();
+      }
+
+      // Track mode transitions without resetting the user's chosen orbit yaw/pitch/distance
+      const desiredCamMode: 'foot' | 'boat' =
+        s.boatState === 'piloting' || s.helmMode === 'free-sail' ? 'boat' : 'foot';
+      if (desiredCamMode !== s.lastCameraBoatMode) {
+        s.lastCameraBoatMode = desiredCamMode;
+      }
+
       // Apply Player Cat transform + lively gait/idle/social-interaction kinematics + contact shadow
       playerCat.root.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
-      const floorSupportY = resolveSupportSurface(s.catPos, activePhysicsLayout).y;
+      playerCat.root.scale.set(catHopScaleXZ, catHopScaleY, catHopScaleXZ);
+      const floorSupportY = isSeatedOrInBoat
+        ? s.catPos.y - 0.02
+        : resolveSupportSurface(s.catPos, activePhysicsLayout).y;
+      contactShadow.visible = s.boatState !== 'piloting' && s.helmMode !== 'free-sail';
       contactShadow.position.set(s.catPos.x, floorSupportY + 0.018, s.catPos.z);
       const heightAboveFloor = Math.max(0, s.catPos.y - contactShadow.position.y);
       contactShadow.scale.setScalar(Math.max(0.5, 1 - heightAboveFloor * 0.25));
 
       const isPinkTeacher = s.catPersona === 'pink-teacher';
       const playerSocialPose =
-        !isMoving
+        !isMoving && !isSeatedOrInBoat
           ? evaluateSocialPose(s.activeSocialAnim, s.catPos, now, s.reducedMotion)
           : null;
 
       if (playerSocialPose?.active && playerSocialPose.partnerYaw !== null && !s.reducedMotion) {
         s.catYaw += shortestAngleDiff(s.catYaw, playerSocialPose.partnerYaw) * Math.min(1, 14 * dt);
       }
-      playerCat.root.rotation.y = s.catYaw;
+      if (s.boatState === 'piloting' || s.helmMode === 'free-sail') {
+        playerCat.root.rotation.order = 'YXZ';
+        playerCat.root.rotation.set(boatVisualPitch * 0.65, s.catYaw, boatVisualRoll * 0.65);
+      } else {
+        playerCat.root.rotation.set(0, s.catYaw, 0);
+      }
 
       if (isMoving && !s.reducedMotion) {
         s.activeSocialAnim = null;
@@ -2714,7 +3262,12 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       if (locationId === 'grand-world') {
         openSeaLayer?.update(elapsed, s.openSeaState, s.reducedMotion || s.staticSceneMode);
-        if (!s.activeVoyage && s.helmMode !== 'free-sail' && s.helmMode !== 'paused-event') {
+        if (
+          !s.activeVoyage &&
+          s.boatState === 'on_foot' &&
+          s.helmMode !== 'free-sail' &&
+          s.helmMode !== 'paused-event'
+        ) {
           const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
           const dockBob = s.reducedMotion ? 0 : Math.sin(elapsed * 1.55) * 0.045;
           const dockRoll = s.reducedMotion ? 0 : Math.sin(elapsed * 1.2) * 0.03;
@@ -2772,16 +3325,43 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         sunLight.target.updateMatrixWorld();
       }
 
-      // Smooth Orbit-preserving Camera Follow (tracks horizontal motion + terrain/deck elevation)
+      // Free-Orbit Camera Follow (matches cat camera rig on both foot and boat):
+      // - Preserves persistent user yaw/pitch/distance across boat turns, stops, and wave bobbing.
+      // - Only explicit cameraResetRequested restores default spec.cameraOffset.
+      // - Boat follow uses a calm waterline anchor (y=0.35) so waves never induce camera nausea.
+      const isBoatCameraMode =
+        locationId === 'grand-world' &&
+        (s.boatState === 'piloting' ||
+          s.helmMode === 'free-sail' ||
+          s.helmMode === 'paused-event' ||
+          Boolean(s.activeVoyage));
+      const followTargetX = isBoatCameraMode ? s.freeSailBody.x : s.catPos.x;
+      const followTargetY = isBoatCameraMode ? 0.35 : floorSupportY;
+      const followTargetZ = isBoatCameraMode ? s.freeSailBody.z : s.catPos.z;
+
       if (s.cameraResetRequested || s.cameraFocusTarget) {
-        const focus = s.cameraFocusTarget ?? s.catPos;
+        const focus = s.cameraFocusTarget ?? (isBoatCameraMode
+          ? { x: s.freeSailBody.x, y: 0.35, z: s.freeSailBody.z }
+          : s.catPos);
         const desiredTargetX = focus.x + spec.cameraTargetOffset.x * 0.3;
         const desiredTargetY = focus.y + 0.85;
         const desiredTargetZ = focus.z - 0.5;
-        const desiredCamX = focus.x + spec.cameraOffset.x;
-        const desiredCamY = focus.y + spec.cameraOffset.y;
-        const desiredCamZ = focus.z + spec.cameraOffset.z;
+        // Preserve user's current orbit offset for focus moves; only reset button restores spec.cameraOffset
+        const curOffX = camera.position.x - controls.target.x;
+        const curOffY = camera.position.y - controls.target.y;
+        const curOffZ = camera.position.z - controls.target.z;
+        const desiredCamX = s.cameraResetRequested
+          ? focus.x + spec.cameraOffset.x
+          : desiredTargetX + curOffX;
+        const desiredCamY = s.cameraResetRequested
+          ? focus.y + spec.cameraOffset.y
+          : desiredTargetY + curOffY;
+        const desiredCamZ = s.cameraResetRequested
+          ? focus.z + spec.cameraOffset.z
+          : desiredTargetZ + curOffZ;
+        camAnchorX = focus.x;
         camAnchorY = focus.y;
+        camAnchorZ = focus.z;
 
         if (s.reducedMotion) {
           controls.target.set(desiredTargetX, desiredTargetY, desiredTargetZ);
@@ -2801,14 +3381,26 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           }
         }
       } else {
+        const prevAnchorX = camAnchorX;
         const prevAnchorY = camAnchorY;
+        const prevAnchorZ = camAnchorZ;
+        const followLambdaXZ = isBoatCameraMode ? 7.5 : 18;
+        const followLambdaY = isBoatCameraMode ? 6 : 8;
+        const nextAnchorX = s.reducedMotion
+          ? followTargetX
+          : THREE.MathUtils.damp(camAnchorX, followTargetX, followLambdaXZ, rawDt);
         const nextAnchorY = s.reducedMotion
-          ? floorSupportY
-          : THREE.MathUtils.damp(camAnchorY, floorSupportY, 8, rawDt);
+          ? followTargetY
+          : THREE.MathUtils.damp(camAnchorY, followTargetY, followLambdaY, rawDt);
+        const nextAnchorZ = s.reducedMotion
+          ? followTargetZ
+          : THREE.MathUtils.damp(camAnchorZ, followTargetZ, followLambdaXZ, rawDt);
+        camAnchorX = nextAnchorX;
         camAnchorY = nextAnchorY;
-        const dX = s.catPos.x - prevCatX;
+        camAnchorZ = nextAnchorZ;
+        const dX = nextAnchorX - prevAnchorX;
         const dY = nextAnchorY - prevAnchorY;
-        const dZ = s.catPos.z - prevCatZ;
+        const dZ = nextAnchorZ - prevAnchorZ;
         if (Math.abs(dX) > 0.0001 || Math.abs(dY) > 0.0001 || Math.abs(dZ) > 0.0001) {
           controls.target.x += dX;
           controls.target.y += dY;
@@ -2864,6 +3456,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                 s.recentTriggeredChestAt.set(chest.id, now);
                 dynamicLayer.triggerChestOpenAnimation(chest.id, now);
                 dynamicLayer.spawnCelebrationBurst(chest.pos, now);
+                playSpatialChestOpenChime(
+                  s.soundEnabled,
+                  chest.kind === 'rare' ? 'rare' : 'common',
+                  sampleSpatialAt(chest.pos.x, chest.pos.y + 0.5, chest.pos.z, 6, 46)
+                );
                 s.onOpenChest(chest.id);
                 break;
               }
@@ -2943,6 +3540,27 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             }
           }
         }
+        // Boat proximity boarding / exit prompt
+        let nextBoatPrompt: 'board' | 'exit' | null = null;
+        if (locationId === 'grand-world' && !s.activeVoyage && !s.inputLocked && s.helmMode !== 'paused-event') {
+          if (s.boatState === 'piloting' || s.helmMode === 'free-sail') {
+            nextBoatPrompt = 'exit';
+          } else if (s.boatState === 'on_foot' && s.helmMode === 'land') {
+            const dockSpec = getArchipelagoIslandSpec(s.activeIslandId);
+            const distToBoat = Math.hypot(
+              s.catPos.x - dockSpec.boatDockPos.x,
+              s.catPos.z - dockSpec.boatDockPos.z
+            );
+            if (distToBoat <= BOAT_BOARDING_RADIUS) {
+              nextBoatPrompt = 'board';
+            }
+          }
+        }
+        if (nextBoatPrompt !== s.lastBoatPrompt) {
+          s.lastBoatPrompt = nextBoatPrompt;
+          setBoatPrompt(nextBoatPrompt);
+        }
+
         const nearHs = findNearestLocationHotspot(s.catPos, locationId, 2.2)?.hotspot.id ?? null;
         if (nearHs !== s.lastSampleHotspot) {
           s.lastSampleHotspot = nearHs;
@@ -3088,6 +3706,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       controls.enabled = !s.inputLocked && s.helmMode !== 'paused-event';
       controls.enableDamping = !isSoftwareGl && !s.reducedMotion;
       controls.update();
+
+      // Prevent camera from clipping underwater, underground, or inverting
+      if (
+        Number.isFinite(camera.position.x) &&
+        Number.isFinite(camera.position.y) &&
+        Number.isFinite(camera.position.z)
+      ) {
+        const camGroundY = sampleCurrentTerrainHeight(camera.position.x, camera.position.z);
+        const minCamY = Math.max(0.55, Number.isFinite(camGroundY) ? camGroundY + 0.58 : 0.55);
+        if (camera.position.y < minCamY) {
+          camera.position.y = minCamY;
+        }
+      }
       renderer.render(threeScene, camera);
 
       if (remoteSlots.size > 0) {
@@ -3132,6 +3763,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         stateRef.current.keys.clear();
         stateRef.current.jumpQueued = false;
         stateRef.current.physicsBody.jumpBuffered = false;
+        stopSpatialBoatEnginePurr();
         if (!disposed && !contextLost && !pausedForHidden && !pausedForOffscreen) {
           renderer.render(threeScene, camera);
         }
@@ -3169,6 +3801,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       stateRef.current.syncRemotePlayersNow = null;
       stateRef.current.syncMeowlandDynamicNow = null;
       stateRef.current.refreshRenderModeNow = null;
+      stateRef.current.triggerBoatToggleNow = null;
+      stopSpatialBoatEnginePurr();
       intersectionObserver?.disconnect();
       cancelPending?.();
       cancelPending = null;
@@ -3183,6 +3817,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       resizeObserver.disconnect();
+      controls.removeEventListener('start', onControlsStart);
       controls.dispose();
       contactShadowGeo.dispose();
       beaconRingGeo.dispose();
@@ -3410,10 +4045,32 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         )}
       </div>
 
+      {/* Proximity Boat Boarding / Exit Prompt */}
+      {locationId === 'grand-world' && boatPrompt && !inputLocked && helmMode !== 'paused-event' && (
+        <button
+          type="button"
+          data-testid="town-boat-prompt"
+          onClick={() => stateRef.current.triggerBoatToggleNow?.()}
+          className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/50 bg-white/95 dark:bg-[var(--stage-control-bg)] px-3.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-md hover:bg-emerald-50 dark:hover:bg-emerald-950/60 whitespace-nowrap shrink-0 transition-colors"
+        >
+          {boatPrompt === 'board' ? (
+            <>
+              <Anchor className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>Press E to board</span>
+            </>
+          ) : (
+            <>
+              <Footprints className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>Press E to exit</span>
+            </>
+          )}
+        </button>
+      )}
+
       {/* Bottom Controls Hint (hidden in fullscreen and active sailing so bottom dock has zero overlap) */}
       {!isFullscreen && helmMode === 'land' && (
         <div className="pointer-events-none hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-3 py-1 text-[11px] font-medium text-slate-600 dark:text-[var(--text-muted)] shadow-xs whitespace-nowrap">
-          WASD / Arrow keys to move · Space to jump · Click ground to walk · Tap glowing hotspots
+          WASD / Arrow keys to move · Space to jump · E near boat · Click ground to walk
         </div>
       )}
     </div>

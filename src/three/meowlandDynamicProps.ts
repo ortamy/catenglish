@@ -483,6 +483,7 @@ export interface MeowlandDynamicLayer {
   syncPlacedProps: (props: PlacedWorldProp[]) => void;
   spawnSocialBurst: (pos: Vec3Town, fxKind: MeowlandFxKind, nowMs?: number) => void;
   spawnCelebrationBurst: (pos: Vec3Town, nowMs?: number) => void;
+  spawnChestCoinBurst: (pos: Vec3Town, nowMs?: number) => void;
   spawnSocialExchange: (
     fromPos: Vec3Town,
     toPos: Vec3Town,
@@ -816,6 +817,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
 
   interface ChestSlot {
     id: string;
+    worldPos: Vec3Town;
     opened: boolean;
     openingStartedAt: number | null;
     lidPivot: THREE.Group;
@@ -898,6 +900,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
 
     return {
       id: spawn.id,
+      worldPos: { x: spawn.pos.x, y: groundY, z: spawn.pos.z },
       opened: false,
       openingStartedAt: null,
       lidPivot,
@@ -926,6 +929,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     }
   };
 
+  let triggerChestCoinBurstRef: ((pos: Vec3Town, nowMs?: number) => void) | null = null;
   const triggerChestOpenAnimation = (chestId: string, nowMs: number = performance.now()) => {
     const slot = chestSlots.find((c) => c.id === chestId);
     if (!slot) return;
@@ -933,6 +937,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     slot.openingStartedAt = nowMs;
     slot.auraRing.visible = false;
     slot.sparkOrb.visible = false;
+    triggerChestCoinBurstRef?.(slot.worldPos, nowMs);
   };
 
   // --- 1d. Grounded 3D Mainland Sanctuary Trial Shrines ---
@@ -1255,6 +1260,150 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     }
   };
 
+  // --- 3b. Pooled Golden Chest Particle Burst + Floating Spinning Coins ---
+  const chestCoinGeo = trackGeo(new THREE.CylinderGeometry(0.145, 0.145, 0.036, 18));
+  const chestCoinRimGeo = trackGeo(new THREE.TorusGeometry(0.145, 0.018, 6, 18));
+  const chestCoinSparkTex = createSoftParticleDataTexture();
+  const chestCoinMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.42,
+      roughness: 0.24,
+      metalness: 0.85,
+      transparent: true,
+      opacity: 1,
+    })
+  );
+  const chestSparkPalette = [0xfef08a, 0xfbbf24, 0xfde68a, 0xffffff, 0xf59e0b];
+
+  interface ChestCoinItem {
+    group: THREE.Group;
+    vx: number;
+    vy: number;
+    vz: number;
+    spinY: number;
+    spinZ: number;
+    delaySec: number;
+    floatPhase: number;
+  }
+  interface ChestSparkItem {
+    sprite: THREE.Sprite;
+    mat: THREE.SpriteMaterial;
+    vx: number;
+    vy: number;
+    vz: number;
+    startScale: number;
+    endScale: number;
+  }
+  interface ChestCoinBurstSlot {
+    active: boolean;
+    startedAt: number;
+    durationSec: number;
+    group: THREE.Group;
+    coins: ChestCoinItem[];
+    sparks: ChestSparkItem[];
+    coinMat: THREE.MeshStandardMaterial;
+  }
+
+  const COIN_BURST_POOL_SIZE = 3;
+  const COIN_COUNT_PER_BURST = 7;
+  const SPARK_COUNT_PER_BURST = 10;
+  const chestCoinBurstPool: ChestCoinBurstSlot[] = Array.from(
+    { length: COIN_BURST_POOL_SIZE },
+    () => {
+      const group = new THREE.Group();
+      group.visible = false;
+      // Dedicated per-slot coin material so concurrent chest bursts fade independently
+      const slotCoinMat = trackMat(chestCoinMat.clone());
+
+      const coins: ChestCoinItem[] = Array.from({ length: COIN_COUNT_PER_BURST }, (_, idx) => {
+        const angle = (idx / COIN_COUNT_PER_BURST) * Math.PI * 2 + 0.22;
+        const speed = idx === 0 ? 0.14 : 0.62 + (idx % 3) * 0.2;
+        const coinGroup = new THREE.Group();
+        const disc = new THREE.Mesh(chestCoinGeo, slotCoinMat);
+        disc.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(chestCoinRimGeo, slotCoinMat);
+        coinGroup.add(disc, rim);
+        group.add(coinGroup);
+        return {
+          group: coinGroup,
+          vx: Math.cos(angle) * speed,
+          vy: idx === 0 ? 2.55 : 1.75 + (idx % 3) * 0.32,
+          vz: Math.sin(angle) * speed,
+          spinY: 6.2 + (idx % 3) * 1.4,
+          spinZ: (idx % 2 === 0 ? 1 : -1) * 1.25,
+          delaySec: idx * 0.045,
+          floatPhase: idx * 1.15,
+        };
+      });
+
+      const sparks: ChestSparkItem[] = Array.from({ length: SPARK_COUNT_PER_BURST }, (_, idx) => {
+        const angle = (idx / SPARK_COUNT_PER_BURST) * Math.PI * 2;
+        const speed = 0.85 + (idx % 4) * 0.24;
+        const sMat = trackMat(
+          new THREE.SpriteMaterial({
+            map: chestCoinSparkTex,
+            color: chestSparkPalette[idx % chestSparkPalette.length],
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          })
+        );
+        const sprite = new THREE.Sprite(sMat);
+        sprite.visible = false;
+        group.add(sprite);
+        return {
+          sprite,
+          mat: sMat,
+          vx: Math.cos(angle) * speed,
+          vy: 1.2 + (idx % 3) * 0.42,
+          vz: Math.sin(angle) * speed,
+          startScale: 0.22 + (idx % 2) * 0.09,
+          endScale: 0.56 + (idx % 3) * 0.14,
+        };
+      });
+
+      root.add(group);
+      return {
+        active: false,
+        startedAt: 0,
+        durationSec: 1.65,
+        group,
+        coins,
+        sparks,
+        coinMat: slotCoinMat,
+      };
+    }
+  );
+  let chestCoinBurstCursor = 0;
+
+  const spawnChestCoinBurst = (pos: Vec3Town, nowMs: number = performance.now()) => {
+    const slot = chestCoinBurstPool[chestCoinBurstCursor % COIN_BURST_POOL_SIZE];
+    chestCoinBurstCursor = (chestCoinBurstCursor + 1) % COIN_BURST_POOL_SIZE;
+    slot.active = true;
+    slot.startedAt = nowMs;
+    slot.group.visible = true;
+    slot.group.position.set(pos.x, pos.y + 0.44, pos.z);
+    slot.coinMat.opacity = 1;
+    for (let i = 0; i < slot.coins.length; i++) {
+      const c = slot.coins[i];
+      c.group.visible = true;
+      c.group.position.set(0, 0, 0);
+      c.group.rotation.set(0, i * 0.6, 0);
+      c.group.scale.setScalar(0.01);
+    }
+    for (let i = 0; i < slot.sparks.length; i++) {
+      const sp = slot.sparks[i];
+      sp.sprite.visible = true;
+      sp.sprite.position.set(0, 0.06, 0);
+      sp.sprite.scale.setScalar(sp.startScale);
+      sp.mat.opacity = 0.95;
+    }
+  };
+  triggerChestCoinBurstRef = spawnChestCoinBurst;
+
   // --- 4. Pooled 3D Item Exchange FX (arc prop / brush sweep / camera flash) ---
   const exchangeOrbGeo = trackGeo(new THREE.SphereGeometry(0.14, 14, 12));
   const exchangeBoxGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.2, 0.22));
@@ -1402,8 +1551,40 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       }
     }
 
+    for (const slot of chestSlots) {
+      if (!slot.opened) {
+        if (reducedMotion) {
+          slot.sparkOrb.position.y = 0.88;
+          slot.auraRing.scale.setScalar(1);
+        } else {
+          slot.sparkOrb.position.y = 0.86 + Math.sin(elapsed * 2.6 + slot.phase) * 0.08;
+          slot.sparkOrb.rotation.y = elapsed * 1.6 + slot.phase;
+          slot.auraRing.scale.setScalar(1 + Math.sin(elapsed * 3.0 + slot.phase) * 0.08);
+        }
+      } else if (slot.openingStartedAt !== null) {
+        if (reducedMotion) {
+          slot.lidPivot.rotation.x = -Math.PI * 0.62;
+          slot.openingStartedAt = null;
+        } else {
+          const openT = Math.min(1, Math.max(0, (nowMs - slot.openingStartedAt) / 580));
+          const inv = openT - 1;
+          const eased = 1 + 2.1 * inv * inv * inv + 1.1 * inv * inv;
+          slot.lidPivot.rotation.x = -Math.PI * 0.62 * Math.max(0, Math.min(1.08, eased));
+          if (openT >= 1) {
+            slot.lidPivot.rotation.x = -Math.PI * 0.62;
+            slot.openingStartedAt = null;
+          }
+        }
+      }
+    }
+
     for (const b of burstPool) {
       if (!b.active) continue;
+      if (reducedMotion) {
+        b.active = false;
+        b.group.visible = false;
+        continue;
+      }
       const ageSec = (nowMs - b.startedAt) / 1000;
       if (ageSec >= 1.5 || ageSec < 0) {
         b.active = false;
@@ -1415,6 +1596,67 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
       for (const p of b.particles) {
         p.mesh.position.set(p.vx * ageSec, p.vy * ageSec, p.vz * ageSec);
         p.mesh.scale.setScalar(scale);
+      }
+    }
+
+    for (const cb of chestCoinBurstPool) {
+      if (!cb.active) continue;
+      if (reducedMotion) {
+        cb.active = false;
+        cb.group.visible = false;
+        continue;
+      }
+      const ageSec = (nowMs - cb.startedAt) / 1000;
+      if (ageSec < 0 || ageSec >= cb.durationSec) {
+        cb.active = false;
+        cb.group.visible = false;
+        continue;
+      }
+      const norm = ageSec / cb.durationSec;
+      const fadeOut = norm > 0.68 ? Math.max(0, (1 - norm) / 0.32) : 1;
+      cb.coinMat.opacity = fadeOut;
+
+      for (let i = 0; i < cb.coins.length; i++) {
+        const c = cb.coins[i];
+        const localAge = ageSec - c.delaySec;
+        if (localAge <= 0) {
+          c.group.visible = false;
+          continue;
+        }
+        c.group.visible = true;
+        const localNorm = Math.min(1, localAge / Math.max(0.4, cb.durationSec - c.delaySec));
+        const drag = 1 - localNorm * 0.42;
+        const x = c.vx * localAge * drag;
+        const z = c.vz * localAge * drag;
+        const y = c.vy * localAge - 0.92 * localAge * localAge + Math.sin(localAge * 4.2 + c.floatPhase) * 0.04;
+        c.group.position.set(x, Math.max(0.02, y), z);
+        c.group.rotation.y = localAge * c.spinY + c.floatPhase;
+        c.group.rotation.z = Math.sin(localAge * 3.8 + c.floatPhase) * 0.25 * c.spinZ;
+        const popScale =
+          localNorm < 0.14
+            ? 0.2 + (localNorm / 0.14) * 0.95
+            : localNorm > 0.78
+              ? Math.max(0.01, ((1 - localNorm) / 0.22) * 1.1)
+              : 1.05;
+        c.group.scale.setScalar(popScale);
+      }
+
+      for (let i = 0; i < cb.sparks.length; i++) {
+        const sp = cb.sparks[i];
+        const spNorm = Math.min(1, ageSec / 1.05);
+        if (spNorm >= 1) {
+          sp.sprite.visible = false;
+          continue;
+        }
+        sp.sprite.visible = true;
+        const ease = 1 - (1 - spNorm) * (1 - spNorm);
+        sp.sprite.position.set(
+          sp.vx * ease * 0.95,
+          sp.vy * ease * 0.95 - 0.35 * spNorm * spNorm,
+          sp.vz * ease * 0.95
+        );
+        sp.sprite.scale.setScalar(sp.startScale + (sp.endScale - sp.startScale) * spNorm);
+        sp.mat.opacity = 0.95 * (1 - spNorm) * (1 - spNorm);
       }
     }
 
@@ -1472,6 +1714,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     }
     activeProps.clear();
     blanketTex.dispose();
+    chestCoinSparkTex.dispose();
     sharedGeos.forEach((g) => g.dispose());
     sharedMats.forEach((m) => m.dispose());
     sceneRoot.remove(root);
@@ -1491,6 +1734,7 @@ export function createMeowlandDynamicLayer(sceneRoot: THREE.Scene): MeowlandDyna
     syncPlacedProps,
     spawnSocialBurst,
     spawnCelebrationBurst,
+    spawnChestCoinBurst,
     spawnSocialExchange,
     update,
     dispose,
