@@ -6,6 +6,7 @@ import type { ClaimSocialCrateServerResponse, GrowthStatusResponse } from '../ty
 import type { LinkedAccountSummary } from '../types/multiplayer.ts';
 import {
   type AccountPersistenceAdapter,
+  AccountStorageConflictError,
   FileAccountPersistenceAdapter,
   type StoredAccountFile,
   type StoredAccountRecord,
@@ -19,6 +20,7 @@ import {
 } from './economySecurity.ts';
 import { awardActivityProgress, shiftIsoDate } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
+import { redactCloudProgress } from './cloudProgressPrivacy.ts';
 import {
   REFERRAL_INVITER_COINS,
   REFERRAL_MILESTONE_INVITER_COINS,
@@ -93,7 +95,17 @@ export class ServerAccountStore {
   }
 
   private withLock<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.writeQueue.then(task, task);
+    const retryKnownConflict = async () => {
+      // Only an explicit CAS miss guarantees the attempted write did not occur.
+      // Transport failures (including an unknown commit outcome) are never retried here.
+      for (let attempt = 0; ; attempt++) {
+        try { return await task(); }
+        catch (error) {
+          if (!(error instanceof AccountStorageConflictError) || attempt >= 2) throw error;
+        }
+      }
+    };
+    const run = this.writeQueue.then(retryKnownConflict, retryKnownConflict);
     this.writeQueue = run.then(
       () => undefined,
       () => undefined
@@ -495,9 +507,8 @@ export class ServerAccountStore {
         myReferralCode
       );
 
-      const initialCryptoIds = Array.isArray(params.progress?.ownedCryptoItemIds)
-        ? [...params.progress.ownedCryptoItemIds]
-        : [];
+      // A device snapshot is not proof of an on-chain purchase.
+      // Only server-verified redemption may grant permanent premium items.
       const record: StoredAccountRecord = {
         emailNormalized,
         emailDisplay: params.email.trim().slice(0, 120),
@@ -511,9 +522,11 @@ export class ServerAccountStore {
         referredByCode: null,
         referralCount: 0,
         referralCoinsEarned: 0,
-        verifiedCryptoItemIds: initialCryptoIds,
+        verifiedCryptoItemIds: [],
         progress: {
-          ...params.progress,
+          ...redactCloudProgress(params.progress),
+          ownedCryptoItemIds: [],
+          equippedCryptoLoadout: { locationId: null, trailId: null, auraId: null, gambitFlairId: null },
           claimedRewardIds: normalizeClaimedRewardIds(params.progress?.claimedRewardIds),
           socialGrowth: {
             ...sanitizedGrowth,
@@ -601,7 +614,7 @@ export class ServerAccountStore {
   > {
     return this.withLock(async () => {
       const emailNormalized = normalizeEmailAddress(params.email);
-      if (!emailNormalized || typeof params.passcode !== 'string' || !params.passcode) {
+      if (!emailNormalized || typeof params.passcode !== 'string' || !params.passcode || params.passcode.length > 128) {
         return { ok: false, status: 400, error: 'Email and password are required.' };
       }
 
@@ -621,7 +634,21 @@ export class ServerAccountStore {
       let finalProgress = cloudProgress;
       let mergedGuestProgress = false;
       if (params.guestProgress && typeof params.guestProgress === 'object') {
-        finalProgress = mergeUserProgress(params.guestProgress, cloudProgress);
+        const merged = mergeUserProgress(redactCloudProgress(params.guestProgress), cloudProgress);
+        // Preserve local learning history, but never promote guest-supplied premium items.
+        const growth = sanitizeSocialGrowthState(cloudProgress.socialGrowth, referralCode);
+        finalProgress = reconcileSyncedProgressWithServer({
+          clientProgress: merged,
+          serverProgress: cloudProgress,
+          verifiedCryptoItemIds: record.verifiedCryptoItemIds,
+          serverReferralCode: referralCode,
+          serverReferredByCode: record.referredByCode ?? growth.referredByCode,
+          serverReferralCount: Math.max(record.referralCount ?? 0, growth.referralCount),
+          serverReferralCoinsEarned: Math.max(record.referralCoinsEarned ?? 0, growth.referralCoinsEarned),
+          serverReferralMilestonesCompleted: record.referralMilestonesCompleted,
+          serverReferralMilestoneUnlocked: record.referralMilestoneGrantedToReferrer,
+          unseenReferralCoins: 0,
+        });
         record.progress = finalProgress;
         record.lastSyncedAt = new Date(nowMs).toISOString();
         mergedGuestProgress = true;
@@ -704,8 +731,8 @@ export class ServerAccountStore {
       }
 
       const baseSynced: UserProgress = options?.merge
-        ? mergeUserProgress(progress, record.progress)
-        : progress;
+        ? mergeUserProgress(redactCloudProgress(progress), record.progress)
+        : redactCloudProgress(progress);
 
       const reconciled = reconcileSyncedProgressWithServer({
         clientProgress: baseSynced,

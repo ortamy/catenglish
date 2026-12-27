@@ -1,3 +1,4 @@
+import { redactCloudProgress, preserveDeviceAiConfig } from './engine/cloudProgressPrivacy';
 import React, {
   Suspense,
   lazy,
@@ -844,7 +845,7 @@ export default function App() {
               'X-Requested-With': 'CatenglishApp',
             },
             body: JSON.stringify({
-              progress: merged,
+              progress: redactCloudProgress(merged),
               nickname: cloudAccount.nickname,
               merge: true,
             }),
@@ -861,8 +862,11 @@ export default function App() {
     };
   }, [runProgressMutation]);
 
+  // A successful sync changes lastSyncedAt, but not the account identity.
+  // Depending on the entire account object would schedule an endless POST loop.
+  const linkedAccountIdentity = linkedAccount?.email ?? null;
   const syncLinkedAccountNow = useCallback(async () => {
-    if (!linkedAccount) return false;
+    if (!linkedAccountIdentity) return false;
     setAuthSyncBusy(true);
     try {
       const headers: Record<string, string> = {
@@ -877,7 +881,7 @@ export default function App() {
         credentials: 'same-origin',
         headers,
         body: JSON.stringify({
-          progress,
+          progress: redactCloudProgress(progress),
           nickname: guestProfile.nickname,
         }),
       });
@@ -926,15 +930,15 @@ export default function App() {
     } finally {
       setAuthSyncBusy(false);
     }
-  }, [authToken, linkedAccount, progress, guestProfile.nickname, updateProgress]);
+  }, [authToken, linkedAccountIdentity, progress, guestProfile.nickname, updateProgress]);
 
   useEffect(() => {
-    if (!linkedAccount) return;
+    if (!linkedAccountIdentity) return;
     const timer = window.setTimeout(() => {
       syncLinkedAccountNow();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow]);
+  }, [linkedAccountIdentity, progress, guestProfile.nickname, syncLinkedAccountNow]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1958,6 +1962,7 @@ export default function App() {
       totalCount: number;
       missedExercises: ExerciseItem[];
       resolvedExerciseIds: string[];
+      alreadyEnqueuedMissIds?: string[];
     }) => {
       if (!activeLesson) return;
       const { accuracy, completionBonus } = calculateLessonCompletionBonus(
@@ -1981,6 +1986,7 @@ export default function App() {
           totalCount: result.totalCount,
           missedExercises: result.missedExercises,
           resolvedExerciseIds: result.resolvedExerciseIds,
+          alreadyEnqueuedMissIds: result.alreadyEnqueuedMissIds,
         })
       );
 
@@ -3468,6 +3474,7 @@ export default function App() {
                   track={progress.track}
                   soundEnabled={progress.soundEnabled}
                   showRussian={progress.showRussian}
+                  reducedMotion={progress.reducedMotion}
                   slowMoEnabled={slowMoEnabled}
                   onToggleSlowMo={handleToggleSlowMo}
                   onToggleRussian={handleToggleRussianHints}
@@ -3644,7 +3651,7 @@ export default function App() {
               setLinkedAccount(account);
               setAuthToken(token);
               if (updatedProgress) {
-                saveProgress(updatedProgress);
+                saveProgress(preserveDeviceAiConfig(updatedProgress, latestProgressRef.current));
                 const reloaded = loadProgress();
                 latestProgressRef.current = reloaded;
                 setProgress(reloaded);
@@ -3653,7 +3660,7 @@ export default function App() {
             onAccountLoaded={(account, token, loadedProgress) => {
               setLinkedAccount(account);
               setAuthToken(token);
-              saveProgress(loadedProgress);
+              saveProgress(preserveDeviceAiConfig(loadedProgress, latestProgressRef.current));
               const reloaded = loadProgress();
               latestProgressRef.current = reloaded;
               setProgress(reloaded);

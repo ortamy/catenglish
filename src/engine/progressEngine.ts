@@ -441,10 +441,13 @@ export function normalizeSentence(text: string): string {
 
 export function normalizeAnswerForTypedCheck(text: string): string {
   return text
+    .normalize('NFC')
+    .replace(/[‘’ʼ]/g, "'")
     .trim()
     .toLowerCase()
     .replace(/[.!?]+$/g, '')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function checkSentenceOrder(
@@ -609,6 +612,8 @@ export function completeLessonInProgress(
     totalCount: number;
     missedExercises?: ExerciseItem[];
     resolvedExerciseIds?: string[];
+    /** Misses recorded immediately by the live lesson player. */
+    alreadyEnqueuedMissIds?: string[];
     todayIso?: string;
     completedHour?: number;
   }
@@ -634,12 +639,19 @@ export function completeLessonInProgress(
   // Completion XP is awarded once per lesson; replay never duplicates XP!
   const awardedXp = alreadyAwarded ? 0 : params.earnedXp + completionBonus;
 
-  const missedList = params.missedExercises ?? [];
   const resolvedSet = new Set(params.resolvedExerciseIds ?? []);
+  const missedList = (params.missedExercises ?? []).filter(ex => !resolvedSet.has(ex.id));
+  const enqueuedIds = new Set(params.alreadyEnqueuedMissIds ?? []);
+  // The player persists a stumble before a learner exits mid-lesson. Do not
+  // count that same miss again at completion; direct/batch completion callers
+  // still record misses normally. Require the matching item to exist.
+  const newMisses = missedList.filter(ex => !(enqueuedIds.has(ex.id) && prev.reviewQueue.some(item =>
+    item.id === `${params.lesson.id}:${ex.id}` && item.lessonId === params.lesson.id && item.exerciseId === ex.id
+  )));
 
   // Update mistakeCountsByTag
   const nextMistakes = { ...prev.mistakeCountsByTag };
-  for (const ex of missedList) {
+  for (const ex of newMisses) {
     nextMistakes[ex.reviewTag] = (nextMistakes[ex.reviewTag] ?? 0) + 1;
   }
 
@@ -651,7 +663,7 @@ export function completeLessonInProgress(
     }
     queueMap.set(item.id, item);
   }
-  for (const ex of missedList) {
+  for (const ex of newMisses) {
     const key = `${params.lesson.id}:${ex.id}`;
     const existing = queueMap.get(key);
     const prevEase = existing?.easeFactor ?? 2.5;

@@ -8,6 +8,7 @@ interface ExerciseWidgetProps {
   exercise: ExerciseItem;
   feedback: 'idle' | 'correct' | 'wrong';
   showRussian: boolean;
+  reducedMotion?: boolean;
   // State managed by LessonPlayer
   selectedOption: string | null;
   onSelectOption: (val: string) => void;
@@ -23,6 +24,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   exercise,
   feedback,
   showRussian,
+  reducedMotion = false,
   selectedOption,
   onSelectOption,
   selectedTokenIndices,
@@ -488,16 +490,18 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
           onFocus={(e) => {
             const el = e.currentTarget;
             window.setTimeout(() => {
+              if (!el.isConnected || document.activeElement !== el) return;
+              const behavior = reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
               const checkBtn = document.querySelector('[data-testid="lesson-check-answer-btn"]');
               if (checkBtn) {
-                checkBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                checkBtn.scrollIntoView({ behavior, block: 'nearest' });
               } else {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.scrollIntoView({ behavior, block: 'center' });
               }
             }, 220);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && typedAnswer.trim() && feedback === 'idle') {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.repeat && typedAnswer.trim() && feedback === 'idle') {
               e.preventDefault();
               onSubmitEnter?.();
             }

@@ -429,6 +429,10 @@ export const EN_TRANSLATIONS = {
   'mystery.saveClaimCoins': 'Save & Claim +35 Coins',
 
   // Lesson Player & Study Scaffolding
+  'learn.start': 'Start',
+  'learn.review': 'Review',
+  'learn.noLessons': 'Unavailable',
+  'learn.reviewDue': 'Review due',
   'lesson.stage.explore': 'Explore',
   'lesson.stage.understand': 'Rule',
   'lesson.stage.choose': 'Choose',

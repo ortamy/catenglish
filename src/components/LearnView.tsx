@@ -18,14 +18,17 @@ import {
   filterReadyLessons,
   filterRoadmapTopics,
   getCategoryGroupLabel,
+  getCatalogCompletionCount,
+  pickDueReviewLesson,
   LEARN_CATEGORY_OPTIONS,
   LEARN_COMPLETION_OPTIONS,
   LearnCategoryFilter,
   LearnCompletionFilter,
   pickContinueLesson,
 } from '../engine/learnFilter';
-import { computeLevelFromXp } from '../engine/progressEngine';
+import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
 import { WorldBridgeTarget } from '../engine/worldBridgeEngine';
+import { useI18n } from '../context/I18nContext';
 import { StaticSceneFallback } from '../three/StaticSceneFallback';
 import {
   CefrLevel,
@@ -58,6 +61,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   requestedFilter,
   onStartLesson,
 }) => {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<CatalogFilter>(requestedFilter?.filter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState<LearnCategoryFilter>('all');
   const [completionFilter, setCompletionFilter] = useState<LearnCompletionFilter>('all');
@@ -118,7 +122,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
     100,
     Math.round((progress.todayXp / Math.max(1, progress.dailyGoalXp)) * 100)
   );
-  const completedCount = Object.keys(progress.lessonRecords).length;
+  const completedCount = getCatalogCompletionCount(lessons, progress.lessonRecords);
   const completedPercent = Math.round(
     (completedCount / Math.max(1, lessons.length)) * 100
   );
@@ -126,6 +130,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const continueTarget = useMemo(
     () => pickContinueLesson(lessons, progress.lessonRecords),
     [lessons, progress.lessonRecords]
+  );
+
+  const todayIso = getTodayIso();
+  const dueReviewLesson = useMemo(
+    () => pickDueReviewLesson(lessons, progress.reviewQueue ?? [], todayIso),
+    [lessons, progress.reviewQueue, todayIso]
   );
 
   const hasSearch = searchQuery.trim().length > 0;
@@ -214,11 +224,11 @@ export const LearnView: React.FC<LearnViewProps> = ({
         }`;
 
   const continueVerb =
-    continueTarget.mode === 'start'
-      ? 'Start'
-      : continueTarget.mode === 'review'
-        ? 'Review'
-        : 'Continue';
+    continueTarget?.mode === 'start'
+      ? t('learn.start')
+      : continueTarget?.mode === 'review'
+        ? t('learn.review')
+        : t('common.continue');
 
   return (
     <m.div
@@ -235,7 +245,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
-                Continue Learning
+                {t('landing.continueLearning')}
               </h1>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
                 <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] whitespace-nowrap">
@@ -262,18 +272,33 @@ export const LearnView: React.FC<LearnViewProps> = ({
             </div>
           </div>
 
+          <div className="flex flex-col sm:flex-row gap-2 min-w-0">
           <button
             type="button"
             data-testid="lessons-continue-cta"
-            onClick={() => onStartLesson(continueTarget.lesson)}
-            className="w-full sm:w-auto h-10 px-4 sm:px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 leading-none box-border transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            disabled={!continueTarget}
+            title={continueTarget?.lesson.title}
+            onClick={() => { if (continueTarget) onStartLesson(continueTarget.lesson); }}
+            className="w-full sm:w-auto h-10 px-4 sm:px-5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 leading-none box-border transition-colors whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Play className="w-4 h-4 fill-current shrink-0" />
             <span className="truncate max-w-[250px] sm:max-w-[290px]">
-              {continueVerb}: {continueTarget.lesson.title}
+              {continueTarget ? continueVerb : t('learn.noLessons')}
+              {continueTarget && <span className="sr-only">: {continueTarget.lesson.title}</span>}
             </span>
           </button>
+          {dueReviewLesson && dueReviewLesson.id !== continueTarget?.lesson.id && (
+            <button type="button" data-testid="lessons-due-review-cta"
+              onClick={() => onStartLesson(dueReviewLesson)}
+              title={dueReviewLesson.title}
+              aria-label={`${t('learn.reviewDue')}: ${dueReviewLesson.title}`}
+              className="w-full sm:w-auto h-10 px-4 rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-950 dark:text-amber-300 text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0">
+              <RotateCcw className="w-4 h-4 shrink-0" />{t('learn.review')}
+            </button>
+          )}
+          </div>
         </div>
+        {continueTarget && <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-2">{continueTarget.lesson.title}{dueReviewLesson && dueReviewLesson.id !== continueTarget.lesson.id && <span> · {t('learn.reviewDue')}: {dueReviewLesson.title}</span>}</p>}
       </section>
 
       {/* Search & Compact Funnel Filter Bar */}

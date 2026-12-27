@@ -4,6 +4,7 @@ import {
   Lesson,
   LessonCategory,
   LessonRecord,
+  ReviewItem,
 } from '../types/learning';
 
 export type LearnCategoryFilter = 'all' | 'grammar' | 'vocabulary' | 'conversational';
@@ -198,8 +199,9 @@ export function filterRoadmapTopics(
 export function pickContinueLesson(
   lessons: Lesson[],
   lessonRecords: Record<string, LessonRecord>
-): { lesson: Lesson; mode: 'start' | 'continue' | 'review' } {
-  const completedIds = Object.keys(lessonRecords);
+): { lesson: Lesson; mode: 'start' | 'continue' | 'review' } | null {
+  if (lessons.length === 0) return null;
+  const completedIds = lessons.filter(lesson => Boolean(lessonRecords[lesson.id]));
   if (completedIds.length === 0) {
     return { lesson: lessons[0], mode: 'start' };
   }
@@ -225,4 +227,23 @@ export function pickContinueLesson(
     }
   }
   return { lesson: latestLesson, mode: 'continue' };
+}
+
+/** Count only lessons that still exist in the currently published curriculum. */
+export function getCatalogCompletionCount(lessons: Lesson[], lessonRecords: Record<string, LessonRecord>): number {
+  return lessons.filter(lesson => Boolean(lessonRecords[lesson.id])).length;
+}
+
+/** Surface spaced repetitions without blocking the learner's new lesson path.
+ * Historic/deleted lessons and future review dates are not offered.
+ */
+export function pickDueReviewLesson(lessons: Lesson[], queue: ReviewItem[], todayIso: string): Lesson | null {
+  const lessonById = new Map(lessons.map(lesson => [lesson.id, lesson]));
+  const target = queue.filter(item =>
+    item.sourceKind !== 'game' && item.sourceKind !== 'detective' && item.sourceKind !== 'quick-session' &&
+    (!item.nextReviewDateIso || item.nextReviewDateIso <= todayIso) &&
+    lessonById.get(item.lessonId)?.exercises.some(ex => ex.id === item.exerciseId)
+  ).sort((a,b) => (a.nextReviewDateIso ?? a.missedAtIso).localeCompare(b.nextReviewDateIso ?? b.missedAtIso) ||
+    b.timesMissed - a.timesMissed || a.id.localeCompare(b.id))[0];
+  return target ? lessonById.get(target.lessonId) ?? null : null;
 }

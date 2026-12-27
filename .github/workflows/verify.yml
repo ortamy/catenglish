@@ -1,0 +1,33 @@
+name: Verify Catenglish (no deployment)
+on:
+  pull_request:
+  push:
+    branches:
+      - 'night/**'
+permissions:
+  contents: read
+concurrency:
+  group: catenglish-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - name: All source fixtures
+        run: find src -name '*.test.ts' -print0 | xargs -0 node --import tsx --test
+      - name: Isolated real PostgreSQL migration fixture
+        run: node --test supabase/tests/account_store.test.mjs
+      - name: Build
+        run: npm run build

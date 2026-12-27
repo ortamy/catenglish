@@ -431,6 +431,10 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'mystery.saveClaimCoins': 'Guardar y reclamar +35 monedas',
 
   // Lesson Player & Study Scaffolding
+  'learn.start': 'Empezar',
+  'learn.review': 'Repasar',
+  'learn.noLessons': 'Inactivo',
+  'learn.reviewDue': 'Repaso pendiente',
   'lesson.stage.explore': 'Explorar',
   'lesson.stage.understand': 'Regla',
   'lesson.stage.choose': 'Elegir',

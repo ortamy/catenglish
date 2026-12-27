@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
   ArrowRight,
@@ -28,6 +28,7 @@ import {
 } from '../audio/soundEffects';
 import type { StageReactionType } from '../three/CatStage';
 import type { UserProgress } from '../types/learning';
+import { createStudyAttemptGate, resolveQuickSessionRating } from '../engine/studyAttemptEngine';
 
 const CatStage = lazy(() =>
   import('../three/CatStage').then((m) => ({ default: m.CatStage }))
@@ -58,6 +59,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
   onSpeak,
 }) => {
   const { t } = useI18n();
+  const actionGate = useRef(createStudyAttemptGate());
   const [items, setItems] = useState<QuickSessionQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    actionGate.current.reset();
     setItems(buildQuickSessionItems(progress));
     setCurrentIndex(0);
     setSelectedOption(null);
@@ -102,7 +105,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
     selectedOption!.toLowerCase() === currentItem.correctAnswer.toLowerCase();
 
   const handleSelectOption = (option: string) => {
-    if (!currentItem || selectedOption !== null) return;
+    if (!currentItem || selectedOption !== null || !actionGate.current.claim(`answer:${currentIndex}`)) return;
     setSelectedOption(option);
     const matched = option.toLowerCase() === currentItem.correctAnswer.toLowerCase();
     if (matched) {
@@ -125,8 +128,8 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
   };
 
   const handleAdvanceCard = (rating?: StumbleRating) => {
-    if (!currentItem) return;
-    const resolvedRating: StumbleRating = rating ?? (isCorrect ? 'good' : 'again');
+    if (!currentItem || selectedOption === null || !actionGate.current.claim(`advance:${currentIndex}`)) return;
+    const resolvedRating = resolveQuickSessionRating(isCorrect, rating);
     const nextOutcomes = currentItem.reviewItemId
       ? [...outcomes, { reviewItemId: currentItem.reviewItemId, rating: resolvedRating }]
       : outcomes;
@@ -376,7 +379,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
 
                   {selectedOption !== null && (
                     <div
-                      data-testid="quick-session-feedback"
+                      data-testid="quick-session-feedback" role="status" aria-live="polite"
                       className={`rounded-xl border p-3 text-xs leading-relaxed ${
                         isCorrect
                           ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-300'
@@ -410,16 +413,18 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
                         <button
                           type="button"
                           data-testid="quick-session-rate-good"
+                          disabled={!isCorrect}
                           onClick={() => handleAdvanceCard('good')}
-                          className="min-h-[44px] px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-300 text-xs font-bold"
+                          className="min-h-[44px] px-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-900 dark:text-emerald-300 text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           {t('quickSession.rateGood')}
                         </button>
                         <button
                           type="button"
                           data-testid="quick-session-rate-easy"
+                          disabled={!isCorrect}
                           onClick={() => handleAdvanceCard('easy')}
-                          className="min-h-[44px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold"
+                          className="min-h-[44px] px-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed"
                         >
                           {t('quickSession.rateEasy')}
                         </button>

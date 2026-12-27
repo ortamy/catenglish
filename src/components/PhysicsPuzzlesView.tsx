@@ -26,6 +26,7 @@ import {
   PhysicsPuzzleDefinition,
   PuzzleEvaluationResult,
 } from '../engine/physicsPuzzlesEngine';
+import { createStudyAttemptGate } from '../engine/studyAttemptEngine';
 import { SlowMoPhysicsTelemetry } from '../engine/slowMoPhysicsEngine';
 import { StagePhysicsOverride } from '../three/CatStage';
 import { SceneSpec } from '../types/learning';
@@ -107,6 +108,14 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
   const [awardNotice, setAwardNotice] = useState<string | null>(null);
   const autoSlowMoRef = useRef(false);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const actionGate = useRef(createStudyAttemptGate());
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resetAttempt = () => {
+    actionGate.current.release('launch');
+    if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = null;
+  };
+  useEffect(() => () => { if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current); }, []);
 
   const buildOverride = (
     targetPuzzle: PhysicsPuzzleDefinition,
@@ -130,6 +139,7 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
 
   // Sync stage cleanly when switching puzzles
   const selectPuzzle = (nextPuzzle: PhysicsPuzzleDefinition) => {
+    resetAttempt();
     const initVal = getInitialTunerValue(nextPuzzle);
     setActivePuzzleId(nextPuzzle.id);
     setTunerValue(initVal);
@@ -181,6 +191,8 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
     const cfg = puzzle.tunerConfig;
     if (!cfg) return;
     const clamped = Math.max(cfg.min, Math.min(cfg.max, Number(nextVal.toFixed(2))));
+    if (clamped === tunerValue) return;
+    resetAttempt();
     setTunerValue(clamped);
     setEvaluation(null);
     setAwardNotice(null);
@@ -192,6 +204,8 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
   };
 
   const handleSelectVector = (vectorId: string) => {
+    if (vectorId === selectedVectorId) return;
+    resetAttempt();
     setSelectedVectorId(vectorId);
     setEvaluation(null);
     setAwardNotice(null);
@@ -207,6 +221,8 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
   };
 
   const handleSelectBoundary = (boundaryId: string) => {
+    if (boundaryId === selectedBoundaryId) return;
+    resetAttempt();
     setSelectedBoundaryId(boundaryId);
     setEvaluation(null);
     setAwardNotice(null);
@@ -223,12 +239,15 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
 
   const handleLockCurrentFrame = () => {
     const pct = liveTelemetry?.progressPercent ?? 0;
+    if (pct === capturedTimingPercent) return;
+    resetAttempt();
     setCapturedTimingPercent(pct);
     setEvaluation(null);
     setAwardNotice(null);
   };
 
   const handleLaunchTest = () => {
+    if (!actionGate.current.claim('launch')) return;
     const result = evaluatePhysicsPuzzleAttempt(puzzle, {
       selectedPhrase,
       tunerValue,
@@ -282,8 +301,10 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
       reaction: result.passed ? 'happy' : 'oops',
     });
 
-    setTimeout(() => {
-      feedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    feedbackTimerRef.current = setTimeout(() => {
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      feedbackRef.current?.scrollIntoView({ behavior, block: 'nearest' });
+      feedbackTimerRef.current = null;
     }, 50);
   };
 
@@ -687,8 +708,11 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
                   data-testid={`puzzle-phrase-${option}`}
                   aria-pressed={selected}
                   onClick={() => {
+                    if (option === selectedPhrase) return;
+                    resetAttempt();
                     setSelectedPhrase(option);
                     setEvaluation(null);
+                    setAwardNotice(null);
                   }}
                   className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
                     selected
@@ -708,8 +732,9 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
           <button
             type="button"
             data-testid="puzzle-launch-test"
+            disabled={evaluation !== null}
             onClick={handleLaunchTest}
-            className="flex-1 min-w-[180px] min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+            className="flex-1 min-w-[180px] min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Play className="w-4 h-4 fill-current" />
             Launch Physics Test
@@ -738,6 +763,7 @@ export const PhysicsPuzzlesView: React.FC<PhysicsPuzzlesViewProps> = ({
             ref={feedbackRef}
             data-testid="puzzle-feedback"
             data-passed={evaluation.passed ? 'true' : 'false'}
+            role="status" aria-live="polite"
             className={`rounded-xl border p-3.5 space-y-2 ${
               evaluation.passed
                 ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'

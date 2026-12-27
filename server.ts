@@ -33,8 +33,9 @@ import {
   type MeowboundRunState,
 } from './src/engine/meowboundEngine.ts';
 import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
-import { createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
+import { AccountStorageConflictError, createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
 import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
+import { isCloudProgressSnapshot } from './src/engine/cloudProgressPrivacy.ts';
 import {
   buildDeterministicCoHostTurn,
   detectGentleCoachHint,
@@ -347,6 +348,23 @@ async function startServer() {
     createAccountPersistenceAdapterFromEnv(fallbackDataDir)
   );
 
+  // Express 4 does not automatically forward async rejections. Storage outages
+  // must never crash the server, disclose credentials or pretend a save succeeded.
+  const accountApi = (
+    handler: (req: express.Request, res: express.Response) => Promise<void>
+  ): express.RequestHandler => (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    void handler(req, res).catch((error: unknown) => {
+      if (res.headersSent) { next(error); return; }
+      if (error instanceof AccountStorageConflictError) {
+        res.status(409).json({ ok: false, error: 'Account changed. Please retry.' });
+      } else {
+        res.setHeader('Retry-After', '15');
+        res.status(503).json({ ok: false, error: 'Account sync is temporarily unavailable. Local progress is kept.' });
+      }
+    });
+  };
+
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -369,7 +387,7 @@ async function startServer() {
     });
   });
 
-  app.get('/api/auth/me', async (req, res) => {
+  app.get('/api/auth/me', accountApi(async (req, res) => {
     const { token, viaCookie } = extractSessionToken(req);
     if (!token) {
       res.status(401).json({ authenticated: false, error: 'Not signed in.' });
@@ -388,7 +406,7 @@ async function startServer() {
       expiresAt: result.expiresAt,
       storageDriver: accountStore.storageDriver,
     });
-  });
+  }));
 
   const handleRegisterRequest = async (req: express.Request, res: express.Response) => {
     if (!enforceIpRateLimit(authRegisterRateLimiter, req, res)) return;
@@ -411,8 +429,8 @@ async function startServer() {
       typeof req.body?.referralCode === 'string' ? req.body.referralCode : undefined;
     const progress = req.body?.progress as UserProgress | undefined;
 
-    if (!progress || typeof progress !== 'object') {
-      res.status(400).json({ error: 'Progress snapshot is required.' });
+    if (!isCloudProgressSnapshot(progress)) {
+      res.status(400).json({ error: 'Valid learning progress snapshot is required.' });
       return;
     }
 
@@ -441,8 +459,8 @@ async function startServer() {
     });
   };
 
-  app.post('/api/auth/register', handleRegisterRequest);
-  app.post('/api/account/link', handleRegisterRequest);
+  app.post('/api/auth/register', accountApi(handleRegisterRequest));
+  app.post('/api/account/link', accountApi(handleRegisterRequest));
 
   const handleLoginRequest = async (req: express.Request, res: express.Response) => {
     if (!enforceIpRateLimit(authLoginRateLimiter, req, res)) return;
@@ -459,10 +477,11 @@ async function startServer() {
         : typeof req.body?.passcode === 'string'
           ? req.body.passcode
           : '';
-    const guestProgress =
-      req.body?.guestProgress && typeof req.body.guestProgress === 'object'
-        ? (req.body.guestProgress as UserProgress)
-        : undefined;
+    const guestProgress = req.body?.guestProgress;
+    if (guestProgress !== undefined && !isCloudProgressSnapshot(guestProgress)) {
+      res.status(400).json({ error: 'Valid guest progress snapshot is required.' });
+      return;
+    }
 
     const result = await accountStore.loginAccount({
       email,
@@ -485,8 +504,8 @@ async function startServer() {
     });
   };
 
-  app.post('/api/auth/login', handleLoginRequest);
-  app.post('/api/account/login', handleLoginRequest);
+  app.post('/api/auth/login', accountApi(handleLoginRequest));
+  app.post('/api/account/login', accountApi(handleLoginRequest));
 
   const handleSyncRequest = async (req: express.Request, res: express.Response) => {
     if (!enforceIpRateLimit(authSyncRateLimiter, req, res)) return;
@@ -497,7 +516,7 @@ async function startServer() {
     const nickname = typeof req.body?.nickname === 'string' ? req.body.nickname : undefined;
     const merge = Boolean(req.body?.merge);
 
-    if (!progress || typeof progress !== 'object') {
+    if (!isCloudProgressSnapshot(progress)) {
       res.status(400).json({ error: 'Valid progress payload is required.' });
       return;
     }
@@ -511,8 +530,8 @@ async function startServer() {
     res.json({ account: result.account, progress: result.progress });
   };
 
-  app.post('/api/auth/sync', handleSyncRequest);
-  app.post('/api/account/sync', handleSyncRequest);
+  app.post('/api/auth/sync', accountApi(handleSyncRequest));
+  app.post('/api/account/sync', accountApi(handleSyncRequest));
 
   const handleLogoutRequest = async (req: express.Request, res: express.Response) => {
     const { token, viaCookie } = extractSessionToken(req);
@@ -522,10 +541,10 @@ async function startServer() {
     res.json({ ok: true });
   };
 
-  app.post('/api/auth/logout', handleLogoutRequest);
-  app.post('/api/account/logout', handleLogoutRequest);
+  app.post('/api/auth/logout', accountApi(handleLogoutRequest));
+  app.post('/api/account/logout', accountApi(handleLogoutRequest));
 
-  app.get('/api/growth/status', async (req, res) => {
+  app.get('/api/growth/status', accountApi(async (req, res) => {
     const { token } = extractSessionToken(req);
     const playerId = typeof req.query?.playerId === 'string' ? req.query.playerId : undefined;
     const status = await accountStore.getGrowthStatus({
@@ -534,9 +553,9 @@ async function startServer() {
       clientIp: req.ip || 'unknown',
     });
     res.json(status);
-  });
+  }));
 
-  app.post('/api/growth/activate-referral', async (req, res) => {
+  app.post('/api/growth/activate-referral', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
 
     const { token, viaCookie } = extractSessionToken(req);
@@ -561,9 +580,9 @@ async function startServer() {
       coinsAwarded: result.coinsAwarded,
       progress: result.progress,
     });
-  });
+  }));
 
-  app.post('/api/growth/claim-social-crate', async (req, res) => {
+  app.post('/api/growth/claim-social-crate', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
 
     const { token, viaCookie } = extractSessionToken(req);
@@ -588,9 +607,9 @@ async function startServer() {
     });
 
     res.status(outcome.status).json(outcome.body);
-  });
+  }));
 
-  app.post('/api/growth/complete-referral-milestone', async (req, res) => {
+  app.post('/api/growth/complete-referral-milestone', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(growthRateLimiter, req, res)) return;
 
     const { token, viaCookie } = extractSessionToken(req);
@@ -614,7 +633,7 @@ async function startServer() {
       inviterCoinsAwarded: result.inviterCoinsAwarded,
       progress: result.progress,
     });
-  });
+  }));
 
   app.post('/api/diagnostics/client-error', (req, res) => {
     if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
@@ -711,7 +730,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/economy/claim-reward', async (req, res) => {
+  app.post('/api/economy/claim-reward', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(economyRateLimiter, req, res)) return;
 
     const { token, viaCookie } = extractSessionToken(req);
@@ -741,7 +760,7 @@ async function startServer() {
     }
 
     res.json(result);
-  });
+  }));
 
   app.post('/api/cat-town/interpret', async (req, res) => {
     if (!enforceIpRateLimit(interpretRateLimiter, req, res)) return;
