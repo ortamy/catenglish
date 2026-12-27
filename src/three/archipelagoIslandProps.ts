@@ -5,11 +5,47 @@ import {
   type ArchipelagoBuildingSpec,
   type ArchipelagoIslandId,
   type ArchipelagoIslandSpec,
+  getArchipelagoCoastSeed,
   getArchipelagoIslandSpec,
   getArchipelagoIslandTerrainHeight,
   getArchipelagoTrialShrineSpec,
 } from '../engine/meowlandArchipelagoEngine';
+import {
+  buildIslandDressingLayout,
+} from '../engine/archipelagoDressingLayout';
+import {
+  type MeowlandQualityTier,
+} from '../engine/meowlandQualityEngine';
 import { type CatMaterialLibrary } from './catMaterials';
+import {
+  buildJungleFloraCluster,
+  buildStylizedPalmGroup,
+  buildStylizedPineGroup,
+  buildTwistedCypressGroup,
+  createMossyStonePbrSet,
+  createTerrainDetailTexture,
+  createTimberTexture,
+  type ArtAssetTracker,
+  type PbrTextureSet,
+} from './meowlandArtCore';
+import {
+  buildCompassAtollLostCompassSetpiece,
+  type LostCompassRuntimeVisuals,
+} from './compassAtollSetpiece';
+import type { LostCompassPhase, LostCompassStepId } from '../engine/lostCompassQuestEngine';
+import {
+  buildCompassAtollWorldDressing,
+  type CompassAtollDressingRuntime,
+} from './compassAtollWorldDressing';
+import {
+  buildArchipelagoIslandDressing,
+  type ArchipelagoIslandDressingRuntime,
+} from './archipelagoIslandDressing';
+import {
+  buildIslandPuzzleAndTrapVisuals,
+  type IslandPuzzleTrapVisuals,
+} from './islandPuzzleTrapProps';
+import type { IslandPuzzleRuntimeState } from '../engine/meowlandPuzzlesEngine';
 
 interface AnimatedFlameItem {
   mesh: THREE.Mesh;
@@ -35,9 +71,18 @@ interface DetailedIslandRuntime {
   group: THREE.Group;
   geos: THREE.BufferGeometry[];
   mats: THREE.Material[];
+  texs: THREE.Texture[];
+  disposables: Array<{ dispose: () => void }>;
   terrainHitMeshes: THREE.Object3D[];
   beaconHitMeshes: THREE.Object3D[];
   trialHitMeshes: THREE.Object3D[];
+  lostCompassHitMeshes: THREE.Object3D[];
+  puzzleHitMeshes: THREE.Object3D[];
+  lostCompass?: LostCompassRuntimeVisuals;
+  worldDressing?: CompassAtollDressingRuntime;
+  islandDressing?: ArchipelagoIslandDressingRuntime;
+  puzzleTraps?: IslandPuzzleTrapVisuals;
+  auroraRibbons: Array<{ mesh: THREE.Mesh; baseX: number; phase: number }>;
   trialShrine?: {
     id: string;
     accentHex: string;
@@ -77,17 +122,28 @@ export interface ArchipelagoIslandManager {
   ) => ArchipelagoLodSyncResult;
   setLitBeacons: (litIds: ArchipelagoIslandId[]) => void;
   setCompletedTrials: (completedTrialIds: string[]) => void;
+  setLostCompassSteps: (steps: readonly LostCompassStepId[]) => void;
+  setLostCompassQuestState: (state: {
+    phase: LostCompassPhase;
+    completedSteps: readonly LostCompassStepId[];
+    litStoneCount: number;
+  }) => void;
+  setIslandPuzzleState: (state: IslandPuzzleRuntimeState | null) => void;
+  setQualityTier: (tier: MeowlandQualityTier) => void;
   getMountedIslandId: () => ArchipelagoIslandId;
   getActiveTerrainHitMeshes: () => THREE.Object3D[];
   getActiveBeaconHitMeshes: () => THREE.Object3D[];
   getActiveTrialHitMeshes: () => THREE.Object3D[];
+  getActiveLostCompassHitMeshes: () => THREE.Object3D[];
+  getActivePuzzleHitMeshes: () => THREE.Object3D[];
   updateIdle: (elapsed: number, reducedMotion: boolean) => void;
   dispose: () => void;
 }
 
 export function createArchipelagoIslandManager(
   root: THREE.Group,
-  mats: CatMaterialLibrary
+  mats: CatMaterialLibrary,
+  initialQualityTier: MeowlandQualityTier = 'balanced'
 ): ArchipelagoIslandManager {
   const sharedGeos: THREE.BufferGeometry[] = [];
   const sharedMats: THREE.Material[] = [];
@@ -117,9 +173,26 @@ export function createArchipelagoIslandManager(
     Exclude<ArchipelagoIslandId, 'lighthouse-port'>,
     SilhouetteRuntime
   >();
-  const silhouetteBaseGeo = trackSharedGeo(new THREE.CylinderGeometry(0.42, 1.0, 1.0, 18));
-  const silhouettePeakGeo = trackSharedGeo(new THREE.ConeGeometry(0.52, 1.0, 12));
+  const silhouetteBaseGeo = trackSharedGeo(new THREE.CylinderGeometry(0.46, 1.0, 1.0, 18));
+  const silhouetteTerraceGeo = trackSharedGeo(new THREE.CylinderGeometry(0.38, 0.72, 1.0, 14));
+  const silhouettePeakGeo = trackSharedGeo(new THREE.ConeGeometry(0.54, 1.0, 12));
+  const silhouetteTowerGeo = trackSharedGeo(new THREE.CylinderGeometry(0.38, 0.52, 1.0, 10));
+  const silhouetteCupolaGeo = trackSharedGeo(
+    new THREE.SphereGeometry(0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5)
+  );
+  const silhouetteArchGeo = trackSharedGeo(new THREE.BoxGeometry(1, 1, 1));
+  const silhouetteMiniIsletGeo = trackSharedGeo(new THREE.ConeGeometry(0.9, 1.0, 9));
   const silhouetteDotGeo = trackSharedGeo(new THREE.SphereGeometry(1.15, 8, 6));
+
+  const hexToCssLocal = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
+  const seedFromIdLocal = (id: string): number => {
+    let h = 2166136261;
+    for (let i = 0; i < id.length; i++) {
+      h ^= id.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  };
 
   for (const islandId of ARCHIPELAGO_OFFSHORE_IDS) {
     const island = getArchipelagoIslandSpec(islandId);
@@ -129,28 +202,100 @@ export function createArchipelagoIslandManager(
     // Horizon silhouette material bypasses scene fog so silhouettes softly outline on the horizon
     const silColor = new THREE.Color(island.silhouetteColorHex).lerp(
       new THREE.Color(0x94a3b8),
-      0.32
+      0.26
     );
     const silMat = trackSharedMat(
       new THREE.MeshBasicMaterial({
         color: silColor,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.82,
+        fog: false,
+      })
+    );
+    const silRoofMat = trackSharedMat(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(island.roofColorHex).lerp(silColor, 0.35),
+        transparent: true,
+        opacity: 0.85,
         fog: false,
       })
     );
 
     const massMesh = new THREE.Mesh(silhouetteBaseGeo, silMat);
-    massMesh.scale.set(island.radius * 0.92, island.peakY * 1.15, island.radius * 0.85);
-    massMesh.position.y = island.peakY * 0.55;
+    massMesh.scale.set(island.radius * 0.94, island.peakY * 0.95, island.radius * 0.88);
+    massMesh.position.y = island.peakY * 0.45;
+
+    const terraceMesh = new THREE.Mesh(silhouetteTerraceGeo, silMat);
+    terraceMesh.scale.set(island.radius * 0.62, island.peakY * 0.72, island.radius * 0.58);
+    terraceMesh.position.set(
+      (island.hillCenter.x - island.center.x) * 0.5,
+      island.peakY * 0.82,
+      (island.hillCenter.z - island.center.z) * 0.5
+    );
 
     const peakMesh = new THREE.Mesh(silhouettePeakGeo, silMat);
-    peakMesh.scale.set(island.radius * 0.5, island.peakY * 1.55, island.radius * 0.45);
+    peakMesh.scale.set(island.radius * 0.46, island.peakY * 1.45, island.radius * 0.44);
     peakMesh.position.set(
       island.hillCenter.x - island.center.x,
-      island.peakY * 1.28,
+      island.peakY * 1.24,
       island.hillCenter.z - island.center.z
     );
+
+    const landmarkGroup = new THREE.Group();
+    const lx = island.beaconPos.x - island.center.x;
+    const lz = island.beaconPos.z - island.center.z;
+    const ly = island.peakY + 0.5;
+    landmarkGroup.position.set(lx, ly, lz);
+    if (island.landmarkStyle === 'cloud-observatory') {
+      const tower = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      tower.scale.set(3.4, 3.6, 3.4);
+      tower.position.y = 1.6;
+      const dome = new THREE.Mesh(silhouetteCupolaGeo, silRoofMat);
+      dome.scale.set(2.4, 2.2, 2.4);
+      dome.position.y = 3.2;
+      landmarkGroup.add(tower, dome);
+    } else if (island.landmarkStyle === 'desert-sun-arch') {
+      const pL = new THREE.Mesh(silhouetteArchGeo, silMat);
+      pL.scale.set(1.2, 4.4, 1.2);
+      pL.position.set(-2.1, 2.1, 0);
+      const pR = new THREE.Mesh(silhouetteArchGeo, silMat);
+      pR.scale.set(1.2, 4.4, 1.2);
+      pR.position.set(2.1, 2.1, 0);
+      const span = new THREE.Mesh(silhouetteArchGeo, silRoofMat);
+      span.scale.set(5.8, 1.1, 1.3);
+      span.position.set(0, 4.4, 0);
+      landmarkGroup.add(pL, pR, span);
+    } else if (island.landmarkStyle === 'northern-hearth-cairn') {
+      const cabin = new THREE.Mesh(silhouetteArchGeo, silMat);
+      cabin.scale.set(4.8, 2.8, 4.2);
+      cabin.position.y = 1.4;
+      const spire = new THREE.Mesh(silhouettePeakGeo, silRoofMat);
+      spire.scale.set(4.2, 3.2, 4.2);
+      spire.position.y = 3.9;
+      landmarkGroup.add(cabin, spire);
+    } else {
+      const col = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      col.scale.set(2.8, 3.2, 2.8);
+      col.position.y = 1.4;
+      const roof = new THREE.Mesh(silhouettePeakGeo, silRoofMat);
+      roof.scale.set(4.8, 2.5, 4.8);
+      roof.position.y = 3.6;
+      landmarkGroup.add(col, roof);
+    }
+
+    // Horizon mini-islet sea stacks visible from afar so LOD unmounts never pop out islets
+    const dressingLayout = buildIslandDressingLayout(island);
+    for (let m = 0; m < dressingLayout.horizonIslets.length; m++) {
+      const islet = dressingLayout.horizonIslets[m];
+      const miniMesh = new THREE.Mesh(silhouetteMiniIsletGeo, silMat);
+      miniMesh.scale.set(islet.radius * 0.92, Math.max(2.0, islet.height * 0.92), islet.radius * 0.92);
+      miniMesh.position.set(
+        islet.x - island.center.x,
+        Math.max(0.8, islet.height * 0.42),
+        islet.z - island.center.z
+      );
+      silGroup.add(miniMesh);
+    }
 
     const beaconDotMat = trackSharedMat(
       new THREE.MeshBasicMaterial({
@@ -163,11 +308,11 @@ export function createArchipelagoIslandManager(
     const beaconDot = new THREE.Mesh(silhouetteDotGeo, beaconDotMat);
     beaconDot.position.set(
       island.beaconPos.x - island.center.x,
-      island.peakY + 3.2,
+      island.peakY + 4.4,
       island.beaconPos.z - island.center.z
     );
 
-    silGroup.add(massMesh, peakMesh, beaconDot);
+    silGroup.add(massMesh, terraceMesh, peakMesh, landmarkGroup, beaconDot);
     root.add(silGroup);
     silhouettes.set(islandId, {
       id: islandId,
@@ -180,8 +325,85 @@ export function createArchipelagoIslandManager(
   // =========================================================================
   // 2. ON-DEMAND DETAILED ISLAND LOD CACHE (Max 1 mounted at a time!)
   // =========================================================================
+  let currentQualityTier: MeowlandQualityTier = initialQualityTier;
+  const cachedStonePbrSets = new Map<ArchipelagoIslandId, PbrTextureSet>();
+  const cachedTimberTexs = new Map<ArchipelagoIslandId, THREE.Texture>();
+
+  const getCachedStonePbrSet = (island: ArchipelagoIslandSpec): PbrTextureSet => {
+    const existing = cachedStonePbrSets.get(island.id);
+    if (existing) return existing;
+    const isNorthern = island.climate === 'northern';
+    const isDesert = island.climate === 'desert';
+    const isAurora = island.climate === 'aurora';
+    const isMist = island.climate === 'mist';
+    const isWarmPalm =
+      island.climate === 'coral' ||
+      island.climate === 'tropical' ||
+      island.climate === 'subtropical';
+    const created =
+      island.id === 'compass-atoll'
+        ? createMossyStonePbrSet({
+            baseHex: '#c8bea6',
+            mortarHex: '#635c4d',
+            mossHex: '#5c8c4a',
+            mossAmount: 0.44,
+            repeat: [2.2, 2.2],
+            seed: 5517,
+            anisotropy: 4,
+          })
+        : createMossyStonePbrSet({
+            baseHex: isNorthern
+              ? '#c8d6e5'
+              : isDesert
+                ? '#e8c996'
+                : isAurora
+                  ? '#d8d0f2'
+                  : isMist
+                    ? '#d7e0ea'
+                    : hexToCssLocal(island.stoneColorHex),
+            mortarHex: isNorthern
+              ? '#64748b'
+              : isDesert
+                ? '#9c7844'
+                : isAurora
+                  ? '#7c6ca8'
+                  : '#5e5b52',
+            mossHex: isWarmPalm ? '#4ca358' : isMist ? '#6b9080' : '#738d6e',
+            mossAmount: isDesert || isNorthern ? 0.06 : isAurora ? 0.14 : 0.36,
+            repeat: [2.0, 2.0],
+            seed: 1000 + (seedFromIdLocal(island.id) % 8000),
+            anisotropy: 4,
+          });
+    cachedStonePbrSets.set(island.id, created);
+    return created;
+  };
+
+  const getCachedTimberTex = (island: ArchipelagoIslandSpec): THREE.Texture => {
+    const existing = cachedTimberTexs.get(island.id);
+    if (existing) return existing;
+    const hex =
+      island.id === 'compass-atoll'
+        ? '#b88753'
+        : island.climate === 'northern'
+          ? '#8c6949'
+          : '#a87b4e';
+    const created = createTimberTexture(hex, 4, [1, 1]);
+    cachedTimberTexs.set(island.id, created);
+    return created;
+  };
+
   let currentLitIds: ArchipelagoIslandId[] = [];
   let currentCompletedTrialIds: string[] = [];
+  let currentLostCompassState: {
+    phase: LostCompassPhase;
+    completedSteps: readonly LostCompassStepId[];
+    litStoneCount: number;
+  } = {
+    phase: 'IDLE',
+    completedSteps: [],
+    litStoneCount: 0,
+  };
+  let currentPuzzleState: IslandPuzzleRuntimeState | null = null;
   let mountedIsland: DetailedIslandRuntime | null = null;
   let emptyHits: THREE.Object3D[] = [];
 
@@ -190,8 +412,14 @@ export function createArchipelagoIslandManager(
     const prev = mountedIsland;
     mountedIsland = null;
     root.remove(prev.group);
+    prev.lostCompass?.dispose();
+    prev.worldDressing?.dispose();
+    prev.islandDressing?.dispose();
+    prev.puzzleTraps?.dispose();
+    prev.disposables.forEach((d) => d.dispose());
     prev.geos.forEach((g) => g.dispose());
     prev.mats.forEach((m) => m.dispose());
+    prev.texs.forEach((t) => t.dispose());
     const sil = silhouettes.get(prev.id);
     if (sil) sil.group.visible = true;
   }
@@ -607,6 +835,8 @@ export function createArchipelagoIslandManager(
     const islandGroup = new THREE.Group();
     const geos: THREE.BufferGeometry[] = [];
     const matsList: THREE.Material[] = [];
+    const texs: THREE.Texture[] = [];
+    const disposables: Array<{ dispose: () => void }> = [];
     const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
       geos.push(g);
       return g;
@@ -615,19 +845,25 @@ export function createArchipelagoIslandManager(
       matsList.push(m);
       return m;
     };
+    const trackTex = <T extends THREE.Texture>(t: T): T => {
+      texs.push(t);
+      return t;
+    };
+    const artTracker: ArtAssetTracker = { trackGeo, trackMat, trackTex };
 
     const terrainHitMeshes: THREE.Object3D[] = [];
     const beaconHitMeshes: THREE.Object3D[] = [];
+    const auroraRibbons: Array<{ mesh: THREE.Mesh; baseX: number; phase: number }> = [];
     const flames: AnimatedFlameItem[] = [];
     const ripples: AnimatedRippleItem[] = [];
     const smokeWisps: AnimatedSmokeItem[] = [];
 
     const terrainFn = (x: number, z: number) => getArchipelagoIslandTerrainHeight(island.id, x, z);
 
-    // 1. High-resolution sculpted island terrain with climate vertex colors
-    const segs = 46;
+    // 1. High-resolution sculpted island terrain with climate & multi-tier vertex colors
+    const segs = island.radius >= 50 ? 92 : 48;
     const terrainGeo = trackGeo(
-      new THREE.PlaneGeometry(island.radius * 2.1, island.radius * 2.1, segs, segs)
+      new THREE.PlaneGeometry(island.radius * 2.18, island.radius * 2.18, segs, segs)
     );
     terrainGeo.rotateX(-Math.PI / 2);
     const tPos = terrainGeo.attributes.position as THREE.BufferAttribute;
@@ -635,8 +871,22 @@ export function createArchipelagoIslandManager(
     const cSand = new THREE.Color(island.sandColorHex);
     const cTurf = new THREE.Color(island.turfColorHex);
     const cStone = new THREE.Color(island.stoneColorHex);
+    const cCliff = new THREE.Color(0x8e8673);
     const cSnow = new THREE.Color(0xf8fafc);
     const cMix = new THREE.Color();
+
+    const coastSeed = getArchipelagoCoastSeed(island.id);
+    const cliffHex =
+      island.climate === 'northern'
+        ? 0x7b93ab
+        : island.climate === 'desert'
+          ? 0xc49c63
+          : island.climate === 'aurora'
+            ? 0x7e7aa8
+            : island.climate === 'mist'
+              ? 0x8697a8
+              : 0x8e8673;
+    cCliff.setHex(cliffHex);
 
     for (let i = 0; i < tPos.count; i++) {
       const lx = tPos.getX(i);
@@ -646,24 +896,65 @@ export function createArchipelagoIslandManager(
       const dist = Math.hypot(lx, lz);
       const rawH = getArchipelagoIslandTerrainHeight(island.id, wx, wz);
       const safeH = Number.isFinite(rawH) ? rawH : 0.2;
-      const skirtStart = Math.max(0.5, island.radius - 0.5);
+      const ang = Math.atan2(lz, lx);
+      const organicCoast =
+        1 +
+        Math.sin(ang * 3 + coastSeed) * 0.045 +
+        Math.cos(ang * 5 - coastSeed * 1.4) * 0.028;
+      const effDist = dist / organicCoast;
+      const skirtStart = Math.max(0.5, island.radius - 1.8);
       let finalY = safeH;
-      if (dist >= skirtStart) {
-        const t = Math.min(1, (dist - skirtStart) / Math.max(0.1, island.radius - skirtStart));
-        finalY = safeH * (1 - t) - 1.15 * t;
+      if (effDist >= skirtStart) {
+        const t = Math.min(1, (effDist - skirtStart) / Math.max(0.2, island.radius - skirtStart + 1.2));
+        finalY = safeH * (1 - t) - 1.45 * t;
       }
-      tPos.setY(i, Number.isFinite(finalY) ? finalY : -1.0);
+      tPos.setY(i, Number.isFinite(finalY) ? finalY : -1.2);
 
-      if (rawH < 0.32) {
+      // Unified 3-tier elevation vertex coloring tuned per climate
+      const hNorm = safeH / Math.max(1, island.peakY);
+      if (island.climate === 'northern') {
+        if (safeH < 1.05) {
+          cMix.copy(cSand);
+        } else if (safeH < 2.95) {
+          const f = (safeH - 1.05) / 1.9;
+          cMix.copy(cSand).lerp(cCliff, f * 0.72);
+        } else if (safeH < 6.8) {
+          const f = (safeH - 2.95) / 3.85;
+          cMix.copy(cTurf).lerp(cSnow, 0.35 + f * 0.45);
+        } else if (safeH < island.peakY * 0.8) {
+          const f = (safeH - 6.8) / Math.max(0.2, island.peakY * 0.8 - 6.8);
+          cMix.copy(cCliff).lerp(cSnow, 0.3 + f * 0.45);
+        } else {
+          cMix.copy(cSnow).lerp(cStone, 0.22);
+        }
+      } else if (island.climate === 'desert') {
+        if (safeH < 1.15) {
+          cMix.copy(cSand);
+        } else if (safeH < 3.0) {
+          const f = (safeH - 1.15) / 1.85;
+          cMix.copy(cSand).lerp(cTurf, f * 0.65);
+        } else if (safeH < 6.8) {
+          const f = (safeH - 3.0) / 3.8;
+          cMix.copy(cTurf).lerp(cCliff, f * 0.52);
+        } else if (safeH < island.peakY * 0.82) {
+          const f = (safeH - 6.8) / Math.max(0.2, island.peakY * 0.82 - 6.8);
+          cMix.copy(cCliff).lerp(cStone, f * 0.55);
+        } else {
+          cMix.copy(cStone);
+        }
+      } else if (safeH < 1.25) {
         cMix.copy(cSand);
-      } else if (island.climate === 'northern') {
-        const factor = Math.min(1, (rawH - 0.32) / Math.max(0.2, island.peakY * 0.72));
-        cMix.copy(cTurf).lerp(cSnow, factor * 0.9);
-      } else if (rawH < island.peakY * 0.78) {
-        const factor = (rawH - 0.32) / Math.max(0.01, island.peakY * 0.78 - 0.32);
-        cMix.copy(cTurf).lerp(cStone, Math.min(1, factor * 0.55));
+      } else if (safeH < 2.95) {
+        const factor = (safeH - 1.25) / 1.7;
+        cMix.copy(cSand).lerp(cCliff, factor * 0.62).lerp(cTurf, factor * 0.45);
+      } else if (safeH < 6.4) {
+        const factor = (safeH - 2.95) / 3.45;
+        cMix.copy(cTurf).lerp(cStone, factor * 0.24);
+      } else if (hNorm < 0.8) {
+        const factor = (safeH - 6.4) / Math.max(0.2, island.peakY * 0.8 - 6.4);
+        cMix.copy(cCliff).lerp(cStone, Math.min(1, factor * 0.45));
       } else {
-        cMix.copy(cStone);
+        cMix.copy(cTurf).lerp(cStone, 0.52);
       }
       tColors[i * 3] = cMix.r;
       tColors[i * 3 + 1] = cMix.g;
@@ -672,9 +963,27 @@ export function createArchipelagoIslandManager(
     terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
     terrainGeo.computeVertexNormals();
 
+    const terrainKind =
+      island.climate === 'desert'
+        ? 'sand'
+        : island.climate === 'northern'
+          ? 'snow'
+          : island.climate === 'mist'
+            ? 'stone'
+            : 'lush';
+    const terrainDetailTex = trackTex(
+      createTerrainDetailTexture({ kind: terrainKind, repeat: [7, 7], seed: 300 + island.radius })
+    );
     const terrainMesh = new THREE.Mesh(
       terrainGeo,
-      trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 }))
+      trackMat(
+        new THREE.MeshStandardMaterial({
+          map: terrainDetailTex,
+          vertexColors: true,
+          roughness: island.climate === 'northern' ? 0.72 : 0.88,
+          metalness: island.climate === 'northern' ? 0.05 : 0.02,
+        })
+      )
     );
     terrainMesh.position.set(island.center.x, 0, island.center.z);
     terrainMesh.receiveShadow = true;
@@ -683,11 +992,15 @@ export function createArchipelagoIslandManager(
     terrainHitMeshes.push(terrainMesh);
 
     // 2. Walkable Timber Landing Pier & Pilings & Mooring Cleat
+    const pierTimberTex = trackTex(createTimberTexture('#bd8c5a', 4, [1, 2.2]));
+    const pierTimberMat = trackMat(
+      new THREE.MeshStandardMaterial({ map: pierTimberTex, roughness: 0.76, metalness: 0.02 })
+    );
     const pierLen = island.pierEndZ - island.pierStartZ;
     const pierMidZ = (island.pierStartZ + island.pierEndZ) * 0.5;
     const pierDeck = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(3.8, 0.22, pierLen)),
-      mats.woodWarm
+      pierTimberMat
     );
     pierDeck.position.set(island.center.x, 0.17, pierMidZ);
     pierDeck.castShadow = true;
@@ -918,97 +1231,237 @@ export function createArchipelagoIslandManager(
       islandGroup.add(archRing, spire);
     }
 
-    // 6. Anchored Climate Trees & Boulders
-    const islandPalmMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 }));
-    const islandPineMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.82 }));
-    const snowCapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 }));
-    const boulderMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
+    // 6. Anchored Composite Climate Trees, Flora Blossoms & Mossy Boulders
+    const palmTrunkTex = trackTex(createTimberTexture('#9f7349', 4, [1, 2]));
+    const palmTrunkMat = trackMat(new THREE.MeshStandardMaterial({ map: palmTrunkTex, roughness: 0.86 }));
+    const islandPalmMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3ea85a, roughness: 0.72 }));
+    const islandPalmAltMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x62bd58, roughness: 0.68 }));
+    const islandCoconutMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6d4727, roughness: 0.82 }));
+    const islandPineMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1d6a43, roughness: 0.82 }));
+    const islandPineLightMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2f8a57, roughness: 0.78 }));
+    const snowCapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68 }));
+    const stonePbr = createMossyStonePbrSet({
+      baseHex: island.climate === 'northern' ? '#b8d4e8' : island.climate === 'desert' ? '#d9bc8c' : '#969c92',
+      mortarHex: island.climate === 'northern' ? '#7a9ab5' : '#585c4f',
+      mossHex: island.climate === 'atoll' || island.climate === 'tropical' ? '#58944a' : '#738d6e',
+      mossAmount: island.climate === 'desert' || island.climate === 'northern' ? 0.08 : 0.42,
+      repeat: [1.5, 1.5],
+      seed: 2201 + island.radius,
+    });
+    disposables.push(stonePbr);
+    const boulderMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        map: stonePbr.map,
+        roughnessMap: stonePbr.roughnessMap,
+        bumpMap: stonePbr.bumpMap,
+        bumpScale: 0.06,
+        roughness: 0.88,
+      })
+    );
     const iceBoulderMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.25, metalness: 0.15 })
+      new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.14,
+        roughness: 0.18,
+        metalness: 0.22,
+      })
     );
 
-    island.trees.forEach((tr) => {
-      const ty = terrainFn(tr.x, tr.z) - 0.18;
+    island.trees.forEach((tr, tIdx) => {
+      const ty = terrainFn(tr.x, tr.z) - 0.16;
       if (tr.kind === 'palm') {
-        const trunk = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.12 * tr.scale, 0.19 * tr.scale, 3.0 * tr.scale, 8)),
-          mats.woodWarm
+        const palm = buildStylizedPalmGroup(
+          tr.scale,
+          4100 + tIdx * 137 + Math.round(tr.x),
+          palmTrunkMat,
+          islandPalmMat,
+          islandPalmAltMat,
+          islandCoconutMat,
+          artTracker,
+          'standard'
         );
-        trunk.position.set(tr.x, ty + 1.5 * tr.scale, tr.z);
-        trunk.castShadow = true;
-        islandGroup.add(trunk);
-
-        for (let f = 0; f < 6; f++) {
-          const angle = (f / 6) * Math.PI * 2;
-          const blade = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(0.28 * tr.scale, 0.06, 1.35 * tr.scale)),
-            islandPalmMat
-          );
-          blade.position.set(
-            tr.x + Math.sin(angle) * 0.65 * tr.scale,
-            ty + 2.95 * tr.scale,
-            tr.z + Math.cos(angle) * 0.65 * tr.scale
-          );
-          blade.rotation.y = angle;
-          blade.rotation.x = 0.26;
-          blade.castShadow = true;
-          islandGroup.add(blade);
-        }
+        palm.position.set(tr.x, ty, tr.z);
+        islandGroup.add(palm);
       } else if (tr.kind === 'pine') {
-        const trunk = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.18 * tr.scale, 0.25 * tr.scale, 1.55 * tr.scale, 8)),
-          mats.woodDark
+        const pine = buildStylizedPineGroup(
+          tr.scale,
+          Boolean(tr.frosted),
+          mats.woodDark,
+          islandPineMat,
+          islandPineLightMat,
+          snowCapMat,
+          artTracker
         );
-        trunk.position.set(tr.x, ty + 0.78 * tr.scale, tr.z);
-        trunk.castShadow = true;
-        const cone1 = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(1.18 * tr.scale, 1.85 * tr.scale, 8)),
-          islandPineMat
-        );
-        cone1.position.set(tr.x, ty + 1.95 * tr.scale, tr.z);
-        cone1.castShadow = true;
-        const cone2 = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.86 * tr.scale, 1.45 * tr.scale, 8)),
-          islandPineMat
-        );
-        cone2.position.set(tr.x, ty + 2.95 * tr.scale, tr.z);
-        islandGroup.add(trunk, cone1, cone2);
-        if (tr.frosted) {
-          const frostCap = new THREE.Mesh(
-            trackGeo(new THREE.ConeGeometry(0.56 * tr.scale, 0.85 * tr.scale, 8)),
-            snowCapMat
-          );
-          frostCap.position.set(tr.x, ty + 3.35 * tr.scale, tr.z);
-          islandGroup.add(frostCap);
-        }
+        pine.position.set(tr.x, ty, tr.z);
+        islandGroup.add(pine);
       } else {
-        const trunk = new THREE.Mesh(
-          trackGeo(new THREE.CylinderGeometry(0.14 * tr.scale, 0.2 * tr.scale, 1.2 * tr.scale, 8)),
-          mats.woodDark
+        const cypress = buildTwistedCypressGroup(
+          tr.scale,
+          5100 + tIdx * 131 + Math.round(tr.x),
+          mats.woodDark,
+          islandPineMat,
+          islandPineLightMat,
+          artTracker
         );
-        trunk.position.set(tr.x, ty + 0.6 * tr.scale, tr.z);
-        const foliage = new THREE.Mesh(
-          trackGeo(new THREE.ConeGeometry(0.64 * tr.scale, 3.25 * tr.scale, 9)),
-          islandPineMat
-        );
-        foliage.position.set(tr.x, ty + 2.45 * tr.scale, tr.z);
-        foliage.castShadow = true;
-        islandGroup.add(trunk, foliage);
+        cypress.position.set(tr.x, ty, tr.z);
+        islandGroup.add(cypress);
       }
     });
 
-    island.boulders.forEach((rk) => {
+    island.boulders.forEach((rk, rIdx) => {
       const ry = terrainFn(rk.x, rk.z) - 0.2;
       const boulder = new THREE.Mesh(
-        trackGeo(new THREE.DodecahedronGeometry(rk.radius * 0.86, 0)),
+        trackGeo(new THREE.DodecahedronGeometry(rk.radius * 0.88, 1)),
         rk.icy ? iceBoulderMat : boulderMat
       );
-      boulder.scale.set(1.05, rk.height / Math.max(0.4, rk.radius * 1.4), 0.98);
+      boulder.scale.set(1.06, rk.height / Math.max(0.4, rk.radius * 1.4), 0.98);
+      boulder.rotation.set(rIdx * 0.35, rIdx * 0.85, 0);
       boulder.position.set(rk.x, ry + rk.height * 0.42, rk.z);
       boulder.castShadow = true;
       boulder.receiveShadow = true;
       islandGroup.add(boulder);
     });
+
+    // Subtle lush floral undergrowth clusters on non-desert/non-northern islands
+    if (island.climate !== 'desert' && island.climate !== 'northern') {
+      const flowerPalette = [0xf9a8d4, 0xfdba74, 0xfde047, 0xc4b5fd];
+      for (let fl = 0; fl < 8; fl++) {
+        const angle = (fl / 8) * Math.PI * 2 + 0.32;
+        const dist = island.radius * (fl % 2 === 0 ? 0.42 : 0.62);
+        const fx = island.center.x + Math.cos(angle) * dist;
+        const fz = island.center.z + Math.sin(angle) * dist;
+        if (Math.hypot(fx - island.beaconPos.x, fz - island.beaconPos.z) < 4.5) continue;
+        const fy = terrainFn(fx, fz);
+        if (fy < 0.25) continue;
+        const cluster = buildJungleFloraCluster(
+          0.78 + (fl % 3) * 0.14,
+          6200 + fl * 79,
+          islandPalmMat,
+          islandPalmAltMat,
+          fl % 2 === 0 ? flowerPalette[fl % flowerPalette.length] : null,
+          artTracker
+        );
+        cluster.position.set(fx, fy - 0.1, fz);
+        islandGroup.add(cluster);
+      }
+    }
+
+    // 6b. Island Signature Atmosphere & Hero Landmarks
+    let lostCompass: LostCompassRuntimeVisuals | undefined = undefined;
+    let worldDressing: CompassAtollDressingRuntime | undefined = undefined;
+    let islandDressing: ArchipelagoIslandDressingRuntime | undefined = undefined;
+    const lostCompassHitMeshes: THREE.Object3D[] = [];
+    if (island.id === 'compass-atoll') {
+      lostCompass = buildCompassAtollLostCompassSetpiece(island.center, terrainFn, 4);
+      islandGroup.add(lostCompass.group);
+      lostCompassHitMeshes.push(...lostCompass.hitMeshes);
+      terrainHitMeshes.push(...lostCompass.walkableMeshes);
+      lostCompass.setQuestState(currentLostCompassState);
+
+      worldDressing = buildCompassAtollWorldDressing(
+        island.center,
+        island.radius,
+        island.beaconPos,
+        terrainFn,
+        4,
+        {
+          qualityTier: currentQualityTier,
+          sharedStoneSet: getCachedStonePbrSet(island),
+          sharedTimberTex: getCachedTimberTex(island),
+        }
+      );
+      islandGroup.add(worldDressing.group);
+    } else {
+      islandDressing = buildArchipelagoIslandDressing(island, terrainFn, 4, {
+        qualityTier: currentQualityTier,
+        sharedStoneSet: getCachedStonePbrSet(island),
+        sharedTimberTex: getCachedTimberTex(island),
+      });
+      islandGroup.add(islandDressing.group);
+    }
+
+    const puzzleTraps = buildIslandPuzzleAndTrapVisuals(island, terrainFn, 4);
+    islandGroup.add(puzzleTraps.group);
+    if (currentPuzzleState && currentPuzzleState.islandId === island.id) {
+      puzzleTraps.syncPuzzleState(currentPuzzleState);
+    }
+    if (island.id === 'mist-observatory') {
+      // Soft floating alpine clouds circling Cloudcrest Dome
+      const cloudMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          roughness: 0.96,
+          transparent: true,
+          opacity: 0.88,
+        })
+      );
+      const cloudGeo = trackGeo(new THREE.SphereGeometry(2.2, 10, 8));
+      for (let c = 0; c < 5; c++) {
+        const ca = (c / 5) * Math.PI * 2;
+        const cloud = new THREE.Mesh(cloudGeo, cloudMat);
+        cloud.scale.set(1.75, 0.48, 1.05);
+        cloud.position.set(
+          island.center.x + Math.cos(ca) * 18,
+          10.5 + (c % 2) * 2.2,
+          island.center.z + Math.sin(ca) * 16
+        );
+        islandGroup.add(cloud);
+      }
+    } else if (island.id === 'aurora-citadel') {
+      // Shimmering translucent northern-lights ribbons arcing above Starlight Citadel
+      const auroraColors = [0x34d399, 0x38bdf8, 0xc084fc];
+      auroraColors.forEach((hex, idx) => {
+        const ribMat = trackMat(
+          new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 0.28,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            fog: false,
+          })
+        );
+        const rib = new THREE.Mesh(
+          trackGeo(new THREE.PlaneGeometry(34, 6.2, 14, 1)),
+          ribMat
+        );
+        const baseX = island.center.x + (idx - 1) * 8;
+        rib.position.set(baseX, 18 + idx * 1.9, island.center.z + 10 - idx * 3);
+        rib.rotation.y = (idx - 1) * 0.24;
+        islandGroup.add(rib);
+        auroraRibbons.push({ mesh: rib, baseX, phase: idx * 1.7 });
+      });
+    } else if (island.id === 'lantern-cove') {
+      // Warm tropical harbor lantern posts welcoming newcomers from the pier
+      const postGlowMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.05,
+          roughness: 0.25,
+        })
+      );
+      [
+        [-2.8, -19.5],
+        [2.8, -19.5],
+        [-2.8, -12.5],
+        [2.8, -12.5],
+      ].forEach(([ldx, ldz]) => {
+        const lx = island.center.x + ldx;
+        const lz = island.center.z + ldz;
+        const ly = terrainFn(lx, lz);
+        const post = new THREE.Mesh(
+          trackGeo(new THREE.CylinderGeometry(0.08, 0.11, 1.9, 8)),
+          mats.woodDark
+        );
+        post.position.set(lx, ly + 0.9, lz);
+        post.castShadow = true;
+        const orb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 10, 8)), postGlowMat);
+        orb.position.set(lx, ly + 1.96, lz);
+        islandGroup.add(post, orb);
+      });
+    }
 
     // 7. Beacon Pedestal, Crystal, Halo & Interactive Hit Volume
     const by = terrainFn(island.beaconPos.x, island.beaconPos.z) - 0.16;
@@ -1135,9 +1588,18 @@ export function createArchipelagoIslandManager(
       group: islandGroup,
       geos,
       mats: matsList,
+      texs,
+      disposables,
       terrainHitMeshes,
       beaconHitMeshes,
       trialHitMeshes,
+      lostCompassHitMeshes,
+      puzzleHitMeshes: puzzleTraps.hitMeshes,
+      lostCompass,
+      worldDressing,
+      islandDressing,
+      puzzleTraps,
+      auroraRibbons,
       trialShrine,
       beaconCrystal: crystal,
       beaconCrystalMat: crystalMat,
@@ -1206,8 +1668,41 @@ export function createArchipelagoIslandManager(
     }
   };
 
+  const setLostCompassSteps = (steps: readonly LostCompassStepId[]) => {
+    const hasFollow = steps.includes('follow');
+    const hasPush = steps.includes('push');
+    const hasOpen = steps.includes('open');
+    currentLostCompassState = {
+      phase: hasOpen ? 'COMPLETED' : hasPush ? 'OPEN_ACTIVE' : hasFollow ? 'PUSH_ACTIVE' : 'IDLE',
+      completedSteps: steps,
+      litStoneCount: hasFollow ? 7 : currentLostCompassState.litStoneCount,
+    };
+    mountedIsland?.lostCompass?.setQuestState(currentLostCompassState);
+  };
+
+  const setLostCompassQuestState = (state: {
+    phase: LostCompassPhase;
+    completedSteps: readonly LostCompassStepId[];
+    litStoneCount: number;
+  }) => {
+    currentLostCompassState = state;
+    mountedIsland?.lostCompass?.setQuestState(state);
+  };
+
+  const setIslandPuzzleState = (state: IslandPuzzleRuntimeState | null) => {
+    currentPuzzleState = state;
+    if (state && mountedIsland && state.islandId === mountedIsland.id) {
+      mountedIsland.puzzleTraps?.syncPuzzleState(state);
+    }
+  };
+
   const updateIdle = (elapsed: number, reducedMotion: boolean) => {
-    if (!mountedIsland || reducedMotion) return;
+    if (!mountedIsland) return;
+    mountedIsland.lostCompass?.update(elapsed, reducedMotion);
+    mountedIsland.worldDressing?.update(elapsed, reducedMotion);
+    mountedIsland.islandDressing?.update(elapsed, reducedMotion);
+    mountedIsland.puzzleTraps?.update(elapsed, reducedMotion);
+    if (reducedMotion) return;
 
     const isLit = mountedIsland.beaconCrystalMat.emissiveIntensity > 0.8;
     mountedIsland.beaconCrystal.rotation.y = elapsed * (isLit ? 1.45 : 0.5);
@@ -1224,6 +1719,12 @@ export function createArchipelagoIslandManager(
       sh.orbitRing.rotation.z = elapsed * 0.9;
       sh.orbitRing.rotation.x = Math.PI * 0.35 + Math.sin(elapsed * 1.1) * 0.2;
       sh.haloRing.scale.setScalar((cleared ? 1.08 : 1.0) + Math.sin(elapsed * 2.4) * 0.06);
+    }
+
+    for (let i = 0; i < mountedIsland.auroraRibbons.length; i++) {
+      const ar = mountedIsland.auroraRibbons[i];
+      ar.mesh.position.x = ar.baseX + Math.sin(elapsed * 0.35 + ar.phase) * 2.6;
+      ar.mesh.position.y += Math.sin(elapsed * 0.55 + ar.phase) * 0.008;
     }
 
     for (let i = 0; i < mountedIsland.flames.length; i++) {
@@ -1252,19 +1753,39 @@ export function createArchipelagoIslandManager(
     }
   };
 
+  const setQualityTier = (tier: MeowlandQualityTier) => {
+    if (tier === currentQualityTier) return;
+    currentQualityTier = tier;
+    if (mountedIsland) {
+      const remountId = mountedIsland.id;
+      unloadMountedIsland();
+      ensureDetailedIsland(remountId);
+    }
+  };
+
   return {
     syncLod,
     setLitBeacons,
     setCompletedTrials,
+    setLostCompassSteps,
+    setLostCompassQuestState,
+    setIslandPuzzleState,
+    setQualityTier,
     getMountedIslandId: () => mountedIsland?.id ?? 'lighthouse-port',
     getActiveTerrainHitMeshes: () => mountedIsland?.terrainHitMeshes ?? emptyHits,
     getActiveBeaconHitMeshes: () => mountedIsland?.beaconHitMeshes ?? emptyHits,
     getActiveTrialHitMeshes: () => mountedIsland?.trialHitMeshes ?? emptyHits,
+    getActiveLostCompassHitMeshes: () => mountedIsland?.lostCompassHitMeshes ?? emptyHits,
+    getActivePuzzleHitMeshes: () => mountedIsland?.puzzleHitMeshes ?? emptyHits,
     updateIdle,
     dispose: () => {
       unloadMountedIsland();
       silhouettes.forEach((sil) => root.remove(sil.group));
       silhouettes.clear();
+      cachedStonePbrSets.forEach((s) => s.dispose());
+      cachedStonePbrSets.clear();
+      cachedTimberTexs.forEach((t) => t.dispose());
+      cachedTimberTexs.clear();
       sharedGeos.forEach((g) => g.dispose());
       sharedMats.forEach((m) => m.dispose());
     },

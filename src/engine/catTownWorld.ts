@@ -11,6 +11,7 @@ import {
   resolveSupportSurface,
   type WorldPhysicsLayout,
 } from './catPhysicsEngine.ts';
+import type { BounceToySpec } from './catLocomotionKinematics.ts';
 
 export type TownLocationId =
   | 'grand-world'
@@ -2170,6 +2171,28 @@ export const MEOWLAND_MAINLAND_TRIAL_SHRINES: readonly MainlandTrialShrineCoord[
       y: resolveAnchoredGroundY(8.5, -16.5, getGrandWorldTerrainHeight),
       z: -16.5,
     },
+  },
+];
+
+/** Single-source playful verticality pads (mushroom + thermal updraft) on Mainland Meowland. */
+export const MAINLAND_BOUNCE_TOYS: readonly BounceToySpec[] = [
+  {
+    id: 'toy-mainland-mushroom-park',
+    kind: 'mushroom',
+    label: 'Sunbeam Bounce Mushroom',
+    x: -14.2,
+    z: -14.8,
+    radius: 1.15,
+    launchVelY: 11.2,
+  },
+  {
+    id: 'toy-mainland-updraft-cove',
+    kind: 'updraft',
+    label: 'Emerald Cove Thermal Updraft',
+    x: 20.5,
+    z: 18.2,
+    radius: 1.2,
+    launchVelY: 11.6,
   },
 ];
 

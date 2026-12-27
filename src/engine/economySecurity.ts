@@ -22,6 +22,7 @@ import {
 } from './catCareAndCatalogEngine.ts';
 import { isValidCatOutfitId } from './catOutfitShopEngine.ts';
 import { isValidCryptoItemId } from './cryptoStoreEngine.ts';
+import { ISLAND_PUZZLE_SPECS } from './meowlandPuzzlesEngine.ts';
 import { SOCIAL_CRATE_MAX_CLAIMS, normalizeReferralCode, sanitizeSocialGrowthState } from './socialGrowthEngine.ts';
 
 export const FIRST_60S_CLAIM_ID = 'first-60s-welcome';
@@ -42,6 +43,8 @@ export type EconomyRewardKind =
   | 'quick-session-daily'
   | 'daily-micro-challenge'
   | 'daily-game-spotlight'
+  | 'lost-compass-quest'
+  | 'island-puzzle-solve'
   | 'gift-drop-welcome'
   | 'meowbound-spin-earned'
   | 'meowbound-run-payout';
@@ -121,6 +124,42 @@ export function resolveAuthoritativeRewardSpec(
         kind,
         coins: DAILY_GAME_SPOTLIGHT_COINS,
         xp: DAILY_GAME_SPOTLIGHT_XP,
+        category: 'fluency',
+      },
+    };
+  }
+
+  if (kind === 'lost-compass-quest') {
+    if (cleanId !== 'lost-compass-compass-atoll') {
+      return { ok: false, error: 'Invalid claimId for Lost Compass quest reward.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: 'lost-compass-compass-atoll',
+      spec: {
+        kind,
+        coins: 60,
+        xp: 45,
+        category: 'prepositions',
+      },
+    };
+  }
+
+  if (kind === 'island-puzzle-solve') {
+    if (!cleanId.startsWith('puzzle:')) {
+      return { ok: false, error: 'Invalid claimId for island puzzle reward.' };
+    }
+    const spec = ISLAND_PUZZLE_SPECS.find((p) => cleanId === `puzzle:${p.id}`);
+    if (!spec) {
+      return { ok: false, error: 'Unknown island puzzle reward.' };
+    }
+    return {
+      ok: true,
+      normalizedClaimId: `puzzle:${spec.id}`,
+      spec: {
+        kind,
+        coins: spec.rewardCoins,
+        xp: spec.rewardXp,
         category: 'fluency',
       },
     };
@@ -442,6 +481,12 @@ export function reconcileSyncedProgressWithServer(params: {
               new Set([
                 ...(baseServer?.completedTrialIds ?? []),
                 ...(baseClient?.completedTrialIds ?? []),
+              ])
+            ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+            solvedIslandPuzzleIds: Array.from(
+              new Set([
+                ...(baseServer?.solvedIslandPuzzleIds ?? []),
+                ...(baseClient?.solvedIslandPuzzleIds ?? []),
               ])
             ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
             trialBestStars: (() => {

@@ -523,6 +523,7 @@ function sanitizeOrMigrateMeowlandProgress(
       };
     })(),
     completedTrialIds: sanitizeStringList(raw?.completedTrialIds),
+    solvedIslandPuzzleIds: sanitizeStringList(raw?.solvedIslandPuzzleIds),
     trialBestStars: (() => {
       const out: Record<string, number> = {};
       const src = raw?.trialBestStars;

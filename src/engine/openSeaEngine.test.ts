@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   OPEN_SEA_BOUNDS,
   OPEN_SEA_WORLD_SEED,
+  SEA_BASIN_BOUNDARY,
   SEA_BOTTLE_QUESTS,
   SEA_DERELICTS,
   SEA_MERCHANTS,
@@ -10,15 +11,23 @@ import {
   SEA_PIRATES,
   SEA_WHIRLPOOLS,
 } from '../data/openSeaConfig.ts';
-import { MEOWLAND_ARCHIPELAGO_ISLANDS } from './meowlandArchipelagoEngine.ts';
 import {
+  MEOWLAND_ARCHIPELAGO_ISLANDS,
+  getArchipelagoShoreRadiusAtAngle,
+} from './meowlandArchipelagoEngine.ts';
+import { getAllHorizonMiniIslets } from './archipelagoDressingLayout.ts';
+import {
+  clampToOpenSeaBasin,
   collectSeaPickupInProgress,
   computeSeaCompassTargets,
   createDefaultOpenSeaState,
   ensureOpenSeaState,
   evaluateMerchantPosition,
+  evaluateNearestIslandForLod,
   evaluatePiratePosition,
+  evaluateSeaBoundaryState,
   generateOpenSeaPickups,
+  generateOuterMountainRingSpecs,
   resolveDerelictSceneInProgress,
   resolveMerchantBargainInProgress,
   resolveMicroIslandRepairInProgress,
@@ -250,3 +259,152 @@ test('openSea: derelict, micro-island repair, whirlpool, pickup, rematch, merge,
   });
   assert.ok(reconciled.meowlandProgress?.openSea?.collectedPickupIds.includes(flotsam.id));
 });
+
+test('openSea: free-sail boat deflects cleanly off mini-islets and mainland breakwater; all sea actors stay in deep water', () => {
+  const sea = createDefaultOpenSeaState();
+  const offshore = MEOWLAND_ARCHIPELAGO_ISLANDS.filter((i) => i.id !== 'lighthouse-port');
+  const islets = getAllHorizonMiniIslets(MEOWLAND_ARCHIPELAGO_ISLANDS);
+
+  // Deflect off mainland breakwater
+  const wallHit = stepFreeSailBoat(
+    { x: 10, z: 40, yaw: Math.PI, speed: 12 },
+    { throttle: 1, steer: 0 },
+    0.05,
+    { elapsedSec: 0, openSea: sea }
+  );
+  assert.ok(wallHit.body.z >= 44.0, `Boat should stay outside mainland breakwater (z=${wallHit.body.z})`);
+
+  // Deflect off horizon mini-islet with tangential sliding
+  const sampleIslet = islets[0];
+  const isletHit = stepFreeSailBoat(
+    { x: sampleIslet.x, z: sampleIslet.z - 2, yaw: 0, speed: 10 },
+    { throttle: 0, steer: 0 },
+    0.05,
+    { elapsedSec: 0, openSea: sea }
+  );
+  assert.ok(
+    Math.hypot(isletHit.body.x - sampleIslet.x, isletHit.body.z - sampleIslet.z) >= sampleIslet.radius + 3.1,
+    `Boat clipped mini-islet ${sampleIslet.id}`
+  );
+
+  // Verify every merchant, pirate, micro-island, derelict, whirlpool, and pickup stays clear of all land
+  const assertDeepWater = (label: string, x: number, z: number, pad: number) => {
+    assert.ok(!(x > -58 - pad && x < 58 + pad && z < 44 + pad), `${label} too close to mainland`);
+    for (const isl of offshore) {
+      const dx = x - isl.center.x;
+      const dz = z - isl.center.z;
+      const sr = getArchipelagoShoreRadiusAtAngle(isl, dx, dz);
+      assert.ok(Math.hypot(dx, dz) >= sr + pad, `${label} overlaps ${isl.id}`);
+    }
+    for (const m of islets) {
+      assert.ok(Math.hypot(x - m.x, z - m.z) >= m.radius + pad, `${label} overlaps islet ${m.id}`);
+    }
+  };
+
+  for (const mc of SEA_MERCHANTS) {
+    for (let t = 0; t < 120; t += 4) {
+      const p = evaluateMerchantPosition(mc, t);
+      assertDeepWater(`merchant:${mc.id}@${t}`, p.x, p.z, 4);
+    }
+  }
+  for (const pi of SEA_PIRATES) {
+    for (let t = 0; t < 60; t += 4) {
+      const p = evaluatePiratePosition(pi, t);
+      assertDeepWater(`pirate:${pi.id}@${t}`, p.x, p.z, 4);
+    }
+  }
+  for (const mi of SEA_MICRO_ISLANDS) assertDeepWater(`micro:${mi.id}`, mi.pos.x, mi.pos.z, mi.radius + 3);
+  for (const dr of SEA_DERELICTS) assertDeepWater(`derelict:${dr.id}`, dr.pos.x, dr.pos.z, 5);
+  for (const wp of SEA_WHIRLPOOLS) assertDeepWater(`whirlpool:${wp.id}`, wp.pos.x, wp.pos.z, wp.outerRadius + 2);
+  for (const pk of generateOpenSeaPickups()) assertDeepWater(`pickup:${pk.id}`, pk.x, pk.z, 3);
+});
+
+test('openSea: outer mountain ring encloses navigable sea basin with soft warning and hard clamp', () => {
+  const safeCenter = evaluateSeaBoundaryState(SEA_BASIN_BOUNDARY.centerX, SEA_BASIN_BOUNDARY.centerZ);
+  assert.equal(safeCenter.inSoftWarning, false);
+  assert.equal(safeCenter.warningFactor, 0);
+
+  // Near eastern cliff wall inside softWarningWidth
+  const nearWall = evaluateSeaBoundaryState(
+    SEA_BASIN_BOUNDARY.centerX + SEA_BASIN_BOUNDARY.rx - 12,
+    SEA_BASIN_BOUNDARY.centerZ
+  );
+  assert.equal(nearWall.inSoftWarning, true);
+  assert.ok(nearWall.warningFactor > 0 && nearWall.warningFactor < 1);
+  assert.ok(nearWall.inwardNormalX < -0.5);
+
+  // Far outside basin gets hard-clamped inside navigable ring
+  const clamped = clampToOpenSeaBasin(
+    SEA_BASIN_BOUNDARY.centerX + SEA_BASIN_BOUNDARY.rx + 180,
+    SEA_BASIN_BOUNDARY.centerZ + 140
+  );
+  assert.equal(clamped.clamped, true);
+  const afterClamp = evaluateSeaBoundaryState(clamped.x, clamped.z);
+  assert.ok(afterClamp.distanceToWall >= SEA_BASIN_BOUNDARY.hullClearance - 0.5);
+
+  // Sailing straight east into the outer ring warns and clamps boat cleanly
+  const sea = createDefaultOpenSeaState();
+  const sailHit = stepFreeSailBoat(
+    {
+      x: SEA_BASIN_BOUNDARY.centerX + SEA_BASIN_BOUNDARY.rx - 1.0,
+      z: SEA_BASIN_BOUNDARY.centerZ,
+      yaw: Math.PI * 0.5,
+      speed: 14,
+    },
+    { throttle: 1, steer: 0 },
+    0.08,
+    { elapsedSec: 12, openSea: sea }
+  );
+  assert.ok(sailHit.boundaryWarningFactor > 0.5);
+  assert.equal(sailHit.clampedBySeaBoundary, true);
+
+  // Deterministic multi-layer outer mountain ring stays outside playable sea perimeter
+  const ringA = generateOuterMountainRingSpecs();
+  const ringB = generateOuterMountainRingSpecs();
+  assert.equal(ringA.length, ringB.length);
+  assert.ok(ringA.length >= 250);
+
+  const layers = new Set(ringA.map((n) => n.layer));
+  assert.ok(layers.has('coastal-boulder'));
+  assert.ok(layers.has('sea-stack'));
+  assert.ok(layers.has('cliff-wall'));
+  assert.ok(layers.has('alpine-peak'));
+
+  for (const node of ringA) {
+    const b = evaluateSeaBoundaryState(node.x, node.z);
+    assert.ok(
+      b.normDist >= 1.0,
+      `Outer ring node (${node.layer}) intruded playable basin at (${node.x}, ${node.z})`
+    );
+  }
+});
+
+test('openSea: evaluateNearestIslandForLod enforces mount/unmount hysteresis to prevent LOD thrashing', () => {
+  const lantern = MEOWLAND_ARCHIPELAGO_ISLANDS.find((i) => i.id === 'lantern-cove')!;
+
+  // Far away -> stays at lighthouse-port
+  assert.equal(evaluateNearestIslandForLod(0, 80, 'lighthouse-port'), 'lighthouse-port');
+
+  // Inside mount zone north of island (radius + 60m <= radius + 78m) -> mounts lantern-cove
+  const mountDist = lantern.radius + 60;
+  assert.equal(
+    evaluateNearestIslandForLod(lantern.center.x, lantern.center.z - mountDist, 'lighthouse-port'),
+    'lantern-cove'
+  );
+
+  // Moving back out north to radius + 90m (between mountPad=78 and unmountPad=104) stays mounted!
+  const holdDist = lantern.radius + 90;
+  assert.equal(
+    evaluateNearestIslandForLod(lantern.center.x, lantern.center.z - holdDist, 'lantern-cove'),
+    'lantern-cove'
+  );
+
+  // Moving beyond unmountPad (> radius + 104m) unmounts cleanly back to lighthouse-port
+  const farDist = lantern.radius + 120;
+  assert.equal(
+    evaluateNearestIslandForLod(lantern.center.x, lantern.center.z - farDist, 'lantern-cove'),
+    'lighthouse-port'
+  );
+});
+
+

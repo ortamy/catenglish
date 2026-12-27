@@ -443,7 +443,13 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/40 p-3 pb-4"
+        className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/40"
+        style={{
+          paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+          paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+          paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+          paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+        }}
       >
         <div
           ref={popoverRef}
@@ -452,7 +458,7 @@ export const WordLookupPopover: React.FC<WordLookupPopoverProps> = ({
           aria-label={`Dictionary entry for ${entry.word}`}
           data-testid="word-lookup-popover"
           data-layout="mobile-sheet"
-          className="w-full max-w-md max-h-[82dvh] overflow-y-auto rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 text-left"
+          className="w-full max-w-md max-h-[82dvh] overflow-y-auto overflow-x-hidden rounded-2xl border border-emerald-300 dark:border-emerald-700/80 bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 text-left"
         >
           {cardBody}
         </div>

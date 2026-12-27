@@ -268,7 +268,13 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
       {item && (
         <m.div
           key="tron-checkout-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="tron-checkout-title"
@@ -281,7 +287,7 @@ export const TronCheckoutModal: React.FC<TronCheckoutModalProps> = ({
           <m.div
             key="tron-checkout-panel"
             {...QUIET_DIALOG_PRESET}
-            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-2xl"
+            className="w-full max-w-xl max-h-full overflow-y-auto overflow-x-hidden rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-2xl"
           >
         {/* Light Studio Modal Header */}
         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] flex items-start justify-between gap-3">

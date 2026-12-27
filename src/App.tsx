@@ -1033,7 +1033,9 @@ export default function App() {
         | 'first-60s-welcome'
         | 'quick-session-daily'
         | 'daily-game-spotlight'
-        | 'gift-drop-welcome',
+        | 'gift-drop-welcome'
+        | 'lost-compass-quest'
+        | 'island-puzzle-solve',
       claimId: string
     ) => {
       if (!linkedAccount) return;
@@ -2960,6 +2962,7 @@ export default function App() {
             onCompleteSanctuaryTrial={handleCompleteSanctuaryTrial}
             onClaimDailyPatrol={handleClaimDailyPatrol}
             onAwardBonusProgress={handleAwardMultiplayerReward}
+            onClaimEconomyReward={claimAuthoritativeEconomyReward}
             onSpendCoins={(amount: number) => {
               if (amount <= 0) return true;
               if ((latestProgressRef.current.coins ?? 60) < amount) return false;

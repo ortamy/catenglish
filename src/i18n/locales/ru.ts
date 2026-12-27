@@ -1116,4 +1116,5 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'openSea.srsBtn': 'SRS',
   'openSea.audioBtn': 'Звук',
   'openSea.weatherHintBtn': 'Погода',
+  'openSea.boundaryWarn': 'Рифы',
 };

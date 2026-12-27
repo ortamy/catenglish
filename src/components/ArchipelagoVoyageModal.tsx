@@ -206,12 +206,18 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
           aria-labelledby="archipelago-voyage-title"
           data-testid="archipelago-voyage-modal"
           {...QUIET_BACKDROP_PRESET}
-          className="fixed inset-0 z-50 bg-slate-900/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
         >
           <m.div
             key="archipelago-voyage-panel"
             {...QUIET_BOTTOM_SHEET_PRESET}
-            className="w-full max-w-4xl bg-white dark:bg-[var(--surface-card)] rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="w-full max-w-4xl bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-full"
           >
         {/* Header */}
         <header className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8fbf9] dark:bg-[var(--stage-backdrop)] flex items-center justify-between gap-3 shrink-0">
@@ -244,10 +250,10 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                   onSailToIsland('lighthouse-port');
                   onClose();
                 }}
-                className="min-h-[44px] px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
+                className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-xs font-bold text-white inline-flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 transition-colors"
               >
                 <Ship className="w-4 h-4 shrink-0" />
-                <span>{t('archipelago.returnByBoat')}</span>
+                <span className="hidden min-[440px]:inline">{t('archipelago.returnByBoat')}</span>
               </button>
             )}
             <button

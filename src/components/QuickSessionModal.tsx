@@ -171,7 +171,13 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
           aria-modal="true"
           aria-labelledby="quick-session-heading"
           {...QUIET_BACKDROP_PRESET}
-          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
         >
           <m.div
             key="quick-session-modal-panel"
@@ -179,7 +185,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={QUIET_PANEL_TRANSITION}
-            className="w-full max-w-3xl bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-3xl max-h-full flex flex-col bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden"
           >
         {/* Top Bar */}
         <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[var(--surface-subtle)] flex items-center justify-between gap-3">
@@ -227,7 +233,7 @@ export const QuickSessionModal: React.FC<QuickSessionModalProps> = ({
           />
         </div>
 
-        <div className="p-4 sm:p-6">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 min-h-0">
           {summary ? (
             <div data-testid="quick-session-summary" className="text-center space-y-5 py-4">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">

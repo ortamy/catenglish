@@ -5,10 +5,22 @@ export const OPEN_SEA_CHUNK_SIZE = 120;
 export const OPEN_SEA_FOG_CELL_SIZE = 48;
 
 export const OPEN_SEA_BOUNDS = {
-  minX: -320,
-  maxX: 300,
+  minX: -492,
+  maxX: 512,
   minZ: 42,
-  maxZ: 455,
+  maxZ: 552,
+} as const;
+
+export const SEA_BASIN_BOUNDARY = {
+  centerX: 10,
+  centerZ: 296,
+  rx: 496,
+  rz: 252,
+  exponent: 3.2,
+  softWarningWidth: 32,
+  hullClearance: 2.5,
+  cliffRingMinPad: 11,
+  cliffRingMaxPad: 112,
 } as const;
 
 export interface SeaLanguageQuestion {
@@ -200,10 +212,10 @@ export const SEA_MERCHANTS: readonly SeaMerchantConfig[] = [
     tierLabel: 'B1–B2',
     accentHex: '#EC4899',
     route: [
-      { x: 96, z: 128 },
-      { x: 152, z: 146 },
-      { x: 148, z: 278 },
-      { x: 76, z: 268 },
+      { x: 86, z: 102 },
+      { x: 204, z: 106 },
+      { x: 246, z: 140 },
+      { x: 114, z: 144 },
     ],
     speed: 4.4,
     dockRadius: 15,
@@ -380,8 +392,8 @@ export const SEA_PIRATES: readonly SeaPirateConfig[] = [
     outfitStyle: 'tricorne-coat',
     tierLabel: 'B2–C1',
     accentHex: '#9333EA',
-    center: { x: 42, z: 276 },
-    patrolRadius: 18,
+    center: { x: 102, z: 356 },
+    patrolRadius: 14,
     speed: 4.1,
     aggroRadius: 24,
     coinReward: 55,
@@ -552,7 +564,7 @@ export const SEA_MICRO_ISLANDS: readonly SeaMicroIslandConfig[] = [
     kind: 'smuggler-cove',
     name: 'Driftwood Cove',
     subtitle: 'Repair & rare card fragments',
-    pos: { x: -188, z: 222 },
+    pos: { x: -196, z: 130 },
     radius: 8.5,
     dockRadius: 16,
     accentHex: '#F59E0B',
@@ -582,7 +594,7 @@ export const SEA_MICRO_ISLANDS: readonly SeaMicroIslandConfig[] = [
     kind: 'riddle-atoll',
     name: 'Echo Riddle Rock',
     subtitle: 'Context word puzzle & bonus coins',
-    pos: { x: 166, z: 212 },
+    pos: { x: 282, z: 176 },
     radius: 7.5,
     dockRadius: 16,
     accentHex: '#38BDF8',
@@ -613,7 +625,7 @@ export const SEA_WHIRLPOOLS: readonly SeaWhirlpoolConfig[] = [
   {
     id: 'whirlpool-central',
     name: 'Swirling Maw',
-    pos: { x: -34, z: 186 },
+    pos: { x: -116, z: 158 },
     outerRadius: 18,
     innerRadius: 6.5,
     pullStrength: 8.2,
@@ -642,7 +654,7 @@ export const SEA_WHIRLPOOLS: readonly SeaWhirlpoolConfig[] = [
   {
     id: 'whirlpool-east',
     name: 'Tidal Eddy',
-    pos: { x: 146, z: 298 },
+    pos: { x: 266, z: 356 },
     outerRadius: 19,
     innerRadius: 6.5,
     pullStrength: 8.8,

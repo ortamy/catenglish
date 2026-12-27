@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
   AlertCircle,
@@ -15,15 +15,21 @@ import {
 import { speakEnglishPhrase } from '../audio/soundEffects';
 import { useI18n } from '../context/I18nContext';
 import {
+  ADVENTURE_BACKDROP_PRESET,
+  ADVENTURE_MODAL_PANEL_PRESET,
+  ADVENTURE_MOTION,
+  ADVENTURE_TAP_PROPS,
+  ADVENTURE_WRONG_SHUDDER_TRANSITION,
+  getAdventureChipStaggerProps,
+  restoreModalTriggerFocus,
+} from '../engine/adventureMotion';
+import {
   type MeowlandSanctuaryTrial,
   type MeowlandTrialId,
 } from '../engine/meowlandTrialsEngine';
-import {
-  QUIET_BACKDROP_PRESET,
-  QUIET_BOTTOM_SHEET_PRESET,
-} from '../engine/quietMotion';
 import type { PendingMilestoneChest, UserProgress } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
+import { NumberTicker } from './NumberTicker';
 
 export interface TrialRunSummary {
   cleared: boolean;
@@ -64,6 +70,29 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
   const [slowMode, setSlowMode] = useState(false);
   const [audioUnavailable, setAudioUnavailable] = useState(false);
   const [summary, setSummary] = useState<TrialRunSummary | null>(null);
+  const [wrongShudder, setWrongShudder] = useState(false);
+
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const reducedMotion = Boolean(progress.reducedMotion || progress.staticSceneMode);
+
+  useEffect(() => {
+    if (trial && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      previousFocusRef.current =
+        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      requestAnimationFrame(() => {
+        closeButtonRef.current?.focus({ preventScroll: true });
+      });
+    } else if (!trial && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      restoreModalTriggerFocus(previousFocusRef.current);
+      previousFocusRef.current = null;
+    }
+  }, [trial]);
 
   useEffect(() => {
     if (!trial) return;
@@ -73,6 +102,7 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
     setMissedStageIds([]);
     setAudioUnavailable(false);
     setSummary(null);
+    setWrongShudder(false);
   }, [trial]);
 
   useEffect(() => {
@@ -108,6 +138,10 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
       onMeow('happy');
       void triggerSpeakPhrase(currentStage.audioPhrase);
     } else {
+      if (!reducedMotion) {
+        setWrongShudder(true);
+        window.setTimeout(() => setWrongShudder(false), ADVENTURE_MOTION.wrongShudder.durationMs);
+      }
       setMissedStageIds((prev) =>
         prev.includes(currentStage.id) ? prev : [...prev, currentStage.id]
       );
@@ -136,6 +170,7 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
     setCorrectCount(0);
     setMissedStageIds([]);
     setSummary(null);
+    setWrongShudder(false);
   };
 
   return (
@@ -147,13 +182,35 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
           aria-modal="true"
           aria-labelledby="meowland-trial-title"
           data-testid="meowland-trial-modal"
-          {...QUIET_BACKDROP_PRESET}
-          className="fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          {...ADVENTURE_BACKDROP_PRESET}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
         >
           <m.div
             key="meowland-trial-panel"
-            {...QUIET_BOTTOM_SHEET_PRESET}
-            className="w-full max-w-2xl bg-white dark:bg-[var(--surface-card)] rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            {...ADVENTURE_MODAL_PANEL_PRESET}
+            animate={
+              wrongShudder && !reducedMotion
+                ? {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    x: [...ADVENTURE_MOTION.wrongShudder.keyframesX],
+                    transition: ADVENTURE_WRONG_SHUDDER_TRANSITION,
+                  }
+                : ADVENTURE_MODAL_PANEL_PRESET.animate
+            }
+            className="w-full max-w-2xl bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-full"
           >
             {/* Header */}
             <header className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8fbf9] dark:bg-[var(--stage-backdrop)] flex items-center justify-between gap-3 shrink-0">
@@ -189,15 +246,17 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                 </div>
               </div>
 
-              <button
+              <m.button
+                ref={closeButtonRef}
                 type="button"
                 data-testid="meowland-trial-close-btn"
                 onClick={onClose}
+                {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                 aria-label={t('meowland.trial.closeAria')}
                 className="min-w-[40px] min-h-[40px] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-600 dark:text-[var(--text-muted)] flex items-center justify-center shrink-0"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </m.button>
             </header>
 
             {/* Body */}
@@ -239,7 +298,7 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
               </div>
 
               {!summary && currentStage && (
-                <div className="space-y-3.5">
+                <div className="space-y-3.5" key={`trial-stage-${currentStage.id}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
@@ -251,17 +310,19 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <m.button
                         type="button"
                         data-testid="meowland-trial-audio-btn"
+                        {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                         onClick={() => void triggerSpeakPhrase(currentStage.audioPhrase)}
                         className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/70 text-xs font-bold text-emerald-900 dark:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                         <span>{t('meowland.trial.listenBtn')}</span>
-                      </button>
-                      <button
+                      </m.button>
+                      <m.button
                         type="button"
+                        {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                         onClick={() => {
                           const nextSlow = !slowMode;
                           setSlowMode(nextSlow);
@@ -274,7 +335,7 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                         }`}
                       >
                         {slowMode ? '0.78×' : '1.0×'}
-                      </button>
+                      </m.button>
                     </div>
                   </div>
 
@@ -303,18 +364,20 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Strictly English Options */}
+                  {/* Strictly English Options (35ms stagger + 80ms press spring) */}
                   <div className="space-y-2">
                     {currentStage.options.map((opt, idx) => {
                       const picked = selectedOption === opt;
                       const isCorrect = opt === currentStage.correctAnswer;
                       const revealed = selectedOption !== null;
                       return (
-                        <button
+                        <m.button
                           key={opt}
                           type="button"
                           data-testid={`meowland-trial-option-${idx}`}
                           disabled={revealed}
+                          {...getAdventureChipStaggerProps(idx, reducedMotion)}
+                          {...(reducedMotion || revealed ? {} : ADVENTURE_TAP_PROPS)}
                           onClick={() => handleSelectOption(opt)}
                           className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-colors flex items-center justify-between gap-2 ${
                             revealed && isCorrect
@@ -330,13 +393,15 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                           {revealed && isCorrect && (
                             <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
                           )}
-                        </button>
+                        </m.button>
                       );
                     })}
                   </div>
 
                   {selectedOption !== null && (
-                    <div
+                    <m.div
+                      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
                       data-testid="meowland-trial-stage-feedback"
                       className={`rounded-2xl border p-3.5 space-y-2.5 text-xs ${
                         selectedOption === currentStage.correctAnswer
@@ -346,24 +411,27 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                     >
                       <p className="leading-snug font-medium">{currentStage.coachingNote}</p>
                       <div className="flex justify-end">
-                        <button
+                        <m.button
                           type="button"
                           data-testid="meowland-trial-next-btn"
+                          {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                           onClick={handleAdvance}
                           className="h-9 px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
                         >
                           {stageIdx < trial.stages.length - 1
                             ? t('meowland.trial.nextBtn')
                             : t('meowland.trial.finishBtn')}
-                        </button>
+                        </m.button>
                       </div>
-                    </div>
+                    </m.div>
                   )}
                 </div>
               )}
 
               {summary && (
-                <div
+                <m.div
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
                   data-testid="meowland-trial-summary"
                   className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-[#f8fbf9] dark:bg-[var(--stage-backdrop)] p-5 space-y-4 text-center"
                 >
@@ -389,11 +457,24 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-xs font-bold text-emerald-900 dark:text-emerald-300 whitespace-nowrap shrink-0 tabular-nums">
                         <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                        +{summary.awardedXp} XP
+                        <NumberTicker
+                          value={summary.awardedXp}
+                          prefix="+"
+                          suffix=" XP"
+                          durationMs={360}
+                          flashOnIncrease
+                          reducedMotion={reducedMotion}
+                        />
                       </span>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-xs font-bold text-amber-900 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
                         <Coins className="w-3.5 h-3.5 text-amber-500" />
-                        +{summary.awardedCoins}
+                        <NumberTicker
+                          value={summary.awardedCoins}
+                          prefix="+"
+                          durationMs={360}
+                          flashOnIncrease
+                          reducedMotion={reducedMotion}
+                        />
                       </span>
                     </div>
                   </div>
@@ -420,25 +501,27 @@ export const MeowlandTrialModal: React.FC<MeowlandTrialModalProps> = ({
                   )}
 
                   <div className="flex items-center justify-center gap-2 pt-1">
-                    <button
+                    <m.button
                       type="button"
                       data-testid="meowland-trial-retry-btn"
+                      {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                       onClick={handleRetry}
                       className="h-10 px-4 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-bold text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>{t('meowland.trial.retryBtn')}</span>
-                    </button>
-                    <button
+                    </m.button>
+                    <m.button
                       type="button"
                       data-testid="meowland-trial-done-btn"
+                      {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
                       onClick={onClose}
                       className="h-10 px-5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0"
                     >
                       {t('meowland.trial.doneBtn')}
-                    </button>
+                    </m.button>
                   </div>
-                </div>
+                </m.div>
               )}
             </div>
           </m.div>

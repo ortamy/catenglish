@@ -1116,4 +1116,5 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'openSea.srsBtn': 'SRS',
   'openSea.audioBtn': 'Audio',
   'openSea.weatherHintBtn': 'Clima',
+  'openSea.boundaryWarn': 'Arrecife',
 };

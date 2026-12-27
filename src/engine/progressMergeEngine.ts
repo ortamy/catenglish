@@ -332,6 +332,7 @@ function mergeMeowlandProgress(
       };
     })(),
     completedTrialIds: unionStrings(a.completedTrialIds, b.completedTrialIds),
+    solvedIslandPuzzleIds: unionStrings(a.solvedIslandPuzzleIds, b.solvedIslandPuzzleIds),
     trialBestStars: (() => {
       const merged: Record<string, number> = {};
       for (const key of new Set([

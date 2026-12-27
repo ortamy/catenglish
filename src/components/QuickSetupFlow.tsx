@@ -215,7 +215,15 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
           : t('dashboard.setupLevelQuestion');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      style={{
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+      }}
+    >
       <div
         aria-hidden="true"
         data-testid="quick-setup-backdrop"
@@ -228,7 +236,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
         aria-modal="true"
         aria-label={headingText}
         data-testid="dashboard-onboarding-card"
-        className="relative z-10 w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-[var(--surface-card)] p-5 sm:p-6 shadow-2xl space-y-5"
+        className="relative z-10 w-full max-w-2xl max-h-full overflow-y-auto rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-6 shadow-2xl space-y-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

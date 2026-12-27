@@ -773,3 +773,139 @@ export function stepCatPhysics(
     hitBounds,
   };
 }
+
+/**
+ * Zero-allocation analytical camera occlusion check along the ray from
+ * OrbitControls `target` -> `camera`. Pushes the camera inward in front of
+ * solid walls/cliffs/columns or elevated terrain while preserving minimum
+ * orbit clearance so the camera never tunnels inside island cliffs or props.
+ */
+export function resolveCameraOcclusionPoint(
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+  camX: number,
+  camY: number,
+  camZ: number,
+  layout: WorldPhysicsLayout,
+  terrainHeightAt: ((x: number, z: number) => number) | undefined,
+  out: PhysicsVec3
+): boolean {
+  const dx = camX - targetX;
+  const dy = camY - targetY;
+  const dz = camZ - targetZ;
+  const distSq = dx * dx + dy * dy + dz * dz;
+  if (distSq < 1e-5) {
+    out.x = camX;
+    out.y = camY;
+    out.z = camZ;
+    return false;
+  }
+
+  const totalDist = Math.sqrt(distSq);
+  const minSafeT = Math.min(1, 2.2 / totalDist);
+  const padT = Math.min(0.18, 0.55 / totalDist);
+  let bestT = 1.0;
+
+  // 1. Slab test against tall solid boxes (buildings, cliff walls, arches)
+  for (let i = 0; i < layout.boxes.length; i += 1) {
+    const b = layout.boxes[i];
+    if (b.kind === 'pier' || b.kind === 'furniture' || b.kind === 'crate') continue;
+    if (b.maxY - b.minY < 1.35) continue;
+    if (b.maxX - b.minX < 0.45 && b.maxZ - b.minZ < 0.45) continue;
+
+    let tMin = 0;
+    let tMax = bestT;
+
+    if (Math.abs(dx) < 1e-6) {
+      if (targetX < b.minX || targetX > b.maxX) continue;
+    } else {
+      const inv = 1 / dx;
+      let t1 = (b.minX - targetX) * inv;
+      let t2 = (b.maxX - targetX) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = t1 > tMin ? t1 : tMin;
+      tMax = t2 < tMax ? t2 : tMax;
+      if (tMin > tMax) continue;
+    }
+
+    if (Math.abs(dy) < 1e-6) {
+      if (targetY < b.minY || targetY > b.maxY) continue;
+    } else {
+      const inv = 1 / dy;
+      let t1 = (b.minY - targetY) * inv;
+      let t2 = (b.maxY - targetY) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = t1 > tMin ? t1 : tMin;
+      tMax = t2 < tMax ? t2 : tMax;
+      if (tMin > tMax) continue;
+    }
+
+    if (Math.abs(dz) < 1e-6) {
+      if (targetZ < b.minZ || targetZ > b.maxZ) continue;
+    } else {
+      const inv = 1 / dz;
+      let t1 = (b.minZ - targetZ) * inv;
+      let t2 = (b.maxZ - targetZ) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = t1 > tMin ? t1 : tMin;
+      tMax = t2 < tMax ? t2 : tMax;
+      if (tMin > tMax) continue;
+    }
+
+    if (tMin > 0.04 && tMin < bestT) {
+      const pulled = tMin - padT;
+      bestT = pulled > minSafeT ? pulled : minSafeT;
+    }
+  }
+
+  // 2. Ray vs large cylinders (lighthouse, cliff buttresses, observatory domes)
+  const xzLenSq = dx * dx + dz * dz;
+  if (xzLenSq > 1e-5) {
+    for (let i = 0; i < layout.cylinders.length; i += 1) {
+      const c = layout.cylinders[i];
+      if (c.radius < 0.55 || c.maxY - c.minY < 1.6) continue;
+      const ox = targetX - c.x;
+      const oz = targetZ - c.z;
+      const rSq = c.radius * c.radius;
+      const bCoef = ox * dx + oz * dz;
+      const cCoef = ox * ox + oz * oz - rSq;
+      if (cCoef <= 0) continue; // target already inside radius
+      const disc = bCoef * bCoef - xzLenSq * cCoef;
+      if (disc <= 0) continue;
+      const tHit = (-bCoef - Math.sqrt(disc)) / xzLenSq;
+      if (tHit > 0.04 && tHit < bestT) {
+        const hitY = targetY + dy * tHit;
+        if (hitY >= c.minY && hitY <= c.maxY) {
+          const pulled = tHit - padT;
+          bestT = pulled > minSafeT ? pulled : minSafeT;
+        }
+      }
+    }
+  }
+
+  // 3. Terrain slope clearance at camera endpoint + 5 samples
+  let minCamY = -Infinity;
+  if (terrainHeightAt) {
+    for (let s = 1; s <= 5; s += 1) {
+      const st = (s / 5) * bestT;
+      const sx = targetX + dx * st;
+      const sz = targetZ + dz * st;
+      const sy = targetY + dy * st;
+      const groundClear = terrainHeightAt(sx, sz) + 0.55;
+      if (sy < groundClear && s === 5) {
+        minCamY = groundClear;
+      } else if (sy < groundClear - 0.15 && st > 0.25 && st < bestT) {
+        const pulled = st - padT;
+        bestT = pulled > minSafeT ? pulled : minSafeT;
+      }
+    }
+  }
+
+  out.x = targetX + dx * bestT;
+  const candidateY = targetY + dy * bestT;
+  out.y = candidateY < minCamY ? minCamY : candidateY;
+  out.z = targetZ + dz * bestT;
+  return bestT < 0.999 || out.y > camY + 0.01;
+}
+

@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 export interface NumberTickerProps {
   /** Target value the ticker animates to. */
   value: number;
+  /** Optional text rendered before the number (e.g. "+"). */
+  prefix?: string;
   /** Optional text rendered after the number (e.g. " XP", "d", "%"). */
   suffix?: string;
   /** Optional class for the wrapping element. */
@@ -11,6 +13,10 @@ export interface NumberTickerProps {
   durationMs?: number;
   /** When true the value is shown immediately with no animation. */
   reducedMotion?: boolean;
+  /** When true, initial mount starts at value instead of counting up from 0. */
+  initialFromCurrent?: boolean;
+  /** Briefly highlights in gold (180ms) whenever value increases after mount. */
+  flashOnIncrease?: boolean;
   /** Optional test id for the wrapping span. */
   testId?: string;
 }
@@ -35,21 +41,54 @@ function easeOutCubic(t: number): number {
  */
 export const NumberTicker: React.FC<NumberTickerProps> = ({
   value,
+  prefix = '',
   suffix = '',
   className = '',
   durationMs = 480,
   reducedMotion = false,
+  initialFromCurrent = false,
+  flashOnIncrease = false,
   testId,
 }) => {
   const [display, setDisplay] = useState<number>(value);
+  const [goldFlash, setGoldFlash] = useState(false);
   const hostRef = useRef<HTMLSpanElement | null>(null);
+  const mountedRef = useRef(false);
+  const prevTargetRef = useRef<number>(value);
+  const currentDisplayRef = useRef<number>(value);
   const still = reducedMotion || prefersReducedMotion();
 
+  currentDisplayRef.current = display;
+
   useEffect(() => {
-    if (still || durationMs <= 0) {
-      setDisplay(value);
-      return;
+    const isInitial = !mountedRef.current;
+    mountedRef.current = true;
+    const prevTarget = prevTargetRef.current;
+    prevTargetRef.current = value;
+
+    let flashTimer: number | null = null;
+    if (flashOnIncrease && !still && !isInitial && value > prevTarget) {
+      setGoldFlash(true);
+      flashTimer = window.setTimeout(() => {
+        setGoldFlash(false);
+      }, 180);
     }
+
+    if (still || durationMs <= 0 || (isInitial && initialFromCurrent)) {
+      setDisplay(value);
+      return () => {
+        if (flashTimer !== null) window.clearTimeout(flashTimer);
+      };
+    }
+
+    const fromValue = isInitial ? 0 : currentDisplayRef.current;
+    if (fromValue === value) {
+      setDisplay(value);
+      return () => {
+        if (flashTimer !== null) window.clearTimeout(flashTimer);
+      };
+    }
+
     let start: number | null = null;
     let last: number | null = null;
     let raf: number | null = null;
@@ -63,7 +102,7 @@ export const NumberTicker: React.FC<NumberTickerProps> = ({
       }
       if (start === null) start = now;
       const progress = Math.min(1, (now - start) / durationMs);
-      const next = Math.round(value * easeOutCubic(progress));
+      const next = Math.round(fromValue + (value - fromValue) * easeOutCubic(progress));
       if (next !== last) {
         last = next;
         setDisplay(next);
@@ -79,11 +118,22 @@ export const NumberTicker: React.FC<NumberTickerProps> = ({
     return () => {
       cancelled = true;
       if (raf !== null) cancelAnimationFrame(raf);
+      if (flashTimer !== null) window.clearTimeout(flashTimer);
     };
-  }, [value, durationMs, still]);
+  }, [value, durationMs, still, initialFromCurrent, flashOnIncrease]);
+
+  const flashCls = goldFlash
+    ? 'text-amber-500 dark:text-amber-300 drop-shadow-[0_0_6px_rgba(245,158,11,0.55)] transition-colors duration-150'
+    : 'transition-colors duration-150';
 
   return (
-    <span ref={hostRef} className={className} data-testid={testId}>
+    <span
+      ref={hostRef}
+      className={`${className} ${flashOnIncrease ? flashCls : ''}`.trim()}
+      data-testid={testId}
+      data-delta-flash={goldFlash ? 'positive' : 'idle'}
+    >
+      {prefix}
       {display}
       {suffix}
     </span>

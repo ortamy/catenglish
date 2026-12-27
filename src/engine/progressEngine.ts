@@ -82,6 +82,7 @@ export function createDefaultMeowlandProgress(): NonNullable<UserProgress['meowl
     },
     completedTrialIds: [],
     trialBestStars: {},
+    solvedIslandPuzzleIds: [],
     dailyPatrolDateIso: null,
     dailyPatrolCount: 0,
     openSea: {

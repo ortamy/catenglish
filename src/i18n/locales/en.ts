@@ -1114,6 +1114,7 @@ export const EN_TRANSLATIONS = {
   'openSea.srsBtn': 'SRS',
   'openSea.audioBtn': 'Audio',
   'openSea.weatherHintBtn': 'Weather hint',
+  'openSea.boundaryWarn': 'Cliff Reef',
 } as const;
 
 export type UiTranslationKey = keyof typeof EN_TRANSLATIONS;

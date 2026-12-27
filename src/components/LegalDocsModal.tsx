@@ -66,7 +66,13 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
           aria-modal="true"
           aria-label="Catenglish legal documents and direct support"
           {...QUIET_BACKDROP_PRESET}
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           onClick={(ev) => {
             if (ev.target === ev.currentTarget) {
               onClose();
@@ -76,7 +82,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
           <m.div
             key="legal-docs-modal-panel"
             {...QUIET_DIALOG_PRESET}
-            className="w-full max-w-2xl max-h-[90dvh] rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-full rounded-2xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden"
           >
         {/* Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] flex items-center justify-between gap-3 shrink-0">

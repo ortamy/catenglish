@@ -833,9 +833,15 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 setSelectedTopic(null);
               }
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/50"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50"
+            style={{
+              paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+              paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+              paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+              paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+            }}
           >
-            <div className="relative w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto">
+            <div className="relative w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4 shadow-xl max-h-full overflow-y-auto overflow-x-hidden">
               <button
                 type="button"
                 onClick={() => setSelectedTopic(null)}

@@ -238,7 +238,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       {isOpen && (
         <m.div
           key="settings-modal-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-modal-title"
@@ -253,7 +259,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <m.div
             key="settings-modal-panel"
             {...QUIET_DIALOG_PRESET}
-            className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
+            className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl overflow-hidden flex flex-col max-h-full"
           >
         {/* Modal Header */}
         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200 dark:border-[var(--border-hairline)] flex items-center justify-between gap-3">

@@ -21,6 +21,11 @@ import {
   updateMeowlandProgressInProgress,
 } from './progressEngine.ts';
 import { enqueueStumbleItemInProgress } from './retentionEngine.ts';
+import { buildCompassAtollSetpieceColliders } from './lostCompassQuestEngine.ts';
+import {
+  getAllHorizonMiniIslets,
+  getIslandDressingColliders,
+} from './archipelagoDressingLayout.ts';
 
 export type { ArchipelagoIslandId, ArchipelagoProgressState };
 
@@ -566,21 +571,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'coral',
     climateLabel: 'Coral Coast',
     subtitle: 'Sunlit coral quay, harbor village & hilltop pavilion for A1–A2 foundations',
-    cx: -145,
-    cz: 205,
-    radius: 26,
-    peakY: 3.4,
+    cx: -215,
+    cz: 235,
+    radius: 56,
+    peakY: 11.2,
     beaconColorHex: 0xfb7185,
     sandColorHex: 0xfde68a,
-    turfColorHex: 0x6ee7b7,
-    stoneColorHex: 0xfef3c7,
-    roofColorHex: 0xfb7185,
-    silhouetteColorHex: 0x5c7c99,
+    turfColorHex: 0x5fd093,
+    stoneColorHex: 0xf5ebd2,
+    roofColorHex: 0xf43f5e,
+    silhouetteColorHex: 0x54738f,
     lightingMood: {
-      skyHex: 0xbef2ff,
-      fogHex: 0xdcfce7,
-      ambientHex: 0xfffbeb,
-      sunHex: 0xfff4d6,
+      skyHex: 0xaeeaff,
+      fogHex: 0xd4f4ff,
+      ambientHex: 0xe0f2fe,
+      sunHex: 0xffe8bf,
       accentHex: '#f43f5e',
     },
     landmarkStyle: 'coral-pavilion',
@@ -606,20 +611,32 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'palm-1', dx: -17.5, dz: -12.0, scale: 1.15, kind: 'palm' },
-      { suffix: 'palm-2', dx: 16.5, dz: -11.5, scale: 1.08, kind: 'palm' },
-      { suffix: 'palm-3', dx: -18.5, dz: 11.2, scale: 1.05, kind: 'palm' },
-      { suffix: 'palm-4', dx: 17.8, dz: 11.8, scale: 1.12, kind: 'palm' },
-      { suffix: 'palm-5', dx: -6.4, dz: -4.6, scale: 0.95, kind: 'palm' },
-      { suffix: 'palm-6', dx: 7.4, dz: 1.8, scale: 1.02, kind: 'palm' },
-      { suffix: 'cypress-7', dx: -9.5, dz: 16.5, scale: 1.05, kind: 'cypress' },
-      { suffix: 'cypress-8', dx: 9.8, dz: 16.0, scale: 1.05, kind: 'cypress' },
+      { suffix: 'palm-1', dx: -17.5, dz: -12.0, scale: 1.25, kind: 'palm' },
+      { suffix: 'palm-2', dx: 16.5, dz: -11.5, scale: 1.18, kind: 'palm' },
+      { suffix: 'palm-3', dx: -18.5, dz: 11.2, scale: 1.15, kind: 'palm' },
+      { suffix: 'palm-4', dx: 17.8, dz: 11.8, scale: 1.22, kind: 'palm' },
+      { suffix: 'palm-5', dx: -6.4, dz: -4.6, scale: 1.02, kind: 'palm' },
+      { suffix: 'palm-6', dx: 7.4, dz: 1.8, scale: 1.12, kind: 'palm' },
+      { suffix: 'cypress-7', dx: -9.5, dz: 16.5, scale: 1.15, kind: 'cypress' },
+      { suffix: 'cypress-8', dx: 9.8, dz: 16.0, scale: 1.15, kind: 'cypress' },
+      { suffix: 'palm-9', dx: -11.2, dz: -17.5, scale: 1.28, kind: 'palm' },
+      { suffix: 'palm-10', dx: 10.6, dz: -18.2, scale: 1.16, kind: 'palm' },
+      { suffix: 'palm-11', dx: -14.2, dz: -1.6, scale: 1.08, kind: 'palm' },
+      { suffix: 'palm-12', dx: 14.5, dz: -2.2, scale: 1.14, kind: 'palm' },
+      { suffix: 'cypress-13', dx: -12.6, dz: 11.0, scale: 1.24, kind: 'cypress' },
+      { suffix: 'cypress-14', dx: 12.8, dz: 10.6, scale: 1.2, kind: 'cypress' },
+      { suffix: 'palm-15', dx: -7.8, dz: 19.2, scale: 1.05, kind: 'palm' },
+      { suffix: 'palm-16', dx: 8.2, dz: 19.0, scale: 1.08, kind: 'palm' },
     ],
     boulders: [
-      { suffix: 'rk-1', dx: -20.5, dz: -2.0, radius: 1.1, height: 1.25 },
-      { suffix: 'rk-2', dx: 20.0, dz: -1.8, radius: 1.0, height: 1.15 },
-      { suffix: 'rk-3', dx: -6.8, dz: 19.2, radius: 1.15, height: 1.35 },
-      { suffix: 'rk-4', dx: 7.2, dz: 19.0, radius: 1.05, height: 1.2 },
+      { suffix: 'rk-1', dx: -20.5, dz: -2.0, radius: 1.5, height: 1.8 },
+      { suffix: 'rk-2', dx: 20.0, dz: -1.8, radius: 1.4, height: 1.65 },
+      { suffix: 'rk-3', dx: -6.8, dz: 19.2, radius: 1.6, height: 1.95 },
+      { suffix: 'rk-4', dx: 7.2, dz: 19.0, radius: 1.5, height: 1.75 },
+      { suffix: 'rk-5', dx: -16.8, dz: -16.2, radius: 1.4, height: 1.7 },
+      { suffix: 'rk-6', dx: 16.5, dz: -15.8, radius: 1.35, height: 1.6 },
+      { suffix: 'rk-7', dx: -15.4, dz: 15.2, radius: 1.55, height: 2.0 },
+      { suffix: 'rk-8', dx: 15.2, dz: 14.8, radius: 1.5, height: 1.9 },
     ],
     pillarLabel: 'Coral Pavilion Pillar',
     npcs: [
@@ -659,7 +676,7 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     ],
   }),
 
-  // 2. COMPASS ATOLL (B1) — Open sea South
+  // 2. COMPASS ATOLL (B1) — Expanded 3-Tier Open-Sea Adventure Island (68m radius, 6.3x area)
   buildOffshoreIslandSpec({
     id: 'compass-atoll',
     name: 'Compass Atoll',
@@ -667,27 +684,27 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     badgeKey: 'B1',
     climate: 'atoll',
     climateLabel: 'Navigator Atoll',
-    subtitle: 'Terracotta harbor village, navigator square & wind-rose terrace for B1 fluency',
+    subtitle: 'Three-tier adventure island: harbor cove, canyon market village & cliffside compass watchtower',
     cx: -25,
-    cz: 235,
-    radius: 27,
-    peakY: 3.6,
+    cz: 246,
+    radius: 68,
+    peakY: 13.5,
     beaconColorHex: 0xf59e0b,
-    sandColorHex: 0xfed7aa,
-    turfColorHex: 0x86efac,
-    stoneColorHex: 0xffedd5,
-    roofColorHex: 0xea580c,
-    silhouetteColorHex: 0x5d728a,
+    sandColorHex: 0xf6d39c,
+    turfColorHex: 0x62c478,
+    stoneColorHex: 0xd9cdb2,
+    roofColorHex: 0xd95f26,
+    silhouetteColorHex: 0x4f6d84,
     lightingMood: {
-      skyHex: 0xa5f3fc,
-      fogHex: 0xe0f2fe,
-      ambientHex: 0xfff7ed,
-      sunHex: 0xffe8c2,
+      skyHex: 0x9ce2fa,
+      fogHex: 0xcbeeff,
+      ambientHex: 0xdbeafe,
+      sunHex: 0xffe4ad,
       accentHex: '#d97706',
     },
     landmarkStyle: 'compass-terrace',
     villageName: 'Mariners Quarter',
-    hillName: 'Compass Summit',
+    hillName: 'Watchtower Cliff',
     buildingKinds: ['cottage', 'pergola', 'market-stall', 'villa'],
     buildingLabels: [
       'Chartmaker House',
@@ -695,35 +712,55 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       'Voyager Supply Booth',
       'Harbor Pilot Villa',
     ],
+    buildingColors: { wallHex: 0xf4ead2, roofHex: 0xcf5624 },
     waterFeatures: [
       {
         suffix: 'tidal-ring',
         label: 'Atoll Tide Pool',
         kind: 'garden-fountain',
-        dx: 7.2,
-        dz: -0.6,
-        radiusX: 2.3,
-        radiusZ: 2.3,
+        dx: 6.4,
+        dz: -4.2,
+        radiusX: 1.4,
+        radiusZ: 1.4,
         waterColorHex: 0x0ea5e9,
       },
     ],
     trees: [
-      { suffix: 'palm-1', dx: -17.5, dz: -13.0, scale: 1.1, kind: 'palm' },
-      { suffix: 'cyp-2', dx: 17.8, dz: -12.2, scale: 1.15, kind: 'cypress' },
-      { suffix: 'palm-3', dx: -18.8, dz: 11.4, scale: 1.05, kind: 'palm' },
-      { suffix: 'cyp-4', dx: 18.2, dz: 11.6, scale: 1.12, kind: 'cypress' },
-      { suffix: 'palm-5', dx: -7.2, dz: -2.0, scale: 1.0, kind: 'palm' },
-      { suffix: 'cyp-6', dx: 6.4, dz: 4.5, scale: 1.06, kind: 'cypress' },
-      { suffix: 'palm-7', dx: -9.8, dz: 16.4, scale: 1.0, kind: 'palm' },
-      { suffix: 'cyp-8', dx: 10.2, dz: 16.2, scale: 1.08, kind: 'cypress' },
+      // Harbor cove beach palms (Cluster A)
+      { suffix: 'palm-cove-1', dx: -8.5, dz: -20.5, scale: 1.32, kind: 'palm' },
+      { suffix: 'palm-cove-2', dx: -6.2, dz: -22.2, scale: 1.05, kind: 'palm' },
+      { suffix: 'palm-cove-3', dx: 8.8, dz: -20.0, scale: 1.28, kind: 'palm' },
+      { suffix: 'palm-cove-4', dx: 11.4, dz: -18.2, scale: 0.96, kind: 'palm' },
+      { suffix: 'palm-cove-5', dx: -14.2, dz: -16.8, scale: 1.18, kind: 'palm' },
+      { suffix: 'palm-cove-6', dx: 15.0, dz: -14.4, scale: 1.12, kind: 'palm' },
+      // Middle terrace village & gorge framing (Cluster B)
+      { suffix: 'palm-vil-1', dx: -12.8, dz: -7.5, scale: 1.24, kind: 'palm' },
+      { suffix: 'cyp-vil-2', dx: 12.6, dz: -8.0, scale: 1.28, kind: 'cypress' },
+      { suffix: 'palm-vil-3', dx: -16.4, dz: -2.2, scale: 1.08, kind: 'palm' },
+      { suffix: 'cyp-vil-4', dx: 16.2, dz: -1.8, scale: 1.22, kind: 'cypress' },
+      { suffix: 'palm-vil-5', dx: -8.2, dz: -1.2, scale: 1.0, kind: 'palm' },
+      { suffix: 'palm-vil-6', dx: 9.6, dz: 1.6, scale: 1.16, kind: 'palm' },
+      { suffix: 'cyp-vil-7', dx: -13.8, dz: 4.5, scale: 1.18, kind: 'cypress' },
+      { suffix: 'cyp-vil-8', dx: 14.0, dz: 4.2, scale: 1.32, kind: 'cypress' },
+      // Upper cliff ridge & watchtower flanks (Cluster C)
+      { suffix: 'cyp-hill-1', dx: -9.5, dz: 10.6, scale: 1.3, kind: 'cypress' },
+      { suffix: 'pine-hill-2', dx: 9.2, dz: 10.8, scale: 1.22, kind: 'pine' },
+      { suffix: 'pine-hill-3', dx: -12.6, dz: 14.2, scale: 1.15, kind: 'pine' },
+      { suffix: 'pine-hill-4', dx: 12.8, dz: 14.0, scale: 1.18, kind: 'pine' },
+      { suffix: 'palm-rim-1', dx: -19.2, dz: -9.5, scale: 1.26, kind: 'palm' },
+      { suffix: 'palm-rim-2', dx: 19.6, dz: -9.2, scale: 1.14, kind: 'palm' },
     ],
     boulders: [
-      { suffix: 'rk-1', dx: -21.0, dz: -1.5, radius: 1.05, height: 1.2 },
-      { suffix: 'rk-2', dx: 20.6, dz: -2.2, radius: 1.0, height: 1.15 },
-      { suffix: 'rk-3', dx: -7.2, dz: 19.6, radius: 1.1, height: 1.3 },
-      { suffix: 'rk-4', dx: 7.6, dz: 19.4, radius: 1.0, height: 1.15 },
+      { suffix: 'rk-1', dx: -17.5, dz: -18.5, radius: 1.6, height: 1.9 },
+      { suffix: 'rk-2', dx: 17.8, dz: -17.5, radius: 1.5, height: 1.8 },
+      { suffix: 'rk-3', dx: -20.5, dz: -2.0, radius: 1.8, height: 2.3 },
+      { suffix: 'rk-4', dx: 20.6, dz: -1.6, radius: 1.7, height: 2.1 },
+      { suffix: 'rk-5', dx: -14.8, dz: 15.6, radius: 1.9, height: 2.6 },
+      { suffix: 'rk-6', dx: 14.8, dz: 15.2, radius: 1.85, height: 2.5 },
+      { suffix: 'rk-7', dx: -6.4, dz: 18.8, radius: 1.6, height: 2.2 },
+      { suffix: 'rk-8', dx: 6.8, dz: 18.6, radius: 1.55, height: 2.1 },
     ],
-    pillarLabel: 'Compass Terrace Column',
+    pillarLabel: 'Watchtower Terrace Column',
     npcs: [
       {
         suffix: 'pier',
@@ -731,8 +768,8 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
         roleTitle: 'Atoll Quartermaster',
         variant: 'companionA',
         outfits: ['sailor-hat'],
-        dx: 3.6,
-        dz: -19.2,
+        dx: 2.4,
+        dz: -21.2,
         yaw: -0.5,
         sentence: 'We set off at sunrise before the midday tide rises!',
       },
@@ -742,8 +779,8 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
         roleTitle: 'Chartmaker',
         variant: 'companionB',
         outfits: ['professor-set', 'mint-scarf'],
-        dx: 2.2,
-        dz: -1.2,
+        dx: 4.2,
+        dz: -1.8,
         yaw: -0.8,
         sentence: 'Our harbor captain has steered this sea route for six years.',
       },
@@ -753,8 +790,8 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
         roleTitle: 'Summit Watch',
         variant: 'companionA',
         outfits: ['sailor-jacket'],
-        dx: -2.6,
-        dz: 8.2,
+        dx: -2.2,
+        dz: 8.6,
         yaw: 0.35,
         sentence: 'You ought to watch your step on damp timber planks after high tide.',
       },
@@ -770,21 +807,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'mist',
     climateLabel: 'Cloudcrest Bluff',
     subtitle: 'Misty limestone pines, hillside archive village & domed summit observatory for B2',
-    cx: 115,
-    cz: 220,
-    radius: 28,
-    peakY: 4.1,
+    cx: 175,
+    cz: 235,
+    radius: 58,
+    peakY: 13.8,
     beaconColorHex: 0x38bdf8,
-    sandColorHex: 0xe2e8f0,
-    turfColorHex: 0xa7f3d0,
-    stoneColorHex: 0xf1f5f9,
+    sandColorHex: 0xdbe4ee,
+    turfColorHex: 0x7bcfa9,
+    stoneColorHex: 0xe6edf4,
     roofColorHex: 0x0284c7,
-    silhouetteColorHex: 0x526b87,
+    silhouetteColorHex: 0x4b6480,
     lightingMood: {
-      skyHex: 0xc7d2fe,
-      fogHex: 0xe0e7ff,
-      ambientHex: 0xf8fafc,
-      sunHex: 0xeff6ff,
+      skyHex: 0xbdd0ff,
+      fogHex: 0xdbe5ff,
+      ambientHex: 0xe0e7ff,
+      sunHex: 0xfff0d4,
       accentHex: '#0284c7',
     },
     landmarkStyle: 'cloud-observatory',
@@ -810,20 +847,32 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'pine-1', dx: -18.2, dz: -13.4, scale: 1.2, kind: 'pine' },
-      { suffix: 'pine-2', dx: 18.2, dz: -13.0, scale: 1.15, kind: 'pine' },
-      { suffix: 'pine-3', dx: -19.5, dz: 11.8, scale: 1.18, kind: 'pine' },
-      { suffix: 'pine-4', dx: 19.2, dz: 11.4, scale: 1.12, kind: 'pine' },
-      { suffix: 'pine-5', dx: -6.8, dz: -4.2, scale: 1.05, kind: 'pine' },
-      { suffix: 'pine-6', dx: 7.5, dz: 2.0, scale: 1.08, kind: 'pine' },
-      { suffix: 'pine-7', dx: -10.0, dz: 16.8, scale: 1.1, kind: 'pine' },
-      { suffix: 'pine-8', dx: 10.2, dz: 17.0, scale: 1.1, kind: 'pine' },
+      { suffix: 'pine-1', dx: -18.2, dz: -13.4, scale: 1.3, kind: 'pine' },
+      { suffix: 'pine-2', dx: 18.2, dz: -13.0, scale: 1.25, kind: 'pine' },
+      { suffix: 'pine-3', dx: -19.5, dz: 11.8, scale: 1.28, kind: 'pine' },
+      { suffix: 'pine-4', dx: 19.2, dz: 11.4, scale: 1.22, kind: 'pine' },
+      { suffix: 'pine-5', dx: -6.8, dz: -4.2, scale: 1.12, kind: 'pine' },
+      { suffix: 'pine-6', dx: 7.5, dz: 2.0, scale: 1.16, kind: 'pine' },
+      { suffix: 'pine-7', dx: -10.0, dz: 16.8, scale: 1.22, kind: 'pine' },
+      { suffix: 'pine-8', dx: 10.2, dz: 17.0, scale: 1.22, kind: 'pine' },
+      { suffix: 'pine-9', dx: -12.0, dz: -17.6, scale: 1.18, kind: 'pine' },
+      { suffix: 'pine-10', dx: 11.8, dz: -17.2, scale: 1.14, kind: 'pine' },
+      { suffix: 'pine-11', dx: -15.4, dz: -1.8, scale: 1.2, kind: 'pine' },
+      { suffix: 'pine-12', dx: 15.2, dz: -1.4, scale: 1.16, kind: 'pine' },
+      { suffix: 'pine-13', dx: -13.6, dz: 10.8, scale: 1.32, kind: 'pine' },
+      { suffix: 'pine-14', dx: 13.8, dz: 10.6, scale: 1.28, kind: 'pine' },
+      { suffix: 'pine-15', dx: -7.5, dz: 19.4, scale: 1.12, kind: 'pine' },
+      { suffix: 'pine-16', dx: 7.8, dz: 19.2, scale: 1.15, kind: 'pine' },
     ],
     boulders: [
-      { suffix: 'rk-1', dx: -21.5, dz: -2.0, radius: 1.2, height: 1.45 },
-      { suffix: 'rk-2', dx: 21.5, dz: -1.8, radius: 1.15, height: 1.35 },
-      { suffix: 'rk-3', dx: -7.5, dz: 20.5, radius: 1.2, height: 1.4 },
-      { suffix: 'rk-4', dx: 7.8, dz: 20.2, radius: 1.1, height: 1.3 },
+      { suffix: 'rk-1', dx: -21.5, dz: -2.0, radius: 1.7, height: 2.1 },
+      { suffix: 'rk-2', dx: 21.5, dz: -1.8, radius: 1.65, height: 1.95 },
+      { suffix: 'rk-3', dx: -7.5, dz: 20.5, radius: 1.75, height: 2.2 },
+      { suffix: 'rk-4', dx: 7.8, dz: 20.2, radius: 1.6, height: 2.0 },
+      { suffix: 'rk-5', dx: -16.8, dz: -16.8, radius: 1.5, height: 1.9 },
+      { suffix: 'rk-6', dx: 16.5, dz: -16.4, radius: 1.45, height: 1.8 },
+      { suffix: 'rk-7', dx: -15.6, dz: 15.8, radius: 1.7, height: 2.3 },
+      { suffix: 'rk-8', dx: 15.8, dz: 15.4, radius: 1.6, height: 2.1 },
     ],
     pillarLabel: 'Observatory Limestone Pillar',
     npcs: [
@@ -872,21 +921,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'aurora',
     climateLabel: 'Starlight Sanctuary',
     subtitle: 'Marble rhetoric courts, cypress avenues & hilltop starlight colonnade for C1–C2',
-    cx: 230,
-    cz: 260,
-    radius: 36,
-    peakY: 4.4,
+    cx: 370,
+    cz: 310,
+    radius: 62,
+    peakY: 14.8,
     beaconColorHex: 0xa855f7,
-    sandColorHex: 0xe9d5ff,
-    turfColorHex: 0x99f6e4,
-    stoneColorHex: 0xf5f3ff,
+    sandColorHex: 0xdcc8f5,
+    turfColorHex: 0x6ec9ba,
+    stoneColorHex: 0xede9fe,
     roofColorHex: 0x7c3aed,
-    silhouetteColorHex: 0x4c547e,
+    silhouetteColorHex: 0x454d76,
     lightingMood: {
-      skyHex: 0xddd6fe,
-      fogHex: 0xede9fe,
-      ambientHex: 0xfaf5ff,
-      sunHex: 0xf3e8ff,
+      skyHex: 0xd1c7fe,
+      fogHex: 0xe5defe,
+      ambientHex: 0xede9fe,
+      sunHex: 0xf7e7ff,
       accentHex: '#7c3aed',
     },
     landmarkStyle: 'aurora-colonnade',
@@ -912,20 +961,32 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'cyp-1', dx: -18.5, dz: -13.2, scale: 1.2, kind: 'cypress' },
-      { suffix: 'cyp-2', dx: 18.4, dz: -13.2, scale: 1.18, kind: 'cypress' },
-      { suffix: 'cyp-3', dx: -19.2, dz: 11.4, scale: 1.15, kind: 'cypress' },
-      { suffix: 'cyp-4', dx: 19.0, dz: 11.5, scale: 1.15, kind: 'cypress' },
-      { suffix: 'pine-5', dx: -6.8, dz: -4.2, scale: 1.05, kind: 'pine' },
-      { suffix: 'cyp-6', dx: 7.4, dz: 1.8, scale: 1.12, kind: 'cypress' },
-      { suffix: 'pine-7', dx: -9.8, dz: 16.5, scale: 1.08, kind: 'pine' },
-      { suffix: 'cyp-8', dx: 10.2, dz: 16.5, scale: 1.14, kind: 'cypress' },
+      { suffix: 'cyp-1', dx: -18.5, dz: -13.2, scale: 1.3, kind: 'cypress' },
+      { suffix: 'cyp-2', dx: 18.4, dz: -13.2, scale: 1.28, kind: 'cypress' },
+      { suffix: 'cyp-3', dx: -19.2, dz: 11.4, scale: 1.25, kind: 'cypress' },
+      { suffix: 'cyp-4', dx: 19.0, dz: 11.5, scale: 1.25, kind: 'cypress' },
+      { suffix: 'pine-5', dx: -6.8, dz: -4.2, scale: 1.15, kind: 'pine' },
+      { suffix: 'cyp-6', dx: 7.4, dz: 1.8, scale: 1.22, kind: 'cypress' },
+      { suffix: 'pine-7', dx: -9.8, dz: 16.5, scale: 1.2, kind: 'pine' },
+      { suffix: 'cyp-8', dx: 10.2, dz: 16.5, scale: 1.26, kind: 'cypress' },
+      { suffix: 'cyp-9', dx: -11.5, dz: -18.0, scale: 1.22, kind: 'cypress' },
+      { suffix: 'cyp-10', dx: 11.8, dz: -17.6, scale: 1.2, kind: 'cypress' },
+      { suffix: 'pine-11', dx: -14.8, dz: -2.0, scale: 1.14, kind: 'pine' },
+      { suffix: 'pine-12', dx: 15.0, dz: -1.6, scale: 1.18, kind: 'pine' },
+      { suffix: 'cyp-13', dx: -13.2, dz: 10.8, scale: 1.34, kind: 'cypress' },
+      { suffix: 'cyp-14', dx: 13.4, dz: 10.6, scale: 1.3, kind: 'cypress' },
+      { suffix: 'pine-15', dx: -7.2, dz: 19.5, scale: 1.16, kind: 'pine' },
+      { suffix: 'cyp-16', dx: 7.6, dz: 19.4, scale: 1.2, kind: 'cypress' },
     ],
     boulders: [
-      { suffix: 'rk-1', dx: -21.2, dz: -1.6, radius: 1.1, height: 1.3 },
-      { suffix: 'rk-2', dx: 21.0, dz: -1.8, radius: 1.05, height: 1.25 },
-      { suffix: 'rk-3', dx: -7.2, dz: 20.4, radius: 1.15, height: 1.35 },
-      { suffix: 'rk-4', dx: 7.4, dz: 20.4, radius: 1.1, height: 1.3 },
+      { suffix: 'rk-1', dx: -21.2, dz: -1.6, radius: 1.6, height: 1.9 },
+      { suffix: 'rk-2', dx: 21.0, dz: -1.8, radius: 1.55, height: 1.85 },
+      { suffix: 'rk-3', dx: -7.2, dz: 20.4, radius: 1.7, height: 2.1 },
+      { suffix: 'rk-4', dx: 7.4, dz: 20.4, radius: 1.6, height: 2.0 },
+      { suffix: 'rk-5', dx: -16.5, dz: -16.4, radius: 1.5, height: 1.8 },
+      { suffix: 'rk-6', dx: 16.4, dz: -16.2, radius: 1.45, height: 1.75 },
+      { suffix: 'rk-7', dx: -15.4, dz: 15.6, radius: 1.65, height: 2.15 },
+      { suffix: 'rk-8', dx: 15.6, dz: 15.2, radius: 1.55, height: 2.05 },
     ],
     pillarLabel: 'Citadel Marble Column',
     npcs: [
@@ -974,21 +1035,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'desert',
     climateLabel: 'Desert & Twin Oases',
     subtitle: 'Golden sandstone dunes, twin palm-ringed emerald oases & spice bazaar village',
-    cx: -250,
-    cz: 290,
-    radius: 30,
-    peakY: 3.9,
+    cx: -355,
+    cz: 355,
+    radius: 60,
+    peakY: 12.2,
     beaconColorHex: 0xf59e0b,
-    sandColorHex: 0xfcd34d,
-    turfColorHex: 0xfbbf24,
-    stoneColorHex: 0xfef3c7,
-    roofColorHex: 0xd97706,
-    silhouetteColorHex: 0x87745c,
+    sandColorHex: 0xfad27a,
+    turfColorHex: 0xecb24f,
+    stoneColorHex: 0xf0dcb2,
+    roofColorHex: 0xc2410c,
+    silhouetteColorHex: 0x877052,
     lightingMood: {
-      skyHex: 0xfef3c7,
-      fogHex: 0xfef9c3,
-      ambientHex: 0xfffbeb,
-      sunHex: 0xffe49e,
+      skyHex: 0xffeab8,
+      fogHex: 0xfdf2d0,
+      ambientHex: 0xfef3c7,
+      sunHex: 0xffd98a,
       accentHex: '#d97706',
     },
     landmarkStyle: 'desert-sun-arch',
@@ -1025,22 +1086,30 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'palm-w1', dx: -10.8, dz: -1.8, scale: 1.18, kind: 'palm' },
-      { suffix: 'palm-w2', dx: -4.2, dz: -3.2, scale: 1.05, kind: 'palm' },
-      { suffix: 'palm-w3', dx: -9.5, dz: 2.8, scale: 1.1, kind: 'palm' },
-      { suffix: 'palm-e1', dx: 11.2, dz: -1.2, scale: 1.2, kind: 'palm' },
-      { suffix: 'palm-e2', dx: 5.0, dz: 3.1, scale: 1.04, kind: 'palm' },
-      { suffix: 'palm-e3', dx: 10.6, dz: 3.2, scale: 1.12, kind: 'palm' },
-      { suffix: 'palm-n1', dx: -18.5, dz: -14.2, scale: 1.15, kind: 'palm' },
-      { suffix: 'palm-n2', dx: 18.0, dz: -13.8, scale: 1.1, kind: 'palm' },
-      { suffix: 'palm-s1', dx: -14.5, dz: 14.5, scale: 1.05, kind: 'palm' },
-      { suffix: 'palm-s2', dx: 14.8, dz: 14.8, scale: 1.08, kind: 'palm' },
+      { suffix: 'palm-w1', dx: -10.8, dz: -1.8, scale: 1.28, kind: 'palm' },
+      { suffix: 'palm-w2', dx: -4.2, dz: -3.2, scale: 1.15, kind: 'palm' },
+      { suffix: 'palm-w3', dx: -9.5, dz: 2.8, scale: 1.2, kind: 'palm' },
+      { suffix: 'palm-e1', dx: 11.2, dz: -1.2, scale: 1.3, kind: 'palm' },
+      { suffix: 'palm-e2', dx: 5.0, dz: 3.1, scale: 1.14, kind: 'palm' },
+      { suffix: 'palm-e3', dx: 10.6, dz: 3.2, scale: 1.22, kind: 'palm' },
+      { suffix: 'palm-n1', dx: -18.5, dz: -14.2, scale: 1.25, kind: 'palm' },
+      { suffix: 'palm-n2', dx: 18.0, dz: -13.8, scale: 1.2, kind: 'palm' },
+      { suffix: 'palm-s1', dx: -14.5, dz: 14.5, scale: 1.15, kind: 'palm' },
+      { suffix: 'palm-s2', dx: 14.8, dz: 14.8, scale: 1.18, kind: 'palm' },
+      { suffix: 'palm-c1', dx: -10.2, dz: -18.2, scale: 1.24, kind: 'palm' },
+      { suffix: 'palm-c2', dx: 10.6, dz: -17.8, scale: 1.2, kind: 'palm' },
+      { suffix: 'palm-c3', dx: -16.8, dz: 2.4, scale: 1.12, kind: 'palm' },
+      { suffix: 'palm-c4', dx: 17.2, dz: 2.8, scale: 1.16, kind: 'palm' },
     ],
     boulders: [
-      { suffix: 'dune-rk-1', dx: -22.5, dz: -3.0, radius: 1.35, height: 1.45 },
-      { suffix: 'dune-rk-2', dx: 22.0, dz: -2.6, radius: 1.25, height: 1.35 },
-      { suffix: 'dune-rk-3', dx: -8.8, dz: 21.5, radius: 1.3, height: 1.5 },
-      { suffix: 'dune-rk-4', dx: 9.2, dz: 21.5, radius: 1.2, height: 1.4 },
+      { suffix: 'dune-rk-1', dx: -22.5, dz: -3.0, radius: 1.8, height: 2.2 },
+      { suffix: 'dune-rk-2', dx: 22.0, dz: -2.6, radius: 1.7, height: 2.0 },
+      { suffix: 'dune-rk-3', dx: -8.8, dz: 21.5, radius: 1.85, height: 2.3 },
+      { suffix: 'dune-rk-4', dx: 9.2, dz: 21.5, radius: 1.65, height: 2.1 },
+      { suffix: 'dune-rk-5', dx: -17.2, dz: -16.8, radius: 1.5, height: 1.85 },
+      { suffix: 'dune-rk-6', dx: 16.8, dz: -16.4, radius: 1.45, height: 1.8 },
+      { suffix: 'dune-rk-7', dx: -16.0, dz: 15.8, radius: 1.7, height: 2.1 },
+      { suffix: 'dune-rk-8', dx: 16.2, dz: 15.6, radius: 1.6, height: 2.0 },
     ],
     pillarLabel: 'Sandstone Sun Pillar',
     npcs: [
@@ -1089,21 +1158,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'tropical',
     climateLabel: 'Tropics & Lagoon',
     subtitle: 'White coral sands, vibrant turquoise lagoons, coconut palm groves & stilt village',
-    cx: -110,
-    cz: 345,
-    radius: 30,
-    peakY: 3.7,
+    cx: -175,
+    cz: 415,
+    radius: 58,
+    peakY: 11.8,
     beaconColorHex: 0x14b8a6,
-    sandColorHex: 0xfef9c3,
-    turfColorHex: 0x34d399,
-    stoneColorHex: 0xf1f5f9,
+    sandColorHex: 0xfbeeb2,
+    turfColorHex: 0x2ec785,
+    stoneColorHex: 0xe6f0ef,
     roofColorHex: 0x059669,
-    silhouetteColorHex: 0x457d7a,
+    silhouetteColorHex: 0x3b726f,
     lightingMood: {
-      skyHex: 0x99f6e4,
-      fogHex: 0xccfbf1,
-      ambientHex: 0xf0fdfa,
-      sunHex: 0xfffbeb,
+      skyHex: 0x8ef2e0,
+      fogHex: 0xc2faf0,
+      ambientHex: 0xdcfcf6,
+      sunHex: 0xfff3d0,
       accentHex: '#0d9488',
     },
     landmarkStyle: 'tropical-overlook',
@@ -1140,24 +1209,32 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'palm-1', dx: -11.4, dz: -2.0, scale: 1.24, kind: 'palm' },
-      { suffix: 'palm-2', dx: -4.2, dz: -3.8, scale: 1.12, kind: 'palm' },
-      { suffix: 'palm-3', dx: -10.2, dz: 3.0, scale: 1.16, kind: 'palm' },
-      { suffix: 'palm-4', dx: 11.4, dz: -1.4, scale: 1.22, kind: 'palm' },
-      { suffix: 'palm-5', dx: 4.9, dz: 3.4, scale: 1.1, kind: 'palm' },
-      { suffix: 'palm-6', dx: 10.6, dz: 3.6, scale: 1.15, kind: 'palm' },
-      { suffix: 'palm-7', dx: -19.2, dz: -14.0, scale: 1.22, kind: 'palm' },
-      { suffix: 'palm-8', dx: 18.8, dz: -13.5, scale: 1.2, kind: 'palm' },
-      { suffix: 'palm-9', dx: -18.5, dz: 13.0, scale: 1.15, kind: 'palm' },
-      { suffix: 'palm-10', dx: 18.2, dz: 13.2, scale: 1.18, kind: 'palm' },
-      { suffix: 'palm-11', dx: -9.8, dz: 18.0, scale: 1.12, kind: 'palm' },
-      { suffix: 'palm-12', dx: 10.0, dz: 17.8, scale: 1.14, kind: 'palm' },
+      { suffix: 'palm-1', dx: -11.4, dz: -2.0, scale: 1.32, kind: 'palm' },
+      { suffix: 'palm-2', dx: -4.2, dz: -3.8, scale: 1.18, kind: 'palm' },
+      { suffix: 'palm-3', dx: -10.2, dz: 3.0, scale: 1.22, kind: 'palm' },
+      { suffix: 'palm-4', dx: 11.4, dz: -1.4, scale: 1.3, kind: 'palm' },
+      { suffix: 'palm-5', dx: 4.9, dz: 3.4, scale: 1.16, kind: 'palm' },
+      { suffix: 'palm-6', dx: 10.6, dz: 3.6, scale: 1.22, kind: 'palm' },
+      { suffix: 'palm-7', dx: -19.2, dz: -14.0, scale: 1.32, kind: 'palm' },
+      { suffix: 'palm-8', dx: 18.8, dz: -13.5, scale: 1.28, kind: 'palm' },
+      { suffix: 'palm-9', dx: -18.5, dz: 13.0, scale: 1.24, kind: 'palm' },
+      { suffix: 'palm-10', dx: 18.2, dz: 13.2, scale: 1.26, kind: 'palm' },
+      { suffix: 'palm-11', dx: -9.8, dz: 18.0, scale: 1.2, kind: 'palm' },
+      { suffix: 'palm-12', dx: 10.0, dz: 17.8, scale: 1.22, kind: 'palm' },
+      { suffix: 'palm-13', dx: -11.2, dz: -18.0, scale: 1.24, kind: 'palm' },
+      { suffix: 'palm-14', dx: 11.4, dz: -17.6, scale: 1.2, kind: 'palm' },
+      { suffix: 'palm-15', dx: -16.8, dz: -1.2, scale: 1.18, kind: 'palm' },
+      { suffix: 'palm-16', dx: 16.6, dz: -0.8, scale: 1.14, kind: 'palm' },
     ],
     boulders: [
-      { suffix: 'reef-rk-1', dx: -22.2, dz: -2.4, radius: 1.15, height: 1.25 },
-      { suffix: 'reef-rk-2', dx: 22.0, dz: -2.0, radius: 1.1, height: 1.2 },
-      { suffix: 'reef-rk-3', dx: -8.2, dz: 21.6, radius: 1.2, height: 1.45 },
-      { suffix: 'reef-rk-4', dx: 8.6, dz: 21.4, radius: 1.15, height: 1.35 },
+      { suffix: 'reef-rk-1', dx: -22.2, dz: -2.4, radius: 1.65, height: 1.9 },
+      { suffix: 'reef-rk-2', dx: 22.0, dz: -2.0, radius: 1.6, height: 1.85 },
+      { suffix: 'reef-rk-3', dx: -8.2, dz: 21.6, radius: 1.75, height: 2.15 },
+      { suffix: 'reef-rk-4', dx: 8.6, dz: 21.4, radius: 1.65, height: 2.0 },
+      { suffix: 'reef-rk-5', dx: -17.0, dz: -16.4, radius: 1.5, height: 1.8 },
+      { suffix: 'reef-rk-6', dx: 16.8, dz: -16.0, radius: 1.45, height: 1.75 },
+      { suffix: 'reef-rk-7', dx: -15.6, dz: 15.8, radius: 1.6, height: 2.05 },
+      { suffix: 'reef-rk-8', dx: 15.8, dz: 15.4, radius: 1.55, height: 1.95 },
     ],
     pillarLabel: 'Bamboo Reef Column',
     npcs: [
@@ -1206,21 +1283,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'subtropical',
     climateLabel: 'Subtropics, Port & Gardens',
     subtitle: 'Terraced Mediterranean stone port, pergola villas & fragrant citrus botanical gardens',
-    cx: 35,
-    cz: 365,
-    radius: 31,
-    peakY: 4.0,
+    cx: 25,
+    cz: 440,
+    radius: 58,
+    peakY: 12.6,
     beaconColorHex: 0xf97316,
-    sandColorHex: 0xfde68a,
-    turfColorHex: 0x4ade80,
-    stoneColorHex: 0xfef2f2,
-    roofColorHex: 0xea580c,
-    silhouetteColorHex: 0x566c7a,
+    sandColorHex: 0xf7dca0,
+    turfColorHex: 0x4cc46d,
+    stoneColorHex: 0xf4ece4,
+    roofColorHex: 0xd9531c,
+    silhouetteColorHex: 0x4f6473,
     lightingMood: {
-      skyHex: 0xbae6fd,
-      fogHex: 0xe0f2fe,
-      ambientHex: 0xfff7ed,
-      sunHex: 0xfff1d6,
+      skyHex: 0xa6e0ff,
+      fogHex: 0xd2efff,
+      ambientHex: 0xe0f2fe,
+      sunHex: 0xffe6b8,
       accentHex: '#ea580c',
     },
     landmarkStyle: 'subtropical-belvedere',
@@ -1257,22 +1334,30 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'cyp-1', dx: -18.5, dz: -14.5, scale: 1.24, kind: 'cypress' },
-      { suffix: 'palm-2', dx: 18.5, dz: -14.2, scale: 1.15, kind: 'palm' },
-      { suffix: 'cyp-3', dx: -11.0, dz: -2.2, scale: 1.14, kind: 'cypress' },
-      { suffix: 'cyp-4', dx: -4.4, dz: -3.6, scale: 1.1, kind: 'cypress' },
-      { suffix: 'palm-5', dx: 11.2, dz: -1.4, scale: 1.12, kind: 'palm' },
-      { suffix: 'cyp-6', dx: 4.8, dz: 3.4, scale: 1.12, kind: 'cypress' },
-      { suffix: 'palm-7', dx: -18.8, dz: 13.5, scale: 1.12, kind: 'palm' },
-      { suffix: 'cyp-8', dx: 18.6, dz: 13.5, scale: 1.18, kind: 'cypress' },
-      { suffix: 'cyp-9', dx: -9.8, dz: 18.2, scale: 1.16, kind: 'cypress' },
-      { suffix: 'palm-10', dx: 10.2, dz: 18.2, scale: 1.1, kind: 'palm' },
+      { suffix: 'cyp-1', dx: -18.5, dz: -14.5, scale: 1.32, kind: 'cypress' },
+      { suffix: 'palm-2', dx: 18.5, dz: -14.2, scale: 1.24, kind: 'palm' },
+      { suffix: 'cyp-3', dx: -11.0, dz: -2.2, scale: 1.22, kind: 'cypress' },
+      { suffix: 'cyp-4', dx: -4.4, dz: -3.6, scale: 1.18, kind: 'cypress' },
+      { suffix: 'palm-5', dx: 11.2, dz: -1.4, scale: 1.2, kind: 'palm' },
+      { suffix: 'cyp-6', dx: 4.8, dz: 3.4, scale: 1.2, kind: 'cypress' },
+      { suffix: 'palm-7', dx: -18.8, dz: 13.5, scale: 1.22, kind: 'palm' },
+      { suffix: 'cyp-8', dx: 18.6, dz: 13.5, scale: 1.28, kind: 'cypress' },
+      { suffix: 'cyp-9', dx: -9.8, dz: 18.2, scale: 1.25, kind: 'cypress' },
+      { suffix: 'palm-10', dx: 10.2, dz: 18.2, scale: 1.18, kind: 'palm' },
+      { suffix: 'cyp-11', dx: -11.5, dz: -18.0, scale: 1.24, kind: 'cypress' },
+      { suffix: 'palm-12', dx: 11.8, dz: -17.8, scale: 1.2, kind: 'palm' },
+      { suffix: 'cyp-13', dx: -15.5, dz: 2.2, scale: 1.18, kind: 'cypress' },
+      { suffix: 'palm-14', dx: 15.8, dz: 2.6, scale: 1.16, kind: 'palm' },
     ],
     boulders: [
-      { suffix: 'rk-1', dx: -22.5, dz: -2.2, radius: 1.1, height: 1.2 },
-      { suffix: 'rk-2', dx: 22.4, dz: -2.4, radius: 1.05, height: 1.15 },
-      { suffix: 'rk-3', dx: -8.0, dz: 22.0, radius: 1.15, height: 1.3 },
-      { suffix: 'rk-4', dx: 8.2, dz: 22.0, radius: 1.1, height: 1.25 },
+      { suffix: 'rk-1', dx: -22.5, dz: -2.2, radius: 1.6, height: 1.85 },
+      { suffix: 'rk-2', dx: 22.4, dz: -2.4, radius: 1.55, height: 1.8 },
+      { suffix: 'rk-3', dx: -8.0, dz: 22.0, radius: 1.7, height: 2.0 },
+      { suffix: 'rk-4', dx: 8.2, dz: 22.0, radius: 1.6, height: 1.95 },
+      { suffix: 'rk-5', dx: -16.8, dz: -16.8, radius: 1.45, height: 1.8 },
+      { suffix: 'rk-6', dx: 16.8, dz: -16.6, radius: 1.4, height: 1.75 },
+      { suffix: 'rk-7', dx: -15.6, dz: 16.0, radius: 1.6, height: 2.0 },
+      { suffix: 'rk-8', dx: 15.8, dz: 15.8, radius: 1.55, height: 1.95 },
     ],
     pillarLabel: 'Belvedere Marble Column',
     npcs: [
@@ -1321,21 +1406,21 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
     climate: 'northern',
     climateLabel: 'Northern Snow & Hearth',
     subtitle: 'Snow-capped fjord pines, frost cabins & crackling stone hearth stove on a wintry peak',
-    cx: 180,
-    cz: 385,
-    radius: 31,
-    peakY: 4.6,
+    cx: 225,
+    cz: 430,
+    radius: 60,
+    peakY: 14.5,
     beaconColorHex: 0x67e8f9,
-    sandColorHex: 0xcbd5e1,
-    turfColorHex: 0xf1f5f9,
-    stoneColorHex: 0xe2e8f0,
-    roofColorHex: 0x334155,
-    silhouetteColorHex: 0x475569,
+    sandColorHex: 0xbdd0e0,
+    turfColorHex: 0xe6eff7,
+    stoneColorHex: 0xd6e1ec,
+    roofColorHex: 0x2d3f56,
+    silhouetteColorHex: 0x3e4e63,
     lightingMood: {
-      skyHex: 0xcbd5e1,
-      fogHex: 0xe2e8f0,
-      ambientHex: 0xf1f5f9,
-      sunHex: 0xe0f2fe,
+      skyHex: 0xbfcfe0,
+      fogHex: 0xdbe6f0,
+      ambientHex: 0xe2e8f0,
+      sunHex: 0xfef0d8,
       accentHex: '#06b6d4',
     },
     landmarkStyle: 'northern-hearth-cairn',
@@ -1367,22 +1452,30 @@ export const MEOWLAND_ARCHIPELAGO_ISLANDS: ArchipelagoIslandSpec[] = [
       },
     ],
     trees: [
-      { suffix: 'pine-1', dx: -18.8, dz: -14.5, scale: 1.26, kind: 'pine', frosted: true },
-      { suffix: 'pine-2', dx: 18.8, dz: -14.2, scale: 1.22, kind: 'pine', frosted: true },
-      { suffix: 'pine-3', dx: -19.8, dz: 12.8, scale: 1.2, kind: 'pine', frosted: true },
-      { suffix: 'pine-4', dx: 19.6, dz: 12.8, scale: 1.18, kind: 'pine', frosted: true },
-      { suffix: 'pine-5', dx: -9.6, dz: -3.8, scale: 1.1, kind: 'pine', frosted: true },
-      { suffix: 'pine-6', dx: 10.6, dz: -1.8, scale: 1.14, kind: 'pine', frosted: true },
-      { suffix: 'pine-7', dx: -10.4, dz: 18.0, scale: 1.18, kind: 'pine', frosted: true },
-      { suffix: 'pine-8', dx: 10.6, dz: 18.0, scale: 1.16, kind: 'pine', frosted: true },
-      { suffix: 'pine-9', dx: -15.5, dz: 0.5, scale: 1.08, kind: 'pine', frosted: true },
-      { suffix: 'pine-10', dx: 15.8, dz: 0.2, scale: 1.1, kind: 'pine', frosted: true },
+      { suffix: 'pine-1', dx: -18.8, dz: -14.5, scale: 1.34, kind: 'pine', frosted: true },
+      { suffix: 'pine-2', dx: 18.8, dz: -14.2, scale: 1.3, kind: 'pine', frosted: true },
+      { suffix: 'pine-3', dx: -19.8, dz: 12.8, scale: 1.28, kind: 'pine', frosted: true },
+      { suffix: 'pine-4', dx: 19.6, dz: 12.8, scale: 1.26, kind: 'pine', frosted: true },
+      { suffix: 'pine-5', dx: -9.6, dz: -3.8, scale: 1.18, kind: 'pine', frosted: true },
+      { suffix: 'pine-6', dx: 10.6, dz: -1.8, scale: 1.22, kind: 'pine', frosted: true },
+      { suffix: 'pine-7', dx: -10.4, dz: 18.0, scale: 1.26, kind: 'pine', frosted: true },
+      { suffix: 'pine-8', dx: 10.6, dz: 18.0, scale: 1.24, kind: 'pine', frosted: true },
+      { suffix: 'pine-9', dx: -15.5, dz: 0.5, scale: 1.16, kind: 'pine', frosted: true },
+      { suffix: 'pine-10', dx: 15.8, dz: 0.2, scale: 1.18, kind: 'pine', frosted: true },
+      { suffix: 'pine-11', dx: -11.8, dz: -18.2, scale: 1.24, kind: 'pine', frosted: true },
+      { suffix: 'pine-12', dx: 11.6, dz: -17.8, scale: 1.22, kind: 'pine', frosted: true },
+      { suffix: 'pine-13', dx: -13.6, dz: 10.8, scale: 1.3, kind: 'pine', frosted: true },
+      { suffix: 'pine-14', dx: 13.8, dz: 10.6, scale: 1.28, kind: 'pine', frosted: true },
     ],
     boulders: [
-      { suffix: 'ice-rk-1', dx: -22.5, dz: -2.5, radius: 1.25, height: 1.45, icy: true },
-      { suffix: 'ice-rk-2', dx: 22.4, dz: -2.2, radius: 1.2, height: 1.35, icy: true },
-      { suffix: 'ice-rk-3', dx: -8.2, dz: 22.2, radius: 1.3, height: 1.5, icy: true },
-      { suffix: 'ice-rk-4', dx: 8.4, dz: 22.0, radius: 1.2, height: 1.4, icy: true },
+      { suffix: 'ice-rk-1', dx: -22.5, dz: -2.5, radius: 1.8, height: 2.2, icy: true },
+      { suffix: 'ice-rk-2', dx: 22.4, dz: -2.2, radius: 1.75, height: 2.1, icy: true },
+      { suffix: 'ice-rk-3', dx: -8.2, dz: 22.2, radius: 1.9, height: 2.3, icy: true },
+      { suffix: 'ice-rk-4', dx: 8.4, dz: 22.0, radius: 1.75, height: 2.15, icy: true },
+      { suffix: 'ice-rk-5', dx: -17.0, dz: -16.8, radius: 1.6, height: 1.95, icy: true },
+      { suffix: 'ice-rk-6', dx: 16.8, dz: -16.6, radius: 1.55, height: 1.9, icy: true },
+      { suffix: 'ice-rk-7', dx: -15.8, dz: 16.0, radius: 1.7, height: 2.15, icy: true },
+      { suffix: 'ice-rk-8', dx: 16.0, dz: 15.8, radius: 1.65, height: 2.05, icy: true },
     ],
     pillarLabel: 'Northern Runic Cairn Pillar',
     npcs: [
@@ -1886,6 +1979,37 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * - Asymmetric scenic hill rises smoothly toward `spec.hillCenter` up to `spec.peakY`
  * - Desert oases and tropical lagoons carve gentle shallow basins down to -0.24m
  */
+export function getArchipelagoCoastSeed(islandId: ArchipelagoIslandId): number {
+  if (islandId === 'compass-atoll') return 0.55;
+  if (islandId === 'lantern-cove') return 1.1;
+  if (islandId === 'mist-observatory') return 2.0;
+  if (islandId === 'aurora-citadel') return 2.9;
+  if (islandId === 'oasis-dunes') return 3.7;
+  if (islandId === 'coral-lagoon') return 4.4;
+  if (islandId === 'citrus-harbor') return 5.1;
+  return 5.9;
+}
+
+/**
+ * Exact organic scalloped shoreline radius at direction (dx, dz) from an island's
+ * center, shared between heightfield generation, terrain meshes, and open-sea
+ * ship shoreline collisions.
+ */
+export function getArchipelagoShoreRadiusAtAngle(
+  island: Pick<ArchipelagoIslandSpec, 'id' | 'radius'>,
+  dx: number,
+  dz: number
+): number {
+  if (island.id === 'lighthouse-port') return island.radius;
+  const coastSeed = getArchipelagoCoastSeed(island.id);
+  const angle = Math.atan2(dz, dx);
+  const organicCoast =
+    1 +
+    Math.sin(angle * 3 + coastSeed) * 0.045 +
+    Math.cos(angle * 5 - coastSeed * 1.4) * 0.028;
+  return island.radius * organicCoast;
+}
+
 export function getArchipelagoIslandTerrainHeight(
   islandId: ArchipelagoIslandId,
   x: number,
@@ -1899,26 +2023,75 @@ export function getArchipelagoIslandTerrainHeight(
   const edge = Math.max(1, spec.radius - 0.35);
   if (r >= edge) return 0;
 
-  // Smooth coastline into walkable coastal & village terrace (~0.82m)
-  const u = Math.max(0, Math.min(1, 1 - r / edge));
-  const shoreRamp = smoothstep(0.0, 0.22, u);
-  let height = 0.82 * shoreRamp;
+  // Generalized 3-Tier Sculpted Adventure Island Heightfield for all enlarged offshore islands (56-68m radius, 11.2-14.8m peak)
+  const scaleR = spec.radius / 68;
+  const coastSeed = getArchipelagoCoastSeed(islandId);
+  const organicEdge = Math.max(1, spec.radius - 0.6);
+  const organicCoast =
+    1 +
+    Math.sin(Math.atan2(dz, dx) * 3 + coastSeed) * 0.045 +
+    Math.cos(Math.atan2(dz, dx) * 5 - coastSeed * 1.4) * 0.028;
+  const effR = r / organicCoast;
+  if (effR >= organicEdge) return 0;
 
-  // Gently sculpted scenic hill / ridge toward hillCenter
-  const dHill = Math.hypot(x - spec.hillCenter.x, z - spec.hillCenter.z);
-  if (dHill < spec.hillRadius) {
-    const hu = 1 - dHill / spec.hillRadius;
-    const hillRise = (spec.peakY - 0.82) * (0.5 - 0.5 * Math.cos(Math.PI * hu));
-    height += hillRise * shoreRamp;
+  const u = Math.max(0, Math.min(1, 1 - effR / organicEdge));
+  const shoreRamp = smoothstep(0.0, 0.14, u);
+  // Tier 1: Beach & sandy cove terrace (y ≈ 0.0..1.25m)
+  let h = 0.92 * shoreRamp;
+
+  // Subtle organic beach sandbar shaping
+  h +=
+    Math.sin(dx * 0.11 + dz * 0.09 + coastSeed) *
+    0.14 *
+    shoreRamp *
+    (1 - smoothstep(0.35, 0.7, u));
+
+  // Tier 2: Broad Middle Market / Village Terrace (~3.85m)
+  const terraceRise = smoothstep(-39.0 * scaleR, -25.5 * scaleR, dz);
+  const terraceOuterMask = 1 - smoothstep(spec.radius - 20 * scaleR, spec.radius - 4 * scaleR, effR);
+  h += 3.0 * terraceRise * terraceOuterMask;
+
+  // Compass Atoll carved turquoise waterfall ravine under the rope bridge
+  if (islandId === 'compass-atoll') {
+    const gorgeZ = Math.abs(dz - -13.5);
+    if (gorgeZ < 4.4 && dx > -18 && dx < 16) {
+      const gz = 1 - smoothstep(1.3, 4.4, gorgeZ);
+      const gx = 1 - smoothstep(11.0, 17.0, Math.abs(dx + 1.0));
+      h -= 2.45 * gz * gx * terraceOuterMask;
+    }
   }
 
-  // Climate-specific gentle undulations (soft sand dunes / frost drifts outside flat center village)
+  // Tier 3: Dramatic Upper Cliff & Landmark Promontory (peakY: 11.2–14.8m)
+  const dHill = Math.hypot(x - spec.hillCenter.x, z - spec.hillCenter.z);
+  if (dHill < spec.hillRadius * 1.18) {
+    const hu = Math.max(0, 1 - dHill / (spec.hillRadius * 1.18));
+    const cliffShape = Math.pow(smoothstep(0.05, 0.92, hu), 1.15);
+    h += (spec.peakY - 3.85) * cliffShape * shoreRamp;
+  }
+
+  // Flanking headland ridges for dramatic coastal silhouettes (outside central trail)
+  const centralTrailClear = smoothstep(12.0 * scaleR, 26.0 * scaleR, Math.abs(dx));
+  const flankRidge =
+    Math.max(0, Math.cos(dz * 0.058 + coastSeed)) *
+    2.6 *
+    centralTrailClear *
+    shoreRamp *
+    terraceOuterMask;
+  h += flankRidge;
+
+  // Climate-specific gentle dunes / frost drifts
   if (spec.climate === 'desert') {
-    const duneFade = smoothstep(5.5, 16, r) * (1 - smoothstep(edge - 3.5, edge, r));
-    height += Math.sin(dx * 0.24 + dz * 0.16) * 0.22 * duneFade;
+    const duneFade = smoothstep(10 * scaleR, 24 * scaleR, r) * (1 - smoothstep(organicEdge - 6, organicEdge, r));
+    h += Math.sin(dx * 0.14 + dz * 0.11) * 0.55 * duneFade;
   } else if (spec.climate === 'northern') {
-    const driftFade = smoothstep(6.0, 16, r) * (1 - smoothstep(edge - 3.0, edge, r));
-    height += Math.cos(dx * 0.22 - dz * 0.19) * 0.18 * driftFade;
+    const driftFade = smoothstep(10 * scaleR, 24 * scaleR, r) * (1 - smoothstep(organicEdge - 6, organicEdge, r));
+    h += Math.cos(dx * 0.13 - dz * 0.12) * 0.45 * driftFade;
+  }
+
+  // Keep northern pier landing entrance flat and walkable down to y = 0.28
+  if (Math.abs(dx) < 5.5 && dz < -spec.radius + 16) {
+    const pierBlend = smoothstep(-spec.radius + 16, -spec.radius + 6, dz);
+    h = h * (1 - pierBlend) + 0.28 * pierBlend;
   }
 
   // Carve shallow oasis / lagoon water basins cleanly below water level
@@ -1929,12 +2102,12 @@ export function getArchipelagoIslandTerrainHeight(
       const er = Math.hypot(ex, ez);
       if (er < 1.28) {
         const bowl = 1 - smoothstep(0.55, 1.28, er);
-        height = height * (1 - bowl) + -0.22 * bowl;
+        h = h * (1 - bowl) + -0.22 * bowl;
       }
     }
   }
 
-  return Number(height.toFixed(4));
+  return Number(Math.max(-0.26, Math.min(spec.peakY + 0.8, h)).toFixed(4));
 }
 
 export function clampToArchipelagoIslandBounds(
@@ -2245,6 +2418,21 @@ export function getArchipelagoIslandPhysicsLayout(
     cylinders.push(shrineEntity.collider);
   }
 
+  // Compass Atoll Lost Compass setpiece (single-source parity with 3D visuals)
+  if (spec.id === 'compass-atoll') {
+    const setpiece = buildCompassAtollSetpieceColliders(spec.center, terrainHeightAt, {
+      gateOpen: false,
+    });
+    boxes.push(...setpiece.boxes);
+    cylinders.push(...setpiece.cylinders);
+  }
+
+  // Single-source dressing colliders (summit tower, retaining walls, bollards,
+  // beach boat, campfire & benches, cargo crates/barrels/sacks, lanterns, signs, banners)
+  const dressingColliders = getIslandDressingColliders(spec, terrainHeightAt);
+  boxes.push(...dressingColliders.boxes);
+  cylinders.push(...dressingColliders.cylinders);
+
   const layout: WorldPhysicsLayout = {
     locationId: spec.id,
     bounds: {
@@ -2271,6 +2459,9 @@ export interface ArchipelagoBoatTrajectory {
   startPos: Vec3Town;
   endPos: Vec3Town;
   controlPos: Vec3Town;
+  waypoints: Vec3Town[];
+  arcLengths: number[];
+  totalArcLength: number;
   boardingSec: number;
   sailingSec: number;
   arrivingSec: number;
@@ -2295,6 +2486,209 @@ export interface ArchipelagoBoatFramePose {
   complete: boolean;
 }
 
+interface SeaObstacleCircle {
+  x: number;
+  z: number;
+  r: number;
+  isMainland?: boolean;
+}
+
+function buildSeaRouteObstacles(
+  fromId: ArchipelagoIslandId,
+  toId: ArchipelagoIslandId
+): SeaObstacleCircle[] {
+  const obs: SeaObstacleCircle[] = [];
+  // All 8 offshore islands padded by organic shore max bulge (1.073) + ship hull clearance (6m)
+  for (const isl of MEOWLAND_ARCHIPELAGO_ISLANDS) {
+    if (isl.id === 'lighthouse-port') continue;
+    const isEndpoint = isl.id === fromId || isl.id === toId;
+    obs.push({
+      x: isl.center.x,
+      z: isl.center.z,
+      // Endpoint islands keep tight shore guard so north pier stays open while flank is protected
+      r: isEndpoint ? isl.radius * 1.073 + 4.5 : isl.radius * 1.073 + 7.5,
+    });
+  }
+  // All 24 neighboring horizon mini-islets (sea-arches, wreck shoals, spire stacks)
+  for (const islet of getAllHorizonMiniIslets(MEOWLAND_ARCHIPELAGO_ISLANDS)) {
+    obs.push({
+      x: islet.x,
+      z: islet.z,
+      r: islet.radius + 6.5,
+    });
+  }
+  // Mainland breakwater barrier spanning x ∈ [-56, 56], z <= 43.2
+  obs.push(
+    { x: -42, z: 22, r: 28, isMainland: true },
+    { x: 0, z: 22, r: 28, isMainland: true },
+    { x: 42, z: 22, r: 28, isMainland: true }
+  );
+  return obs;
+}
+
+function closestPointOnSegment(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  px: number,
+  pz: number
+): { x: number; z: number; t: number; dist: number } {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq)) : 0;
+  const cx = ax + vx * t;
+  const cz = az + vz * t;
+  return { x: cx, z: cz, t, dist: Math.hypot(cx - px, cz - pz) };
+}
+
+function projectPointOutOfObstacles(
+  x: number,
+  z: number,
+  obstacles: SeaObstacleCircle[]
+): { x: number; z: number } {
+  let px = x;
+  let pz = z;
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const o of obstacles) {
+      const dx = px - o.x;
+      const dz = pz - o.z;
+      const d = Math.hypot(dx, dz);
+      if (d < o.r + 0.5) {
+        const nx = d > 1e-4 ? dx / d : 0;
+        const nz = d > 1e-4 ? dz / d : 1;
+        px = o.x + nx * (o.r + 1.5);
+        pz = o.z + nz * (o.r + 1.5);
+        moved = true;
+      }
+    }
+    // Hard mainland north cliff guard
+    if (px > -58 && px < 58 && pz < 46.5) {
+      pz = 46.5;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return { x: px, z: pz };
+}
+
+function routeAroundSeaObstacles(
+  start: Vec3Town,
+  end: Vec3Town,
+  fromId: ArchipelagoIslandId,
+  toId: ArchipelagoIslandId
+): Vec3Town[] {
+  const obstacles = buildSeaRouteObstacles(fromId, toId);
+
+  // Step straight out from both piers into deep unobstructed water first
+  const startApproach: Vec3Town = {
+    x: start.x,
+    y: 0.04,
+    z: fromId === 'lighthouse-port' ? Math.max(start.z + 12, 54) : start.z - 16,
+  };
+  const endApproach: Vec3Town = {
+    x: end.x,
+    y: 0.04,
+    z: toId === 'lighthouse-port' ? Math.max(end.z + 12, 54) : end.z - 16,
+  };
+
+  let pts: Vec3Town[] = [
+    { ...start },
+    startApproach,
+    {
+      x: (startApproach.x + endApproach.x) * 0.5,
+      y: 0.04,
+      z: (startApproach.z + endApproach.z) * 0.5,
+    },
+    endApproach,
+    { ...end },
+  ];
+
+  // Iterative tangent detour insertion around every island, mini-islet & breakwater
+  const runDetourPass = (maxIters: number, extraPush: number) => {
+    for (let iter = 0; iter < maxIters && pts.length < 36; iter++) {
+      let inserted = false;
+      const next: Vec3Town[] = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const isStartPier = i === 0;
+        const isEndPier = i === pts.length - 2;
+        let worstObs: SeaObstacleCircle | null = null;
+        let worstPen = 0;
+        let worstCp: { x: number; z: number; t: number; dist: number } | null = null;
+
+        if (!isStartPier && !isEndPier) {
+          for (const o of obstacles) {
+            const cp = closestPointOnSegment(a.x, a.z, b.x, b.z, o.x, o.z);
+            if (cp.t <= 0.02 || cp.t >= 0.98) continue;
+            const pen = o.r - cp.dist;
+            if (pen > worstPen) {
+              worstPen = pen;
+              worstObs = o;
+              worstCp = cp;
+            }
+          }
+        }
+
+        if (worstObs && worstCp && worstPen > 0.25) {
+          let dx = worstCp.x - worstObs.x;
+          let dz = worstCp.z - worstObs.z;
+          let d = Math.hypot(dx, dz);
+          if (d < 0.5) {
+            // Pick perpendicular direction biased toward open southern sea (+Z for mainland)
+            const sx = b.x - a.x;
+            const sz = b.z - a.z;
+            const sl = Math.hypot(sx, sz) || 1;
+            dx = -sz / sl;
+            dz = sx / sl;
+            if (worstObs.isMainland && dz < 0) {
+              dx = -dx;
+              dz = -dz;
+            }
+            d = 1;
+          }
+          const pushR = worstObs.r + extraPush;
+          const proj = projectPointOutOfObstacles(
+            worstObs.x + (dx / d) * pushR,
+            worstObs.z + (dz / d) * pushR,
+            obstacles
+          );
+          next.push({ x: proj.x, y: 0.04, z: proj.z });
+          inserted = true;
+        }
+        next.push(b);
+      }
+      pts = next;
+      if (!inserted) break;
+    }
+  };
+
+  runDetourPass(10, 7.0);
+
+  // Push any interior waypoints out of obstacles and smooth corners gently (1 Chaikin pass)
+  if (pts.length >= 4) {
+    const smoothed: Vec3Town[] = [pts[0], pts[1]];
+    for (let i = 1; i < pts.length - 2; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const q1 = projectPointOutOfObstacles(lerp(p0.x, p1.x, 0.25), lerp(p0.z, p1.z, 0.25), obstacles);
+      const q2 = projectPointOutOfObstacles(lerp(p0.x, p1.x, 0.75), lerp(p0.z, p1.z, 0.75), obstacles);
+      if (i > 1) smoothed.push({ x: q1.x, y: 0.04, z: q1.z });
+      if (i < pts.length - 3) smoothed.push({ x: q2.x, y: 0.04, z: q2.z });
+    }
+    smoothed.push(pts[pts.length - 2], pts[pts.length - 1]);
+    pts = smoothed;
+  }
+
+  // Final post-smoothing clearance pass guarantees zero corner-cutting grazes
+  runDetourPass(6, 4.5);
+
+  return pts;
+}
+
 export function createArchipelagoBoatTrajectory(
   fromId: ArchipelagoIslandId,
   toId: ArchipelagoIslandId
@@ -2303,17 +2697,24 @@ export function createArchipelagoBoatTrajectory(
   const toSpec = getArchipelagoIslandSpec(toId);
   const startPos = { ...fromSpec.boatDockPos };
   const endPos = { ...toSpec.boatDockPos };
-  const dist = Math.hypot(endPos.x - startPos.x, endPos.z - startPos.z);
 
-  // Sweeping nautical sea curve clearing breakwater & neighboring shorelines
-  const midX = (startPos.x + endPos.x) * 0.5 + (startPos.x < endPos.x ? -10 : 10);
-  const midZ =
-    (startPos.z + endPos.z) * 0.5 +
-    (fromId === 'lighthouse-port' || toId === 'lighthouse-port' ? 14 : -18);
+  const waypoints = routeAroundSeaObstacles(startPos, endPos, fromId, toId);
+  const arcLengths: number[] = [0];
+  let totalArcLength = 0;
+  for (let i = 1; i < waypoints.length; i++) {
+    const seg = Math.hypot(waypoints[i].x - waypoints[i - 1].x, waypoints[i].z - waypoints[i - 1].z);
+    totalArcLength += seg;
+    arcLengths.push(totalArcLength);
+  }
+  const midWp = waypoints[Math.floor(waypoints.length * 0.5)] ?? {
+    x: (startPos.x + endPos.x) * 0.5,
+    y: 0.04,
+    z: (startPos.z + endPos.z) * 0.5,
+  };
 
   const boardingSec = 0.65;
-  // Genuine open-sea crossing time (~4.6s for closer islands up to ~7.8s for Frost Hearth)
-  const sailingSec = Math.max(4.4, Math.min(8.0, Number((2.9 + dist * 0.0125).toFixed(2))));
+  // Genuine open-sea crossing time proportional to actual obstacle-avoiding route length
+  const sailingSec = Math.max(4.4, Math.min(9.5, Number((2.9 + totalArcLength * 0.0115).toFixed(2))));
   const arrivingSec = 0.65;
 
   return {
@@ -2321,12 +2722,15 @@ export function createArchipelagoBoatTrajectory(
     toId,
     startPos,
     endPos,
-    controlPos: { x: midX, y: 0.04, z: midZ },
+    controlPos: { x: midWp.x, y: 0.04, z: midWp.z },
+    waypoints,
+    arcLengths,
+    totalArcLength,
     boardingSec,
     sailingSec,
     arrivingSec,
     totalSec: Number((boardingSec + sailingSec + arrivingSec).toFixed(2)),
-    distanceMeters: Number(dist.toFixed(1)),
+    distanceMeters: Number(totalArcLength.toFixed(1)),
     fromSpawnPos: { ...fromSpec.spawnPos },
     toSpawnPos: { ...toSpec.spawnPos },
   };
@@ -2336,18 +2740,44 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function quadBezier(p0: number, p1: number, p2: number, t: number): number {
-  const u = 1 - t;
-  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
-}
-
-function quadBezierDeriv(p0: number, p1: number, p2: number, t: number): number {
-  return 2 * (1 - t) * (p1 - p0) + 2 * t * (p2 - p1);
-}
-
 function smoothstep01(t: number): number {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
+}
+
+function sampleWaypointsAtDistance(
+  waypoints: Vec3Town[],
+  arcLengths: number[],
+  targetDist: number
+): { x: number; z: number; yaw: number } {
+  const total = arcLengths[arcLengths.length - 1] ?? 0;
+  if (waypoints.length < 2 || total <= 1e-5) {
+    return { x: waypoints[0]?.x ?? 0, z: waypoints[0]?.z ?? 0, yaw: 0 };
+  }
+  const d = Math.max(0, Math.min(total, targetDist));
+  for (let i = 1; i < arcLengths.length; i++) {
+    if (d <= arcLengths[i] || i === arcLengths.length - 1) {
+      const d0 = arcLengths[i - 1];
+      const seg = Math.max(1e-5, arcLengths[i] - d0);
+      const t = Math.max(0, Math.min(1, (d - d0) / seg));
+      const a = waypoints[i - 1];
+      const b = waypoints[i];
+      return {
+        x: lerp(a.x, b.x, t),
+        z: lerp(a.z, b.z, t),
+        yaw: Math.atan2(b.x - a.x, b.z - a.z),
+      };
+    }
+  }
+  const last = waypoints[waypoints.length - 1];
+  return { x: last.x, z: last.z, yaw: 0 };
+}
+
+function shortestAngleDiff(from: number, to: number): number {
+  let diff = to - from;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
 }
 
 export function evaluateBoatVoyageFrame(
@@ -2383,9 +2813,8 @@ export function evaluateBoatVoyageFrame(
     const catY =
       lerp(trajectory.fromSpawnPos.y, trajectory.startPos.y + deckOffsetY, p) +
       Math.sin(p * Math.PI) * 0.48;
-    const dx = trajectory.controlPos.x - trajectory.startPos.x;
-    const dz = trajectory.controlPos.z - trajectory.startPos.z;
-    const yaw = Math.atan2(dx, dz);
+    const wp1 = trajectory.waypoints[1] ?? trajectory.controlPos;
+    const yaw = Math.atan2(wp1.x - trajectory.startPos.x, wp1.z - trajectory.startPos.z);
     return {
       phase: 'boarding',
       tNorm: t / trajectory.totalSec,
@@ -2406,24 +2835,34 @@ export function evaluateBoatVoyageFrame(
   if (t < sailEnd) {
     const sRaw = (t - trajectory.boardingSec) / Math.max(0.01, trajectory.sailingSec);
     const s = smoothstep01(sRaw);
-    const bx = quadBezier(trajectory.startPos.x, trajectory.controlPos.x, trajectory.endPos.x, s);
-    const bz = quadBezier(trajectory.startPos.z, trajectory.controlPos.z, trajectory.endPos.z, s);
-    const vx = quadBezierDeriv(trajectory.startPos.x, trajectory.controlPos.x, trajectory.endPos.x, s);
-    const vz = quadBezierDeriv(trajectory.startPos.z, trajectory.controlPos.z, trajectory.endPos.z, s);
-    const boatYaw = Math.atan2(vx, vz);
-    const bob = Math.sin(t * 3.6) * 0.06;
-    const rollRad = Math.sin(t * 2.7) * 0.055;
-    const pitchRad = Math.cos(t * 3.2) * 0.035;
-    const distToDest = Math.hypot(trajectory.endPos.x - bx, trajectory.endPos.z - bz);
+    const distNow = s * trajectory.totalArcLength;
+    const sample = sampleWaypointsAtDistance(trajectory.waypoints, trajectory.arcLengths, distNow);
+    const sampleBack = sampleWaypointsAtDistance(
+      trajectory.waypoints,
+      trajectory.arcLengths,
+      Math.max(0, distNow - 6)
+    );
+    const sampleAhead = sampleWaypointsAtDistance(
+      trajectory.waypoints,
+      trajectory.arcLengths,
+      Math.min(trajectory.totalArcLength, distNow + 6)
+    );
+    const turnRate = shortestAngleDiff(sampleBack.yaw, sampleAhead.yaw);
+    const boatYaw = sampleAhead.yaw;
+    const bob = Math.sin(t * 3.4) * 0.065 + Math.cos(t * 1.9) * 0.025;
+    const speedNorm = Math.sin(sRaw * Math.PI);
+    const rollRad = Math.sin(t * 2.5) * 0.05 + Math.max(-0.14, Math.min(0.14, -turnRate * 0.28 * speedNorm));
+    const pitchRad = Math.cos(t * 3.0) * 0.03 + speedNorm * 0.022;
+    const distToDest = Math.max(0, trajectory.totalArcLength - distNow);
 
     return {
       phase: 'sailing',
       tNorm: t / trajectory.totalSec,
       sailProgress: sRaw,
       distToDest,
-      boatPos: { x: bx, y: trajectory.startPos.y + bob, z: bz },
+      boatPos: { x: sample.x, y: trajectory.startPos.y + bob, z: sample.z },
       boatYaw,
-      catPos: { x: bx, y: trajectory.startPos.y + deckOffsetY + bob, z: bz },
+      catPos: { x: sample.x, y: trajectory.startPos.y + deckOffsetY + bob, z: sample.z },
       catYaw: boatYaw,
       rollRad,
       pitchRad,

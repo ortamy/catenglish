@@ -261,7 +261,13 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           aria-label={t('auth.modalTitle')}
           data-testid="account-sync-modal"
           {...QUIET_BACKDROP_PRESET}
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/45 p-3 sm:p-4"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/45"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -269,7 +275,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           <m.div
             key="account-sync-modal-panel"
             {...QUIET_DIALOG_PRESET}
-            className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 sm:p-5 space-y-4"
+            className="w-full max-w-md max-h-full overflow-y-auto overflow-x-hidden rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] shadow-2xl p-4 sm:p-5 space-y-4"
           >
         <div className="flex items-start justify-between gap-3">
           <div>

@@ -799,6 +799,7 @@ export interface MeowlandProgressState {
   archipelago?: ArchipelagoProgressState;
   completedTrialIds?: string[];
   trialBestStars?: Record<string, number>;
+  solvedIslandPuzzleIds?: string[];
   dailyPatrolDateIso?: string | null;
   dailyPatrolCount?: number;
   openSea?: OpenSeaProgressState;

@@ -102,6 +102,7 @@ export interface MeowlandChatMessageItem {
 interface MeowlandWorldDrawersProps {
   activeSheet: MeowlandToolSheet;
   onClose: () => void;
+  inModal?: boolean;
   isGrandWorld: boolean;
   activeLocationSpec: TownLocationSpec;
   catPos: Vec3Town;
@@ -229,6 +230,7 @@ const SHEET_META: Record<MeowlandToolSheet, { title: string; subtitle: string }>
 export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   activeSheet,
   onClose,
+  inModal = false,
   isGrandWorld,
   activeLocationSpec,
   catPos,
@@ -308,7 +310,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   return (
     <div
       data-testid="town-drawer-sheet"
-      className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col max-h-[58vh] sm:max-h-[68vh]"
+      className={`bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl overflow-hidden flex flex-col w-full ${
+        inModal ? 'max-h-full min-h-0' : 'max-h-[58vh] sm:max-h-[68vh]'
+      }`}
     >
       {/* Unified Drawer Header */}
       <div className="px-4 py-3 border-b border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[var(--surface-card)]">
@@ -346,7 +350,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
       </div>
 
       {/* Scrollable Sheet Body */}
-      <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3.5 text-xs">
+      <div className="p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 min-h-0 space-y-3.5 text-xs">
         {/* 1. DISTRICTS & MINIMAP */}
         {activeSheet === 'districts' && isGrandWorld && (
           <div className="space-y-3.5">
@@ -1091,7 +1095,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 p-2.5 flex items-center justify-between gap-2">
+              <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 p-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 truncate">
                     Room Code: <span className="font-mono">{mp.activeRoomId}</span>

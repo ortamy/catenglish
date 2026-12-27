@@ -3,6 +3,7 @@ import {
   OPEN_SEA_CHUNK_SIZE,
   OPEN_SEA_FOG_CELL_SIZE,
   OPEN_SEA_WORLD_SEED,
+  SEA_BASIN_BOUNDARY,
   SEA_BOTTLE_QUESTS,
   SEA_DERELICTS,
   SEA_MERCHANTS,
@@ -22,7 +23,11 @@ import type {
   OpenSeaRematchMarker,
   UserProgress,
 } from '../types/learning.ts';
-import { MEOWLAND_ARCHIPELAGO_ISLANDS } from './meowlandArchipelagoEngine.ts';
+import {
+  MEOWLAND_ARCHIPELAGO_ISLANDS,
+  getArchipelagoShoreRadiusAtAngle,
+} from './meowlandArchipelagoEngine.ts';
+import { getAllHorizonMiniIslets } from './archipelagoDressingLayout.ts';
 import {
   awardActivityProgress,
   getTodayIso,
@@ -62,6 +67,27 @@ export interface FreeSailInput {
   steer: number; // -1 (left)..1 (right)
 }
 
+export interface SeaBoundaryState {
+  normDist: number;
+  distanceToWall: number;
+  inSoftWarning: boolean;
+  warningFactor: number;
+  inwardNormalX: number;
+  inwardNormalZ: number;
+  rayRadius: number;
+}
+
+export interface OuterMountainRingNode {
+  layer: 'coastal-boulder' | 'sea-stack' | 'cliff-wall' | 'alpine-peak';
+  x: number;
+  z: number;
+  yaw: number;
+  radius: number;
+  height: number;
+  tintMix: number;
+  hasSnowCap: boolean;
+}
+
 export interface FreeSailStepResult {
   body: FreeSailBoatBody;
   hitWhirlpoolId: string | null;
@@ -74,6 +100,8 @@ export interface FreeSailStepResult {
   nearRematchId: string | null;
   activeWeather: SeaWeatherZoneConfig | null;
   exploredCellKey: string;
+  boundaryWarningFactor: number;
+  clampedBySeaBoundary: boolean;
 }
 
 export interface SeaCompassTarget {
@@ -166,15 +194,245 @@ export function ensureOpenSeaState(progress: UserProgress): OpenSeaProgressState
   };
 }
 
+const HORIZON_MINI_ISLETS_CACHE = getAllHorizonMiniIslets(MEOWLAND_ARCHIPELAGO_ISLANDS);
+
+export function getSeaBasinBoundaryPointAtAngle(
+  thetaRad: number,
+  radialPadMeters = 0
+): { x: number; z: number; rayRadius: number; outwardX: number; outwardZ: number } {
+  const ux = Math.cos(thetaRad);
+  const uz = Math.sin(thetaRad);
+  const p = SEA_BASIN_BOUNDARY.exponent;
+  const rx = SEA_BASIN_BOUNDARY.rx;
+  const rz = SEA_BASIN_BOUNDARY.rz;
+  const denom = Math.pow(
+    Math.pow(Math.abs(ux) / rx, p) + Math.pow(Math.abs(uz) / rz, p),
+    1 / p
+  );
+  const rayRadius = denom > 1e-6 ? 1 / denom : Math.min(rx, rz);
+  const bx = SEA_BASIN_BOUNDARY.centerX + ux * rayRadius;
+  const bz = SEA_BASIN_BOUNDARY.centerZ + uz * rayRadius;
+  const gx = (ux === 0 ? 0 : Math.sign(ux)) * Math.pow((Math.abs(ux) * rayRadius) / rx, p - 1) / rx;
+  const gz = (uz === 0 ? 0 : Math.sign(uz)) * Math.pow((Math.abs(uz) * rayRadius) / rz, p - 1) / rz;
+  const gLen = Math.hypot(gx, gz) || 1;
+  const outwardX = gx / gLen;
+  const outwardZ = gz / gLen;
+  return {
+    x: bx + outwardX * radialPadMeters,
+    z: bz + outwardZ * radialPadMeters,
+    rayRadius,
+    outwardX,
+    outwardZ,
+  };
+}
+
+export function evaluateSeaBoundaryState(x: number, z: number): SeaBoundaryState {
+  const dx = x - SEA_BASIN_BOUNDARY.centerX;
+  const dz = z - SEA_BASIN_BOUNDARY.centerZ;
+  const rx = SEA_BASIN_BOUNDARY.rx;
+  const rz = SEA_BASIN_BOUNDARY.rz;
+  const p = SEA_BASIN_BOUNDARY.exponent;
+  const ax = Math.abs(dx) / rx;
+  const az = Math.abs(dz) / rz;
+  const normDist = Math.pow(Math.pow(ax, p) + Math.pow(az, p), 1 / p);
+
+  if (normDist <= 1e-6) {
+    return {
+      normDist: 0,
+      distanceToWall: Math.min(rx, rz),
+      inSoftWarning: false,
+      warningFactor: 0,
+      inwardNormalX: 0,
+      inwardNormalZ: 1,
+      rayRadius: Math.min(rx, rz),
+    };
+  }
+
+  const rayRadius = Math.hypot(dx, dz) / normDist;
+  const distanceToWall = (1 - normDist) * rayRadius;
+  const gx = (dx === 0 ? 0 : Math.sign(dx)) * Math.pow(ax, p - 1) / rx;
+  const gz = (dz === 0 ? 0 : Math.sign(dz)) * Math.pow(az, p - 1) / rz;
+  const gLen = Math.hypot(gx, gz) || 1;
+  const inwardNormalX = -gx / gLen;
+  const inwardNormalZ = -gz / gLen;
+
+  const clearDist = distanceToWall - SEA_BASIN_BOUNDARY.hullClearance;
+  const softWidth = SEA_BASIN_BOUNDARY.softWarningWidth;
+  const inSoftWarning = clearDist <= softWidth;
+  const warningFactor =
+    clearDist >= softWidth
+      ? 0
+      : clearDist <= 0
+        ? 1
+        : Number((1 - clearDist / softWidth).toFixed(4));
+
+  return {
+    normDist,
+    distanceToWall,
+    inSoftWarning,
+    warningFactor,
+    inwardNormalX,
+    inwardNormalZ,
+    rayRadius,
+  };
+}
+
+export function clampToOpenSeaBasin(
+  x: number,
+  z: number,
+  inset = SEA_BASIN_BOUNDARY.hullClearance
+): { x: number; z: number; clamped: boolean; boundary: SeaBoundaryState } {
+  const boundary = evaluateSeaBoundaryState(x, z);
+  let cx = x;
+  let cz = z;
+  let clamped = false;
+
+  if (boundary.distanceToWall < inset) {
+    const dx = x - SEA_BASIN_BOUNDARY.centerX;
+    const dz = z - SEA_BASIN_BOUNDARY.centerZ;
+    const targetNorm = Math.max(0.05, 1 - inset / Math.max(inset + 1, boundary.rayRadius));
+    const scale = targetNorm / Math.max(1e-5, boundary.normDist);
+    cx = SEA_BASIN_BOUNDARY.centerX + dx * scale;
+    cz = SEA_BASIN_BOUNDARY.centerZ + dz * scale;
+    clamped = true;
+  }
+
+  const minX = OPEN_SEA_BOUNDS.minX + 6;
+  const maxX = OPEN_SEA_BOUNDS.maxX - 6;
+  const minZ = OPEN_SEA_BOUNDS.minZ + 2;
+  const maxZ = OPEN_SEA_BOUNDS.maxZ - 4;
+  if (cx < minX) {
+    cx = minX;
+    clamped = true;
+  } else if (cx > maxX) {
+    cx = maxX;
+    clamped = true;
+  }
+  if (cz < minZ) {
+    cz = minZ;
+    clamped = true;
+  } else if (cz > maxZ) {
+    cz = maxZ;
+    clamped = true;
+  }
+
+  return { x: cx, z: cz, clamped, boundary };
+}
+
+const cachedOuterMountainRingBySeed = new Map<number, OuterMountainRingNode[]>();
+
+export function generateOuterMountainRingSpecs(
+  seed = OPEN_SEA_WORLD_SEED + 777
+): OuterMountainRingNode[] {
+  const cached = cachedOuterMountainRingBySeed.get(seed);
+  if (cached) return cached;
+
+  const rng = mulberry32(seed);
+  const nodes: OuterMountainRingNode[] = [];
+
+  const isMainlandHarborPortal = (wx: number, wz: number) =>
+    Math.abs(wx) < 66 && wz < 58 && wz > -54;
+
+  // Layer 1: Inner coastal boulders & reef rocks just past hard boat clamp (168 nodes)
+  const boulderCount = 168;
+  for (let i = 0; i < boulderCount; i += 1) {
+    const theta = (i / boulderCount) * Math.PI * 2 + (rng() - 0.5) * 0.022;
+    const pad = 11 + rng() * 14;
+    const pt = getSeaBasinBoundaryPointAtAngle(theta, pad);
+    if (isMainlandHarborPortal(pt.x, pt.z)) continue;
+    nodes.push({
+      layer: 'coastal-boulder',
+      x: Number(pt.x.toFixed(2)),
+      z: Number(pt.z.toFixed(2)),
+      yaw: Number((rng() * Math.PI * 2).toFixed(3)),
+      radius: Number((4.5 + rng() * 5.2).toFixed(2)),
+      height: Number((3.4 + rng() * 5.8).toFixed(2)),
+      tintMix: Number(rng().toFixed(3)),
+      hasSnowCap: false,
+    });
+  }
+
+  // Layer 2: Dramatic jagged coastal sea stacks & monolith spires (76 nodes)
+  const stackCount = 76;
+  for (let i = 0; i < stackCount; i += 1) {
+    const theta = (i / stackCount) * Math.PI * 2 + (rng() - 0.5) * 0.04;
+    const pad = 15 + rng() * 18;
+    const pt = getSeaBasinBoundaryPointAtAngle(theta, pad);
+    if (isMainlandHarborPortal(pt.x, pt.z)) continue;
+    nodes.push({
+      layer: 'sea-stack',
+      x: Number(pt.x.toFixed(2)),
+      z: Number(pt.z.toFixed(2)),
+      yaw: Number((rng() * Math.PI * 2).toFixed(3)),
+      radius: Number((4.2 + rng() * 4.4).toFixed(2)),
+      height: Number((14 + rng() * 20).toFixed(2)),
+      tintMix: Number(rng().toFixed(3)),
+      hasSnowCap: false,
+    });
+  }
+
+  // Layer 3: Continuous mid-ring cliff wall buttresses (144 overlapping broad ridges)
+  const wallCount = 144;
+  for (let i = 0; i < wallCount; i += 1) {
+    const theta = (i / wallCount) * Math.PI * 2 + (rng() - 0.5) * 0.015;
+    const pad = 26 + rng() * 26;
+    const pt = getSeaBasinBoundaryPointAtAngle(theta, pad);
+    if (Math.abs(pt.x) < 62 && pt.z < 52 && pt.z > -46) continue;
+    const shiftBehindMainland = Math.abs(pt.x) < 68 && pt.z < 52 ? -96 : 0;
+    nodes.push({
+      layer: 'cliff-wall',
+      x: Number(pt.x.toFixed(2)),
+      z: Number((pt.z + shiftBehindMainland).toFixed(2)),
+      yaw: Number((theta + (rng() - 0.5) * 0.6).toFixed(3)),
+      radius: Number((17 + rng() * 11).toFixed(2)),
+      height: Number((22 + rng() * 28).toFixed(2)),
+      tintMix: Number(rng().toFixed(3)),
+      hasSnowCap: false,
+    });
+  }
+
+  // Layer 4: Outer alpine mountain peaks & distant snow-capped horizon ridge (96 peaks)
+  const peakCount = 96;
+  for (let i = 0; i < peakCount; i += 1) {
+    const theta = (i / peakCount) * Math.PI * 2 + (rng() - 0.5) * 0.03;
+    const pad = 62 + rng() * 50;
+    const pt = getSeaBasinBoundaryPointAtAngle(theta, pad);
+    const shiftBehindMainland = Math.abs(pt.x) < 92 && pt.z < 46 ? -74 : 0;
+    const height = Number((48 + rng() * 56).toFixed(2));
+    nodes.push({
+      layer: 'alpine-peak',
+      x: Number(pt.x.toFixed(2)),
+      z: Number((pt.z + shiftBehindMainland).toFixed(2)),
+      yaw: Number((rng() * Math.PI * 2).toFixed(3)),
+      radius: Number((28 + rng() * 18).toFixed(2)),
+      height,
+      tintMix: Number(rng().toFixed(3)),
+      hasSnowCap: height >= 64,
+    });
+  }
+
+  cachedOuterMountainRingBySeed.set(seed, nodes);
+  return nodes;
+}
+
 function isClearOfAllIslands(x: number, z: number, extraPad: number): boolean {
+  if (evaluateSeaBoundaryState(x, z).distanceToWall < 18 + extraPad) return false;
+  // Keep clear of the mainland breakwater and seawall
+  if (x > -58 - extraPad && x < 58 + extraPad && z < 44 + extraPad) return false;
   // Stay clear of Lighthouse Port hub approach
   if (Math.hypot(x - -19.5, z - 43.8) < 22 + extraPad) return false;
   for (const isl of MEOWLAND_ARCHIPELAGO_ISLANDS) {
-    const dist = Math.hypot(x - isl.center.x, z - isl.center.z);
-    if (dist < isl.radius + 10 + extraPad) return false;
+    if (isl.id === 'lighthouse-port') continue;
+    const dx = x - isl.center.x;
+    const dz = z - isl.center.z;
+    const shoreR = getArchipelagoShoreRadiusAtAngle(isl, dx, dz);
+    if (Math.hypot(dx, dz) < Math.max(isl.radius, shoreR) + 10 + extraPad) return false;
     // Keep dock entrances unobstructed
     const dockDist = Math.hypot(x - isl.boatDockPos.x, z - isl.boatDockPos.z);
     if (dockDist < 12 + extraPad) return false;
+  }
+  for (const islet of HORIZON_MINI_ISLETS_CACHE) {
+    if (Math.hypot(x - islet.x, z - islet.z) < islet.radius + 7 + extraPad) return false;
   }
   for (const micro of SEA_MICRO_ISLANDS) {
     if (Math.hypot(x - micro.pos.x, z - micro.pos.z) < micro.radius + 10 + extraPad) return false;
@@ -192,7 +450,7 @@ const FIXED_BOTTLE_ANCHORS: ReadonlyArray<{ x: number; z: number; questId: strin
   { x: -78, z: 120, questId: 'bottle-lantern-clue' },
   { x: -8, z: 146, questId: 'bottle-compass-clue' },
   { x: 84, z: 170, questId: 'bottle-mist-clue' },
-  { x: 184, z: 248, questId: 'bottle-aurora-clue' },
+  { x: 274, z: 240, questId: 'bottle-aurora-clue' },
 ];
 
 const cachedPickupsBySeed = new Map<number, OpenSeaPickupSpec[]>();
@@ -413,38 +671,88 @@ export function stepFreeSailBoat(
     }
   }
 
-  // Island shoreline collision push-out (keeps boat outside archipelago & micro-islands)
-  for (const isl of MEOWLAND_ARCHIPELAGO_ISLANDS) {
-    if (isl.id === 'lighthouse-port') continue;
-    const dx = x - isl.center.x;
-    const dz = z - isl.center.z;
+  // Organic shoreline, mini-islet & mainland breakwater collision with tangential sliding deflection
+  let velX = Math.sin(yaw) * speed;
+  let velZ = Math.cos(yaw) * speed;
+  const applyCircleShoreDeflection = (cx: number, cz: number, minDist: number, scrapeFactor: number) => {
+    const dx = x - cx;
+    const dz = z - cz;
     const dist = Math.hypot(dx, dz);
-    const minDist = isl.radius + 3.5;
     if (dist < minDist) {
       const nx = dist > 0.001 ? dx / dist : 0;
       const nz = dist > 0.001 ? dz / dist : -1;
-      x = isl.center.x + nx * minDist;
-      z = isl.center.z + nz * minDist;
-      speed *= 0.45;
+      x = cx + nx * minDist;
+      z = cz + nz * minDist;
+      const inward = velX * nx + velZ * nz;
+      if (inward < 0) {
+        velX -= inward * nx;
+        velZ -= inward * nz;
+        const projSpeed = velX * Math.sin(yaw) + velZ * Math.cos(yaw);
+        speed = projSpeed * scrapeFactor;
+      } else {
+        speed *= scrapeFactor;
+      }
     }
-  }
-  for (const micro of SEA_MICRO_ISLANDS) {
-    const dx = x - micro.pos.x;
-    const dz = z - micro.pos.z;
-    const dist = Math.hypot(dx, dz);
-    const minDist = micro.radius + 2.8;
-    if (dist < minDist) {
-      const nx = dist > 0.001 ? dx / dist : 0;
-      const nz = dist > 0.001 ? dz / dist : -1;
-      x = micro.pos.x + nx * minDist;
-      z = micro.pos.z + nz * minDist;
-      speed *= 0.5;
+  };
+
+  for (let pass = 0; pass < 2; pass++) {
+    // 1. All 8 offshore islands using exact scalloped organic shoreline radius + boat hull pad (4.2m)
+    for (const isl of MEOWLAND_ARCHIPELAGO_ISLANDS) {
+      if (isl.id === 'lighthouse-port') continue;
+      const dx = x - isl.center.x;
+      const dz = z - isl.center.z;
+      const shoreR = getArchipelagoShoreRadiusAtAngle(isl, dx, dz);
+      applyCircleShoreDeflection(isl.center.x, isl.center.z, shoreR + 4.2, 0.72);
+    }
+
+    // 2. All 24 neighboring horizon mini-islets (sea-arches, wreck shoals, ruin spire stacks)
+    for (let i = 0; i < HORIZON_MINI_ISLETS_CACHE.length; i++) {
+      const islet = HORIZON_MINI_ISLETS_CACHE[i];
+      applyCircleShoreDeflection(islet.x, islet.z, islet.radius + 3.2, 0.68);
+    }
+
+    // 3. Open-sea micro-islands
+    for (const micro of SEA_MICRO_ISLANDS) {
+      applyCircleShoreDeflection(micro.pos.x, micro.pos.z, micro.radius + 3.2, 0.72);
+    }
+
+    // 4. Mainland breakwater & harbor seawall guard (x ∈ [-58, 58], z < 44.0)
+    if (x > -58 && x < 58 && z < 44.0) {
+      z = 44.0;
+      if (velZ < 0) {
+        velZ = 0;
+        speed = Math.max(-2, Math.min(20, velX * Math.sin(yaw) * 0.7));
+      }
     }
   }
 
-  // Clamp strictly inside open-sea bounds
-  x = Math.max(OPEN_SEA_BOUNDS.minX + 6, Math.min(OPEN_SEA_BOUNDS.maxX - 6, x));
-  z = Math.max(OPEN_SEA_BOUNDS.minZ + 6, Math.min(OPEN_SEA_BOUNDS.maxZ - 6, z));
+  // Soft sea boundary warning pushback + Hard outer cliff ring deflection
+  const preClampBoundary = evaluateSeaBoundaryState(x, z);
+  const boundaryWarningFactor = preClampBoundary.warningFactor;
+  if (preClampBoundary.inSoftWarning && boundaryWarningFactor > 0.02) {
+    const pushStrength = 5.4 * boundaryWarningFactor * boundaryWarningFactor;
+    x += preClampBoundary.inwardNormalX * pushStrength * dt;
+    z += preClampBoundary.inwardNormalZ * pushStrength * dt;
+    const outwardVel = -(velX * preClampBoundary.inwardNormalX + velZ * preClampBoundary.inwardNormalZ);
+    if (outwardVel > 0) {
+      speed *= Math.max(0.45, 1 - 1.8 * boundaryWarningFactor * dt);
+    }
+  }
+
+  const basinClamp = clampToOpenSeaBasin(x, z, SEA_BASIN_BOUNDARY.hullClearance);
+  x = basinClamp.x;
+  z = basinClamp.z;
+  const clampedBySeaBoundary = basinClamp.clamped;
+  if (clampedBySeaBoundary) {
+    const bNorm = basinClamp.boundary;
+    const intoWall = -(velX * bNorm.inwardNormalX + velZ * bNorm.inwardNormalZ);
+    if (intoWall > 0) {
+      velX += bNorm.inwardNormalX * intoWall;
+      velZ += bNorm.inwardNormalZ * intoWall;
+      const projSpeed = velX * Math.sin(yaw) + velZ * Math.cos(yaw);
+      speed = projSpeed * 0.68;
+    }
+  }
 
   const clearedSet = new Set(options.openSea.clearedEncounterIds);
   const collectedSet = new Set(options.openSea.collectedPickupIds);
@@ -522,6 +830,8 @@ export function stepFreeSailBoat(
     nearRematchId,
     activeWeather: getActiveWeatherZone(x, z),
     exploredCellKey: getSeaFogCellKey(x, z),
+    boundaryWarningFactor,
+    clampedBySeaBoundary,
   };
 }
 
@@ -1090,3 +1400,47 @@ export function resolveRematchMarkerInProgress(
     awardedXp: reward.awardedXp,
   };
 }
+
+/**
+ * Evaluates which offshore archipelago island (if any) should be mounted in
+ * full 3D detail while in free-sail mode, using hysteresis (`unmountPad > mountPad`)
+ * so cruising parallel to an island coast never thrashes LOD mount/dispose.
+ */
+export function evaluateNearestIslandForLod(
+  x: number,
+  z: number,
+  currentMountedId: ArchipelagoIslandId,
+  mountPad = 78,
+  unmountPad = 104
+): ArchipelagoIslandId {
+  let nearestId: ArchipelagoIslandId = 'lighthouse-port';
+  let nearestDist = Infinity;
+  let currentIslandDist = Infinity;
+
+  for (let i = 0; i < MEOWLAND_ARCHIPELAGO_ISLANDS.length; i += 1) {
+    const isl = MEOWLAND_ARCHIPELAGO_ISLANDS[i];
+    if (isl.id === 'lighthouse-port') continue;
+    const dist = Math.hypot(x - isl.center.x, z - isl.center.z);
+    if (isl.id === currentMountedId) {
+      currentIslandDist = dist;
+    }
+    if (dist <= isl.radius + mountPad && dist < nearestDist) {
+      nearestDist = dist;
+      nearestId = isl.id;
+    }
+  }
+
+  if (currentMountedId !== 'lighthouse-port') {
+    const curSpec = MEOWLAND_ARCHIPELAGO_ISLANDS.find((isl) => isl.id === currentMountedId);
+    if (curSpec && currentIslandDist <= curSpec.radius + unmountPad) {
+      // Switch only if another island is genuinely closer inside mount radius
+      if (nearestId !== 'lighthouse-port' && nearestId !== currentMountedId && nearestDist + 14 < currentIslandDist) {
+        return nearestId;
+      }
+      return currentMountedId;
+    }
+  }
+
+  return nearestId;
+}
+

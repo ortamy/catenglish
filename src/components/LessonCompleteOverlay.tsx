@@ -202,7 +202,13 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
       aria-modal="true"
       aria-labelledby="lesson-complete-title"
       data-testid="lesson-complete-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55"
+      style={{
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+      }}
     >
       <canvas
         ref={canvasRef}
@@ -215,7 +221,7 @@ export const LessonCompleteOverlay: React.FC<LessonCompleteOverlayProps> = ({
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-20 w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl p-4 sm:p-6 text-center space-y-4 sm:space-y-5"
+        className="relative z-20 w-full max-w-md max-h-full overflow-y-auto overflow-x-hidden bg-white dark:bg-[var(--surface-card)] rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl p-4 sm:p-6 text-center space-y-4 sm:space-y-5"
       >
         <button
           type="button"

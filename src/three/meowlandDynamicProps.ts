@@ -18,6 +18,214 @@ import {
   type TrinketVisualShape,
 } from '../engine/meowlandScavengerEngine';
 import type { PlacedWorldProp } from '../types/multiplayer';
+import type { MeowlandSurfaceKind } from '../audio/soundEffects';
+
+export type SurfaceFxKind = MeowlandSurfaceKind;
+export const SURFACE_FX_POOL_SIZE = 32;
+
+export interface SurfaceFxPool {
+  readonly maxParticles: number;
+  spawnStep: (
+    x: number,
+    y: number,
+    z: number,
+    surface: SurfaceFxKind,
+    nowMs: number,
+    burstCount?: number
+  ) => void;
+  update: (nowMs: number, reducedMotion: boolean) => void;
+  getActiveCount: () => number;
+  dispose: () => void;
+}
+
+function createSoftParticleDataTexture(): THREE.DataTexture {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  const half = (size - 1) * 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const dy = (y - half) / half;
+      const dist = Math.min(1, Math.hypot(dx, dy));
+      const alpha = Math.max(0, Math.pow(1 - dist, 1.85));
+      const idx = (y * size + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const SURFACE_FX_COLORS: Record<SurfaceFxKind, number> = {
+  sand: 0xf4d58d,
+  grass: 0x6ee7b7,
+  pier: 0xd9b382,
+  water: 0xbae6fd,
+  snow: 0xf0f9ff,
+  stone: 0xcbd5e1,
+};
+
+const SURFACE_SPREAD_ANGLES = [0.25, 2.15, 4.05, 5.25, 1.15, 3.35];
+
+/**
+ * Fixed-capacity (32 quads/sprites) surface-reactive particle pool with zero per-frame
+ * allocations for sand, grass, wood pier, shallow water, Frost Hearth snow, and stone.
+ */
+export function createSurfaceFxPool(sceneRoot: THREE.Scene): SurfaceFxPool {
+  const group = new THREE.Group();
+  group.name = 'MeowlandSurfaceFxPool';
+  sceneRoot.add(group);
+
+  const particleTex = createSoftParticleDataTexture();
+  interface PoolSlot {
+    active: boolean;
+    startedAt: number;
+    durationMs: number;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    startScale: number;
+    endScale: number;
+    sprite: THREE.Sprite;
+    mat: THREE.SpriteMaterial;
+  }
+
+  const slots: PoolSlot[] = [];
+  for (let i = 0; i < SURFACE_FX_POOL_SIZE; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: particleTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    group.add(sprite);
+    slots.push({
+      active: false,
+      startedAt: 0,
+      durationMs: 420,
+      baseX: 0,
+      baseY: 0,
+      baseZ: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      startScale: 0.14,
+      endScale: 0.34,
+      sprite,
+      mat,
+    });
+  }
+
+  let cursor = 0;
+  let patternStep = 0;
+
+  const spawnStep = (
+    x: number,
+    y: number,
+    z: number,
+    surface: SurfaceFxKind,
+    nowMs: number,
+    burstCount = 2
+  ) => {
+    const count = Math.max(1, Math.min(6, burstCount));
+    const colorHex = SURFACE_FX_COLORS[surface] ?? 0xe2e8f0;
+    const isWater = surface === 'water';
+    const isSnow = surface === 'snow';
+    const isGrass = surface === 'grass';
+
+    for (let i = 0; i < count; i++) {
+      const slot = slots[cursor];
+      cursor = (cursor + 1) % SURFACE_FX_POOL_SIZE;
+      const angle =
+        SURFACE_SPREAD_ANGLES[(patternStep + i) % SURFACE_SPREAD_ANGLES.length] +
+        (i % 2 === 0 ? 0.18 : -0.18);
+      patternStep = (patternStep + 1) % 24;
+
+      const lateralSpeed = isWater ? 0.95 : isSnow ? 0.72 : 0.58;
+      slot.active = true;
+      slot.startedAt = nowMs;
+      slot.durationMs = isWater ? 460 : isSnow ? 520 : 380;
+      slot.baseX = x + Math.cos(angle) * 0.14;
+      slot.baseY = y + 0.06;
+      slot.baseZ = z + Math.sin(angle) * 0.14;
+      slot.vx = Math.cos(angle) * lateralSpeed;
+      slot.vy = isWater ? 1.15 : isGrass ? 0.85 : isSnow ? 0.55 : 0.65;
+      slot.vz = Math.sin(angle) * lateralSpeed;
+      slot.startScale = isWater ? 0.18 : 0.14;
+      slot.endScale = isWater ? 0.44 : isSnow ? 0.36 : 0.3;
+
+      slot.mat.color.setHex(colorHex);
+      slot.mat.opacity = 0.72;
+      slot.sprite.position.set(slot.baseX, slot.baseY, slot.baseZ);
+      slot.sprite.scale.setScalar(slot.startScale);
+      slot.sprite.visible = true;
+    }
+  };
+
+  const update = (nowMs: number, reducedMotion: boolean) => {
+    for (let i = 0; i < SURFACE_FX_POOL_SIZE; i++) {
+      const slot = slots[i];
+      if (!slot.active) continue;
+      if (reducedMotion) {
+        slot.active = false;
+        slot.sprite.visible = false;
+        continue;
+      }
+      const ageMs = nowMs - slot.startedAt;
+      if (ageMs < 0 || ageMs >= slot.durationMs) {
+        slot.active = false;
+        slot.sprite.visible = false;
+        continue;
+      }
+      const t = ageMs / slot.durationMs;
+      const ageSec = ageMs * 0.001;
+      const invT = 1 - t;
+      const arcY = slot.vy * ageSec - 1.75 * ageSec * ageSec;
+      slot.sprite.position.set(
+        slot.baseX + slot.vx * ageSec,
+        Math.max(slot.baseY - 0.02, slot.baseY + arcY),
+        slot.baseZ + slot.vz * ageSec
+      );
+      const scale = slot.startScale + (slot.endScale - slot.startScale) * t;
+      slot.sprite.scale.setScalar(scale);
+      slot.mat.opacity = 0.72 * invT * invT;
+    }
+  };
+
+  const getActiveCount = () => {
+    let n = 0;
+    for (let i = 0; i < SURFACE_FX_POOL_SIZE; i++) {
+      if (slots[i].active) n += 1;
+    }
+    return n;
+  };
+
+  const dispose = () => {
+    for (let i = 0; i < SURFACE_FX_POOL_SIZE; i++) {
+      slots[i].mat.dispose();
+    }
+    particleTex.dispose();
+    sceneRoot.remove(group);
+  };
+
+  return {
+    maxParticles: SURFACE_FX_POOL_SIZE,
+    spawnStep,
+    update,
+    getActiveCount,
+    dispose,
+  };
+}
 
 export interface HeldItemAttachment {
   group: THREE.Group;

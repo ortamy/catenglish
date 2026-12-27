@@ -13,6 +13,7 @@ import {
   createCatPhysicsBody,
   DEFAULT_CAT_RADIUS,
   mergeDynamicLayoutColliders,
+  resolveCameraOcclusionPoint,
   resolveCatWorldCollisions,
   stepCatPhysics,
 } from './catPhysicsEngine.ts';
@@ -514,6 +515,57 @@ test('Anchored entity factories & placed prop colliders enforce bottom-center gr
   const signBlocked = resolveCatWorldCollisions({ x: 2.0, y: 0, z: 4.55 }, merged);
   assert.equal(signBlocked.blockedByColliderId, 'placed-sign-1');
 });
+
+test('resolveCameraOcclusionPoint clamps behind walls and slopes while leaving clear views untouched', () => {
+  const layout = getLocationPhysicsLayout('plaza');
+  const out = { x: 0, y: 0, z: 0 };
+
+  // Degenerate zero-length ray returns false safely
+  assert.equal(resolveCameraOcclusionPoint(0, 1, 0, 0, 1, 0, layout, undefined, out), false);
+
+  // Clear elevated sightline in plaza stays unoccluded
+  const clear = resolveCameraOcclusionPoint(0, 1.2, 0, 0, 5.2, 7.5, layout, getGrandWorldTerrainHeight, out);
+  assert.equal(clear, false);
+  assert.equal(out.z, 7.5);
+
+  // Tall solid wall slab between target and camera pushes camera forward in front of slab
+  const walledLayout = mergeDynamicLayoutColliders(layout, {
+    cylinders: [],
+    boxes: [
+      {
+        id: 'test-cliff-wall',
+        label: 'Test Wall',
+        minX: -6,
+        maxX: 6,
+        minZ: 2.8,
+        maxZ: 4.0,
+        minY: 0,
+        maxY: 6.0,
+        kind: 'wall',
+      },
+    ],
+  });
+  const occluded = resolveCameraOcclusionPoint(0, 1.5, 0, 0, 2.0, 9.0, walledLayout, undefined, out);
+  assert.equal(occluded, true);
+  assert.ok(out.z < 2.8 && out.z > 0, `Expected camera pulled in front of wall slab (z=${out.z})`);
+
+  // Terrain ray clamp when camera dips beneath elevated Pine Peaks hillside
+  const slopeOccluded = resolveCameraOcclusionPoint(
+    -22,
+    4.5,
+    -38,
+    -22,
+    0.8,
+    -44,
+    getLocationPhysicsLayout('grand-world'),
+    getGrandWorldTerrainHeight,
+    out
+  );
+  assert.equal(slopeOccluded, true);
+  const groundAtOut = getGrandWorldTerrainHeight(out.x, out.z);
+  assert.ok(out.y >= groundAtOut - 0.1, `Expected camera above slope terrain (${out.y} >= ${groundAtOut})`);
+});
+
 
 
 

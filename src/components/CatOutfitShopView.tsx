@@ -2568,7 +2568,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       {/* Lost-Toy Mini Story Modal (triggered when granting Lost Toy Wish) */}
       {storyModalOpen && onSolveLostToyStory && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="shop-lost-toy-story-title"
@@ -2576,7 +2582,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
         >
           <div
             data-testid="shop-lost-toy-story-modal"
-            className="w-full max-w-md bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl p-5 space-y-4"
+            className="w-full max-w-md max-h-full overflow-y-auto bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] shadow-2xl p-4 sm:p-5 space-y-4"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -2665,7 +2671,13 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       {/* Milestone Chest Reward Modal */}
       {shopChestPopup && shopChestPopup.outcome.roll && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center"
+          style={{
+            paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+            paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+          }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="shop-chest-reward-title"
@@ -2679,7 +2691,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
             return (
               <div
                 data-testid="shop-chest-reward-modal"
-                className="w-full max-w-sm bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-amber-300 dark:border-amber-700/80 shadow-2xl p-5 space-y-4"
+                className="w-full max-w-sm max-h-full overflow-y-auto bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-amber-300 dark:border-amber-700/80 shadow-2xl p-4 sm:p-5 space-y-4"
                 onClick={(ev) => ev.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-2">

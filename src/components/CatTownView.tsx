@@ -33,7 +33,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  playChestSparkleRevealSound,
   playCorrectSound,
+  playCubeTapPop,
+  playGrassRustleSound,
+  playStoneGrindSound,
   playWrongSound,
   stopSpeaking,
 } from '../audio/soundEffects';
@@ -120,7 +124,7 @@ import {
   formatPlaybackRateLabel,
   SlowMoPlaybackRate,
 } from '../engine/slowMoPhysicsEngine';
-import { CatTownStage, CatTownStageSample } from '../three/CatTownStage';
+import { CatTownStage, CatTownStageSample, type LostCompassStageEvent } from '../three/CatTownStage';
 import { getCatTownThumbnailSet } from '../three/catTownThumbnailRenderer';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { findDeckWordsInText } from '../engine/vocabMatcher';
@@ -134,6 +138,29 @@ import {
   recordArchipelagoVoyageInProgress,
   type ArchipelagoIslandId,
 } from '../engine/meowlandArchipelagoEngine';
+import {
+  completeIslandPuzzleInProgress,
+  getIslandPuzzleSpec,
+  type IslandPuzzleSpec,
+} from '../engine/meowlandPuzzlesEngine';
+import {
+  createInitialLostCompassState,
+  finishLostCompassRewardReveal,
+  LOST_COMPASS_REWARD_COINS,
+  LOST_COMPASS_REWARD_XP,
+  sanitizeLostCompassState,
+  startLostCompassFollow,
+  stepLostCompassFollowStone,
+  triggerLostCompassChestOpen,
+  triggerLostCompassPushPlate,
+  type LostCompassQuestState,
+} from '../engine/lostCompassQuestEngine';
+import {
+  detectDefaultQualityTier,
+  getQualityProfile,
+  type MeowlandQualityTier,
+} from '../engine/meowlandQualityEngine';
+import { LostCompassQuestModal } from './LostCompassQuestModal';
 import {
   claimDailyMeowlandPatrolInProgress,
   completeSanctuaryTrialRunInProgress,
@@ -253,6 +280,10 @@ interface CatTownViewProps {
     awardedCoins: number;
   };
   onAwardBonusProgress?: (xp: number, coins: number) => void;
+  onClaimEconomyReward?: (
+    kind: 'lost-compass-quest' | 'island-puzzle-solve',
+    claimId: string
+  ) => void;
   onSpendCoins?: (amount: number) => boolean;
   onSyncMeowlandUnlockToShop?: (unlocked: {
     itemId?: MeowlandItemId;
@@ -294,6 +325,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onCompleteSanctuaryTrial,
   onClaimDailyPatrol,
   onAwardBonusProgress,
+  onClaimEconomyReward,
   onSpendCoins,
   onSyncMeowlandUnlockToShop,
   onOpenChest,
@@ -393,6 +425,74 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [mobileCmdExpanded, setMobileCmdExpanded] = useState(false);
   const [seaDockHeightPx, setSeaDockHeightPx] = useState(60);
   const [activeTrialId, setActiveTrialId] = useState<MeowlandTrialId | null>(null);
+  const [lostCompassJournalOpen, setLostCompassJournalOpen] = useState(false);
+  const [lostCompassState, setLostCompassState] = useState<LostCompassQuestState>(() => {
+    try {
+      const raw = window.localStorage.getItem('catenglish_lost_compass_v1');
+      return raw ? sanitizeLostCompassState(JSON.parse(raw)) : createInitialLostCompassState();
+    } catch {
+      return createInitialLostCompassState();
+    }
+  });
+  const latestLostCompassRef = useRef<LostCompassQuestState>(lostCompassState);
+  latestLostCompassRef.current = lostCompassState;
+  const compassToastTimerRef = useRef<number | null>(null);
+  const [qualityTier, setQualityTier] = useState<MeowlandQualityTier>(() => {
+    try {
+      const saved = window.localStorage.getItem('catenglish_meowland_quality_v1');
+      if (saved === 'low' || saved === 'balanced' || saved === 'high') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return detectDefaultQualityTier({
+      hardwareConcurrency: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 4,
+      isNarrowViewport: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+    });
+  });
+
+  const persistLostCompass = useCallback((next: LostCompassQuestState) => {
+    latestLostCompassRef.current = next;
+    setLostCompassState(next);
+    try {
+      window.localStorage.setItem('catenglish_lost_compass_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleCycleQualityTier = () => {
+    setQualityTier((cur) => {
+      const next: MeowlandQualityTier =
+        cur === 'low' ? 'balanced' : cur === 'balanced' ? 'high' : 'low';
+      try {
+        window.localStorage.setItem('catenglish_meowland_quality_v1', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const showCompassToast = useCallback((msg: string, durationMs = 3400) => {
+    setQuestToast(msg);
+    setFullscreenCoachNote(msg);
+    if (compassToastTimerRef.current !== null) {
+      window.clearTimeout(compassToastTimerRef.current);
+    }
+    compassToastTimerRef.current = window.setTimeout(() => {
+      setQuestToast(null);
+      compassToastTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (compassToastTimerRef.current !== null) {
+        window.clearTimeout(compassToastTimerRef.current);
+      }
+    };
+  }, []);
+
   const [activeToolSheet, setActiveToolSheet] = useState<MeowlandToolSheet | null>(() => {
     if (typeof window !== 'undefined') {
       const roomParam = new URLSearchParams(window.location.search).get('room');
@@ -500,6 +600,33 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const [archipelagoModalOpen, setArchipelagoModalOpen] = useState(false);
   const [archipelagoFocusIslandId, setArchipelagoFocusIslandId] =
     useState<ArchipelagoIslandId | null>(null);
+
+  const activeIslandPuzzle = useMemo(
+    () => (activeIslandId !== 'lighthouse-port' ? getIslandPuzzleSpec(activeIslandId) : null),
+    [activeIslandId]
+  );
+  const canOpenClueDrawer = activeIslandId === 'compass-atoll' || Boolean(activeIslandPuzzle);
+
+  useEffect(() => {
+    if (selectedLocationId !== 'grand-world' || !canOpenClueDrawer) {
+      setLostCompassJournalOpen(false);
+    }
+  }, [canOpenClueDrawer, selectedLocationId]);
+
+  useEffect(() => {
+    if (selectedLocationId !== 'grand-world' || !canOpenClueDrawer) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setLostCompassJournalOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canOpenClueDrawer, selectedLocationId]);
 
   const touchVectorRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const recognitionRef = useRef<TownSpeechRecognitionLike | null>(null);
@@ -1864,6 +1991,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       setActiveIslandId(destId);
       setIsVoyaging(false);
       setOpenSeaHelmMode('land');
+      setSeaBoundaryWarnFactor(0);
       setVoyageRequest(null);
       setCatPos({ ...spec.spawnPos });
       trackProductEvent('boat_voyage_completed', {
@@ -1914,6 +2042,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     openSeaState.lastBoatPos ?? OPEN_SEA_BOAT_DEFAULT_POS
   );
   const [seaActiveWeatherId, setSeaActiveWeatherId] = useState<string | null>(null);
+  const [seaBoundaryWarnFactor, setSeaBoundaryWarnFactor] = useState<number>(0);
   const [seaNearEvent, setSeaNearEvent] = useState<OpenSeaActiveEvent | null>(null);
   const [activeSeaEvent, setActiveSeaEvent] = useState<OpenSeaActiveEvent | null>(null);
   const lastExploredCellRef = useRef<string | null>(null);
@@ -2069,6 +2198,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   const handleOpenSeaDockAtPort = useCallback(() => {
     setActiveSeaEvent(null);
     setSeaNearEvent(null);
+    setSeaBoundaryWarnFactor(0);
     setIsVoyaging(false);
     setVoyageRequest(null);
     setOpenSeaHelmMode('land');
@@ -2084,16 +2214,19 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       exploredCellKey: string;
       activeWeatherId: string | null;
       nearEvent: OpenSeaActiveEvent | null;
+      boundaryWarningFactor?: number;
     }) => {
       const qx = Math.round(sample.x);
       const qz = Math.round(sample.z);
       const qy = Math.round(sample.yaw * 10) / 10;
+      const qw = Math.round((sample.boundaryWarningFactor ?? 0) * 10) / 10;
       setSeaBoatPos((prev) =>
         prev.x === qx && prev.z === qz && prev.yaw === qy ? prev : { x: qx, z: qz, yaw: qy }
       );
       setSeaActiveWeatherId((prev) =>
         prev === sample.activeWeatherId ? prev : sample.activeWeatherId
       );
+      setSeaBoundaryWarnFactor((prev) => (prev === qw ? prev : qw));
       setSeaNearEvent((prev) => {
         if (!prev && !sample.nearEvent) return prev;
         if (
@@ -2451,12 +2584,119 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         pos: { ...catPos },
         nonce: (prev?.nonce ?? 0) + 1,
       }));
-      const msg = `${t('meowland.patrol.title')} · +${res.awardedXp} XP · +${res.awardedCoins}`;
-      setQuestToast(msg);
-      setFullscreenCoachNote(msg);
-      window.setTimeout(() => setQuestToast(null), 4200);
+      showCompassToast(`${t('meowland.patrol.title')} · +${res.awardedXp} XP · +${res.awardedCoins}`, 4200);
     }
-  }, [catPos, mutateMeowland, onClaimDailyPatrol, progress, t]);
+  }, [catPos, mutateMeowland, onClaimDailyPatrol, progress, showCompassToast, t]);
+
+  const handleLostCompassEvent = useCallback(
+    (evt: LostCompassStageEvent) => {
+      const cur = latestLostCompassRef.current;
+      if (evt.type === 'enter-follow') {
+        const res = startLostCompassFollow(cur);
+        if (res.changed) {
+          persistLostCompass(res.nextState);
+        }
+        onSpeak('Follow the stones');
+        showCompassToast('FOLLOW the glowing stepping stones!');
+      } else if (evt.type === 'light-stone') {
+        const res = stepLostCompassFollowStone(cur, evt.stoneIndex);
+        if (res.litNow) {
+          persistLostCompass(res.nextState);
+        }
+        playCubeTapPop(progress.soundEnabled, evt.stoneIndex);
+        if (res.followCompleted) {
+          onSpeak('Push the glowing stone plate beside the temple arch.');
+          showCompassToast('PUSH the amber plate beside the arch!');
+        }
+      } else if (evt.type === 'off-path') {
+        playGrassRustleSound(progress.soundEnabled);
+      } else if (evt.type === 'activate-push') {
+        const res = triggerLostCompassPushPlate(cur);
+        if (res.activated) {
+          persistLostCompass(res.nextState);
+        }
+        playStoneGrindSound(progress.soundEnabled);
+        onMeow('curious');
+        showCompassToast('Gate opened! OPEN the brass chest inside!');
+      } else if (evt.type === 'activate-open') {
+        const res = triggerLostCompassChestOpen(cur);
+        if (res.opened) {
+          persistLostCompass(res.nextState);
+        }
+        playChestSparkleRevealSound(progress.soundEnabled);
+        onSpeak('Golden fish discovered!');
+        setCelebrationFxRequest((prev) => ({
+          pos: { ...catPos },
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      } else if (evt.type === 'finish-reveal') {
+        const res = finishLostCompassRewardReveal(cur);
+        persistLostCompass(res.nextState);
+        if (res.newlyCompleted) {
+          playCorrectSound(progress.soundEnabled);
+          onAwardBonusProgress?.(LOST_COMPASS_REWARD_XP, LOST_COMPASS_REWARD_COINS);
+          onClaimEconomyReward?.('lost-compass-quest', 'lost-compass-compass-atoll');
+          onMeow('happy');
+          showCompassToast(
+            `Golden Fish! +${LOST_COMPASS_REWARD_COINS} · +${LOST_COMPASS_REWARD_XP} XP`,
+            4500
+          );
+        }
+      }
+    },
+    [
+      catPos,
+      onAwardBonusProgress,
+      onClaimEconomyReward,
+      onMeow,
+      onSpeak,
+      persistLostCompass,
+      progress.soundEnabled,
+      showCompassToast,
+    ]
+  );
+
+  const handleSolveIslandPuzzle = useCallback(
+    (puzzle: IslandPuzzleSpec) => {
+      let wasNew = false;
+      mutateMeowland((m) => {
+        const res = completeIslandPuzzleInProgress(
+          { ...progress, meowlandProgress: m },
+          puzzle.id
+        );
+        wasNew = res.newlySolved;
+        return res.nextProgress.meowlandProgress ?? m;
+      });
+      if (wasNew) {
+        playCorrectSound(progress.soundEnabled);
+        onAwardBonusProgress?.(puzzle.rewardXp, puzzle.rewardCoins);
+        onClaimEconomyReward?.('island-puzzle-solve', `puzzle:${puzzle.id}`);
+        onMeow('happy');
+        setCelebrationFxRequest((prev) => ({
+          pos: { ...catPos },
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+        showCompassToast(
+          `${puzzle.title}! +${puzzle.rewardCoins} · +${puzzle.rewardXp} XP`,
+          4200
+        );
+      }
+    },
+    [
+      catPos,
+      mutateMeowland,
+      onAwardBonusProgress,
+      onClaimEconomyReward,
+      onMeow,
+      progress,
+      showCompassToast,
+    ]
+  );
+
+  const handleTrapHit = useCallback(() => {
+    playWrongSound(progress.soundEnabled);
+    onMeow('curious');
+  }, [onMeow, progress.soundEnabled]);
 
   const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
     setActiveIslandId('lighthouse-port');
@@ -2741,8 +2981,16 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onArchipelagoFerryClick={isGrandWorld ? handleArchipelagoFerryClick : undefined}
                   completedTrialIds={isGrandWorld ? (meowlandState.completedTrialIds ?? []) : []}
                   onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
+                  lostCompassSteps={lostCompassState.completedSteps}
+                  lostCompassState={isGrandWorld ? lostCompassState : undefined}
+                  onLostCompassEvent={isGrandWorld ? handleLostCompassEvent : undefined}
+                  solvedIslandPuzzleIds={isGrandWorld ? (meowlandState.solvedIslandPuzzleIds ?? []) : []}
+                  onSolveIslandPuzzle={isGrandWorld ? handleSolveIslandPuzzle : undefined}
+                  onTrapHit={isGrandWorld ? handleTrapHit : undefined}
+                  qualityTier={qualityTier}
                   helmMode={isGrandWorld ? openSeaHelmMode : 'land'}
                   openSeaState={isGrandWorld ? openSeaState : undefined}
+                  soundEnabled={progress.soundEnabled}
                   onOpenSeaBoatSample={isGrandWorld ? handleOpenSeaBoatSample : undefined}
                   onOpenSeaAutoTrigger={isGrandWorld ? handleOpenSeaAutoTrigger : undefined}
                   onOpenSeaObjectClick={isGrandWorld ? handleOpenSeaEventOpen : undefined}
@@ -2770,12 +3018,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     activeWeatherId={seaActiveWeatherId}
                     nearEvent={seaNearEvent}
                     soundEnabled={progress.soundEnabled}
+                    reducedMotion={progress.reducedMotion || progress.staticSceneMode}
                     onOpenVocab={onOpenVocabDeck}
                     onTakeHelm={handleOpenSeaTakeHelm}
                     onResumeCourse={handleOpenSeaResumeCourse}
                     onDockAtPort={handleOpenSeaDockAtPort}
                     onOpenEvent={handleOpenSeaEventOpen}
                     onSelectLessonIsland={handleSailToIsland}
+                    boundaryWarningFactor={seaBoundaryWarnFactor}
                   />
                 )}
 
@@ -3359,77 +3609,95 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   </div>
                 )}
 
-                {/* Fullscreen On-Demand Progressive-Disclosure Drawer Sheet */}
+                {/* Fullscreen On-Demand Centered Modal Drawer Sheet */}
                 {isFullscreen && activeToolSheet && (
-                  <div className="pointer-events-auto absolute bottom-[calc(var(--hud-dock-h,96px)+12px)] left-3 right-3 sm:left-auto sm:right-3 sm:w-[430px] z-30">
-                    <MeowlandWorldDrawers
-                      activeSheet={activeToolSheet}
-                      onClose={() => setActiveToolSheet(null)}
-                      isGrandWorld={isGrandWorld}
-                      activeLocationSpec={activeLocationSpec}
-                      catPos={catPos}
-                      playerYaw={playerYaw}
-                      currentDistrict={currentDistrict}
-                      completedIds={completedIds}
-                      showRussian={progress.showRussian}
-                      geminiEnabled={geminiEnabled}
-                      playbackRate={playbackRate}
-                      onCyclePlaybackRate={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
-                      onSpeak={onSpeak}
-                      onMeow={onMeow}
-                      onOpenOutfitShop={onOpenOutfitShop}
-                      onStartLessonById={onStartLessonById}
-                      onJumpToDistrict={handleJumpToDistrict}
-                      onJumpToIslandDistrict={handleJumpToIslandDistrict}
-                      activeIslandId={activeIslandId}
-                      litBeaconIslandIds={litBeaconIslandIds}
-                      onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}
-                      inventoryState={inventoryState}
-                      signCustomText={signCustomText}
-                      onChangeSignText={setSignCustomText}
-                      propFeedback={propFeedback}
-                      onDismissPropFeedback={() => setPropFeedback(null)}
-                      onEquipItem={handleEquipItem}
-                      onBuyItem={handleBuyItem}
-                      onBuyPlaceable={handleBuyPlaceable}
-                      onPlaceSelectedProp={handlePlaceSelectedProp}
-                      effectiveCityQuests={effectiveCityQuests}
-                      completedQuestsCount={completedQuestsCount}
-                      questCefrFilter={questCefrFilter}
-                      onChangeQuestCefrFilter={setQuestCefrFilter}
-                      quickCheckFeedback={quickCheckFeedback}
-                      onQuickCheckAnswer={handleQuickCheckAnswer}
-                      onAdvanceCityQuests={advanceCityQuests}
-                      completedTrialIds={meowlandState.completedTrialIds ?? []}
-                      trialBestStars={meowlandState.trialBestStars ?? {}}
-                      dailyPatrolCompletedToday={getDailyPatrolStatus({
-                        ...progress,
-                        meowlandProgress: meowlandState,
-                      }).completedToday}
-                      dailyPatrolCount={meowlandState.dailyPatrolCount ?? 0}
-                      onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
-                      onClaimDailyPatrol={isGrandWorld ? handleClaimDailyPatrolLocal : undefined}
-                      mp={mp}
-                      scavengerState={scavengerState}
-                      onSelectHintTrinket={handleSelectHintTrinket}
-                      copiedRoomCode={copiedRoomCode}
-                      onCopyInviteCode={handleCopyInviteCode}
-                      onJumpToFriend={handleJumpToFriend}
-                      friendChatInput={friendChatInput}
-                      onChangeFriendChatInput={setFriendChatInput}
-                      onSwitchToQuests={() => setActiveToolSheet('quests')}
-                      activeHotspot={activeHotspot}
-                      onSelectHotspot={handleSelectHotspot}
-                      onRunCommand={handleRunCommand}
-                      voiceLevel={voiceLevel}
-                      activeVoiceChallenge={activeVoiceChallenge}
-                      showVoiceHints={showVoiceHints}
-                      onToggleVoiceHints={() => setShowVoiceHints((v) => !v)}
-                      coachPromptState={coachPromptState}
-                      messages={messages}
-                      deckHighlightWords={deckHighlightWords}
-                      onOpenVocabDeck={onOpenVocabDeck}
-                    />
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-xs pointer-events-auto"
+                    style={{
+                      paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+                      paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+                      paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+                      paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+                    }}
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) {
+                        setActiveToolSheet(null);
+                      }
+                    }}
+                  >
+                    <div className="w-full max-w-lg max-h-full min-h-0 flex flex-col shadow-2xl rounded-2xl overflow-hidden">
+                      <MeowlandWorldDrawers
+                        activeSheet={activeToolSheet}
+                        onClose={() => setActiveToolSheet(null)}
+                        inModal
+                        isGrandWorld={isGrandWorld}
+                        activeLocationSpec={activeLocationSpec}
+                        catPos={catPos}
+                        playerYaw={playerYaw}
+                        currentDistrict={currentDistrict}
+                        completedIds={completedIds}
+                        showRussian={progress.showRussian}
+                        geminiEnabled={geminiEnabled}
+                        playbackRate={playbackRate}
+                        onCyclePlaybackRate={() => setPlaybackRate((r) => cycleSlowMoPlaybackRate(r))}
+                        onSpeak={onSpeak}
+                        onMeow={onMeow}
+                        onOpenOutfitShop={onOpenOutfitShop}
+                        onStartLessonById={onStartLessonById}
+                        onJumpToDistrict={handleJumpToDistrict}
+                        onJumpToIslandDistrict={handleJumpToIslandDistrict}
+                        activeIslandId={activeIslandId}
+                        litBeaconIslandIds={litBeaconIslandIds}
+                        onOpenArchipelagoModal={isGrandWorld ? handleOpenArchipelagoModal : undefined}
+                        inventoryState={inventoryState}
+                        signCustomText={signCustomText}
+                        onChangeSignText={setSignCustomText}
+                        propFeedback={propFeedback}
+                        onDismissPropFeedback={() => setPropFeedback(null)}
+                        onEquipItem={handleEquipItem}
+                        onBuyItem={handleBuyItem}
+                        onBuyPlaceable={handleBuyPlaceable}
+                        onPlaceSelectedProp={handlePlaceSelectedProp}
+                        effectiveCityQuests={effectiveCityQuests}
+                        completedQuestsCount={completedQuestsCount}
+                        questCefrFilter={questCefrFilter}
+                        onChangeQuestCefrFilter={setQuestCefrFilter}
+                        quickCheckFeedback={quickCheckFeedback}
+                        onQuickCheckAnswer={handleQuickCheckAnswer}
+                        onAdvanceCityQuests={advanceCityQuests}
+                        completedTrialIds={meowlandState.completedTrialIds ?? []}
+                        trialBestStars={meowlandState.trialBestStars ?? {}}
+                        dailyPatrolCompletedToday={getDailyPatrolStatus({
+                          ...progress,
+                          meowlandProgress: meowlandState,
+                        }).completedToday}
+                        dailyPatrolCount={meowlandState.dailyPatrolCount ?? 0}
+                        onOpenTrial={isGrandWorld ? handleOpenTrial : undefined}
+                        onClaimDailyPatrol={isGrandWorld ? handleClaimDailyPatrolLocal : undefined}
+                        mp={mp}
+                        scavengerState={scavengerState}
+                        onSelectHintTrinket={handleSelectHintTrinket}
+                        copiedRoomCode={copiedRoomCode}
+                        onCopyInviteCode={handleCopyInviteCode}
+                        onJumpToFriend={handleJumpToFriend}
+                        friendChatInput={friendChatInput}
+                        onChangeFriendChatInput={setFriendChatInput}
+                        onSwitchToQuests={() => setActiveToolSheet('quests')}
+                        activeHotspot={activeHotspot}
+                        onSelectHotspot={handleSelectHotspot}
+                        onRunCommand={handleRunCommand}
+                        voiceLevel={voiceLevel}
+                        activeVoiceChallenge={activeVoiceChallenge}
+                        showVoiceHints={showVoiceHints}
+                        onToggleVoiceHints={() => setShowVoiceHints((v) => !v)}
+                        coachPromptState={coachPromptState}
+                        messages={messages}
+                        deckHighlightWords={deckHighlightWords}
+                        onOpenVocabDeck={onOpenVocabDeck}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -3438,7 +3706,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   <div
                     ref={roundHubsRef}
                     data-testid="town-round-hubs"
-                    className="pointer-events-auto absolute left-3 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 max-h-[75vh] overflow-y-auto no-scrollbar p-1"
+                    className="pointer-events-auto absolute left-[max(0.5rem,env(safe-area-inset-left))] top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 sm:gap-1.5 max-h-[calc(100vh-90px)] overflow-y-auto no-scrollbar py-1 px-0.5"
                   >
                     {/* 1. Map */}
                     <button
@@ -3697,10 +3965,30 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                               setMoreMenuOpen(false);
                               toggleHudMinimalMode();
                             }}
-                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100"
+                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 whitespace-nowrap shrink-0"
                           >
-                            {hudMinimalMode ? 'Standard HUD' : 'Minimal HUD'}
+                            {hudMinimalMode ? 'Standard' : 'Minimal'}
                           </button>
+                          <button
+                            type="button"
+                            data-testid="meowland-quality-toggle"
+                            onClick={handleCycleQualityTier}
+                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 whitespace-nowrap shrink-0"
+                          >
+                            {getQualityProfile(qualityTier).label}
+                          </button>
+                          {isGrandWorld && activeIslandId === 'compass-atoll' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                setLostCompassJournalOpen((v) => !v);
+                              }}
+                              className="h-8 px-2.5 rounded-lg border border-amber-300 bg-amber-50 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0"
+                            >
+                              Compass
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -3709,7 +3997,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
                 {/* Fullscreen Variant 2 Compact Bottom Command Dock (hidden during active sailing so OpenSeaHUD owns bottom center!) */}
                 {isFullscreen && seaHudMode === 'docked' && (
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5 sm:p-3 flex justify-center">
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-2.5 sm:p-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex justify-center">
                     <div
                       ref={landDockRef}
                       data-testid="town-bottom-dock"
@@ -4236,11 +4524,27 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
             />
           )}
 
-          {isGrandWorld && activeSeaEvent && (
+          {isGrandWorld && (
+            <LostCompassQuestModal
+              open={lostCompassJournalOpen && canOpenClueDrawer}
+              questState={lostCompassState}
+              showCompassJournal={activeIslandId === 'compass-atoll'}
+              activePuzzle={activeIslandPuzzle}
+              puzzleSolved={Boolean(
+                activeIslandPuzzle &&
+                  (meowlandState.solvedIslandPuzzleIds ?? []).includes(activeIslandPuzzle.id)
+              )}
+              onSpeak={onSpeak}
+              onClose={() => setLostCompassJournalOpen(false)}
+            />
+          )}
+
+          {isGrandWorld && (
             <OpenSeaEventModal
               event={activeSeaEvent}
               openSea={openSeaState}
               coins={coins}
+              reducedMotion={progress.reducedMotion || progress.staticSceneMode}
               onSpeak={onSpeak}
               onClose={handleOpenSeaEventClose}
               onMerchantResolve={handleMerchantResolve}

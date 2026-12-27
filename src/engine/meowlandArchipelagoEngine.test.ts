@@ -17,11 +17,16 @@ import {
   getArchipelagoIslandPhysicsLayout,
   getArchipelagoIslandSpec,
   getArchipelagoIslandTerrainHeight,
+  getArchipelagoShoreRadiusAtAngle,
   getRecommendedIslandForProgress,
   MEOWLAND_ARCHIPELAGO_ISLANDS,
   recordArchipelagoVoyageInProgress,
   resolveBoatDestinationFromText,
 } from './meowlandArchipelagoEngine.ts';
+import {
+  buildIslandDressingLayout,
+  getAllHorizonMiniIslets,
+} from './archipelagoDressingLayout.ts';
 import { parseCatTownCommand } from './catTownParser.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
@@ -367,4 +372,109 @@ test('Boat voyage state persists isOnIsland, currentHarborId, voyageStatus, and 
     getArchipelagoIslandSpec('lighthouse-port').spawnPos,
     { x: -17.2, y: 0.28, z: 44.2 }
   );
+});
+
+test('All 72 ferry routes clear organic island shores, 24 horizon mini-islets, and mainland breakwater', () => {
+  const offshore = MEOWLAND_ARCHIPELAGO_ISLANDS.filter((i) => i.id !== 'lighthouse-port');
+  const islets = getAllHorizonMiniIslets(MEOWLAND_ARCHIPELAGO_ISLANDS);
+  assert.equal(islets.length, 24);
+
+  // Verify no two mini-islets overlap each other or neighboring offshore islands
+  for (let i = 0; i < islets.length; i++) {
+    const a = islets[i];
+    for (const isl of offshore) {
+      if (isl.id === a.islandId) continue;
+      const dx = a.x - isl.center.x;
+      const dz = a.z - isl.center.z;
+      const shoreR = getArchipelagoShoreRadiusAtAngle(isl, dx, dz);
+      assert.ok(
+        Math.hypot(dx, dz) >= shoreR + a.radius + 4,
+        `Islet ${a.id} too close to ${isl.id}`
+      );
+    }
+    for (let j = i + 1; j < islets.length; j++) {
+      const b = islets[j];
+      assert.ok(
+        Math.hypot(a.x - b.x, a.z - b.z) >= a.radius + b.radius + 4,
+        `Islets ${a.id} and ${b.id} overlap`
+      );
+    }
+  }
+
+  for (const from of MEOWLAND_ARCHIPELAGO_ISLANDS) {
+    for (const to of MEOWLAND_ARCHIPELAGO_ISLANDS) {
+      if (from.id === to.id) continue;
+      const traj = createArchipelagoBoatTrajectory(from.id, to.id);
+      for (let s = 0; s <= 100; s++) {
+        const elapsed = traj.totalSec * (s / 100);
+        const frame = evaluateBoatVoyageFrame(traj, elapsed, false);
+        // Check strictly during sailing leg (after boarding, before disembarking on pier)
+        if (frame.phase !== 'sailing') continue;
+        const bx = frame.boatPos.x;
+        const bz = frame.boatPos.z;
+        for (const isl of offshore) {
+          const dx = bx - isl.center.x;
+          const dz = bz - isl.center.z;
+          const shoreR = getArchipelagoShoreRadiusAtAngle(isl, dx, dz);
+          assert.ok(
+            Math.hypot(dx, dz) >= shoreR + 1.0,
+            `Route ${from.id}->${to.id} clips ${isl.id} at t=${(s / 100).toFixed(2)}`
+          );
+        }
+        for (const islet of islets) {
+          assert.ok(
+            Math.hypot(bx - islet.x, bz - islet.z) >= islet.radius + 1.0,
+            `Route ${from.id}->${to.id} clips islet ${islet.id}`
+          );
+        }
+        assert.ok(
+          !(bx > -57 && bx < 57 && bz < 41.5),
+          `Route ${from.id}->${to.id} clips mainland breakwater at (${bx.toFixed(1)}, ${bz.toFixed(1)})`
+        );
+      }
+    }
+  }
+});
+
+test('Island dressing colliders physically block cat at towers/walls/boats/bollards/campfires without blocking spawns or NPCs', () => {
+  for (const islandId of ARCHIPELAGO_OFFSHORE_IDS) {
+    const spec = getArchipelagoIslandSpec(islandId);
+    const layout = getArchipelagoIslandPhysicsLayout(islandId);
+    const dressing = buildIslandDressingLayout(spec);
+    const heightAt = (x: number, z: number) => getArchipelagoIslandTerrainHeight(islandId, x, z);
+
+    // Must block summit tower, retaining walls, beach rowboat, pier bollard, and campfire
+    const mustBlock: Array<[string, number, number]> = [
+      ['summitTower', dressing.summitTower.x, dressing.summitTower.z],
+      ['retainingWall0', dressing.retainingWalls[0].x, dressing.retainingWalls[0].z],
+      ['beachBoat', dressing.beachBoat.x, dressing.beachBoat.z],
+      ['bollard0', dressing.pierBollards[0].x, dressing.pierBollards[0].z],
+      ...(dressing.campfire ? ([['campfire', dressing.campfire.x, dressing.campfire.z]] as Array<[string, number, number]>) : []),
+    ];
+    for (const [label, x, z] of mustBlock) {
+      const res = resolveCatWorldCollisions({ x, y: heightAt(x, z), z }, layout);
+      assert.ok(res.blockedByColliderId, `${islandId} ${label} must block cat collision`);
+    }
+
+    // Spawn, beacon approach, and NPC positions remain cleanly unobstructed
+    const towerGap =
+      Math.hypot(dressing.summitTower.x - spec.beaconPos.x, dressing.summitTower.z - spec.beaconPos.z) -
+      dressing.summitTower.baseRadius;
+    assert.ok(towerGap >= 1.1, `${islandId} summit tower too close to beacon pedestal (${towerGap.toFixed(2)}m)`);
+
+    const approachZ = spec.beaconPos.z - 2.2;
+    const approachRes = resolveCatWorldCollisions(
+      { x: spec.beaconPos.x, y: heightAt(spec.beaconPos.x, approachZ), z: approachZ },
+      layout
+    );
+    assert.equal(approachRes.blockedByColliderId, null, `${islandId} beacon approach blocked`);
+
+    for (const npc of spec.npcs) {
+      const npcRes = resolveCatWorldCollisions(
+        { x: npc.x, y: heightAt(npc.x, npc.z), z: npc.z },
+        layout
+      );
+      assert.equal(npcRes.blockedByColliderId, null, `${islandId} NPC ${npc.id} blocked`);
+    }
+  }
 });

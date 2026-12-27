@@ -16,6 +16,7 @@ import {
   type OpenSeaPickupSpec,
 } from '../engine/openSeaEngine.ts';
 import type { OpenSeaProgressState, OpenSeaRematchMarker } from '../types/learning.ts';
+import { createOuterMountainRing } from './outerMountainRingProps.ts';
 
 export type OpenSeaInteractiveKind =
   | 'merchant'
@@ -42,6 +43,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
   const root = new THREE.Group();
   root.name = 'openSeaLayer';
   parentScene.add(root);
+  const outerMountainRing = createOuterMountainRing(parentScene);
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -698,6 +700,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
       syncRematchNodes(openSea?.rematchMarkers ?? [], elapsedSec, reducedMotion);
     },
     dispose() {
+      outerMountainRing.dispose();
       parentScene.remove(root);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
