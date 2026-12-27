@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createStudyAttemptGate } from '../engine/studyAttemptEngine';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -95,6 +96,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   const [collectedBlockIds, setCollectedBlockIds] = useState<string[]>([]);
   const [fullSequenceNonce, setFullSequenceNonce] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const actionGate = useRef(createStudyAttemptGate());
   const [caseFeedback, setCaseFeedback] = useState<{
     correct: boolean;
     message: string;
@@ -211,6 +213,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
 
   // Sync the 3D scene whenever the active mystery case changes
   useEffect(() => {
+    actionGate.current.reset();
     const defaultBlocksMode = !activeCase.contrast && activeCase.scene.sceneId === 'word-blocks';
     setSelectedContrast('A');
     setInspectedBlockIndex(null);
@@ -313,7 +316,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
   };
 
   const handleCheckGuess = () => {
-    if (!selectedOption) return;
+    if (!selectedOption || !actionGate.current.claim('guess')) return;
     const isCorrect = selectedOption === activeCase.correctMeaning;
     if (isCorrect) {
       playCorrectSound(progress.soundEnabled);
@@ -965,6 +968,8 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
                     key={opt}
                     type="button"
                     onClick={() => {
+                      if (opt === selectedOption) return;
+                      actionGate.current.release('guess');
                       setSelectedOption(opt);
                       setCaseFeedback(null);
                     }}
@@ -994,7 +999,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
               <button
                 type="button"
                 onClick={handleCheckGuess}
-                disabled={!selectedOption}
+                disabled={!selectedOption || caseFeedback !== null}
                 className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
               >
                 {isCaseSolved ? t('detective.checkGuess') : t('detective.checkGuessXp')}
@@ -1002,8 +1007,7 @@ export const WordDetectiveView: React.FC<WordDetectiveViewProps> = ({
             </div>
 
             {caseFeedback && (
-              <div
-                role="status"
+              <div role="status" aria-live="polite"
                 className={`rounded-xl border p-3 text-xs leading-relaxed ${
                   caseFeedback.correct
                     ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-950 dark:text-emerald-300'

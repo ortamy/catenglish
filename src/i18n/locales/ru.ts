@@ -431,6 +431,10 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'mystery.saveClaimCoins': 'Сохранить и получить +35 монет',
 
   // Lesson Player & Study Scaffolding
+  'learn.start': 'Старт',
+  'learn.review': 'Повтор',
+  'learn.noLessons': 'Недоступно',
+  'learn.reviewDue': 'Пора повторить',
   'lesson.stage.explore': 'Изучение',
   'lesson.stage.understand': 'Правило',
   'lesson.stage.choose': 'Выбор',

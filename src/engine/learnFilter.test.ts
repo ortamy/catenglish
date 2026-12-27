@@ -102,10 +102,12 @@ test('filterReadyLessons filters accurately by completionStatus (uncompleted, co
   assert.equal(uncompleted[0].id, third.id);
 
   const initialPick = pickContinueLesson(CURRICULUM_LESSONS, {});
+  assert.ok(initialPick);
   assert.equal(initialPick.mode, 'start');
   assert.equal(initialPick.lesson.id, first.id);
 
   const resumePick = pickContinueLesson(CURRICULUM_LESSONS, records);
+  assert.ok(resumePick);
   assert.equal(resumePick.mode, 'continue');
   assert.equal(resumePick.lesson.id, third.id);
 });

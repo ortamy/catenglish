@@ -1958,6 +1958,7 @@ export default function App() {
       totalCount: number;
       missedExercises: ExerciseItem[];
       resolvedExerciseIds: string[];
+      alreadyEnqueuedMissIds?: string[];
     }) => {
       if (!activeLesson) return;
       const { accuracy, completionBonus } = calculateLessonCompletionBonus(
@@ -1981,6 +1982,7 @@ export default function App() {
           totalCount: result.totalCount,
           missedExercises: result.missedExercises,
           resolvedExerciseIds: result.resolvedExerciseIds,
+          alreadyEnqueuedMissIds: result.alreadyEnqueuedMissIds,
         })
       );
 
@@ -3468,6 +3470,7 @@ export default function App() {
                   track={progress.track}
                   soundEnabled={progress.soundEnabled}
                   showRussian={progress.showRussian}
+                  reducedMotion={progress.reducedMotion}
                   slowMoEnabled={slowMoEnabled}
                   onToggleSlowMo={handleToggleSlowMo}
                   onToggleRussian={handleToggleRussianHints}

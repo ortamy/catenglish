@@ -28,6 +28,7 @@ import {
   shuffleDeterministically,
 } from '../engine/progressEngine';
 import { HESITATION_THRESHOLD_MS } from '../engine/retentionEngine';
+import { createStudyAttemptGate } from '../engine/studyAttemptEngine';
 import { getVerbClusterByLessonId } from '../engine/semanticAtlasEngine';
 import { type StageReactionType, StageWordAssemblyConfig } from '../three/CatStage';
 import {
@@ -81,6 +82,7 @@ interface LessonPlayerProps {
     totalCount: number;
     missedExercises: ExerciseItem[];
     resolvedExerciseIds: string[];
+    alreadyEnqueuedMissIds?: string[];
   }) => void;
   onExit: () => void;
 }
@@ -202,6 +204,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       : null;
   const isSightCinemaLesson = cinemaClusterId !== null;
   const exerciseShownAtRef = useRef<number>(Date.now());
+  const actionGate = useRef(createStudyAttemptGate());
+  const enqueuedMissIds = useRef(new Set<string>());
 
   // Scoring & mistake tracking
   const [earnedXp, setEarnedXp] = useState(0);
@@ -292,6 +296,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   }, [lesson.exercises, stage, missedIds]);
 
   const currentExercise = stageExercises[exerciseIdx];
+  const exerciseKey = `${stage}:${exerciseIdx}:${currentExercise?.id ?? 'none'}`;
 
   useEffect(() => {
     exerciseShownAtRef.current = Date.now();
@@ -488,6 +493,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   };
 
   const finishLesson = (finalMissedIds: string[], finalResolvedIds: string[]) => {
+    if (!actionGate.current.claim('finish')) return;
     setStage('done');
     setReactionType('celebrate');
     setReactionNonce((n) => n + 1);
@@ -503,6 +509,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       totalCount: lesson.exercises.length,
       missedExercises,
       resolvedExerciseIds: finalResolvedIds,
+      alreadyEnqueuedMissIds: [...enqueuedMissIds.current],
     });
   };
 
@@ -540,7 +547,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   };
 
   const handleCheckAnswer = () => {
-    if (!currentExercise || feedback !== 'idle') return;
+    if (!currentExercise || !canSubmit || !actionGate.current.claim(`answer:${exerciseKey}`)) return;
 
     const { isCorrect, selectedLabel } = evaluateExercise();
     setSubmittedLabel(selectedLabel);
@@ -561,6 +568,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         missed: !isCorrect,
         hesitatedMs: elapsedMs >= HESITATION_THRESHOLD_MS ? elapsedMs : undefined,
       });
+      if (!isCorrect && onEnqueueStumbleItem) enqueuedMissIds.current.add(currentExercise.id);
     }
 
     if (isCorrect) {
@@ -571,8 +579,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         const gained = calculateExerciseXp(true, nextCombo, currentExercise.isTransfer ? 2 : 1);
         setEarnedXp((x) => x + gained);
         setFirstAttemptCorrectIds((prev) => [...prev, currentExercise.id]);
-      } else if (stage === 'review' && !resolvedIds.includes(currentExercise.id)) {
-        setResolvedIds((prev) => [...prev, currentExercise.id]);
+      }
+      // A confident replay clears an existing review item; a newly hesitant
+      // first answer stays scheduled. A successful review clears this session's miss.
+      if (stage === 'review' || (isFirstAttempt && elapsedMs < HESITATION_THRESHOLD_MS)) {
+        setResolvedIds((prev) => prev.includes(currentExercise.id) ? prev : [...prev, currentExercise.id]);
       }
 
       const contrastPair = resolveExerciseContrastPair(currentExercise, selectedLabel, 'correct');
@@ -644,7 +655,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   };
 
   const handleContinueExercise = () => {
-    if (feedback === 'idle') return;
+    if (feedback === 'idle' || !actionGate.current.claim(`advance:${exerciseKey}`)) return;
     if (exerciseIdx < stageExercises.length - 1) {
       clearInputState();
       setExerciseIdx((i) => i + 1);
@@ -1137,6 +1148,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             )}
 
             <ExerciseWidget
+              reducedMotion={reducedMotion}
               exercise={currentExercise}
               feedback={feedback}
               showRussian={showRuNotes}
@@ -1338,6 +1350,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               </div>
             )}
 
+            <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+              {feedback === 'idle' ? '' : `${feedback === 'correct' ? t('lesson.feedbackCorrect') : t('lesson.feedbackWrong')}. ${feedbackText}`}
+            </div>
+
             {/* Action Buttons: Never allow skipping unanswered exercises */}
             <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom)+0.25rem)] lg:static z-20 bg-white/95 dark:bg-[var(--stage-control-bg)] backdrop-blur-xs pt-2 pb-1 -mx-1 px-1 rounded-xl border-t border-slate-100 dark:border-[var(--border-subtle)] lg:border-t-0 lg:bg-transparent lg:p-0 lg:m-0">
               {feedback === 'idle' ? (
@@ -1355,6 +1371,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      actionGate.current.release(`answer:${exerciseKey}`);
                       clearInputState();
                     }}
                     className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
