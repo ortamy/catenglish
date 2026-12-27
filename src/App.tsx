@@ -280,6 +280,9 @@ import {
 import type { ScaffoldingMode, UiLocale, UiTranslationKey } from './i18n/index';
 import {
   clearProgress,
+  accountProgressScope,
+  hasAccountProgress,
+  consumeGuestProgress,
   hasVisitedLanding,
   loadProgress,
   markLandingVisited,
@@ -575,6 +578,7 @@ export default function App() {
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
   // Optional linked account & in-memory Bearer session token (never stored in localStorage; cookie-backed on /api/auth/*)
   const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
+  const authEpochRef = useRef(0);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
@@ -757,8 +761,8 @@ export default function App() {
   const activeScaffoldingMode = resolveScaffoldingMode(progress);
 
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+    saveProgress(progress, linkedAccount ? accountProgressScope(linkedAccount) : undefined);
+  }, [progress, linkedAccount]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -767,8 +771,8 @@ export default function App() {
   }, [activeUiLocale]);
 
   useEffect(() => {
-    saveGuestProfile(guestProfile);
-  }, [guestProfile]);
+    if (!linkedAccount) saveGuestProfile(guestProfile);
+  }, [guestProfile, linkedAccount]);
 
   useEffect(() => {
     if (!progress.voiceEnabled) {
@@ -784,6 +788,7 @@ export default function App() {
   // Hydrate persistent HttpOnly cookie session on startup and smart-merge guest + cloud progress
   useEffect(() => {
     let cancelled = false;
+    const epoch = authEpochRef.current;
     const hydrateSession = async () => {
       try {
         const res = await fetch('/api/auth/me', {
@@ -800,7 +805,7 @@ export default function App() {
           account?: LinkedAccountSummary;
           progress?: UserProgress;
         };
-        if (cancelled || !data.authenticated || !data.account || !data.progress) {
+        if (cancelled || epoch !== authEpochRef.current || !data.authenticated || !data.account || !data.progress) {
           return;
         }
 
@@ -808,11 +813,25 @@ export default function App() {
         const cloudProgress = data.progress;
         const { mergeUserProgress } = await import('./engine/progressMergeEngine');
 
-        const mergedOutcome = runProgressMutation((prev) => ({
-          nextProgress: mergeUserProgress(prev, cloudProgress),
-        }));
-
-        if (cancelled) return;
+        if (cancelled || epoch !== authEpochRef.current) return;
+        const scope = accountProgressScope(cloudAccount);
+        // A cookie hydration is not consent to import unrelated guest history.
+        const legacyMatches = loadGuestProfile().playerId === cloudAccount.playerId;
+        const sameAccountCache = hasAccountProgress(scope) ? loadProgress(scope)
+          : legacyMatches ? latestProgressRef.current : null;
+        const merged = sameAccountCache
+          ? mergeUserProgress(sameAccountCache, cloudProgress)
+          : cloudProgress;
+        const restored = sameAccountCache ? preserveDeviceAiConfig(merged, sameAccountCache) : merged;
+        // The first upgrade may have left the old signed-in save under the guest key.
+        // A legacy matching player id is quarantined into the authenticated scope only.
+        if (legacyMatches) {
+          consumeGuestProgress();
+          saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
+        }
+        saveProgress(restored, scope);
+        latestProgressRef.current = restored;
+        setProgress(restored);
         setLinkedAccount(cloudAccount);
         setGuestProfile({
           playerId: cloudAccount.playerId,
@@ -826,31 +845,6 @@ export default function App() {
           setShowLanding(false);
         }
 
-        // Push merged progress back to cloud if local device had unsynced XP/coins/lessons/outfits
-        const merged = mergedOutcome.nextProgress;
-        const cloudNeedsCatchup =
-          merged.xp > cloudProgress.xp ||
-          (merged.coins ?? 0) !== (cloudProgress.coins ?? 0) ||
-          Object.keys(merged.lessonRecords).length >
-            Object.keys(cloudProgress.lessonRecords).length ||
-          (merged.ownedOutfitIds ?? []).length >
-            (cloudProgress.ownedOutfitIds ?? []).length;
-
-        if (cloudNeedsCatchup) {
-          await fetch('/api/auth/sync', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Requested-With': 'CatenglishApp',
-            },
-            body: JSON.stringify({
-              progress: redactCloudProgress(merged),
-              nickname: cloudAccount.nickname,
-              merge: true,
-            }),
-          }).catch(() => {});
-        }
       } catch {
         // Offline or static-only preview: keep local guest progress intact
       }
@@ -867,6 +861,7 @@ export default function App() {
   const linkedAccountIdentity = linkedAccount?.email ?? null;
   const syncLinkedAccountNow = useCallback(async () => {
     if (!linkedAccountIdentity) return false;
+    const epoch = authEpochRef.current;
     setAuthSyncBusy(true);
     try {
       const headers: Record<string, string> = {
@@ -883,11 +878,19 @@ export default function App() {
         body: JSON.stringify({
           progress: redactCloudProgress(progress),
           nickname: guestProfile.nickname,
+          expectedAccount: { email: linkedAccountIdentity, playerId: guestProfile.playerId },
         }),
       });
-      if (res.status === 401) {
+      if (epoch !== authEpochRef.current) return false;
+      if (res.status === 401 || res.status === 403) {
+        authEpochRef.current += 1;
+        const guest = loadProgress();
+        latestProgressRef.current = guest;
+        setProgress(guest);
+        setGuestProfile(loadGuestProfile());
         setLinkedAccount(null);
         setAuthToken(null);
+        setAuthSyncBusy(false);
         return false;
       }
       if (!res.ok) return false;
@@ -895,6 +898,7 @@ export default function App() {
         account?: LinkedAccountSummary;
         progress?: UserProgress;
       };
+      if (epoch !== authEpochRef.current) return false;
       if (data.account) {
         setLinkedAccount(data.account);
       }
@@ -928,7 +932,7 @@ export default function App() {
     } catch {
       return false;
     } finally {
-      setAuthSyncBusy(false);
+      if (epoch === authEpochRef.current) setAuthSyncBusy(false);
     }
   }, [authToken, linkedAccountIdentity, progress, guestProfile.nickname, updateProgress]);
 
@@ -1721,20 +1725,28 @@ export default function App() {
     []
   );
 
-  const handleSignOut = useCallback(() => {
-    const headers: Record<string, string> = {
-      'X-Requested-With': 'CatenglishApp',
-    };
-    if (authToken) {
-      headers.Authorization = `Bearer ${authToken}`;
+  const handleSignOut = useCallback(async () => {
+    const epoch = ++authEpochRef.current;
+    setAuthSyncBusy(true);
+    const headers: Record<string, string> = { 'X-Requested-With': 'CatenglishApp' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    try {
+      const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers });
+      if (!res.ok) throw new Error('Sign out failed');
+      if (epoch !== authEpochRef.current) return;
+      const guest = loadProgress();
+      latestProgressRef.current = guest;
+      setProgress(guest);
+      setGuestProfile(loadGuestProfile());
+      setLinkedAccount(null);
+      setAuthToken(null);
+      setActiveTab('dashboard');
+    } catch {
+      // Keep account and cookie consistent; the user can retry safely.
+      window.alert('Could not sign out. Please try again.');
+    } finally {
+      if (epoch === authEpochRef.current) setAuthSyncBusy(false);
     }
-    fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers,
-    }).catch(() => {});
-    setLinkedAccount(null);
-    setAuthToken(null);
   }, [authToken]);
 
   const handleClaimSocialCrateSuccess = useCallback(
@@ -2934,6 +2946,8 @@ export default function App() {
               updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
             onSelectTab={handleTabSelect}
+            onSetDailyGoal={(dailyGoalXp) => updateProgress((p) => ({ ...p, dailyGoalXp }))}
+            onOpenVocabDeck={handleOpenVocabDeck}
             onBadgeAction={handleBadgeAction}
             onOpenOutfitShop={handleOpenOutfitShop}
             onCatTap={handleCatTap}
@@ -3602,7 +3616,7 @@ export default function App() {
             }
             onOpenAccountSync={() => setShowAccountSyncModal(true)}
             onResetProgress={() => {
-              const cleared = clearProgress();
+              const cleared = clearProgress(linkedAccount ? accountProgressScope(linkedAccount) : undefined);
               latestProgressRef.current = cleared;
               setProgress(cleared);
               setPreviewCryptoLoadout(null);
@@ -3651,26 +3665,34 @@ export default function App() {
                   lessonsCompleted: Object.keys(targetProgress.lessonRecords).length,
                 });
               }
+              authEpochRef.current += 1;
+              const scoped = preserveDeviceAiConfig(updatedProgress ?? targetProgress, latestProgressRef.current);
+              const scope = accountProgressScope(account);
+              saveProgress(scoped, scope);
+              consumeGuestProgress();
+              saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
               setLinkedAccount(account);
               setAuthToken(token);
-              if (updatedProgress) {
-                saveProgress(preserveDeviceAiConfig(updatedProgress, latestProgressRef.current));
-                const reloaded = loadProgress();
-                latestProgressRef.current = reloaded;
-                setProgress(reloaded);
-              }
+              latestProgressRef.current = scoped;
+              setProgress(scoped);
+              setGuestProfile({ playerId: account.playerId, nickname: sanitizeNickname(account.nickname) });
             }}
-            onAccountLoaded={(account, token, loadedProgress) => {
+            onAccountLoaded={(account, token, loadedProgress, mergedGuestProgress) => {
+              authEpochRef.current += 1;
+              const scope = accountProgressScope(account);
+              const scoped = hasAccountProgress(scope)
+                ? preserveDeviceAiConfig(loadedProgress, loadProgress(scope))
+                : loadedProgress;
+              saveProgress(scoped, scope);
+              if (mergedGuestProgress) {
+                consumeGuestProgress();
+                saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
+              }
               setLinkedAccount(account);
               setAuthToken(token);
-              saveProgress(preserveDeviceAiConfig(loadedProgress, latestProgressRef.current));
-              const reloaded = loadProgress();
-              latestProgressRef.current = reloaded;
-              setProgress(reloaded);
-              setGuestProfile({
-                playerId: account.playerId,
-                nickname: sanitizeNickname(account.nickname),
-              });
+              latestProgressRef.current = scoped;
+              setProgress(scoped);
+              setGuestProfile({ playerId: account.playerId, nickname: sanitizeNickname(account.nickname) });
             }}
             onSyncNow={syncLinkedAccountNow}
             onSignOut={handleSignOut}

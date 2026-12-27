@@ -13,7 +13,6 @@ import {
   Cloud,
   Coins,
   Compass,
-  Flame,
   Gamepad2,
   Layers,
   LogIn,
@@ -32,11 +31,9 @@ import {
   Zap,
 } from 'lucide-react';
 import type { SeasonId } from '../engine/seasonalThemeEngine';
-import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   DASHBOARD_LESSON_STUBS,
   TOTAL_CURRICULUM_LESSONS_COUNT,
-  TOTAL_CURRICULUM_ROADMAP_COUNT,
 } from '../data/curriculumIndex';
 import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
@@ -59,8 +56,6 @@ import { ALL_TOWN_HOTSPOTS, countSolvedTownHotspots } from '../engine/catTownWor
 import { getGameModeSpec } from '../engine/gamesCatalog';
 import { getCategoryGroupLabel } from '../engine/learnFilter';
 import {
-  computeLevelFromXp,
-  computeOverallAccuracy,
   getTodayIso,
   hasCompletedFirstLearningAction,
 } from '../engine/progressEngine';
@@ -86,7 +81,6 @@ import {
   UserProgress,
 } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
-import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
 import { GiftIcon3D } from './GiftIcon3D';
 import { PromoBannerStack, PromoCountdownBar } from './PromoBanner';
 import { QUIET_VIEW_PRESET } from '../engine/quietMotion';
@@ -137,8 +131,6 @@ interface DashboardViewProps {
   ) => void;
 }
 
-const DAILY_GOAL_PRESETS = [30, 60, 100];
-
 const LESSON_CATEGORY_LABELS: Record<Lesson['category'], string> = {
   'sentence-structure': 'Sentence Structure',
   'pronouns-verbs': 'Pronouns & Be Verbs',
@@ -169,7 +161,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenOutfitShop,
   onOpenQuickSession,
   onReplayFirst60s,
-  onSetDailyGoal,
   onReopenOnboarding,
   onSpeak,
   onCatTap,
@@ -180,7 +171,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const { scaffolding, t } = useI18n();
   const todayIso = getTodayIso();
-  const [diaryOpenMobile, setDiaryOpenMobile] = useState(false);
   const [earnCardHovered, setEarnCardHovered] = useState(false);
   const [bannerState] = useState(() =>
     resolveDashboardBannerState({
@@ -221,7 +211,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     track: progress.track,
     learnerFor: progress.learnerFor,
   });
-  const showEarnBanner = !isKidsTrackRestricted && !earnCardDismissed;
+  const showEarnBanner = hasCompletedFirstLearningAction(progress) && !isKidsTrackRestricted && !earnCardDismissed;
   const [practiceTab, setPracticeTab] = useState<'spatial' | 'quick-check' | 'nugget'>('spatial');
   const [quickCheckIdx, setQuickCheckIdx] = useState<number>(() =>
     getInitialQuickCheckIndex(todayIso)
@@ -263,8 +253,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     streak: 0,
   });
 
-  const levelInfo = useMemo(() => computeLevelFromXp(progress.xp), [progress.xp]);
-  const accuracy = useMemo(() => computeOverallAccuracy(progress), [progress]);
   const vocabStats = useMemo(
     () => extractVocabularyDeck(progress, VOCAB_CARD_SUMMARY_ENTRIES, todayIso).stats,
     [progress, todayIso]
@@ -292,7 +280,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [progress, radarAxes]
   );
 
-  const completedLessonsCount = Object.keys(progress.lessonRecords).length;
   const currentQuickCheck = DASHBOARD_QUICK_CHECKS[quickCheckIdx];
   const quickCheckLesson = DASHBOARD_LESSON_STUBS.find(
     (l) => l.id === currentQuickCheck.lessonId
@@ -320,12 +307,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           timeZone: 'UTC',
         });
   }, [todayIso]);
-
-  // SVG Ring math (radius 44, circumference ~276.46)
-  const ringRadius = 44;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset =
-    ringCircumference - (dailyGoal.percent / 100) * ringCircumference;
 
   const spatialOptions = useMemo(
     () => getShuffledSpatialOptions(spatialQuestion, `${todayIso}-${spatialRound}`),
@@ -394,7 +375,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
-  const xpToNextRank = Math.max(0, levelInfo.nextLevelXp - progress.xp);
   const activePersonaInfo =
     CAT_PERSONA_CATALOG.find((p) => p.id === (progress.activeCatPersona ?? 'classic')) ??
     CAT_PERSONA_CATALOG[0];
@@ -506,247 +486,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
         >
           <Play className="w-4 h-4 fill-current" />
-          {recommended.ctaLabel}
+          {t(`dashboard.startAction.${recommended.kind}`)}
         </button>
       </div>
     </section>
   );
 
-  const dailyGoalCard = (spanClassName: string) => (
-    <section
-      className={`${spanClassName} min-w-0 flex flex-col justify-between gap-3`}
-    >
-      <div className="flex items-center gap-3">
-        {/* Circular Progress Ring (compact) */}
-        <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
-          <svg
-            className="w-16 h-16 -rotate-90"
-            viewBox="0 0 104 104"
-            aria-hidden="true"
-          >
-            <circle
-              cx="52"
-              cy="52"
-              r={ringRadius}
-              fill="none"
-              stroke="#f1f5f9"
-              strokeWidth="9"
-            />
-            <circle
-              cx="52"
-              cy="52"
-              r={ringRadius}
-              fill="none"
-              stroke={dailyGoal.goalMet ? '#10b981' : '#6ED3A7'}
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              strokeDashoffset={ringOffset}
-              className={progress.reducedMotion ? '' : 'transition-all duration-300'}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            {hasFirstAction ? (
-              <>
-                <span className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums leading-none">
-                  {dailyGoal.percent}%
-                </span>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
-                  today
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="font-display text-sm font-bold text-emerald-700 dark:text-emerald-400 leading-none">
-                  {t('nav.starterBadge')}
-                </span>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] mt-0.5">
-                  {t('nav.dayOneStart')}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            {t('dashboard.dailyGoalTitle')}
-          </p>
-          <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-            {hasFirstAction ? (
-              <>
-                <NumberTicker value={dailyGoal.todayXp} durationMs={520} reducedMotion={progress.reducedMotion || progress.staticSceneMode} />{' '}
-                / {dailyGoal.dailyGoalXp} XP
-              </>
-            ) : (
-              t('dashboard.readyToStart')
-            )}
-          </p>
-          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
-            {!hasFirstAction
-              ? t('dashboard.freshStartGoal')
-              : dailyGoal.goalMet
-                ? t('dashboard.dailyGoalMet')
-                : t('dashboard.dailyGoalRemaining', { xp: dailyGoal.remainingXp })}
-          </p>
-        </div>
-      </div>
-
-      {/* Daily Goal Target Presets */}
-      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
-        <span className="text-xs font-medium text-slate-600 dark:text-[var(--text-muted)] whitespace-nowrap">
-          {t('dashboard.dailyTargetLabel')}
-        </span>
-        <div
-          role="group"
-          aria-label="Daily XP target"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-lg"
-        >
-          {DAILY_GOAL_PRESETS.map((goal) => {
-            const active = progress.dailyGoalXp === goal;
-            return (
-              <button
-                key={goal}
-                type="button"
-                onClick={() => onSetDailyGoal(goal)}
-                aria-pressed={active}
-                className={`h-8 px-2.5 text-xs font-semibold rounded-md inline-flex items-center justify-center leading-none tabular-nums whitespace-nowrap box-border transition-colors ${
-                  active
-                    ? 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] shadow-sm'
-                    : 'text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {goal} XP
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Gamification Rank Summary (explicitly distinct from CEFR proficiency) */}
-      <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] space-y-1.5">
-        <div className="flex items-center justify-between text-xs gap-2">
-          <span className="font-semibold text-slate-900 dark:text-[var(--text-primary)] truncate">
-            Rank {levelInfo.level} · {levelInfo.title}
-          </span>
-          <span className="text-slate-500 dark:text-[var(--text-muted)] tabular-nums whitespace-nowrap">
-            {progress.xp > 0
-              ? `${progress.xp} XP · ${xpToNextRank} left`
-              : t('dashboard.freshStartLabel')}
-          </span>
-        </div>
-        <div className="h-2 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-full overflow-hidden">
-          <div
-            className="h-full bg-slate-900 dark:bg-emerald-600 transition-all duration-300"
-            style={{ width: `${levelInfo.progressPercent}%` }}
-          />
-        </div>
-        <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
-          Rank reflects study XP and consistency, separate from CEFR level.
-        </p>
-      </div>
-    </section>
-  );
-
-  const statsAndGoalSection = (
-    <div className="space-y-5">
-      {/* Row 2: 4-Column Interactive Summary KPI Shortcuts */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        <button
-          type="button"
-          data-testid="dashboard-stat-lessons"
-          onClick={() => onOpenLessonsAtLevel('all')}
-          className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
-        >
-          <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-between gap-2">
-            <span>{t('dashboard.lessonsCompleted')}</span>
-            <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
-          </span>
-          <div className="mt-2">
-            <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-              {completedLessonsCount > 0
-                ? `${completedLessonsCount} / ${TOTAL_CURRICULUM_LESSONS_COUNT}`
-                : 'Lesson 01'}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 flex items-center justify-between gap-1 tabular-nums">
-              <span>{TOTAL_CURRICULUM_ROADMAP_COUNT} roadmap topics</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          data-testid="dashboard-stat-streak"
-          onClick={() => onSelectTab('progress')}
-          className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
-        >
-          <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-between gap-2">
-            <span>{t('dashboard.streakAndAccuracy')}</span>
-            <Flame className="w-4 h-4 text-emerald-600 shrink-0" />
-          </span>
-          <div className="mt-2">
-            <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-              {hasFirstAction && progress.streakDays > 0
-                ? `${progress.streakDays}d · ${accuracy}%`
-                : `${t('nav.dayOneStart')} · Ready`}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 flex items-center justify-between gap-1 tabular-nums">
-              <span>{t('dashboard.viewAnalytics')}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          data-testid="dashboard-stat-vocab"
-          onClick={onOpenVocabDeck}
-          className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
-        >
-          <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-between gap-2">
-            <span>{t('dashboard.vocabDeck')}</span>
-            <Layers className="w-4 h-4 text-emerald-600 shrink-0" />
-          </span>
-          <div className="mt-2">
-            <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-              {vocabStats.dueCount > 0 ? `${vocabStats.dueCount} due` : 'Word Deck'}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 flex items-center justify-between gap-1 tabular-nums">
-              <span>
-                {vocabStats.unlockedCount > 0
-                  ? `${vocabStats.unlockedCount} saved · ${vocabStats.masteredCount} mastered`
-                  : 'Tap any word to save'}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          data-testid="dashboard-stat-detective"
-          onClick={() => onSelectTab('detective')}
-          className="group text-left bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-400 hover:bg-emerald-50/20 p-4 transition-colors min-h-[112px] flex flex-col justify-between"
-        >
-          <span className="text-xs font-medium text-slate-500 dark:text-[var(--text-muted)] flex items-center justify-between gap-2">
-            <span>Meowsleuth</span>
-            <Search className="w-4 h-4 text-emerald-600 shrink-0" />
-          </span>
-          <div className="mt-2">
-            <p className="font-display text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums">
-              {solvedDetectiveCount > 0
-                ? `${solvedDetectiveCount} / ${WORD_DETECTIVE_CASES.length}`
-                : `${WORD_DETECTIVE_CASES.length} Cases`}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-0.5 flex items-center justify-between gap-1">
-              <span>Decode words by roots</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-[var(--text-subtle)] group-hover:text-emerald-700 shrink-0 transition-colors" />
-            </p>
-          </div>
-        </button>
-      </div>
-
+  const quickSessionSection = (<>
       {/* Row 2A: Smart Stumble Deck & 2–3 Min Quick Session Launcher */}
       {onOpenQuickSession && (
         <section
@@ -793,8 +539,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </section>
       )}
-    </div>
-  );
+  </>);
 
   // Thin quick-link row under the main card: the only other first-screen transitions.
   const quickLinksRow = (
@@ -824,7 +569,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         className="h-10 px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
       >
         <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        {t('dashboard.vocabDeck')}
+        {t('nav.deck')}
       </button>
     </nav>
   );
@@ -1134,7 +879,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       className="space-y-3 sm:space-y-4"
       data-testid="dashboard-view"
     >
-      {/* Unified top promo/info banner block (close button, 30s bar, next-day cooldown) */}
+      {/* Study Dashboard Header Card */}
+      <section
+        aria-label="Study dashboard header"
+        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl px-4 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      >
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
+            {t('dashboard.title')}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          {onReplayFirst60s && (
+            <button
+              type="button"
+              data-testid="dashboard-replay-first60s"
+              onClick={onReplayFirst60s}
+              className="h-9 px-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-300 inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
+            >
+              {t('first60s.replayTrigger')}
+            </button>
+          )}
+          {onReopenOnboarding && (
+            <button
+              type="button"
+              data-testid="dashboard-reopen-onboarding"
+              onClick={onReopenOnboarding}
+              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
+            >
+              {t('dashboard.changeTrackLevel')}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Action first: the first scene remains accessible without an account. */}
+      <section aria-label={t('dashboard.title')} className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {primaryLessonCard(hasFirstAction ? 'lg:col-span-12' : 'lg:col-span-7')}
+        {!hasFirstAction && (
+          <div data-testid="dashboard-start-guide" className="lg:col-span-5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/35 px-4 py-3.5 space-y-2.5">
+            <p className="font-display text-sm font-bold text-emerald-900 dark:text-emerald-200">{t('dashboard.startGuideTitle')}</p>
+            <ol className="space-y-2 text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)]">
+              {([t('dashboard.startGuideWatch'), t('dashboard.startGuideAnswers'), t('dashboard.startGuideRepeat')]).map((label, i) => (
+                <li key={label} className="flex items-start gap-2 leading-relaxed">
+                  <span aria-hidden="true" className="w-5 h-5 rounded-full bg-white dark:bg-[var(--surface-card)] border border-emerald-200/70 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
+                  {label}
+                </li>
+              ))}
+            </ol>
+            {!linkedAccount && <p className="text-xs text-emerald-800 dark:text-emerald-300">{t('dashboard.startGuideGuest')}</p>}
+          </div>
+        )}
+      </section>
+
+      {/* Thin quick-link row: Games · Lessons · Word Deck */}
+      {quickLinksRow}
+
+      {/* Detailed learning history lives in Profile, exposed from Home as a single shortcut. */}
+      <section data-testid="dashboard-profile-analytics-card" className="bg-white dark:bg-[var(--surface-card)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-sm text-slate-900 dark:text-[var(--text-primary)]">{t('nav.catProfile')}</p>
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">{t('dashboard.profileShortcut')}</p>
+        </div>
+        <button type="button" data-testid="dashboard-open-profile-analytics" onClick={() => onSelectTab('profile')} className="h-9 px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-emerald-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+          {t('dashboard.openProfile')} <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </section>
+
+      {/* Optional account and referral actions follow the core learning path. */}
       <PromoBannerStack testId="dashboard-top-banners">
         {authPromptSection}
         {showEarnBanner && (
@@ -1198,52 +1011,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </PromoBannerStack>
 
-      {/* Study Dashboard Header Card */}
-      <section
-        aria-label="Study dashboard header"
-        className="bg-white dark:bg-[var(--surface-card)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-2xl px-4 py-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-      >
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
-            {t('dashboard.title')}
-          </h1>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
-          {onReplayFirst60s && (
-            <button
-              type="button"
-              data-testid="dashboard-replay-first60s"
-              onClick={onReplayFirst60s}
-              className="h-9 px-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-xs font-semibold text-emerald-900 dark:text-emerald-300 inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
-            >
-              {t('first60s.replayTrigger')}
-            </button>
-          )}
-          {onReopenOnboarding && (
-            <button
-              type="button"
-              data-testid="dashboard-reopen-onboarding"
-              onClick={onReopenOnboarding}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center justify-center leading-none whitespace-nowrap box-border transition-colors"
-            >
-              {t('dashboard.changeTrackLevel')}
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Section 1: Progress & Daily Focus */}
-      <section className="space-y-5">
-        {/* One main card: next lesson (7 cols) + compact daily-goal ring & rank (5 cols) */}
-        <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {primaryLessonCard('lg:col-span-7')}
-          {dailyGoalCard('lg:col-span-5 lg:border-l lg:border-slate-100 dark:lg:border-[var(--border-subtle)] lg:pl-4')}
-        </div>
-      </section>
-
-      {/* Thin quick-link row: Games · Lessons · Word Deck */}
-      {quickLinksRow}
 
       {/* More accordion: everything secondary stays off the first screen until expanded */}
       <section aria-label="More dashboard sections" className="space-y-4">
@@ -1263,7 +1031,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {showMoreDashboard && (
           <div id="dashboard-more-panel" data-testid="dashboard-more-panel" className="space-y-5 sm:space-y-6">
-            {statsAndGoalSection}
+            {quickSessionSection}
 
             {/* Section 2: Quick Launch · 3D Worlds & Modes */}
             {quickLaunchSection}
@@ -1282,41 +1050,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               Recommended for You
             </h2>
-            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
-              <span>Matched to your proficiency</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                Active level:{' '}
-                <strong className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">
-                  {proficiencyRecs.activeCefrLevel} ({proficiencyRecs.activeCefrLabel})
-                </strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              {proficiencyRecs.overallAccuracy !== null ? (
-                <span>
-                  1st-try accuracy:{' '}
-                  <strong className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">
-                    {proficiencyRecs.overallAccuracy}%
-                  </strong>
-                </span>
-              ) : (
-                <span>New learner baseline</span>
-              )}
-              {proficiencyRecs.focusAxis && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Focus skill:{' '}
-                    <strong className="font-semibold text-slate-800 dark:text-[var(--text-primary)]">
-                      {proficiencyRecs.focusAxis.shortLabel}
-                    </strong>
-                    {proficiencyRecs.completedCount > 0
-                      ? ` (${proficiencyRecs.focusAxis.score}%)`
-                      : ''}
-                  </span>
-                </>
-              )}
-            </p>
+            <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-0.5">{t('dashboard.recommendationHint')}</p>
           </div>
 
           <button
@@ -1368,20 +1102,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <span>{item.lesson.estimatedLevel}</span>
                     <span aria-hidden="true">·</span>
                     <span>{LESSON_CATEGORY_LABELS[item.lesson.category]}</span>
-                    {item.previousBestAccuracy !== null && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.previousBestAccuracy}% best</span>
-                      </>
-                    )}
-                    {item.queuedMistakes > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-amber-700 dark:text-amber-400 font-medium">
-                          {item.queuedMistakes} queued
-                        </span>
-                      </>
-                    )}
                   </p>
 
                   <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-2.5 leading-relaxed">
@@ -1390,11 +1110,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--text-muted)] truncate tabular-nums">
-                    {completedLessonsCount > 0
-                      ? `${item.axisShortLabel} radar: ${item.axisScore}%`
-                      : `${item.axisShortLabel} · Ready to start`}
-                  </span>
                   <button
                     type="button"
                     data-testid={`recommended-lesson-cta-${idx}`}
@@ -1944,19 +1659,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </section>
 
-      {/* Section 5: Routine & Mastery Path + Cat Diary (mobile collapsible) */}
-      <section aria-labelledby="dashboard-section-routine" className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="dashboard-section-routine"
-            className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[var(--text-muted)]"
-          >
-            {t('dashboard.sectionRoutineMastery')}
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-6 flex flex-col gap-5">
+      {/* Study routine is a list of actions rather than a second analytics page. */}
+      <section aria-label={t('dashboard.sectionRoutineMastery')}>
             {/* Today's Study Checklist */}
             <section className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -2013,78 +1717,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </section>
 
-            {/* Profile Analytics & Badges Shortcut Card */}
-            <section
-              data-testid="dashboard-profile-analytics-card"
-              className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">
-                    CEFR Path, Grammar Radar &amp; Badges
-                  </h3>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums shrink-0">
-                    {progress.unlockedBadgeIds.length > 0
-                      ? `${progress.unlockedBadgeIds.length}/${BADGE_DEFINITIONS.length} badges`
-                      : `${BADGE_DEFINITIONS.length} badges to earn`}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed tabular-nums">
-                  {completedLessonsCount > 0
-                    ? `${completedLessonsCount}/${TOTAL_CURRICULUM_LESSONS_COUNT} lessons completed · `
-                    : `${TOTAL_CURRICULUM_LESSONS_COUNT} guided lessons ready · `}
-                  {progress.reviewQueue.length > 0
-                    ? `${progress.reviewQueue.length} item${progress.reviewQueue.length === 1 ? '' : 's'} in review queue · `
-                    : ''}
-                  Level {levelInfo.level} ({levelInfo.title}).
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)] flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  data-testid="dashboard-open-profile-analytics"
-                  onClick={() => onSelectTab('profile')}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-4 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center transition-colors"
-                >
-                  View full CEFR path, grammar radar &amp; badges in Profile
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                </button>
-              </div>
-            </section>
-          </div>
-
-          {/* Cat Mood Diary & Personality Evolution (Mobile Accordion, Always Open on md+) */}
-          <div className="lg:col-span-6 space-y-2">
-            <button
-              type="button"
-              data-testid="dashboard-accordion-diary"
-              aria-expanded={diaryOpenMobile}
-              aria-controls="dashboard-diary-panel"
-              onClick={() => setDiaryOpenMobile((v) => !v)}
-              className="md:hidden w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]"
-            >
-              <span>Cat Mood Diary</span>
-              <ChevronDown
-                className={`w-4 h-4 text-slate-500 dark:text-[var(--text-muted)] transition-transform ${
-                  diaryOpenMobile ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-            <div
-              id="dashboard-diary-panel"
-              className={diaryOpenMobile ? 'block' : 'hidden md:block'}
-            >
-              <CatMoodDiaryWidget
-                progress={progress}
-                lessons={DASHBOARD_LESSON_STUBS}
-                todayIso={todayIso}
-                recommendedLesson={recommended.lesson}
-                onStartLesson={onStartLesson}
-              />
-            </div>
-          </div>
-        </div>
       </section>
 
           </div>

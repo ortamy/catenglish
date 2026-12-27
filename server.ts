@@ -33,7 +33,7 @@ import {
   type MeowboundRunState,
 } from './src/engine/meowboundEngine.ts';
 import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
-import { AccountStorageConflictError, createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
+import { AccountStorageConflictError, SupabaseAccountPersistenceAdapter, createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
 import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
 import { isCloudProgressSnapshot } from './src/engine/cloudProgressPrivacy.ts';
 import {
@@ -344,9 +344,8 @@ async function startServer() {
       return path.join(os.tmpdir(), 'catenglish-data');
     }
   })();
-  const accountStore = new ServerAccountStore(
-    createAccountPersistenceAdapterFromEnv(fallbackDataDir)
-  );
+  const accountAdapter = createAccountPersistenceAdapterFromEnv(fallbackDataDir);
+  const accountStore = new ServerAccountStore(accountAdapter);
 
   // Express 4 does not automatically forward async rejections. Storage outages
   // must never crash the server, disclose credentials or pretend a save succeeded.
@@ -386,6 +385,29 @@ async function startServer() {
       rooms: roomManager.getRoomSummaries(),
     });
   });
+
+  // No admin authority is accepted from email, nickname, request body or frontend.
+  // The private SQL RPC rechecks a hashed, unexpired session and DB-managed role.
+  app.get('/api/admin/studio', accountApi(async (req, res) => {
+    if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
+    const { token } = extractSessionToken(req);
+    if (!token) { res.status(401).json({ error: 'Sign in required.' }); return; }
+    if (!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)) {
+      res.status(503).json({ error: 'Studio requires the dedicated CatEnglish database.' });
+      return;
+    }
+    const days = req.query.days === '7' ? 7 : req.query.days === '90' ? 90 : 30;
+    const offset = Number(req.query.offset ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+      res.status(400).json({ error: 'Invalid page.' }); return;
+    }
+    const data = await accountAdapter.readStudio(crypto.createHash('sha256').update(token).digest('hex'), days, offset);
+    if (!data || typeof data !== 'object' || !('authorized' in data)) {
+      res.status(503).json({ error: 'Studio data unavailable.' }); return;
+    }
+    if (data.authorized !== true) { res.status(403).json({ error: 'Administrator access required.' }); return; }
+    res.json(data);
+  }));
 
   app.get('/api/auth/me', accountApi(async (req, res) => {
     const { token, viaCookie } = extractSessionToken(req);
@@ -521,7 +543,11 @@ async function startServer() {
       return;
     }
 
-    const result = await accountStore.syncProgress(token, progress, nickname, { merge });
+    const expected = req.body?.expectedAccount;
+    if (expected !== undefined && (typeof expected?.email !== 'string' || typeof expected?.playerId !== 'string')) {
+      res.status(400).json({ error: 'Invalid account scope.' }); return;
+    }
+    const result = await accountStore.syncProgress(token, progress, nickname, { merge, expectedAccount: expected });
     if (!result.ok) {
       if (result.status === 401 && viaCookie) clearSessionCookie(req, res);
       res.status(result.status).json({ error: result.error });
@@ -647,41 +673,21 @@ async function startServer() {
     res.json({ ok: true, accepted: true, event: sanitized });
   });
 
-  // Bounded ephemeral ring buffer for product analytics (honest P0 sink until external BI DB is attached)
-  const serverAnalyticsBuffer: Array<{
-    name: string;
-    timestampIso: string;
-    meta?: Record<string, string | number | boolean>;
-  }> = [];
+  // For product telemetry only count allowlisted first-party event names.
+  // No free-text metadata, IP, email, stable device ID or chat transcript is stored.
   const meowboundRunStore = new Map<string, MeowboundRunState>();
-
-  app.post('/api/analytics/event', (req, res) => {
+  app.post('/api/analytics/event', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
-    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 48) : '';
-    if (!rawName || !/^[a-z0-9_]+$/.test(rawName)) {
-      res.status(400).json({ ok: false, error: 'Valid event name is required.' });
-      return;
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (!/^[a-z0-9_]{1,48}$/.test(name)) {
+      res.status(400).json({ ok: false, error: 'Valid event name is required.' }); return;
     }
-    const rawMeta = req.body?.meta;
-    const safeMeta: Record<string, string | number | boolean> = {};
-    if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
-      for (const [k, v] of Object.entries(rawMeta).slice(0, 12)) {
-        if (typeof v === 'string') safeMeta[k.slice(0, 32)] = v.slice(0, 80);
-        else if (typeof v === 'number' && Number.isFinite(v)) safeMeta[k.slice(0, 32)] = v;
-        else if (typeof v === 'boolean') safeMeta[k.slice(0, 32)] = v;
-      }
+    if (!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)) {
+      res.json({ ok: true, accepted: false, storage: 'disabled' }); return;
     }
-    const entry = {
-      name: rawName,
-      timestampIso: new Date().toISOString(),
-      ...(Object.keys(safeMeta).length > 0 ? { meta: safeMeta } : {}),
-    };
-    serverAnalyticsBuffer.push(entry);
-    if (serverAnalyticsBuffer.length > 500) {
-      serverAnalyticsBuffer.splice(0, serverAnalyticsBuffer.length - 500);
-    }
-    res.json({ ok: true, storage: 'ephemeral-memory-ring', buffered: serverAnalyticsBuffer.length });
-  });
+    const accepted = await accountAdapter.recordProductEvent(name);
+    res.json({ ok: true, accepted, storage: accepted ? 'daily-aggregate' : 'ignored' });
+  }));
 
   app.post('/api/meowbound/spin', (req, res) => {
     if (!enforceIpRateLimit(economyRateLimiter, req, res)) return;

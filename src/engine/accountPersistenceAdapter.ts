@@ -471,7 +471,7 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_record_product_event', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -484,6 +484,17 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     });
     if (!response.ok) throw new Error(`Catenglish account storage unavailable (HTTP ${response.status}).`);
     return response.json();
+  }
+
+  async readStudio(tokenHash: string, days: number, offset: number): Promise<unknown> {
+    if (!/^[a-f0-9]{64}$/.test(tokenHash)) return { authorized: false };
+    return this.rpc('catenglish_studio_read', {
+      p_token_hash: tokenHash, p_days: days, p_limit: 50, p_offset: offset,
+    });
+  }
+
+  async recordProductEvent(name: string): Promise<boolean> {
+    return (await this.rpc('catenglish_record_product_event', { p_name: name })) === true;
   }
 
   async load(): Promise<StoredAccountFile> {

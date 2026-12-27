@@ -677,7 +677,7 @@ export class ServerAccountStore {
     token: string,
     progress: UserProgress,
     nickname?: string,
-    options?: { merge?: boolean }
+    options?: { merge?: boolean; expectedAccount?: { email: string; playerId: string } }
   ): Promise<
     | { ok: true; account: LinkedAccountSummary; progress: UserProgress }
     | { ok: false; status: number; error: string }
@@ -689,6 +689,12 @@ export class ServerAccountStore {
         return { ok: false, status: 401, error: 'Session expired. Sign in again to sync.' };
       }
 
+      if (options?.expectedAccount && (
+        normalizeEmailAddress(options.expectedAccount.email) !== session.emailNormalized
+        || options.expectedAccount.playerId !== session.playerId
+      )) {
+        return { ok: false, status: 403, error: 'Account changed in another tab. Sign in again.' };
+      }
       const record = store.accounts[session.emailNormalized];
       if (!record) {
         return { ok: false, status: 404, error: 'Linked account not found.' };

@@ -15,7 +15,7 @@ const returnSource = dashboardSource.slice(dashboardSource.indexOf('data-testid=
 
 const countOccurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
-test('top stack order: unified top banners first, then Study Dashboard header, then the main lesson card', () => {
+test('action-first start: dashboard header and main lesson precede optional promo banners', () => {
   const bannersAt = returnSource.indexOf('dashboard-top-banners');
   const authAt = returnSource.indexOf('{authPromptSection}');
   const earnAt = returnSource.indexOf('dashboard-invite-teaser');
@@ -23,10 +23,11 @@ test('top stack order: unified top banners first, then Study Dashboard header, t
   // The CTA itself lives in the primaryLessonCard definition; its render site follows the top stack.
   const cardAt = returnSource.indexOf('primaryLessonCard(');
 
-  assert.ok(bannersAt > -1, 'unified top banner stack renders at top of dashboard');
+  assert.ok(bannersAt > cardAt, 'optional promo stack follows the main learning action');
   assert.ok(authAt > bannersAt, 'auth prompt lives inside unified top banner stack');
   assert.ok(earnAt > authAt, 'Refer & Earn lives inside unified top banner stack');
-  assert.ok(headerAt > earnAt, 'dashboard header follows the unified top banner stack');
+  assert.ok(headerAt > -1 && headerAt < cardAt, 'onboarding controls precede the main lesson');
+  assert.ok(returnSource.indexOf('dashboard-start-guide') > cardAt, 'first-time action guide follows the main lesson');
   assert.ok(cardAt > headerAt, 'main lesson card follows the header');
 });
 
@@ -35,7 +36,7 @@ test('exactly one main lesson CTA exists and the primary lesson card has a singl
 
   const cardSegment = dashboardSource.slice(
     dashboardSource.indexOf('const primaryLessonCard'),
-    dashboardSource.indexOf('const dailyGoalCard')
+    dashboardSource.indexOf('const quickSessionSection')
   );
   assert.equal(countOccurrences(cardSegment, '<button'), 1);
   assert.equal(cardSegment.includes('dashboard-hero-alphabet'), false);
@@ -56,7 +57,7 @@ test('thin quick-link row has Games, Lessons, Word Deck in order, before the Mor
   );
 });
 
-test('secondary blocks (Quick Launch, Recommended, spatial quiz, routine/CEFR, diary) render only inside the closed-by-default More accordion', () => {
+test('secondary practice blocks (Quick Launch, Recommended, spatial quiz, routine) render only inside the closed-by-default More accordion', () => {
   assert.ok(
     dashboardSource.includes('useState(false)') && dashboardSource.includes('const [showMoreDashboard, setShowMoreDashboard] = useState(false)'),
     'More accordion starts closed'
@@ -72,12 +73,23 @@ test('secondary blocks (Quick Launch, Recommended, spatial quiz, routine/CEFR, d
   for (const testId of [
     'recommended-for-you-section',
     'dashboard-spatial-quiz',
-    'dashboard-profile-analytics-card',
-    'dashboard-accordion-diary',
   ]) {
     const at = returnSource.indexOf(testId);
     assert.ok(at > panelAt, `${testId} is rendered after (inside) the More panel`);
   }
+});
+
+test('profile is the canonical learning analytics surface and is reachable directly from home', () => {
+  const profileSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/components/ProfileView.tsx'), 'utf8');
+  assert.ok(returnSource.indexOf('dashboard-profile-analytics-card') < returnSource.indexOf('dashboard-more-toggle'));
+  assert.ok(returnSource.includes("onClick={() => onSelectTab('profile')}"));
+  for (const id of ['dashboard-stat-lessons', 'dashboard-stat-streak', 'dashboard-stat-vocab', 'dashboard-stat-detective', 'dashboard-accordion-diary']) {
+    assert.ok(!dashboardSource.includes(id), id + ' must not be duplicated on home');
+    assert.ok(profileSource.includes(id), id + ' remains accessible in Profile');
+  }
+  assert.ok(profileSource.includes('profile-progress-overview'));
+  const topNavSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'), 'utf8');
+  assert.ok(topNavSource.includes("handleNavClick(item.id === 'progress' ? 'profile' : item.id)"));
 });
 
 test('top-stack controls and motion contracts are preserved', () => {

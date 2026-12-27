@@ -4,6 +4,10 @@ import {
   Award,
   Check,
   CheckCircle2,
+  BookOpen,
+  ChevronDown,
+  Layers,
+  Search,
   Cloud,
   Coins,
   Flame,
@@ -21,6 +25,7 @@ import { BADGE_DEFINITIONS } from '../data/badges';
 import {
   DASHBOARD_LESSON_STUBS,
   DASHBOARD_ROADMAP_STUBS,
+  TOTAL_CURRICULUM_LESSONS_COUNT,
 } from '../data/curriculumIndex';
 import { BadgeActionTarget } from '../engine/badgesEngine';
 import {
@@ -29,6 +34,8 @@ import {
 } from '../engine/catOutfitShopEngine';
 import {
   computeCefrMatrixSummary,
+  computeDailyGoalState,
+  getRecommendedNextAction,
   computeNextBadgeMilestone,
   computeWeeklyMomentum,
 } from '../engine/dashboardEngine';
@@ -40,12 +47,16 @@ import {
   sanitizePlayerNickname,
   sanitizeProfileBio,
 } from '../engine/profileIdentity';
-import { computeLevelFromXp, getTodayIso } from '../engine/progressEngine';
+import { computeLevelFromXp, computeOverallAccuracy, getTodayIso } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
 import { CefrLevel, Lesson, UserProgress } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { useI18n } from '../context/I18nContext';
 import { BadgesGallery } from './BadgesGallery';
+import { CatMoodDiaryWidget } from './CatMoodDiaryWidget';
+import { VOCAB_CARD_SUMMARY_ENTRIES } from '../data/vocabCardIndex';
+import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
+import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
@@ -69,6 +80,8 @@ interface ProfileViewProps {
   onBadgeAction?: (target: BadgeActionTarget) => void;
   onOpenOutfitShop?: () => void;
   onCatTap?: () => void;
+  onSetDailyGoal?: (xp: number) => void;
+  onOpenVocabDeck?: () => void;
 }
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -89,6 +102,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onBadgeAction,
   onOpenOutfitShop,
   onCatTap,
+  onSetDailyGoal,
+  onOpenVocabDeck,
 }) => {
   const { t } = useI18n();
   const todayIso = getTodayIso();
@@ -97,6 +112,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [bioInput, setBioInput] = useState(progress.profileBio ?? '');
   const [identitySavedNotice, setIdentitySavedNotice] = useState(false);
   const [mobileSectionTab, setMobileSectionTab] = useState<'analytics' | 'mistakes' | 'badges'>('analytics');
+  const [diaryOpen, setDiaryOpen] = useState(false);
   const passViewedRef = useRef(false);
   const showResidentPass = isMeowlandPassCardEnabled();
   const isKidsTrack = isKidsRestrictedTrack({
@@ -107,13 +123,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     !isKidsTrack && typeof window !== 'undefined' ? window.location.origin : '';
 
   useEffect(() => {
-    if (!showResidentPass || passViewedRef.current) return;
+    if (!showResidentPass || mobileSectionTab !== 'badges' || passViewedRef.current) return;
     passViewedRef.current = true;
     trackProductEvent('resident_pass_viewed', {
       surface: 'profile',
       variant: 'pass',
     });
-  }, [showResidentPass]);
+  }, [showResidentPass, mobileSectionTab]);
 
   useEffect(() => {
     setNicknameInput(guestNickname);
@@ -130,6 +146,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   );
   const coins = progress.coins ?? INITIAL_COINS;
   const levelInfo = useMemo(() => computeLevelFromXp(progress.xp), [progress.xp]);
+
+  const vocabStats = useMemo(
+    () => extractVocabularyDeck(progress, VOCAB_CARD_SUMMARY_ENTRIES, todayIso).stats,
+    [progress, todayIso]
+  );
+  const dailyGoal = useMemo(() => computeDailyGoalState(progress, vocabStats, todayIso), [progress, vocabStats, todayIso]);
+  const recommended = useMemo(() => getRecommendedNextAction(progress, DASHBOARD_LESSON_STUBS), [progress]);
+  const completedCount = Object.keys(progress.lessonRecords).length;
+  const accuracy = completedCount > 0 ? `${computeOverallAccuracy(progress)}%` : '—';
 
   const titleOptions = useMemo(
     () => getAvailableProfileTitles(progress, BADGE_DEFINITIONS),
@@ -484,47 +509,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {showResidentPass && (
-        <ShareCatCardPanel
-          variant="pass"
-          progress={progress}
-          shareUrl={passPublicUrl}
-          nickname={guestNickname}
-          onCaptionCopied={() => {
-            trackProductEvent('resident_pass_shared', {
-              surface: 'profile',
-              variant: 'pass',
-              channel: 'caption',
-            });
-          }}
-          onPngDownloaded={() => {
-            trackProductEvent('resident_pass_shared', {
-              surface: 'profile',
-              variant: 'pass',
-              channel: 'png',
-            });
-          }}
-          onNativeShared={(channel) => {
-            trackProductEvent('resident_pass_shared', {
-              surface: 'profile',
-              variant: 'pass',
-              channel,
-            });
-          }}
-        />
-      )}
-
-      {/* Mobile Section Tabs (<md): Switch between Analytics, Mistakes, and Badges cleanly */}
+      {/* Three focused sections on both desktop and mobile. */}
       <div
-        role="tablist"
+        role="group"
         aria-label="Profile sections"
         data-testid="profile-mobile-tabs"
-        className="md:hidden grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)]"
+        className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-[var(--surface-muted)] rounded-xl border border-slate-200 dark:border-[var(--border-hairline)]"
       >
         <button
           type="button"
-          role="tab"
-          aria-selected={mobileSectionTab === 'analytics'}
+
+          aria-pressed={mobileSectionTab === 'analytics'}
           data-testid="profile-mobile-tab-analytics"
           onClick={() => setMobileSectionTab('analytics')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
@@ -537,8 +532,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={mobileSectionTab === 'mistakes'}
+
+          aria-pressed={mobileSectionTab === 'mistakes'}
           data-testid="profile-mobile-tab-mistakes"
           onClick={() => setMobileSectionTab('mistakes')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
@@ -552,8 +547,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={mobileSectionTab === 'badges'}
+
+          aria-pressed={mobileSectionTab === 'badges'}
           data-testid="profile-mobile-tab-badges"
           onClick={() => setMobileSectionTab('badges')}
           className={`min-h-[42px] px-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
@@ -566,16 +561,59 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
+      {/* Unified learning analytics: home no longer repeats these figures. */}
+      {mobileSectionTab === 'analytics' && (
+        <section data-testid="profile-progress-overview" className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">{t('dashboard.dailyGoalTitle')}</h2>
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+              <Zap className="w-4 h-4 shrink-0" /> {dailyGoal.todayXp} / {dailyGoal.dailyGoalXp} XP
+            </span>
+          </div>
+          <div role="progressbar" aria-label={t('dashboard.dailyGoalTitle')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={dailyGoal.percent} className="h-2 rounded-full overflow-hidden bg-slate-100 dark:bg-[var(--surface-muted)]">
+            <div className="h-full rounded-full bg-[#6ED3A7]" style={{ width: `${dailyGoal.percent}%` }} />
+          </div>
+          <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{dailyGoal.goalMet ? t('dashboard.dailyGoalMet') : t('dashboard.dailyGoalRemaining', { xp: dailyGoal.remainingXp })}</p>
+          {onSetDailyGoal && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium mr-auto text-slate-600 dark:text-[var(--text-muted)]">{t('dashboard.dailyTargetLabel')}</span>
+              {[30, 60, 100].map(goal => (
+                <button key={goal} type="button" aria-pressed={progress.dailyGoalXp === goal} onClick={() => onSetDailyGoal(goal)} className={`h-9 px-3 rounded-xl border text-xs font-semibold tabular-nums whitespace-nowrap ${progress.dailyGoalXp === goal ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700' : 'border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)]'}`}>{goal} XP</button>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
+            {[
+              { id: 'dashboard-stat-lessons', icon: BookOpen, label: t('dashboard.lessonsCompleted'), value: `${completedCount} / ${TOTAL_CURRICULUM_LESSONS_COUNT}`, run: () => onOpenLessonsAtLevel('all') },
+              { id: 'dashboard-stat-streak', icon: Flame, label: t('profile.accuracy'), value: accuracy, run: () => onSelectTab('progress') },
+              { id: 'dashboard-stat-vocab', icon: Layers, label: t('dashboard.vocabDeck'), value: vocabStats.unlockedCount, detail: t('profile.vocabDetail', { due: vocabStats.dueCount, mastered: vocabStats.masteredCount }), run: onOpenVocabDeck ?? (() => onSelectTab('learn')) },
+              { id: 'dashboard-stat-detective', icon: Search, label: 'Meowsleuth', value: `${progress.solvedDetectiveIds.length} / ${WORD_DETECTIVE_CASES.length}`, run: () => onSelectTab('detective') },
+            ].map(({id, icon: Icon, label, value, detail, run}) => (
+              <button type="button" key={id} data-testid={id} onClick={run} className="text-left rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:border-emerald-300 px-3 py-2.5 min-w-0">
+                <span className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-[var(--text-muted)]"><Icon className="w-3.5 h-3.5 shrink-0 text-emerald-600" />{label}</span>
+                <span className="block font-display text-base font-bold text-slate-900 dark:text-[var(--text-primary)] tabular-nums mt-1">{value}</span>
+                {detail && <span className="block text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5">{detail}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap">{t('profile.rank', { level: levelInfo.level })}</span>
+            <div className="h-2 flex-1 rounded-full overflow-hidden bg-slate-100 dark:bg-[var(--surface-muted)]"><div className="h-full bg-emerald-500 rounded-full" style={{ width: `${levelInfo.progressPercent}%` }} /></div>
+            <span className="text-slate-500 dark:text-[var(--text-muted)] tabular-nums">{Math.max(0, levelInfo.nextLevelXp - progress.xp)} XP</span>
+          </div>
+        </section>
+      )}
+
       {/* PILLAR 2: Learning Progress & Analytics (Moved from Home) */}
       <div
         data-testid="profile-analytics-grid"
         className={`${
-          mobileSectionTab === 'badges' ? 'hidden md:grid' : 'grid'
+          mobileSectionTab === 'badges' ? 'hidden' : 'grid'
         } grid-cols-1 lg:grid-cols-12 gap-5 items-stretch`}
       >
         <div
           className={`${
-            mobileSectionTab === 'analytics' ? 'flex' : 'hidden md:flex'
+            mobileSectionTab === 'analytics' ? 'flex' : 'hidden'
           } lg:col-span-6 flex-col gap-5`}
         >
           {/* CEFR Learning Path (A1-C2) */}
@@ -698,19 +736,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
 
         {/* Right Column (6 cols): Grammar Proficiency Radar + Mistakes & Milestones */}
-        <div className="lg:col-span-6 flex flex-col gap-5">
-          <div className={mobileSectionTab === 'analytics' ? 'block' : 'hidden md:block'}>
+        <div className={`${mobileSectionTab === 'mistakes' ? 'lg:col-span-12' : 'lg:col-span-6'} flex flex-col gap-5`}>
+          {mobileSectionTab === 'analytics' && <div>
             <GrammarRadarChart
               axes={radarAxes}
               lessons={DASHBOARD_LESSON_STUBS}
               reducedMotion={progress.reducedMotion}
               onPracticeLesson={onStartLesson}
             />
-          </div>
+          </div>}
 
           <section
             className={`${
-              mobileSectionTab === 'mistakes' ? 'flex' : 'hidden md:flex'
+              mobileSectionTab === 'mistakes' ? 'flex' : 'hidden'
             } bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 flex-1 flex-col justify-between gap-4`}
           >
             <div className="space-y-3">
@@ -818,8 +856,47 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
+      {mobileSectionTab === 'analytics' && (
+        <section className="space-y-2">
+          <button type="button" data-testid="dashboard-accordion-diary" aria-expanded={diaryOpen} aria-controls="profile-diary-panel" onClick={() => setDiaryOpen(v => !v)} className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] flex items-center justify-between gap-2 text-left text-sm font-semibold text-slate-900 dark:text-[var(--text-primary)]">
+            {t('profile.diary')} <ChevronDown className={`w-4 h-4 ${diaryOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {diaryOpen && <div id="profile-diary-panel"><CatMoodDiaryWidget progress={progress} lessons={DASHBOARD_LESSON_STUBS} todayIso={todayIso} recommendedLesson={recommended.lesson} onStartLesson={onStartLesson} /></div>}
+        </section>
+      )}
+
+      {mobileSectionTab === 'badges' && showResidentPass && (
+        <ShareCatCardPanel
+          variant="pass"
+          progress={progress}
+          shareUrl={passPublicUrl}
+          nickname={guestNickname}
+          onCaptionCopied={() => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel: 'caption',
+            });
+          }}
+          onPngDownloaded={() => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel: 'png',
+            });
+          }}
+          onNativeShared={(channel) => {
+            trackProductEvent('resident_pass_shared', {
+              surface: 'profile',
+              variant: 'pass',
+              channel,
+            });
+          }}
+        />
+      )}
+
       {/* PILLAR 3: Cat Badges Gallery */}
-      <div className={mobileSectionTab === 'badges' ? 'block' : 'hidden md:block'}>
+      <div className={mobileSectionTab === 'badges' ? 'block' : 'hidden'}>
         <BadgesGallery progress={progress} onActionTarget={onBadgeAction} />
       </div>
     </div>

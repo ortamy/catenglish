@@ -137,3 +137,39 @@ test('autosync depends on identity, not changing account lastSyncedAt response',
   assert.match(app, /\[linkedAccountIdentity, progress, guestProfile.nickname, syncLinkedAccountNow\]/);
   assert.doesNotMatch(app, /\[linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow\]/);
 });
+
+test('Studio and aggregate event RPCs are restricted to the dedicated service transport', async () => {
+  const requests: Array<{name:string;body:unknown}> = [];
+  const adapter = new SupabaseAccountPersistenceAdapter({
+    url:'https://catenglish-fixture.supabase.co',
+    serviceKey:'sb_secret_fixture_not_real',
+    fetcher: async (url,init) => {
+      const name=String(url).split('/').at(-1)!;
+      assert.equal(new Headers(init?.headers).get('apikey'),'sb_secret_fixture_not_real');
+      requests.push({name,body:JSON.parse(String(init?.body))});
+      return Response.json(name==='catenglish_studio_read'?{authorized:false}:true);
+    },
+  });
+  assert.deepEqual(await adapter.readStudio('not-a-hash',30,0),{authorized:false});
+  assert.equal(requests.length,0);
+  assert.deepEqual(await adapter.readStudio('a'.repeat(64),7,50),{authorized:false});
+  assert.equal(await adapter.recordProductEvent('warmup_started'),true);
+  assert.deepEqual(requests,[
+    {name:'catenglish_studio_read',body:{p_token_hash:'a'.repeat(64),p_days:7,p_limit:50,p_offset:50}},
+    {name:'catenglish_record_product_event',body:{p_name:'warmup_started'}},
+  ]);
+});
+
+test('stale cookie from another account cannot receive the first account progress', async () => {
+  const fixture=localSupabaseFixture();
+  const store=new ServerAccountStore(fixture.adapter());
+  const a=await register(store,'account-a');
+  const b=await register(store,'account-b');
+  assert.ok(a.ok && b.ok);
+  const wrong=await store.syncProgress(b.token,{...a.progress,xp:999},undefined,{
+    expectedAccount:{email:a.account.email,playerId:a.account.playerId},
+  });
+  assert.ok(!wrong.ok);assert.equal(wrong.status,403);
+  const valid=await store.getSessionAccount(b.token);
+  assert.ok(valid.ok);assert.notEqual(valid.progress.xp,999);
+});

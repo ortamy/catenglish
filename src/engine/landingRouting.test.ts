@@ -126,7 +126,8 @@ test('LandingView and DashboardView obey two-screen separation without duplicate
   // Dashboard owns heading, sections, mobile accordions, and has no Quick Setup card
   assert.ok(dashboardSource.includes("t('dashboard.title')"));
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
-  assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
+  assert.ok(fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/components/ProfileView.tsx'), 'utf8').includes('dashboard-accordion-diary'));
+  assert.ok(dashboardSource.includes('dashboard-start-guide'));
   assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
 
   // CatStage handles prefers-reduced-motion and IntersectionObserver offscreen pausing

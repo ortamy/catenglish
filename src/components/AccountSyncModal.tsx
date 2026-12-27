@@ -44,7 +44,8 @@ interface AccountSyncModalProps {
   onAccountLoaded: (
     account: LinkedAccountSummary,
     token: string,
-    loadedProgress: UserProgress
+    loadedProgress: UserProgress,
+    mergedGuestProgress?: boolean
   ) => void;
   onSyncNow: () => Promise<boolean>;
   onSignOut: () => void;
@@ -68,8 +69,9 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
   onSyncNow,
   onSignOut,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [mode, setMode] = useState<'link' | 'login'>(initialMode);
+  const [importGuest, setImportGuest] = useState(false);
   const [nicknameInput, setNicknameInput] = useState(nickname);
   const [email, setEmail] = useState('');
   const [passcode, setPasscode] = useState('');
@@ -84,6 +86,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setMode(initialMode);
+    setImportGuest(false);
     setNicknameInput(nickname);
     setError(null);
     setStatusMsg(null);
@@ -171,7 +174,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
         referralCoinsAwarded?: number;
         error?: string;
       };
-      if (!res.ok || !data.account || !data.token) {
+      if (!res.ok || !data.account || !data.token || !data.progress) {
         setError(data.error ?? t('auth.errCreateFailed'));
       } else {
         onNicknameChange?.(data.account.nickname);
@@ -222,7 +225,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           email: cleanEmail,
           password: passcode,
           passcode,
-          guestProgress: redactCloudProgress(progress),
+          ...(importGuest ? { guestProgress: redactCloudProgress(progress) } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -235,7 +238,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
       if (!res.ok || !data.account || !data.token || !data.progress) {
         setError(data.error ?? t('auth.errLoginFailed'));
       } else {
-        onAccountLoaded(data.account, data.token, data.progress);
+        onAccountLoaded(data.account, data.token, data.progress, data.mergedGuestProgress);
         setStatusMsg(
           data.mergedGuestProgress
             ? 'Signed in! Your guest progress and cloud save were merged safely.'
@@ -447,8 +450,14 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
               <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] leading-snug">
                 {mode === 'link'
                   ? t('auth.guestLinkDesc')
-                  : t('auth.guestLoginDesc')}
+                  : (locale === 'ru' ? 'При входе загрузится облачный профиль.' : locale === 'es' ? 'Al iniciar sesión se cargará tu perfil.' : 'Signing in loads your cloud profile.')}
               </p>
+              {mode === 'login' && (
+                <label className="flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-[var(--text-secondary)]">
+                  <input type="checkbox" checked={importGuest} onChange={(e) => setImportGuest(e.target.checked)} />
+                  {locale === 'ru' ? 'Перенести гостевой прогресс в этот аккаунт' : locale === 'es' ? 'Importar el progreso de invitado a esta cuenta' : 'Import this guest progress into my account'}
+                </label>
+              )}
             </div>
 
             <form

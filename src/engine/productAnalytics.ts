@@ -116,7 +116,7 @@ export function trackProductEvent(
         void fetch('/api/analytics/event', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: event.name, meta: event.meta }),
+          body: JSON.stringify({ name: event.name }),
           keepalive: true,
         }).catch(() => {
           // Non-blocking best-effort analytics sink
