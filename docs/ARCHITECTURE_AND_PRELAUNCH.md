@@ -243,3 +243,6 @@ cutover; do not enable paid models or payment redemption.
 **Offline verification:** `node --import tsx --test src/engine/supabaseAccountPersistence.test.ts`
 and `PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test supabase/tests/account_store.test.mjs`
 (PGlite 0.6.4 fixture; no remote database or provider calls).
+
+### Nightly release gates
+The no-deploy `Verify Catenglish` workflow tests all source fixtures, TypeScript, isolated PostgreSQL migration and Vite build on the nightly branch/PR. Cloud Run remains an explicitly enabled existing-service release only (`CATENGLISH_AUTO_DEPLOY=1` and authorized Google Cloud credentials). Deploy env updates preserve unrelated existing secrets/configuration rather than replace the entire environment. No Cloud Run resources, paid services or new Supabase projects were created during this sprint. The free Supabase account has its two active projects already; keep the existing storage and don't switch driver without a dedicated project and data-preserving migration.

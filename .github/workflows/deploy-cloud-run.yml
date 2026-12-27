@@ -19,6 +19,10 @@ jobs:
     name: Verify & Deploy (main only)
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    env:
+      HAS_GCP_KEY: ${{ secrets.GCP_SA_KEY != '' }}
+      HAS_GCP_WIF: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+      DEPLOY_ENABLED: ${{ vars.CATENGLISH_AUTO_DEPLOY == '1' }}
 
     steps:
       - name: Guard main branch only
@@ -54,24 +58,24 @@ jobs:
           npm run build
 
       - name: Authenticate to Google Cloud (Service Account Key)
-        if: ${{ secrets.GCP_SA_KEY != '' }}
+        if: ${{ env.DEPLOY_ENABLED == 'true' && env.HAS_GCP_KEY == 'true' }}
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Authenticate to Google Cloud (Workload Identity Federation)
-        if: ${{ secrets.GCP_SA_KEY == '' && secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        if: ${{ env.DEPLOY_ENABLED == 'true' && env.HAS_GCP_KEY != 'true' && env.HAS_GCP_WIF == 'true' }}
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Setup gcloud CLI
-        if: ${{ secrets.GCP_SA_KEY != '' || secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        if: ${{ env.DEPLOY_ENABLED == 'true' && (env.HAS_GCP_KEY == 'true' || env.HAS_GCP_WIF == 'true') }}
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Build container image & deploy Cloud Run service from main
-        if: ${{ secrets.GCP_SA_KEY != '' || secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
+        if: ${{ env.DEPLOY_ENABLED == 'true' && (env.HAS_GCP_KEY == 'true' || env.HAS_GCP_WIF == 'true') }}
         env:
           SERVICE_NAME: ${{ vars.CLOUD_RUN_SERVICE || 'catenglish' }}
           REGION: ${{ vars.CLOUD_RUN_REGION || 'europe-west2' }}
@@ -87,13 +91,13 @@ jobs:
               --source . \
               --region "${REGION}" \
               --allow-unauthenticated \
-              --set-env-vars "NODE_ENV=production,APP_COMMIT_SHA=${GITHUB_SHA},APP_BRANCH=main" \
-              --set-build-env-vars "VITE_APP_COMMIT=${GITHUB_SHA},VITE_APP_BRANCH=main"
+              --update-env-vars "NODE_ENV=production,APP_COMMIT_SHA=${GITHUB_SHA},APP_BRANCH=main" \
+              --update-build-env-vars "VITE_APP_COMMIT=${GITHUB_SHA},VITE_APP_BRANCH=main"
           if gcloud container images describe "${IMAGE_TAG}" --project "${PROJECT_ID}" >/dev/null 2>&1; then
             gcloud run deploy "${SERVICE_NAME}" \
               --project "${PROJECT_ID}" \
               --image "${IMAGE_TAG}" \
               --region "${REGION}" \
               --allow-unauthenticated \
-              --set-env-vars "NODE_ENV=production,APP_COMMIT_SHA=${GITHUB_SHA},APP_BRANCH=main"
+              --update-env-vars "NODE_ENV=production,APP_COMMIT_SHA=${GITHUB_SHA},APP_BRANCH=main"
           fi
