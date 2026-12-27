@@ -28,8 +28,6 @@ jobs:
       - name: All source fixtures
         run: find src -name '*.test.ts' -print0 | xargs -0 node --import tsx --test
       - name: Isolated real PostgreSQL migration fixture
-        run: |
-          npm install --prefix "$RUNNER_TEMP/catenglish-pg" --no-save --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.4
-          PGLITE_MODULE="$RUNNER_TEMP/catenglish-pg/node_modules/@electric-sql/pglite/dist/index.js" node --test supabase/tests/account_store.test.mjs
+        run: node --test supabase/tests/account_store.test.mjs
       - name: Build
         run: npm run build
