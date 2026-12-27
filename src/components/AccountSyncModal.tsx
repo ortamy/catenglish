@@ -1,3 +1,4 @@
+import { redactCloudProgress } from '../engine/cloudProgressPrivacy';
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -158,7 +159,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           passcode,
           playerId,
           nickname: chosenNickname,
-          progress,
+          progress: redactCloudProgress(progress),
           referralCode: normalizedRef ?? undefined,
         }),
       });
@@ -221,7 +222,7 @@ export const AccountSyncModal: React.FC<AccountSyncModalProps> = ({
           email: cleanEmail,
           password: passcode,
           passcode,
-          guestProgress: progress,
+          guestProgress: redactCloudProgress(progress),
         }),
       });
       const data = (await res.json()) as {

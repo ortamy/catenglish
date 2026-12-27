@@ -105,7 +105,7 @@ Text-to-speech runs off the main thread in `src/audio/kokoroTts.worker.ts`, orch
   - **Frictionless Guest Play + Clear Auth Entry Points**: Visitors play immediately with zero login wall. `TopNav` (`topnav-auth-btn` on desktop), `DashboardView` (`dashboard-auth-prompt`), `ProfileView` (`profile-account-card`), `SettingsModal`, and `AccountSyncModal` provide one-tap Create Account / Log In, editable Cat Nickname on registration, password show/hide toggle, inline validation, and a live Guest Progress Migration Preview (`XP`, `Coins`, `Lessons`, `Outfits`).
   - **Persistent `HttpOnly` Sessions + Startup Hydration**: Passwords are salted and hashed with `crypto.scryptSync` (`N=16384, r=8, p=1`) and verified via `crypto.timingSafeEqual`. Random 32-byte session tokens (`SESSION_TTL_MS = 7 days`) are SHA-256 hashed in durable storage (never stored in browser `localStorage`/`sessionStorage`), issued via `HttpOnly` cookies (`catenglish_session`, `SameSite=None; Secure; Partitioned` over HTTPS / Cloud Run iframes, `SameSite=Lax` on local HTTP) + optional Bearer headers, protected by `verifyCookieCsrf()` (`X-Requested-With: CatenglishApp` / verified `Origin`), and rate-limited (`authRegisterRateLimiter`, `authLoginRateLimiter`, `authSyncRateLimiter`). Startup `GET /api/auth/me` auto-hydrates active sessions without wiping local guest progress on `401`.
   - **Non-Destructive Smart Merge (`mergeUserProgress`)**: Both `POST /api/auth/login` (with `guestProgress`) and startup `/api/auth/me` hydration union-merge local and cloud state (`Math.max` on XP/coins/streaks, union of lessons keeping highest accuracy/completions, union of outfits/crypto items/badges/vocab SRS/custom cards/*Meowland* state).
-  - **Pluggable Durable Persistence (`AccountPersistenceAdapter`)**: Configured via `AUTH_STORAGE_DRIVER` (`file` | `firestore` | `postgres` | `memory` in `.env.example`): atomic temp-rename `FileAccountPersistenceAdapter` for local/dev, `FirestoreRestAccountPersistenceAdapter` (with emulator or GCP service-account/metadata auth) for serverless Cloud Run persistence, and parameterized `PostgresAccountPersistenceAdapter` for Cloud SQL/PostgreSQL (`DATABASE_URL`).
+  - **Pluggable Durable Persistence (`AccountPersistenceAdapter`)**: Configured via `AUTH_STORAGE_DRIVER` (`file` | `firestore` | `postgres` | `supabase` | `memory` in `.env.example`): atomic temp-rename `FileAccountPersistenceAdapter` for local/dev, `FirestoreRestAccountPersistenceAdapter` (with emulator or GCP service-account/metadata auth) for serverless Cloud Run persistence, and parameterized `PostgresAccountPersistenceAdapter` for Cloud SQL/PostgreSQL (`DATABASE_URL`).
 - **Multi-Language UI Localization & Study Scaffolding (`src/i18n/`, `I18nContext.tsx`)**:
   - **Built-In & Extensible Locales**: Supports **English (`en`)**, **Russian (`ru`)**, and **Spanish (`es`)** out of the box via `SUPPORTED_UI_LOCALES`, typed `UiTranslationKey` dictionaries (`src/i18n/locales/en.ts`, `ru.ts`, `es.ts`), automatic `'en'` fallback in `translate()`, and runtime/compile-time extension via `registerLocaleDictionary()` (`EXTENSIBLE_FUTURE_LOCALES` includes `pt`, `fr`, `de`, `tr`). All `src/i18n/*` imports use explicit `.ts` extensions and `import type` for Node 22 ESM compatibility.
   - **Strict UI vs. English Practice Boundary**: UI chrome (`TopNav`, `SettingsModal`, `AccountSyncModal`, `SiteFooter`, `LegalDocsModal`, `DashboardView`, `GamesHubView`, `ProfileView`, `CatOutfitShopView`, `InviteEarnView`, `MysteryDropBanner`, `WordLookupPopover`, `LessonPlayer`, `WordDetectiveView`, `ErrorBoundary`, `CatLoadingStage`, `First60sExperience`, `QuickSessionModal`, `PlategaTariffsSection`, `ShareCatCardPanel`) localizes immediately on switch and updates `document.documentElement.lang`, while **target English lessons, exercise prompts, answer choices, tokens, vocabulary examples, and core English practice content remain strictly in English**.
@@ -184,3 +184,62 @@ The lesson player and quick session use a synchronous, mount-local action gate s
 Stumbles are persisted immediately to preserve progress on early exit. Completion now avoids adding the same live-recorded miss again and confident first-try replays plus successful reviews can clear a resolved review item. Catalog completion only counts current published lessons; a due-review shortcut is independent of the next new lesson and excludes stale/deleted exercises and future dates. Empty lesson catalogs disable the Continue action. A structural audit checks 311 A1–C2 lessons and each canonical answer path, including multi-word sentence-builder segments, without changing target English prompts.
 
 No new dependency or reward currency rule. This is a deterministic learning-quality correction rather than proof of learner outcomes or a real-device rendering benchmark.
+
+### Catenglish Supabase pilot (account, profile and learning persistence)
+
+The existing Catenglish registration, login, HttpOnly session cookies, guest migration,
+profile and sync routes can use a durable **dedicated Catenglish** Supabase database
+without introducing Supabase Auth accounts or duplicating password systems. The
+server-only REST driver uses the existing hashed account/session records, private
+schema with row-level security, and narrowly scoped service-role RPCs. Snapshot
+revision compare-and-swap means multiple server instances cannot silently discard
+one another's account writes; only explicit revision conflicts retry (up to two).
+Transport failures or invalid RPC responses do not fall back to local file data
+or fake successful cloud saves. Browser provider API keys are device-only and
+are redacted before sync and in the server storage path.
+
+**Deployment checklist (do not run against MONO/portfolio):**
+1. Obtain a separate Catenglish Supabase project within the owner's permitted
+   free quota. The current verified organization already has two active free
+   projects (mono-leads and portfolio); free provisioning is blocked pending an
+   owner choice or an available dedicated project. Do not pause/reuse unrelated
+   projects or upgrade to paid automatically.
+2. Before changing the active driver, inspect the current Catenglish storage
+   driver, make an authorized backup of existing account/session/growth records
+   in a secure server-only location and plan a one-time offline import. Never
+   paste password hashes, player PII or keys in chat/GitHub. Keep serving the
+   current deployment until existing-account migration is verified. The new
+   migration is additive/idempotent and initializes an empty pilot store only;
+   it does not import existing data.
+3. Apply `supabase/migrations/001_catenglish_account_store.sql` in the **dedicated
+   Catenglish project**. Verify the three browser-facing roles do not have table
+   access, that anon/authenticated cannot execute the RPCs, and that service_role
+   can execute them. The strict fixture checks SQL replay and CAS conflict behavior.
+4. In the actual server hosting secret settings (not the Vite build or browser),
+   set `AUTH_STORAGE_DRIVER=supabase`, `CATENGLISH_SUPABASE_URL` to the dedicated
+   project HTTPS origin and `CATENGLISH_SUPABASE_SERVICE_ROLE_KEY` to its server-only
+   secret/service_role key. Restart only after backing up/importing trusted state.
+5. Test an isolated synthetic registration, login, profile edit, progress sync,
+   reload, logout, session expiry, and recovery from a temporary DB outage.
+   Confirm no premium crypto grant from browser-supplied item IDs and that
+   `/api/health` identifies the driver (liveness, not proof of a successful DB read).
+   Do not run a real payment or activate production TRON redemption.
+6. If any verification fails, roll back the server configuration to the previous
+   **same backing store** and reconcile any writes; do not reset the database.
+
+This is a compatibility pilot for the current whole-state account persistence
+interface, not a high-scale database design. The single private snapshot is
+bounded to 16 MiB; concurrent writes use optimistic CAS and can temporarily fail
+when there is contention. Normalize accounts, sessions, per-user learning records
+and global rewards into indexed transactional tables before a public high-volume
+launch. Concurrent active devices editing the same profile still use the existing
+progress merge/sync rules. The current system does not provide email ownership
+verification/password reset; those should be implemented with a secure,
+verified migration rather than silently replacing active credentials. Existing
+legacy snapshots that previously contained AI keys should be inventoried and
+keys rotated where necessary. Keep the fallback storage unchanged until safe
+cutover; do not enable paid models or payment redemption.
+
+**Offline verification:** `node --import tsx --test src/engine/supabaseAccountPersistence.test.ts`
+and `PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test supabase/tests/account_store.test.mjs`
+(PGlite 0.6.4 fixture; no remote database or provider calls).

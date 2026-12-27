@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CryptoItemId } from '../types/cryptoStore.ts';
 import type { UserProgress } from '../types/learning.ts';
+import { redactCloudProgress } from './cloudProgressPrivacy.ts';
 import {
   generateReferralCode,
   normalizeReferralCode,
@@ -63,7 +64,7 @@ export interface StoredAccountFile {
 }
 
 export interface AccountPersistenceAdapter {
-  readonly driver: 'file' | 'firestore' | 'postgres' | 'memory';
+  readonly driver: 'file' | 'firestore' | 'postgres' | 'supabase' | 'memory';
   readonly description: string;
   load(): Promise<StoredAccountFile>;
   save(data: StoredAccountFile): Promise<void>;
@@ -97,6 +98,7 @@ export function migrateStoredAccountFile(raw: unknown): StoredAccountFile {
   // Ensure every existing account has an indexed referral code (v1/v2 migration)
   for (const [emailKey, rec] of Object.entries(accounts)) {
     if (!rec || typeof rec !== 'object') continue;
+    if (rec.progress) rec.progress = redactCloudProgress(rec.progress);
     const candidateCode =
       normalizeReferralCode(rec.referralCode) ??
       normalizeReferralCode(rec.progress?.socialGrowth?.myReferralCode) ??
@@ -191,8 +193,9 @@ export class FileAccountPersistenceAdapter implements AccountPersistenceAdapter 
     try {
       const raw = await fs.promises.readFile(this.storePath, 'utf8');
       return migrateStoredAccountFile(JSON.parse(raw));
-    } catch {
-      return createEmptyStoredAccountFile();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return createEmptyStoredAccountFile();
+      throw new Error('Local account storage could not be read.');
     }
   }
 
@@ -432,10 +435,97 @@ export class PostgresAccountPersistenceAdapter implements AccountPersistenceAdap
   }
 }
 
+/** A known compare-and-swap miss; no write occurred. Safe to reload and retry. */
+export class AccountStorageConflictError extends Error {
+  constructor() {
+    super('Account snapshot changed. Retry with fresh progress.');
+    this.name = 'AccountStorageConflictError';
+  }
+}
+
+/** Server-only bounded Supabase REST transport. No client SDK/service key is bundled. */
+export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdapter {
+  readonly driver = 'supabase' as const;
+  readonly description = 'Catenglish Supabase private account store (revision CAS)';
+  private readonly baseUrl: string;
+  private readonly serviceKey: string;
+  private readonly revisions = new WeakMap<StoredAccountFile, number>();
+  constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch }) {
+    const url = new URL(config.url);
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+        url.pathname !== '/' || !/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname) || url.port) {
+      throw new Error('CATENGLISH_SUPABASE_URL must be the dedicated HTTPS Supabase project origin.');
+    }
+    const key = config.serviceKey.trim();
+    // Accept the supported server key formats, not the publishable/anon key.
+    let validRole = key.startsWith('sb_secret_');
+    if (!validRole && key.split('.').length === 3) {
+      try {
+        validRole = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8')).role === 'service_role';
+      } catch { /* reject malformed JWT */ }
+    }
+    if (!validRole) throw new Error('CATENGLISH_SUPABASE_SERVICE_ROLE_KEY requires a server-only service key.');
+    this.baseUrl = url.origin;
+    this.serviceKey = key;
+    this.fetcher = config.fetcher ?? fetch;
+  }
+  private readonly fetcher: typeof fetch;
+
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write', body: object): Promise<unknown> {
+    const headers: Record<string, string> = {
+      apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
+    };
+    // New opaque sb_secret_ API keys are routed via the gateway apikey header.
+    // Legacy service_role JWTs also use the Authorization bearer header.
+    if (!this.serviceKey.startsWith('sb_secret_')) headers.Authorization = `Bearer ${this.serviceKey}`;
+    const response = await this.fetcher(`${this.baseUrl}/rest/v1/rpc/${name}`, {
+      method: 'POST', headers, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000), redirect: 'error',
+    });
+    if (!response.ok) throw new Error(`Catenglish account storage unavailable (HTTP ${response.status}).`);
+    return response.json();
+  }
+
+  async load(): Promise<StoredAccountFile> {
+    const value = await this.rpc('catenglish_account_store_read', {}) as {
+      revision?: unknown; payload?: unknown;
+    } | null;
+    const payload = value?.payload as Record<string, unknown> | undefined;
+    const fields = ['accounts', 'sessions', 'referralCodes', 'claimedSocialPosts',
+      'socialCooldownByActor', 'claimedCryptoPayments'];
+    if (!value || typeof value.revision !== 'number' || !Number.isSafeInteger(value.revision) ||
+        value.revision < 0 || !payload || payload.version !== 3 ||
+        fields.some((key) => !payload[key] || typeof payload[key] !== 'object' || Array.isArray(payload[key]))) {
+      throw new Error('Catenglish account storage returned an invalid snapshot.');
+    }
+    const snapshot = migrateStoredAccountFile(payload);
+    this.revisions.set(snapshot, value.revision);
+    return snapshot;
+  }
+
+  async save(data: StoredAccountFile): Promise<void> {
+    const revision = this.revisions.get(data);
+    if (revision === undefined) throw new Error('Account storage write requires its own fresh loaded snapshot.');
+    const result = await this.rpc('catenglish_account_store_write', {
+      p_expected_revision: revision, p_payload: data,
+    });
+    if (result === false) throw new AccountStorageConflictError();
+    if (result !== true) throw new Error('Invalid account storage write confirmation.');
+    this.revisions.set(data, revision + 1);
+  }
+}
+
 export function createAccountPersistenceAdapterFromEnv(
   fallbackDataDir: string
 ): AccountPersistenceAdapter {
   const driver = (process.env.AUTH_STORAGE_DRIVER || 'auto').trim().toLowerCase();
+
+  if (driver === 'supabase') {
+    return new SupabaseAccountPersistenceAdapter({
+      url: process.env.CATENGLISH_SUPABASE_URL?.trim() || '',
+      serviceKey: process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY?.trim() || '',
+    });
+  }
 
   if (driver === 'memory') {
     return new MemoryAccountPersistenceAdapter();
@@ -443,9 +533,8 @@ export function createAccountPersistenceAdapterFromEnv(
 
   if (driver === 'postgres') {
     const databaseUrl = process.env.DATABASE_URL?.trim() || '';
-    if (databaseUrl) {
-      return new PostgresAccountPersistenceAdapter(databaseUrl);
-    }
+    if (!databaseUrl) throw new Error('DATABASE_URL is required for explicit postgres auth storage.');
+    return new PostgresAccountPersistenceAdapter(databaseUrl);
   }
 
   const firestoreProjectId =
@@ -454,7 +543,8 @@ export function createAccountPersistenceAdapterFromEnv(
     process.env.GOOGLE_CLOUD_PROJECT?.trim() ||
     '';
 
-  if (driver === 'firestore' && firestoreProjectId) {
+  if (driver === 'firestore') {
+    if (!firestoreProjectId) throw new Error('AUTH_FIRESTORE_PROJECT_ID is required for explicit firestore auth storage.');
     return new FirestoreRestAccountPersistenceAdapter({
       projectId: firestoreProjectId,
       collection: process.env.AUTH_FIRESTORE_COLLECTION?.trim() || 'catenglish_auth',
@@ -479,5 +569,6 @@ export function createAccountPersistenceAdapterFromEnv(
     }
   }
 
+  if (driver !== 'file' && driver !== 'auto') throw new Error('Unknown AUTH_STORAGE_DRIVER.');
   return new FileAccountPersistenceAdapter(fallbackDataDir);
 }
