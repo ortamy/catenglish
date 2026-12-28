@@ -137,3 +137,11 @@ credentials are used. It confirms an empty target cannot begin listening,
 and verifies `/studio`, previous-password login, cross-account rejection,
 progress sync/reload, ordinary-user admin denial, and session logout. It
 is not a visual browser or live production test.
+
+## Owner metrics (migration 005/006)
+The owner cabinet has five sections: Overview, Payments, Users, Analytics, Settings.
+- visit_started measures reported per-tab browser sessions; landing_viewed measures landing displays, not unique human visitors. No device ID, email, IP, cross-site tracker or raw metadata is stored. Counts before tracking started are unknown; no attribution or unique visitor rate is inferred.
+- Funnel cards show raw first-party selections, account registrations, lesson completion events, checkout starts and provider confirmations. The cohort metric counts confirmed orders among checkouts created in the period, not a visitor-to-paid conversion rate.
+- Gross confirmed RUB is the total for distinct orders with an independently verified CONFIRMED event, dated by first receipt, before commissions/refunds. Pending, canceled and ordinary in-game purchase events never count as paid. Partially refunded/chargeback states are visible; exact refund amounts and net proceeds cannot be derived from current provider schema. The journal shows at most 50 records and excludes payer emails, provider links and any secret.
+- Admin RPC checks the legacy session and private immutable admin UUID. Older databases without the owner reporting RPC render “unavailable”, not zero money. Use migration 005/006 only after preserving the legacy store; never enable Platega until merchant and real test verification. Owner credentials must be the verified owner-controlled CatEnglish account, not a generated shared password. Role is assigned using the UUID after successful verified sign-in; ordinary accounts cannot view any counts.
+- Local QA: node --test supabase/tests/studio_business.test.mjs and node --test scripts/account-entry.test.mjs. The browser fixture optionally seeds a synthetic 149 RUB confirmation only in isolated PGlite; it never calls payment APIs. Do not inject these fixtures in production.

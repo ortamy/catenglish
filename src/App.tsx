@@ -244,7 +244,7 @@ import {
   updateMeowlandProgressInProgress,
 } from './engine/progressEngine';
 import type { SpotlightGameModeId } from './engine/dailySpotlightEngine';
-import { trackProductEvent } from './engine/productAnalytics';
+import { reportVisitOnce, trackProductEvent } from './engine/productAnalytics';
 import { hasSavedUserProfile, resolveInitialLandingState } from './engine/landingRouting';
 import {
   completeIslandChallengeInProgress,
@@ -502,6 +502,7 @@ const ActiveModeBreadcrumb: React.FC<{
 };
 
 export default function App() {
+  useEffect(()=>{reportVisitOnce();},[]);
   const [progress, setProgress] = useState<UserProgress>(() => loadProgress());
   const latestProgressRef = useRef<UserProgress>(progress);
   latestProgressRef.current = progress;
@@ -2033,7 +2034,7 @@ export default function App() {
         })
       );
 
-      if (prevLessonCount === 0 && Object.keys(nextProgress.lessonRecords).length > 0) {
+      if (prevLessonCount === 0 && (latestProgressRef.current.kidsAdventureCompletedIds?.length??0)===0 && Object.keys(nextProgress.lessonRecords).length > 0) {
         trackProductEvent('first_lesson_completed', {
           lessonId: activeLesson.id,
           level: activeLesson.estimatedLevel,
@@ -2787,7 +2788,16 @@ export default function App() {
                 setShowLanding(false);
                 if (latestProgressRef.current.track !== 'kids' || latestProgressRef.current.learnerFor !== 'child' || !latestProgressRef.current.onboardingConfirmed) updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
               }}
-              onComplete={(id)=>updateProgress(p=>recordKidsAdventure(p,id))}
+              onAdventureStart={()=>trackProductEvent('kids_adventure_started')}
+              onComplete={(id)=>{
+                const before=latestProgressRef.current;
+                const first=(before.kidsAdventureCompletedIds?.length??0)===0 && Object.keys(before.lessonRecords??{}).length===0;
+                const recorded=updateProgress(p=>recordKidsAdventure(p,id));
+                if(recorded.kidsAdventureCompletedIds?.includes(id)){
+                  trackProductEvent('kids_adventure_completed');
+                  if(first)trackProductEvent('first_lesson_completed');
+                }
+              }}
               onSpeak={handleSpeak}
               onStop={stopSpeaking}
               onToggleVoice={()=>updateProgress(p=>({...p,voiceEnabled:!p.voiceEnabled}))}

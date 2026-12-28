@@ -1,6 +1,7 @@
 // Local HTTP smoke only: intercept the fixture RPC host with actual isolated
 // PostgreSQL. No production credentials, network or backing store are used.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { MemoryAccountPersistenceAdapter } from '../../src/engine/accountPersistenceAdapter.ts';
@@ -10,7 +11,7 @@ import { inspect, transfer } from '../import-legacy-accounts.mjs';
 
 const pg = new PGlite();
 await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql']) {
+for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql']) {
   await pg.exec(await readFile(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 await pg.exec('set role service_role');
@@ -18,6 +19,7 @@ const queries = {
   catenglish_account_store_read: ['select public.catenglish_account_store_read() as result', () => []],
   catenglish_account_store_write: ['select public.catenglish_account_store_write($1,$2::jsonb) as result', b => [b.p_expected_revision, JSON.stringify(b.p_payload)]],
   catenglish_studio_read: ['select public.catenglish_studio_read($1,$2,$3,$4) as result', b => [b.p_token_hash,b.p_days,b.p_limit,b.p_offset]],
+  catenglish_studio_business_read: ['select public.catenglish_studio_business_read($1,$2) as result', b=>[b.p_token_hash,b.p_days]],
   catenglish_record_product_event: ['select public.catenglish_record_product_event($1) as result', b => [b.p_name]],
 };
 const rpc = async (name, body = {}) => {
@@ -32,8 +34,22 @@ if (process.env.CATENGLISH_TEST_EMPTY_STORE !== '1') {
   progress.xp = 321;
   const account = await store.registerAccount({ email: 'legacy@example.invalid', password: 'fixture-password-only', playerId: 'fixture-legacy', nickname: 'Test Legacy', progress });
   assert.ok(account.ok);
+  const owner=await store.registerAccount({email:'owner@example.invalid',password:'fixture-admin-password-only',playerId:'fixture-owner',nickname:'Test Owner',progress:createInitialProgress('adults')});
+  assert.ok(owner.ok);
   const source = inspect(Buffer.from(JSON.stringify(await legacy.load())));
-  assert.equal((await transfer(source, rpc, { apply: true, expectedHash: source.sha256, expectedAccounts: 1 })).status, 'verified-import');
+  assert.equal((await transfer(source, rpc, { apply: true, expectedHash: source.sha256, expectedAccounts: 2 })).status, 'verified-import');
+  await pg.exec('reset role');
+  await pg.query("insert into catenglish_private.user_roles(account_id,role) select id,'admin' from catenglish_private.accounts where account_key=$1",['owner@example.invalid']);
+  await pg.exec('set role service_role');
+  if(process.env.CATENGLISH_TEST_BUSINESS_SAMPLE==='1'){
+    // Synthetic browser fixture only, local PGlite. No provider API or real funds.
+    const tokenHash=createHash('sha256').update(account.token).digest('hex');
+    const created=(await pg.query('select public.catenglish_platega_start($1,$2,$3) as result',[tokenHash,'11111111-1111-4111-8111-111111111111','mini-coin-pouch'])).rows[0].result;
+    assert.ok(created.orderId);
+    const paid=(await pg.query('select public.catenglish_platega_apply($1,$2,$3,$4,$5,$6) as result',[created.orderId,'22222222-2222-4222-8222-222222222222',149,'RUB','CONFIRMED','local-fixture'])).rows[0].result;
+    assert.equal(paid.granted,true);
+    for(const name of ['visit_started','landing_viewed','audience_age_adults','audience_setup_started','quicksetup_completed','first_lesson_completed'])await rpc('catenglish_record_product_event',{p_name:name});
+  }
 }
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));

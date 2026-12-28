@@ -1,0 +1,46 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+const migration=n=>readFileSync(new URL('../migrations/'+n,import.meta.url),'utf8');
+const hash='a'.repeat(64),otherHash='b'.repeat(64);
+const request='11111111-1111-4111-8111-111111111111',provider='22222222-2222-4222-8222-222222222222';
+test('Studio financial metrics count each provider-confirmed order once, preserve gross on refunds, and require admin authorization',async()=>{
+ const db=new PGlite();const v=async(q,p=[]) => (await db.query(q,p)).rows[0].v;
+ const read=()=>v('select public.catenglish_account_store_read() v');
+ const business=(h,days=30)=>v('select public.catenglish_studio_business_read($1,$2) v',[h,days]);
+ try{
+  await db.exec('create role anon;create role authenticated;create role service_role bypassrls;');
+  await db.exec(migration('001_catenglish_account_store.sql'));
+  const p=(await read()).payload,now=new Date().toISOString(),email='buyer@example.invalid',other='other@example.invalid';
+  const user=(email,playerId)=>({emailNormalized:email,emailDisplay:email,playerId,nickname:'Fixture',linkedAt:now,lastSyncedAt:now,progress:{coins:60,xp:0}});
+  p.accounts[email]=user(email,'one');p.accounts[other]=user(other,'two');
+  p.sessions[hash]={emailNormalized:email,playerId:'one',tokenHashHex:hash,expiresAt:Date.now()+3600000};
+  p.sessions[otherHash]={emailNormalized:other,playerId:'two',tokenHashHex:otherHash,expiresAt:Date.now()+3600000};
+  assert.equal(await v('select public.catenglish_account_store_write($1,$2::jsonb) v',[0,JSON.stringify(p)]),true);
+  for(const m of ['002_catenglish_relational_studio.sql','003_catenglish_platega.sql','004_catenglish_audience_counts.sql','005_catenglish_studio_business.sql','006_catenglish_visit_learning_counts.sql'])await db.exec(migration(m));
+  const admin=await v('select id v from catenglish_private.accounts where account_key=$1',[email]);
+  await db.query("insert into catenglish_private.user_roles(account_id,role) values($1,'admin')",[admin]);
+  await db.exec('set role anon');await assert.rejects(business(hash));await db.exec('reset role;set role authenticated');await assert.rejects(business(hash));
+  await db.exec('reset role;set role service_role');
+  assert.deepEqual(await business(otherHash),{authorized:false});
+  assert.deepEqual(await business('bad'),{authorized:false});
+  const empty=await business(hash,7);assert.equal(empty.authorized,true);assert.equal(empty.confirmedGrossRub,0);assert.equal(empty.daily.length,7);assert.equal(empty.visitCoverageSince,null);
+  const o=await v('select public.catenglish_platega_start($1,$2,$3) v',[hash,request,'mini-coin-pouch']);
+  const apply=(status,key)=>v('select public.catenglish_platega_apply($1,$2,$3,$4,$5,$6) v',[o.orderId,provider,149,'RUB',status,key]);
+  await apply('CONFIRMED','one');await apply('CONFIRMED','duplicate');await apply('PARTIALLY_REFUNDED','partial');
+  await v('select public.catenglish_platega_start($1,$2,$3) v',[otherHash,'33333333-3333-4333-8333-333333333333','starter-coin-pouch']);
+  for(const evt of ['visit_started','landing_viewed','kids_adventure_started','kids_adventure_completed'])assert.equal(await v('select public.catenglish_record_product_event($1) v',[evt]),true);
+  assert.equal(await v('select public.catenglish_record_product_event($1) v',['unknown_visit_id']),false);
+  const b=await business(hash,7);
+  assert.equal(b.confirmedGrossRub,149);
+  assert.equal(b.confirmedPayments,1);
+  assert.equal(b.checkoutsStarted,2);assert.equal(b.checkoutsConfirmed,1);assert.equal(b.unresolvedOrders,1);
+  assert.equal(b.paymentIssues,1);assert.equal(b.coinsGrantedOrders,1);assert.equal(b.daily.at(-1).confirmedGrossRub,149);
+  assert.equal(b.recentOrders.length,2);assert.ok(b.visitCoverageSince);assert.ok(b.landingCoverageSince);
+  assert.equal(b.recentOrders.find(x=>x.orderId===o.orderId).state,'partially_refunded');
+  for(const secret of [email,other,hash,provider,'paymentUrl','payerEmail'])assert.equal(JSON.stringify(b).includes(secret),false);
+  await db.exec('reset role');await db.query("delete from catenglish_private.user_roles where account_id=$1",[admin]);
+  assert.deepEqual(await business(hash),{authorized:false});
+ }finally{await db.close();}
+});
