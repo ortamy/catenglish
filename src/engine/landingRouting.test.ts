@@ -69,10 +69,10 @@ test('resolveInitialLandingState routes fresh guests to Landing, returning users
     true
   );
 
-  // Returning user (saved profile or visited Landing) -> Dashboard
+  // A visit alone is not an established learner; a saved profile is.
   assert.equal(
     resolveInitialLandingState('', { visitedLanding: true, hasSavedProfile: false }),
-    false
+    true
   );
   assert.equal(
     resolveInitialLandingState('', { visitedLanding: false, hasSavedProfile: true }),
@@ -85,7 +85,7 @@ test('resolveInitialLandingState routes fresh guests to Landing, returning users
     true
   );
 
-  // Deep links always open the app shell directly without getting trapped on Landing
+  // New visitors see the landing even with deep links; existing learners keep deep links.
   for (const search of [
     '?cinema=1',
     '?town=1',
@@ -98,9 +98,10 @@ test('resolveInitialLandingState routes fresh guests to Landing, returning users
   ]) {
     assert.equal(
       resolveInitialLandingState(search, { visitedLanding: false, hasSavedProfile: false }),
-      false,
-      `Expected ${search} to bypass Landing`
+      true,
+      `Expected new visitor ${search} to begin at Landing`
     );
+    assert.equal(resolveInitialLandingState(search,{visitedLanding:true,hasSavedProfile:true}),false);
   }
 });
 
@@ -126,7 +127,8 @@ test('LandingView and DashboardView obey two-screen separation without duplicate
   // Dashboard owns heading, sections, mobile accordions, and has no Quick Setup card
   assert.ok(dashboardSource.includes("t('dashboard.title')"));
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
-  assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
+  assert.ok(fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/components/ProfileView.tsx'), 'utf8').includes('dashboard-accordion-diary'));
+  assert.ok(dashboardSource.includes('dashboard-start-guide'));
   assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
 
   // CatStage handles prefers-reduced-motion and IntersectionObserver offscreen pausing

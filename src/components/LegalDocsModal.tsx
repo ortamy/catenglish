@@ -8,6 +8,7 @@ import {
   TERMS_OF_USE_SECTIONS,
 } from '../config/legalAndModerationConfig';
 import { useI18n } from '../context/I18nContext';
+import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { QUIET_BACKDROP_PRESET, QUIET_DIALOG_PRESET } from '../engine/quietMotion';
 import type { LegalDocTab } from '../types/platega';
 
@@ -209,6 +210,13 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
                     ? LEGAL_SUPPORT_CONFIG.supportHoursRu
                     : LEGAL_SUPPORT_CONFIG.supportHours}
                 </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
+                  {t('legal.officialChannels')}
+                </p>
+                <OfficialSocialLinks placement="legal-support" />
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-2 text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">

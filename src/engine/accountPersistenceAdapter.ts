@@ -450,7 +450,9 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   private readonly baseUrl: string;
   private readonly serviceKey: string;
   private readonly revisions = new WeakMap<StoredAccountFile, number>();
-  constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch }) {
+  private readonly minimumImportedAccounts: number | undefined;
+  constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch;
+    importGate?: { projectRef: string; minimumAccounts: number } }) {
     const url = new URL(config.url);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
         url.pathname !== '/' || !/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname) || url.port) {
@@ -465,13 +467,21 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
       } catch { /* reject malformed JWT */ }
     }
     if (!validRole) throw new Error('CATENGLISH_SUPABASE_SERVICE_ROLE_KEY requires a server-only service key.');
+    if (config.importGate) {
+      const { projectRef, minimumAccounts } = config.importGate;
+      if (!/^[a-z0-9-]+$/.test(projectRef) || url.hostname !== `${projectRef}.supabase.co` ||
+          !Number.isSafeInteger(minimumAccounts) || minimumAccounts < 1) {
+        throw new Error('Invalid Catenglish imported-store project or expected account count.');
+      }
+      this.minimumImportedAccounts = minimumAccounts;
+    }
     this.baseUrl = url.origin;
     this.serviceKey = key;
     this.fetcher = config.fetcher ?? fetch;
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -484,6 +494,34 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     });
     if (!response.ok) throw new Error(`Catenglish account storage unavailable (HTTP ${response.status}).`);
     return response.json();
+  }
+
+  async plategaReady(): Promise<boolean> {
+    // Only an imported, explicitly gated account store can accept money.
+    return this.minimumImportedAccounts !== undefined && (await this.rpc('catenglish_platega_ready', {})) === true;
+  }
+  plategaStart(hash:string, request:string, tariff:string) {
+    return this.rpc('catenglish_platega_start',{p_hash:hash,p_request:request,p_tariff:tariff});
+  }
+  plategaRead(hash:string, order:string) {
+    return this.rpc('catenglish_platega_read',{p_hash:hash,p_order:order});
+  }
+  plategaBind(order:string, provider:string, url:string) {
+    return this.rpc('catenglish_platega_bind',{p_order:order,p_provider:provider,p_url:url});
+  }
+  plategaApply(v:{orderId:string;providerId:string;amount:number;currency:string;status:string},eventKey:string) {
+    return this.rpc('catenglish_platega_apply',{p_order:v.orderId,p_provider:v.providerId,p_amount:v.amount,p_currency:v.currency,p_status:v.status,p_event_key:eventKey});
+  }
+
+  async readStudio(tokenHash: string, days: number, offset: number): Promise<unknown> {
+    if (!/^[a-f0-9]{64}$/.test(tokenHash)) return { authorized: false };
+    return this.rpc('catenglish_studio_read', {
+      p_token_hash: tokenHash, p_days: days, p_limit: 50, p_offset: offset,
+    });
+  }
+
+  async recordProductEvent(name: string): Promise<boolean> {
+    return (await this.rpc('catenglish_record_product_event', { p_name: name })) === true;
   }
 
   async load(): Promise<StoredAccountFile> {
@@ -501,6 +539,18 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     const snapshot = migrateStoredAccountFile(payload);
     this.revisions.set(snapshot, value.revision);
     return snapshot;
+  }
+
+  // Verify a new deployment cannot begin serving against an empty, wrong or
+  // unreachable database. A count floor is checked on startup, not on every
+  // successful account save. It supplements (never replaces) full import readback.
+  async verifyStorageReady(): Promise<void> {
+    const snapshot = await this.load();
+    const revision = this.revisions.get(snapshot);
+    if (this.minimumImportedAccounts !== undefined &&
+        ((revision ?? 0) < 1 || Object.keys(snapshot.accounts).length < this.minimumImportedAccounts)) {
+      throw new Error('Catenglish imported-store readiness check failed; do not switch production.');
+    }
   }
 
   async save(data: StoredAccountFile): Promise<void> {
@@ -521,7 +571,16 @@ export function createAccountPersistenceAdapterFromEnv(
   const driver = (process.env.AUTH_STORAGE_DRIVER || 'auto').trim().toLowerCase();
 
   if (driver === 'supabase') {
+    const projectRef = process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF?.trim() || '';
+    const count = process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS?.trim() || '';
+    const requireImportGate = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE) ||
+      process.env.SERVE_DIST === 'true';
+    if ((requireImportGate || projectRef || count) &&
+        (!projectRef || !/^[1-9][0-9]*$/.test(count) || !Number.isSafeInteger(Number(count)))) {
+      throw new Error('Production Supabase requires the verified migration project ref and a positive imported account count.');
+    }
     return new SupabaseAccountPersistenceAdapter({
+      importGate: projectRef && count ? { projectRef, minimumAccounts: Number(count) } : undefined,
       url: process.env.CATENGLISH_SUPABASE_URL?.trim() || '',
       serviceKey: process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY?.trim() || '',
     });

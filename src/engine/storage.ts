@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import {
   isValidCatDecorId,
   isValidCatEmoteId,
@@ -36,14 +37,22 @@ const STORAGE_KEY = 'catenglish_progress_v2';
 const LEGACY_KEY = 'catenglish_progress_v1';
 const LANDING_VISITED_KEY = 'catenglish_landing_visited_v1';
 
-export function loadProgress(): UserProgress {
+// Only select an account scope after the server has authenticated that account.
+export function accountProgressScope(account: { email: string; playerId: string }): string {
+  return `catenglish_account_progress_v1:${encodeURIComponent(account.email.trim().toLowerCase())}:${encodeURIComponent(account.playerId)}`;
+}
+
+export function hasAccountProgress(scope: string): boolean {
+  try { return typeof window !== 'undefined' && window.localStorage.getItem(scope) !== null; } catch { return false; }
+}
+
+export function loadProgress(scope?: string): UserProgress {
   if (typeof window === 'undefined') {
     return createInitialProgress('teens');
   }
   try {
     const raw =
-      window.localStorage.getItem(STORAGE_KEY) ??
-      window.localStorage.getItem(LEGACY_KEY);
+      scope ? window.localStorage.getItem(scope) : (window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_KEY));
     if (!raw) {
       return createInitialProgress('teens');
     }
@@ -74,6 +83,7 @@ export function loadProgress(): UserProgress {
       uiChirpVolume: clampAudioVolume(parsed.uiChirpVolume, 1.0),
       speechVolume: clampAudioVolume(parsed.speechVolume, 1.0),
       lessonRecords: migratedRecords,
+      kidsAdventureCompletedIds: mergeKidsAdventureIds(parsed.kidsAdventureCompletedIds),
       solvedDetectiveIds: Array.isArray(parsed.solvedDetectiveIds)
         ? parsed.solvedDetectiveIds
         : [],
@@ -656,18 +666,27 @@ function sanitizeAiProviderConfig(raw: unknown): AiProviderConfig {
   };
 }
 
-export function saveProgress(progress: UserProgress): void {
+export function saveProgress(progress: UserProgress, scope?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    window.localStorage.setItem(scope ?? STORAGE_KEY, JSON.stringify(progress));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-export function clearProgress(): UserProgress {
+export function consumeGuestProgress(): UserProgress {
   const fresh = createInitialProgress('teens');
-  saveProgress(fresh);
+  try {
+    window.localStorage.removeItem(LEGACY_KEY);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+  } catch { /* private browsing */ }
+  return fresh;
+}
+
+export function clearProgress(scope?: string): UserProgress {
+  const fresh = createInitialProgress('teens');
+  saveProgress(fresh, scope);
   return fresh;
 }
 

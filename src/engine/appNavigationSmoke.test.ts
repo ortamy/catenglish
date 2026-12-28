@@ -381,6 +381,8 @@ test('All 9 interactive mode titles stay unified across catalog, DashboardView, 
   );
   assert.ok(workflowSource.includes('- main'));
   assert.ok(workflowSource.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(workflowSource.includes("github.event_name == 'workflow_dispatch'"));
+  assert.ok(workflowSource.includes("vars.CATENGLISH_LEGACY_MIGRATION_VERIFIED == '1'"));
 
   const serverSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'server.ts'), 'utf8');
   assert.ok(serverSource.includes('no-store, no-cache, must-revalidate'));

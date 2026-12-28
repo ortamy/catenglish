@@ -49,6 +49,10 @@ export interface LegalDocumentSection {
   bodyEn: string;
 }
 
+export const OFFICIAL_TELEGRAM_CHANNEL_URL = 'https://t.me/catenglishtv';
+export const OFFICIAL_YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@catenglish_tv';
+export const OFFICIAL_GITHUB_REPO_URL = 'https://github.com/ortamy/catenglish';
+
 export const LEGAL_SUPPORT_CONFIG = {
   projectName: 'Catenglish',
   effectiveDate: '2026-12-13',
@@ -121,7 +125,7 @@ export const TERMS_OF_USE_SECTIONS: LegalDocumentSection[] = [
     bodyRu:
       'После активации приёма платежей подтверждённые пакеты монет зачисляются на привязанный профиль после получения верифицированного уведомления (webhook) от Platega. По вопросам ошибочных списаний, чеков или возврата средств в соответствии с законодательством обращайтесь напрямую в службу поддержки: support@catenglish.app.',
     bodyEn:
-      'Once live payments are activated, verified coin packs are credited to your synced profile upon receipt of a cryptographically verified Platega webhook confirmation. For duplicate charges, receipt questions, or refund requests, contact direct support at support@catenglish.app.',
+      'Once live payments are activated, verified coin packs are credited to your synced profile after the server independently verifies payment with Platega and records the credit. For duplicate charges, receipt questions, or refund requests, contact direct support at support@catenglish.app.',
   },
   {
     headingRu: '4. Правила сообщества и ограничения',

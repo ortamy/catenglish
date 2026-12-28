@@ -213,3 +213,89 @@ html[data-theme-switching="true"] *::after {
   }
 }
 
+
+/* Kids: one task, large targets, no economy or dashboard clutter. */
+.ce-kids{--kids-ink:#142b29;--kids-muted:#526a65;--kids-accent:#087c5b;--kids-line:#d9e5df;background:#f8faf9;color:var(--kids-ink);min-height:100dvh;display:flex;flex-direction:column;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+.ce-kids *, .ce-kids *::before,.ce-kids *::after{box-sizing:border-box}
+.ce-kids button{cursor:pointer;touch-action:manipulation}
+.ce-kids button:focus-visible,.ce-kids input:focus-visible{outline:3px solid #087c5b;outline-offset:3px}
+.ce-kids button:disabled{cursor:default}
+.ce-kids-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,4vw,48px);background:white;border-bottom:1px solid var(--kids-line)}
+.ce-kids-brand{display:flex;align-items:center;gap:8px;font-family:Outfit,system-ui,sans-serif;font-weight:800;font-size:clamp(20px,4vw,27px);border:0;background:transparent}
+.ce-kids-header-right{display:flex;align-items:center;gap:10px}
+.ce-kids-stars{display:flex;align-items:center;gap:6px;font-weight:800}
+.ce-kids-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border:1px solid var(--kids-line);background:white;border-radius:14px;color:var(--kids-ink)}
+.ce-kids-main{width:min(100%,1050px);padding:clamp(16px,4vw,32px) clamp(14px,4vw,32px) 24px;margin:0 auto;flex:1;min-width:0}
+.ce-kids h1,.ce-kids h2{font-family:Outfit,system-ui,sans-serif;line-height:1.15;font-weight:800;letter-spacing:-.025em;margin:0}
+.ce-kids h1{font-size:clamp(28px,5vw,52px)} .ce-kids h2{font-size:clamp(22px,3vw,30px)}
+.ce-kids p{font-size:clamp(16px,2vw,19px);line-height:1.45;color:var(--kids-muted);margin:8px 0 16px}
+.ce-kids-home{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;background:white;border:1px solid var(--kids-line);border-radius:28px;overflow:hidden;min-height:420px;align-items:center}
+.ce-kids-hero-copy{display:flex;flex-direction:column;align-items:flex-start;padding:clamp(20px,4vw,44px);gap:12px}
+.ce-kids-kicker{font-size:12px;font-weight:800;letter-spacing:.16em;color:var(--kids-accent)}
+.ce-kids-hero-copy small{font-size:14px;color:var(--kids-muted)}
+.ce-kids-hero-scene{min-height:260px;height:100%;max-height:430px;background:#e9f4ee;overflow:hidden}
+.ce-kids-button{min-height:52px;min-width:48px;border:1px solid var(--kids-line);border-radius:16px;padding:12px 18px;background:#fff;color:var(--kids-ink);font-size:17px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:10px;line-height:1.2;white-space:nowrap}
+.ce-kids-primary{background:var(--kids-accent);color:#fff;border-color:var(--kids-accent);min-height:60px;font-size:21px;padding:14px 24px}
+.ce-kids-button:not(:disabled):hover,.ce-kids-icon:hover{border-color:var(--kids-accent)}
+.ce-kids-primary:not(:disabled):hover{background:#06674d}
+.ce-kids-home-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.ce-kids-home-shortcuts button{display:flex;align-items:center;gap:12px;min-height:82px;background:white;border:1px solid var(--kids-line);border-radius:20px;padding:16px;text-align:left;font-size:19px}
+.ce-kids-home-shortcuts button svg:first-child{color:var(--kids-accent);flex:none}
+.ce-kids-home-shortcuts button svg:last-child{margin-left:auto;flex:none}
+.ce-kids-nav{display:flex;align-items:center;justify-content:center;gap:clamp(8px,4vw,48px);position:sticky;bottom:0;z-index:12;border-top:1px solid var(--kids-line);background:#fff;padding:6px 8px max(8px,env(safe-area-inset-bottom));width:100%}
+.ce-kids-nav button{min-height:58px;min-width:0;flex:0 1 145px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--kids-muted);font-size:clamp(11px,2.2vw,15px);font-weight:700;border-radius:12px;padding:5px 2px;background:none;border:0}
+.ce-kids-nav button[aria-current=page]{color:#065c43;background:#e6f4ec}
+.ce-kids-map,.ce-kids-game-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.ce-kids-map-card,.ce-kids-game-card{border-radius:20px;border:1px solid var(--kids-line);background:white;overflow:hidden;text-align:left;display:flex;flex-direction:column;position:relative;min-width:0}
+.ce-kids-thumb{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#f4f7f5}
+.ce-kids-map-card>span,.ce-kids-game-card>span{display:flex;align-items:center;gap:9px;padding:13px 14px;min-height:64px;font-size:17px;flex:1}
+.ce-kids-map-card>span small{color:var(--kids-muted);font-size:14px}
+.ce-kids-map-card>svg{position:absolute;top:10px;right:10px}
+.ce-kids-map-card>span strong,.ce-kids-game-card strong{overflow-wrap:anywhere;text-align:left}
+.ce-kids-map-card:hover,.ce-kids-game-card:hover{border-color:var(--kids-accent)}
+.ce-kids-profile{border:1px solid var(--kids-line);background:white;border-radius:24px;text-align:center;overflow:hidden;max-width:600px;margin:20px auto;padding-bottom:20px}
+.ce-kids-profile h2{display:flex;justify-content:center;align-items:center;gap:8px;margin:14px 0}
+.ce-kids-session{max-width:760px;margin:auto;display:grid;gap:12px}
+.ce-kids-session-top{display:flex;align-items:center;gap:12px;font-weight:800;font-variant-numeric:tabular-nums;}
+.ce-kids-progress{display:flex;gap:5px;flex:1}
+.ce-kids-progress span{background:#dce7e1;border-radius:12px;height:12px;flex:1}
+.ce-kids-progress .ce-kids-progress-filled{background:#087c5b}
+.ce-kids .ce-kids-instruction{font-size:clamp(28px,5vw,42px);text-align:center;margin:0}
+.ce-kids-scene{height:clamp(235px,48vh,430px);background:#e9f4ee;border:1px solid var(--kids-line);border-radius:24px;overflow:hidden}
+.ce-kids-controls{display:flex;justify-content:center;gap:10px;min-height:0}
+.ce-kids-controls:empty{display:none}
+.ce-kids-answer-block{display:grid;gap:8px}
+.ce-kids-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ce-kids-choices .ce-kids-button{font-size:clamp(16px,4vw,24px);padding:8px;min-height:62px;white-space:normal}
+.ce-kids-picture-choices .ce-kids-button{padding:0;overflow:hidden}
+.ce-kids-correct{background:#dcfce7;border-color:#087c5b;color:#065c43}
+.ce-kids-feedback{min-height:26px;display:flex;gap:6px;align-items:center;justify-content:center;font-weight:800;color:var(--kids-accent)}
+.ce-kids-next{width:100%}
+.ce-kids-listen{min-height:180px;background:#e7f4ed;border-radius:20px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--kids-accent)}
+.ce-kids-spelling{text-align:center;font-size:30px;font-weight:800;letter-spacing:.1em}
+.ce-kids-done{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 10px;text-align:center}
+.ce-kids-word-recap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.ce-kids-word-recap button{border:1px solid var(--kids-line);border-radius:16px;overflow:hidden;background:white;display:flex;flex-direction:column;align-items:center;gap:6px;padding-bottom:12px}
+.ce-kids-done .ce-kids-button{width:min(100%,400px)}
+.ce-kids-modal-backdrop{position:fixed;inset:0;background:#142b2970;z-index:40;display:grid;place-items:center;padding:16px}
+.ce-kids-modal{background:#fff;border-radius:22px;width:min(100%,420px);padding:24px;position:relative;display:grid;gap:12px;max-height:90dvh;overflow:auto}
+.ce-kids-modal .ce-kids-button{width:100%;font-size:16px}
+.ce-kids-modal form{display:grid;gap:14px}
+.ce-kids-modal p{margin:0}
+.ce-kids-close{position:absolute;right:12px;top:12px;width:40px;height:40px}
+.ce-kids-modal h2{padding-right:40px}
+.ce-kids-equation{font-weight:800;font-size:26px}
+.ce-kids-modal input{border:1px solid var(--kids-line);border-radius:12px;min-height:52px;font-size:24px;padding:8px;color:var(--kids-ink)}
+@media(max-width:640px){
+ .ce-kids-header{padding:8px 12px}.ce-kids-brand{font-size:20px}.ce-kids-main{padding:14px 12px 18px}
+ .ce-kids-home{grid-template-columns:1fr;gap:0;min-height:0}.ce-kids-hero-scene{height:235px;min-height:220px;grid-row:1}.ce-kids-hero-copy{padding:20px;gap:8px}
+ .ce-kids-hero-copy h1{font-size:31px}.ce-kids-hero-copy p{margin:0 0 4px}.ce-kids-hero-copy .ce-kids-primary{width:100%}
+ .ce-kids-home-shortcuts{gap:8px}.ce-kids-home-shortcuts button{font-size:15px;gap:7px;padding:12px;min-height:66px}.ce-kids-home-shortcuts button>svg{width:22px}
+ .ce-kids-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ce-kids-game-grid{grid-template-columns:1fr}
+ .ce-kids-game-card{display:grid;grid-template-columns:42% 1fr;align-items:center}.ce-kids-game-card span{font-size:16px;padding:12px 7px;gap:5px}
+ .ce-kids-map-card>span{font-size:15px;padding:10px;min-height:50px;gap:6px}.ce-kids-map-card>svg{width:20px}
+ .ce-kids-scene{height:clamp(230px,39vh,310px)}.ce-kids-session{gap:10px}
+}
+@media(prefers-reduced-motion:reduce){.ce-kids *, .ce-kids *::before,.ce-kids *::after{animation:none!important;transition:none!important}}
+.ce-kids-parent-locales{display:flex;gap:6px}.ce-kids-parent-locales .ce-kids-button{flex:1;min-width:0;padding:10px 6px}.ce-kids-parent-locales [aria-pressed=true]{background:#e6f4ec;border-color:#087c5b;color:#065c43}
+@media(max-width:640px){.ce-kids-home .ce-kids-hero-scene{height:270px}.ce-kids-scene{height:clamp(230px,42vh,345px)}}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEmptyStoredAccountFile, SupabaseAccountPersistenceAdapter, AccountStorageConflictError } from './accountPersistenceAdapter.ts';
+import { createEmptyStoredAccountFile, SupabaseAccountPersistenceAdapter, AccountStorageConflictError, createAccountPersistenceAdapterFromEnv } from './accountPersistenceAdapter.ts';
 import { ServerAccountStore, SESSION_TTL_MS } from './serverAccountStore.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { redactCloudProgress, preserveDeviceAiConfig, isCloudProgressSnapshot } from './cloudProgressPrivacy.ts';
@@ -31,7 +31,8 @@ function localSupabaseFixture() {
     return Response.json(true);
   };
   return {
-    adapter: () => new SupabaseAccountPersistenceAdapter({
+    adapter: (importGate?: { projectRef: string; minimumAccounts: number }) => new SupabaseAccountPersistenceAdapter({
+      importGate,
       url: 'https://catenglish-fixture.supabase.co',
       serviceKey: 'sb_secret_fixture_not_real',
       fetcher,
@@ -136,4 +137,90 @@ test('autosync depends on identity, not changing account lastSyncedAt response',
   assert.match(app, /\[authToken, linkedAccountIdentity, progress, guestProfile.nickname, updateProgress\]/);
   assert.match(app, /\[linkedAccountIdentity, progress, guestProfile.nickname, syncLinkedAccountNow\]/);
   assert.doesNotMatch(app, /\[linkedAccount, progress, guestProfile.nickname, syncLinkedAccountNow\]/);
+});
+
+test('Studio and aggregate event RPCs are restricted to the dedicated service transport', async () => {
+  const requests: Array<{name:string;body:unknown}> = [];
+  const adapter = new SupabaseAccountPersistenceAdapter({
+    url:'https://catenglish-fixture.supabase.co',
+    serviceKey:'sb_secret_fixture_not_real',
+    fetcher: async (url,init) => {
+      const name=String(url).split('/').at(-1)!;
+      assert.equal(new Headers(init?.headers).get('apikey'),'sb_secret_fixture_not_real');
+      requests.push({name,body:JSON.parse(String(init?.body))});
+      return Response.json(name==='catenglish_studio_read'?{authorized:false}:true);
+    },
+  });
+  assert.deepEqual(await adapter.readStudio('not-a-hash',30,0),{authorized:false});
+  assert.equal(requests.length,0);
+  assert.deepEqual(await adapter.readStudio('a'.repeat(64),7,50),{authorized:false});
+  assert.equal(await adapter.recordProductEvent('warmup_started'),true);
+  assert.deepEqual(requests,[
+    {name:'catenglish_studio_read',body:{p_token_hash:'a'.repeat(64),p_days:7,p_limit:50,p_offset:50}},
+    {name:'catenglish_record_product_event',body:{p_name:'warmup_started'}},
+  ]);
+});
+
+test('stale cookie from another account cannot receive the first account progress', async () => {
+  const fixture=localSupabaseFixture();
+  const store=new ServerAccountStore(fixture.adapter());
+  const a=await register(store,'account-a');
+  const b=await register(store,'account-b');
+  assert.ok(a.ok && b.ok);
+  const wrong=await store.syncProgress(b.token,{...a.progress,xp:999},undefined,{
+    expectedAccount:{email:a.account.email,playerId:a.account.playerId},
+  });
+  assert.ok(!wrong.ok);assert.equal(wrong.status,403);
+  const valid=await store.getSessionAccount(b.token);
+  assert.ok(valid.ok);assert.notEqual(valid.progress.xp,999);
+});
+
+
+test('startup migration gate rejects empty, incomplete or wrong-project stores without writing', async () => {
+  const fixture = localSupabaseFixture();
+  const gate = { projectRef: 'catenglish-fixture', minimumAccounts: 2 };
+  const adapter = fixture.adapter(gate);
+  await assert.rejects(adapter.verifyStorageReady(), /readiness check failed/);
+  assert.equal(fixture.requests.filter(r => r.endsWith('_write')).length, 0);
+  assert.throws(() => fixture.adapter({ ...gate, projectRef: 'another-project' }), /Invalid Catenglish imported-store/);
+  assert.throws(() => fixture.adapter({ ...gate, minimumAccounts: 0 }), /Invalid Catenglish imported-store/);
+  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'migration-a')).ok);
+  await assert.rejects(adapter.verifyStorageReady(), /readiness check failed/);
+  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'migration-b')).ok);
+  await adapter.verifyStorageReady();
+  assert.equal(fixture.requests.filter(r => r.endsWith('_write')).length, 2);
+  fixture.setOutage(true);
+  await assert.rejects(adapter.verifyStorageReady(), /unavailable/);
+});
+
+test('production Supabase env requires independently checked project and positive imported count', () => {
+  const names = ['NODE_ENV', 'K_SERVICE', 'AUTH_STORAGE_DRIVER', 'CATENGLISH_SUPABASE_URL',
+    'CATENGLISH_SUPABASE_SERVICE_ROLE_KEY', 'CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF',
+    'CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS'] as const;
+  const previous = new Map(names.map(n => [n, process.env[n]]));
+  try {
+    process.env.NODE_ENV = 'production';
+    process.env.AUTH_STORAGE_DRIVER = 'supabase';
+    process.env.CATENGLISH_SUPABASE_URL = 'https://catenglish-fixture.supabase.co';
+    process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_fixture_not_real';
+    delete process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF;
+    delete process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS;
+    const create = () => createAccountPersistenceAdapterFromEnv('unused-file-location');
+    assert.throws(create, /requires the verified migration/);
+    process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF = 'wrong-project';
+    process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = '2';
+    assert.throws(create, /Invalid Catenglish imported-store/);
+    process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF = 'catenglish-fixture';
+    for (const count of ['0', '1.5', '01', '99999999999999999']) {
+      process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = count;
+      assert.throws(create, /requires the verified migration/);
+    }
+    process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = '2';
+    assert.equal(create().driver, 'supabase');
+  } finally {
+    for (const [name, value] of previous) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 
 import { TOWN_LOCATIONS } from '../engine/catTownWorld.ts';
 import { ARCHIPELAGO_OFFSHORE_IDS } from '../engine/meowlandArchipelagoEngine.ts';
-import type { MeowlandQualityTier } from '../engine/meowlandQualityEngine.ts';
 import { createCatMaterialLibrary } from './catMaterials.ts';
 import { buildCatTownEnvironment } from './catTownProps.ts';
 
@@ -84,60 +83,63 @@ function withMockCanvasDocument<T>(fn: () => T): T {
   }
 }
 
-test('grand-world builds cleanly across all quality tiers and archipelago islands with zero NaN or InstancedMesh overflow', () => {
+test('grand-world builds, mounts every archipelago island and updates ferry and idle poses with finite matrices and no InstancedMesh overflow', () => {
   withMockCanvasDocument(() => {
-    const skyCol = new THREE.Color(0xdcf0f8);
-    const fogCol = new THREE.Color(0xdcf0f8);
-    const sunCol = new THREE.Color(0xfff1cf);
-    const tiers: MeowlandQualityTier[] = ['low', 'balanced', 'high'];
-
-    for (const tier of tiers) {
-      const mats = createCatMaterialLibrary(1);
-      const env = buildCatTownEnvironment(mats, 'grand-world', tier);
-      env.syncAtmosphere(0, 10, 20, skyCol, fogCol, sunCol, 'lighthouse-port');
-      env.setArchipelagoFerryPose(
-        { x: 0, y: 0, z: 24, yaw: 0, rollRad: 0.02, pitchRad: 0.01, wakeActive: true },
-        1.2,
-        false
-      );
-      for (const islId of ARCHIPELAGO_OFFSHORE_IDS) {
-        env.syncArchipelagoLod(islId, null, 1);
-        env.syncAtmosphere(0, 10, 20, skyCol, fogCol, sunCol, islId);
-        env.updateIdle(0, false);
-        env.updateIdle(1.5, false);
-        env.updateIdle(2.0, true);
-        env.getArchipelagoHitMeshes();
-      }
-      env.syncArchipelagoLod('lighthouse-port', 'mist-observatory', 0.5);
-      env.setLitArchipelagoBeacons(['mist-observatory', 'lantern-cove']);
-      env.setCompletedTrials(['trial-1']);
-      env.setLostCompassQuestState({ phase: 'FOLLOW_ACTIVE', completedSteps: [], litStoneCount: 1 });
-      env.setIslandPuzzleState(null);
-      env.setQualityTier('low');
-      env.setQualityTier('balanced');
-      env.setQualityTier('high');
-      env.updateIdle(3.1, false);
-
+    // Quality and atmospheric policy are owned by the stage/quality engine,
+    // not CatTownEnvironment. Exercise the actual renderer contract here.
+    const mats = createCatMaterialLibrary(1);
+    const env = buildCatTownEnvironment(mats, 'grand-world');
+    const verifyWorld = (location: string) => {
       env.root.updateMatrixWorld(true);
       let checked = 0;
       let instCount = 0;
+      const instanceMatrix = new THREE.Matrix4();
       env.root.traverse((obj) => {
         checked += 1;
         const e = obj.matrixWorld.elements;
         for (let i = 0; i < 16; i += 1) {
-          assert.ok(Number.isFinite(e[i]), `Non-finite matrixWorld element in ${obj.name || obj.type} (${tier})`);
+          assert.ok(Number.isFinite(e[i]), `Non-finite matrixWorld element in ${obj.name || obj.type} (${location})`);
         }
         if ((obj as THREE.InstancedMesh).isInstancedMesh) {
           const im = obj as THREE.InstancedMesh;
           instCount += 1;
-          assert.ok(
-            im.count <= im.instanceMatrix.count,
-            `InstancedMesh overflow ${im.name}: ${im.count} > ${im.instanceMatrix.count}`
-          );
+          assert.ok(im.count > 0 && im.count <= im.instanceMatrix.count,
+            `Invalid InstancedMesh count ${im.name}: ${im.count}/${im.instanceMatrix.count} (${location})`);
+          for (let index = 0; index < im.count; index++) {
+            im.getMatrixAt(index, instanceMatrix);
+            assert.ok(instanceMatrix.elements.every(Number.isFinite), `Non-finite instance ${index} in ${location}`);
+          }
         }
       });
-      assert.ok(checked > 500, `Expected full grand-world hierarchy for ${tier}`);
-      assert.ok(instCount >= 20, `Expected instanced props/foliage/ships/gulls for ${tier}`);
+      assert.ok(checked > 500, `Expected full grand-world hierarchy for ${location}`);
+      // The current mainland builder directly creates nine instanced nature
+      // batches (three park, three pine, two palm, one boulder).
+      assert.ok(instCount >= 9, `Expected instanced nature batches for ${location}, got ${instCount}`);
+    };
+    try {
+      env.setArchipelagoFerryPose(
+        { x: 0, y: 0, z: 24, yaw: 0, rollRad: 0.02, pitchRad: 0.01, wakeActive: true },
+        1.2, false,
+      );
+      verifyWorld('mainland');
+      for (const islId of ARCHIPELAGO_OFFSHORE_IDS) {
+        assert.equal(env.syncArchipelagoLod(islId, null, 1).mountedIslandId, islId);
+        env.updateIdle(0, false);
+        env.updateIdle(1.5, false);
+        env.updateIdle(2.0, true);
+        assert.ok(env.getArchipelagoHitMeshes().terrainHitMeshes.length > 0, `Terrain hit meshes for ${islId}`);
+        verifyWorld(islId);
+      }
+      env.syncArchipelagoLod('lighthouse-port', 'mist-observatory', 0.5);
+      env.setLitArchipelagoBeacons(['mist-observatory', 'lantern-cove']);
+      env.setCompletedTrials(['trial-1']);
+      env.setArchipelagoFerryPose(
+        { x: 3, y: 0.1, z: 25, yaw: 0.4, rollRad: 0, pitchRad: 0, wakeActive: true },
+        3.1, true,
+      );
+      env.updateIdle(3.1, false);
+      verifyWorld('transition');
+    } finally {
       env.dispose();
       mats.dispose();
     }
@@ -148,7 +150,7 @@ test('all standalone town locations build and animate cleanly without crashing',
   withMockCanvasDocument(() => {
     for (const loc of TOWN_LOCATIONS) {
       const mats = createCatMaterialLibrary(1);
-      const env = buildCatTownEnvironment(mats, loc.id, 'balanced');
+      const env = buildCatTownEnvironment(mats, loc.id);
       env.updateIdle(0, false);
       env.updateIdle(1.25, false);
       env.updateIdle(2.5, true);

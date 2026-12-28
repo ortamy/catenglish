@@ -235,7 +235,7 @@ test('getOrderedGameModes and getRecommendedModeIds tailor storefront ordering b
   assert.ok(getRecommendedModeIds({ track: 'teens', preferredCefrLevel: 'A2' }).has('cinema'));
 });
 
-test('TopNav exposes 5-tab mobile bottom nav (Dashboard, Lessons, Deck, Progress, Games) and QuickSetupFlow owns onboarding controls outside DashboardView', () => {
+test('TopNav exposes 5-tab mobile bottom nav (Dashboard, Lessons, Deck, Profile, Games) and QuickSetupFlow owns onboarding controls outside DashboardView', () => {
   const topNavSource = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/TopNav.tsx'),
     'utf8'
@@ -243,7 +243,7 @@ test('TopNav exposes 5-tab mobile bottom nav (Dashboard, Lessons, Deck, Progress
   assert.ok(topNavSource.includes('grid-cols-5 h-14'));
   assert.ok(topNavSource.includes("{ id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard'"));
   assert.ok(topNavSource.includes("{ id: 'deck', label: 'Vocab Deck', mobileLabel: 'Deck'"));
-  assert.ok(topNavSource.includes("{ id: 'progress', label: 'Progress'"));
+  assert.ok(topNavSource.includes("{ id: 'progress', label: 'Profile'"));
   assert.ok(
     topNavSource.includes(
       "{ id: 'games', label: 'Games', labelKey: 'nav.games', icon: Gamepad2 }"
@@ -256,7 +256,8 @@ test('TopNav exposes 5-tab mobile bottom nav (Dashboard, Lessons, Deck, Progress
   );
   assert.equal(dashboardSource.includes('dashboard-onboarding-card'), false);
   assert.ok(dashboardSource.includes('dashboard-reopen-onboarding'));
-  assert.ok(dashboardSource.includes('dashboard-accordion-diary'));
+  assert.ok(fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/components/ProfileView.tsx'), 'utf8').includes('dashboard-accordion-diary'));
+  assert.ok(dashboardSource.includes('dashboard-start-guide'));
   assert.ok(dashboardSource.includes('dashboard-invite-teaser'));
   assert.equal(dashboardSource.includes('dashboard-accordion-rewards'), false);
 

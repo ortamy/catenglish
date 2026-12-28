@@ -56,6 +56,11 @@ import {
 } from './engine/dashboardBannerEngine';
 import { First60sExperience } from './components/First60sExperience';
 import { CatStage } from './three/CatStage';
+import { recordKidsAdventure } from './data/kidsAdventures';
+import { normalizeAudienceSelection, trackAudienceSelection } from './engine/audienceQualification';
+import { KIDS_LESSON_OVERRIDES } from './data/kidsLessonOverrides';
+import { isKidsRestrictedTrack } from './engine/dashboardBannerEngine';
+const KidsExperience = lazy(() => import('./components/KidsExperience'));
 import { lazyWithRetry } from './utils/lazyWithRetry';
 
 const AccountSyncModal = lazyWithRetry(() =>
@@ -281,6 +286,9 @@ import {
 import type { ScaffoldingMode, UiLocale, UiTranslationKey } from './i18n/index';
 import {
   clearProgress,
+  accountProgressScope,
+  hasAccountProgress,
+  consumeGuestProgress,
   hasVisitedLanding,
   loadProgress,
   markLandingVisited,
@@ -530,6 +538,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [showVocabDeck, setShowVocabDeck] = useState(false);
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
+  const [kidsGrammarOpen, setKidsGrammarOpen] = useState(false);
   const [lessonSessionKey, setLessonSessionKey] = useState(0);
   const [requestedLearnFilter, setRequestedLearnFilter] = useState<{
     filter: CatalogFilter;
@@ -576,6 +585,7 @@ export default function App() {
   const [guestProfile, setGuestProfile] = useState<GuestProfile>(() => loadGuestProfile());
   // Optional linked account & in-memory Bearer session token (never stored in localStorage; cookie-backed on /api/auth/*)
   const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
+  const authEpochRef = useRef(0);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
@@ -761,12 +771,14 @@ export default function App() {
     }
   }, []);
 
+  const restrictedKids = isKidsRestrictedTrack(progress);
+  const kidsExperience = restrictedKids && !showLanding;
   const activeUiLocale = resolveUiLocale(progress);
   const activeScaffoldingMode = resolveScaffoldingMode(progress);
 
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+    saveProgress(progress, linkedAccount ? accountProgressScope(linkedAccount) : undefined);
+  }, [progress, linkedAccount]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -775,8 +787,8 @@ export default function App() {
   }, [activeUiLocale]);
 
   useEffect(() => {
-    saveGuestProfile(guestProfile);
-  }, [guestProfile]);
+    if (!linkedAccount) saveGuestProfile(guestProfile);
+  }, [guestProfile, linkedAccount]);
 
   useEffect(() => {
     if (!progress.voiceEnabled) {
@@ -792,6 +804,7 @@ export default function App() {
   // Hydrate persistent HttpOnly cookie session on startup and smart-merge guest + cloud progress
   useEffect(() => {
     let cancelled = false;
+    const epoch = authEpochRef.current;
     const hydrateSession = async () => {
       try {
         const res = await fetch('/api/auth/me', {
@@ -808,7 +821,7 @@ export default function App() {
           account?: LinkedAccountSummary;
           progress?: UserProgress;
         };
-        if (cancelled || !data.authenticated || !data.account || !data.progress) {
+        if (cancelled || epoch !== authEpochRef.current || !data.authenticated || !data.account || !data.progress) {
           return;
         }
 
@@ -816,11 +829,25 @@ export default function App() {
         const cloudProgress = data.progress;
         const { mergeUserProgress } = await import('./engine/progressMergeEngine');
 
-        const mergedOutcome = runProgressMutation((prev) => ({
-          nextProgress: mergeUserProgress(prev, cloudProgress),
-        }));
-
-        if (cancelled) return;
+        if (cancelled || epoch !== authEpochRef.current) return;
+        const scope = accountProgressScope(cloudAccount);
+        // A cookie hydration is not consent to import unrelated guest history.
+        const legacyMatches = loadGuestProfile().playerId === cloudAccount.playerId;
+        const sameAccountCache = hasAccountProgress(scope) ? loadProgress(scope)
+          : legacyMatches ? latestProgressRef.current : null;
+        const merged = sameAccountCache
+          ? mergeUserProgress(sameAccountCache, cloudProgress)
+          : cloudProgress;
+        const restored = sameAccountCache ? preserveDeviceAiConfig(merged, sameAccountCache) : merged;
+        // The first upgrade may have left the old signed-in save under the guest key.
+        // A legacy matching player id is quarantined into the authenticated scope only.
+        if (legacyMatches) {
+          consumeGuestProgress();
+          saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
+        }
+        saveProgress(restored, scope);
+        latestProgressRef.current = restored;
+        setProgress(restored);
         setLinkedAccount(cloudAccount);
         setGuestProfile({
           playerId: cloudAccount.playerId,
@@ -834,31 +861,6 @@ export default function App() {
           setShowLanding(false);
         }
 
-        // Push merged progress back to cloud if local device had unsynced XP/coins/lessons/outfits
-        const merged = mergedOutcome.nextProgress;
-        const cloudNeedsCatchup =
-          merged.xp > cloudProgress.xp ||
-          (merged.coins ?? 0) !== (cloudProgress.coins ?? 0) ||
-          Object.keys(merged.lessonRecords).length >
-            Object.keys(cloudProgress.lessonRecords).length ||
-          (merged.ownedOutfitIds ?? []).length >
-            (cloudProgress.ownedOutfitIds ?? []).length;
-
-        if (cloudNeedsCatchup) {
-          await fetch('/api/auth/sync', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Requested-With': 'CatenglishApp',
-            },
-            body: JSON.stringify({
-              progress: redactCloudProgress(merged),
-              nickname: cloudAccount.nickname,
-              merge: true,
-            }),
-          }).catch(() => {});
-        }
       } catch {
         // Offline or static-only preview: keep local guest progress intact
       }
@@ -875,6 +877,7 @@ export default function App() {
   const linkedAccountIdentity = linkedAccount?.email ?? null;
   const syncLinkedAccountNow = useCallback(async () => {
     if (!linkedAccountIdentity) return false;
+    const epoch = authEpochRef.current;
     setAuthSyncBusy(true);
     try {
       const headers: Record<string, string> = {
@@ -891,11 +894,19 @@ export default function App() {
         body: JSON.stringify({
           progress: redactCloudProgress(progress),
           nickname: guestProfile.nickname,
+          expectedAccount: { email: linkedAccountIdentity, playerId: guestProfile.playerId },
         }),
       });
-      if (res.status === 401) {
+      if (epoch !== authEpochRef.current) return false;
+      if (res.status === 401 || res.status === 403) {
+        authEpochRef.current += 1;
+        const guest = loadProgress();
+        latestProgressRef.current = guest;
+        setProgress(guest);
+        setGuestProfile(loadGuestProfile());
         setLinkedAccount(null);
         setAuthToken(null);
+        setAuthSyncBusy(false);
         return false;
       }
       if (!res.ok) return false;
@@ -903,8 +914,15 @@ export default function App() {
         account?: LinkedAccountSummary;
         progress?: UserProgress;
       };
+      if (epoch !== authEpochRef.current) return false;
       if (data.account) {
         setLinkedAccount(data.account);
+      }
+      if (data.progress && (data.progress.paidCoinsRevision ?? 0)>0) {
+        const authoritative = data.progress;
+        updateProgress((prev) => (prev.paidCoinsRevision ?? 0) === (authoritative.paidCoinsRevision ?? 0)
+          ? prev : { ...prev, coins:authoritative.coins,paidCoinsRevision:authoritative.paidCoinsRevision,
+            socialGrowth:authoritative.socialGrowth ?? prev.socialGrowth });
       }
       if (data.progress?.socialGrowth) {
         const serverGrowth = data.progress.socialGrowth;
@@ -936,9 +954,15 @@ export default function App() {
     } catch {
       return false;
     } finally {
-      setAuthSyncBusy(false);
+      if (epoch === authEpochRef.current) setAuthSyncBusy(false);
     }
   }, [authToken, linkedAccountIdentity, progress, guestProfile.nickname, updateProgress]);
+
+  useEffect(() => {
+    const refresh=()=>{void syncLinkedAccountNow();};
+    window.addEventListener('catenglish:payment-confirmed',refresh);
+    return()=>window.removeEventListener('catenglish:payment-confirmed',refresh);
+  },[syncLinkedAccountNow]);
 
   useEffect(() => {
     if (!linkedAccountIdentity) return;
@@ -950,6 +974,7 @@ export default function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (showLanding || isKidsRestrictedTrack(latestProgressRef.current)) return;
     if (params.get('multiplayer') === '1') {
       setActiveTab('multiplayer');
       setEnteredModePlay(true);
@@ -1019,7 +1044,7 @@ export default function App() {
 
     const refParam = params.get('ref');
     const isGiftParam = params.get('gift') === '1';
-    if (refParam || isGiftParam) {
+    if ((refParam || isGiftParam) && !kidsExperience && !isKidsRestrictedTrack(latestProgressRef.current)) {
       const dropOutcome = runProgressMutation((prev) => {
         const res = applyReferralGiftDropInProgress(prev, {
           refCode: refParam,
@@ -1729,20 +1754,28 @@ export default function App() {
     []
   );
 
-  const handleSignOut = useCallback(() => {
-    const headers: Record<string, string> = {
-      'X-Requested-With': 'CatenglishApp',
-    };
-    if (authToken) {
-      headers.Authorization = `Bearer ${authToken}`;
+  const handleSignOut = useCallback(async () => {
+    const epoch = ++authEpochRef.current;
+    setAuthSyncBusy(true);
+    const headers: Record<string, string> = { 'X-Requested-With': 'CatenglishApp' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    try {
+      const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers });
+      if (!res.ok) throw new Error('Sign out failed');
+      if (epoch !== authEpochRef.current) return;
+      const guest = loadProgress();
+      latestProgressRef.current = guest;
+      setProgress(guest);
+      setGuestProfile(loadGuestProfile());
+      setLinkedAccount(null);
+      setAuthToken(null);
+      setActiveTab('dashboard');
+    } catch {
+      // Keep account and cookie consistent; the user can retry safely.
+      window.alert('Could not sign out. Please try again.');
+    } finally {
+      if (epoch === authEpochRef.current) setAuthSyncBusy(false);
     }
-    fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers,
-    }).catch(() => {});
-    setLinkedAccount(null);
-    setAuthToken(null);
   }, [authToken]);
 
   const handleClaimSocialCrateSuccess = useCallback(
@@ -2223,11 +2256,12 @@ export default function App() {
 
   const handleEnterFromLanding = useCallback(
     (targetTab: AppTab = 'dashboard') => {
+      if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       handleTabSelect(targetTab);
     },
-    [handleTabSelect]
+    [handleTabSelect, showLanding]
   );
 
   const handleOpenQuickSetupFromLanding = useCallback(() => {
@@ -2239,6 +2273,7 @@ export default function App() {
   }, [handleEnterFromLanding]);
 
   const handleSkipLandingToDashboard = useCallback(() => {
+    if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
     markLandingVisited();
     setShowQuickSetupSheet(false);
     setShowLanding(false);
@@ -2251,6 +2286,7 @@ export default function App() {
       selectedPromptsCount: number;
       skipped: boolean;
     }) => {
+      if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       handleCompleteFirst60s(payload);
       markLandingVisited();
       setShowQuickSetupSheet(false);
@@ -2262,6 +2298,7 @@ export default function App() {
 
   const handleStartLessonFromLanding = useCallback(
     (lesson: Lesson) => {
+      if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       handleStartLesson(lesson);
@@ -2343,6 +2380,7 @@ export default function App() {
   }, []);
 
   const handleOpenPuzzlesFromLanding = useCallback(() => {
+    if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
     markLandingVisited();
     setShowLanding(false);
     handleOpenPuzzles();
@@ -2350,6 +2388,7 @@ export default function App() {
 
   const handleFooterNavigate = useCallback(
     (destination: FooterNavDestination) => {
+      if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       if (destination === 'warmup') {
@@ -2406,6 +2445,8 @@ export default function App() {
   }, []);
 
   const handleOpenRubTariffs = useCallback(() => {
+    if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
+    if (isKidsRestrictedTrack(latestProgressRef.current)) return;
     markLandingVisited();
     setShowLanding(false);
     stopSpeaking();
@@ -2422,7 +2463,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [showLanding]);
 
   const handleSolveDetectiveCase = useCallback(
     (caseId: string, xpReward = 15) => {
@@ -2711,7 +2752,68 @@ export default function App() {
         }}
       >
         <Suspense fallback={<ViewLoadingFallback />}>
-          {showLanding ? (
+          {kidsExperience && kidsGrammarOpen ? (
+            <div className="ce-kids" data-testid="kids-grammar">
+              <main className="ce-kids-main">
+                <button className="ce-kids-button mb-4" onClick={()=>{
+                  stopSpeaking(); setCompletionSummary(null); setActiveLesson(null);
+                  setLessonWordAssembly(undefined); setStageScene(DEFAULT_HOME_SCENE); setKidsGrammarOpen(false);
+                }}><ArrowLeft size={20}/>{activeUiLocale==='ru'?'Назад':activeUiLocale==='es'?'Atrás':'Back'}</button>
+                {completionSummary ? (
+                  <section className="ce-kids-done">
+                    <h1>{activeUiLocale==='ru'?'Молодец!':activeUiLocale==='es'?'¡Muy bien!':'Great job!'}</h1>
+                    <button className="ce-kids-button ce-kids-primary" onClick={()=>{setCompletionSummary(null);setActiveLesson(null);setLessonWordAssembly(undefined);setStageScene(DEFAULT_HOME_SCENE);}}>{activeUiLocale==='ru'?'Ещё урок':activeUiLocale==='es'?'Otra lección':'More lessons'}</button>
+                  </section>
+                ) : isLoadingCurriculum ? <ViewLoadingFallback/> : activeLesson ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    <div className="ce-kids-scene"><CatStage scene={stageScene} catPersona={activeCatPersona} reactionNonce={reactionNonce} reactionType={reactionType} replayNonce={replayNonce} wordAssembly={activeWordAssembly} groundedInitialFrame hideStatusDecor hideSlowMo reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} onReplay={handleReplayScene} onCatTap={handleCatTap} /></div>
+                    <LessonPlayer key={`${activeLesson.id}-${lessonSessionKey}`} lesson={activeLesson} track="kids" soundEnabled={progress.soundEnabled} showRussian={progress.showRussian} reducedMotion={progress.reducedMotion} slowMoEnabled={false} onToggleSlowMo={()=>{}} onToggleRussian={handleToggleRussianHints} onSyncStage={handleSyncStage} onSyncWordAssembly={setLessonWordAssembly} onEnqueueStumbleItem={handleEnqueueStumbleItem} onSpeak={handleSpeak} onComplete={handleLessonComplete} onExit={()=>{setCompletionSummary(null);setActiveLesson(null);setLessonWordAssembly(undefined);setStageScene(DEFAULT_HOME_SCENE);}} />
+                  </div>
+                ) : <>
+                  <h1>{activeUiLocale==='ru'?'Уроки грамматики':activeUiLocale==='es'?'Gramática':'Grammar lessons'}</h1>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">{Object.entries(KIDS_LESSON_OVERRIDES).map(([id,lesson])=>(
+                    <button key={id} className="ce-kids-button justify-between whitespace-normal text-left" onClick={()=>handleOpenLessonById(id)}>{lesson.title??lesson.subtitle}<span aria-hidden="true">→</span></button>
+                  ))}</div>
+                </>}
+              </main>
+            </div>
+          ) : kidsExperience ? (
+            <KidsExperience
+              key={guestProfile.playerId}
+              progress={progress}
+              isLinked={Boolean(linkedAccount)}
+              onActivate={() => {
+                markLandingVisited();
+                setShowLanding(false);
+                if (latestProgressRef.current.track !== 'kids' || latestProgressRef.current.learnerFor !== 'child' || !latestProgressRef.current.onboardingConfirmed) updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
+              }}
+              onComplete={(id)=>updateProgress(p=>recordKidsAdventure(p,id))}
+              onSpeak={handleSpeak}
+              onStop={stopSpeaking}
+              onToggleVoice={()=>updateProgress(p=>({...p,voiceEnabled:!p.voiceEnabled}))}
+              onLocale={handleSelectUiLocale}
+              onToggleReducedMotion={()=>updateProgress(p=>({...p,reducedMotion:!p.reducedMotion}))}
+              onAccount={()=>handleOpenAccountSyncWithCode(undefined,linkedAccount?'link':'login')}
+              onLegal={()=>setLegalModalTab('privacy')}
+              onGrammar={()=>{
+                stopSpeaking(); markLandingVisited(); setShowLanding(false);
+                setCompletionSummary(null); setActiveLesson(null); setShowVocabDeck(false); setLessonWordAssembly(undefined);
+                setActiveTab('learn'); setStageScene(DEFAULT_HOME_SCENE); setKidsGrammarOpen(true);
+                if (latestProgressRef.current.track!=='kids'||latestProgressRef.current.learnerFor!=='child') updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
+              }}
+              onAdult={()=>{
+                stopSpeaking();
+                markLandingVisited();
+                setShowLanding(false);
+                setActiveTab('dashboard');
+                setActiveLesson(null);
+                setShowVocabDeck(false);
+                setShowSettingsModal(false);
+                setShowQuickSetupSheet(false);
+                updateProgress(p=>({...p,track:'teens',learnerFor:'self',onboardingConfirmed:true}));
+              }}
+            />
+          ) : showLanding ? (
             <>
               <SeasonalOverlay
                 season={activeSeason}
@@ -2942,6 +3044,8 @@ export default function App() {
               updateProgress((p) => resolveReviewItemInProgress(p, reviewId))
             }
             onSelectTab={handleTabSelect}
+            onSetDailyGoal={(dailyGoalXp) => updateProgress((p) => ({ ...p, dailyGoalXp }))}
+            onOpenVocabDeck={handleOpenVocabDeck}
             onBadgeAction={handleBadgeAction}
             onOpenOutfitShop={handleOpenOutfitShop}
             onCatTap={handleCatTap}
@@ -3623,7 +3727,7 @@ export default function App() {
             }}
             onOpenAccountSync={() => setShowAccountSyncModal(true)}
             onResetProgress={() => {
-              const cleared = clearProgress();
+              const cleared = clearProgress(linkedAccount ? accountProgressScope(linkedAccount) : undefined);
               latestProgressRef.current = cleared;
               setProgress(cleared);
               setPreviewCryptoLoadout(null);
@@ -3650,54 +3754,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {(showAccountSyncModal || accountSyncEverOpened) && (
-        <Suspense fallback={null}>
-          <AccountSyncModal
-            isOpen={showAccountSyncModal}
-            onClose={() => setShowAccountSyncModal(false)}
-            playerId={guestProfile.playerId}
-            nickname={guestProfile.nickname}
-            progress={progress}
-            linkedAccount={linkedAccount}
-            authToken={authToken}
-            initialReferralCode={accountSyncPrefillRefCode}
-            initialMode={accountSyncInitialMode}
-            accountSyncBusy={authSyncBusy}
-            onNicknameChange={handleChangeGuestNickname}
-            onAccountLinked={(account, token, updatedProgress) => {
-              const targetProgress = updatedProgress ?? latestProgressRef.current;
-              if (hasCompletedFirstLearningAction(targetProgress)) {
-                trackProductEvent('signup_after_success', {
-                  xp: targetProgress.xp,
-                  lessonsCompleted: Object.keys(targetProgress.lessonRecords).length,
-                });
-              }
-              setLinkedAccount(account);
-              setAuthToken(token);
-              if (updatedProgress) {
-                saveProgress(preserveDeviceAiConfig(updatedProgress, latestProgressRef.current));
-                const reloaded = loadProgress();
-                latestProgressRef.current = reloaded;
-                setProgress(reloaded);
-              }
-            }}
-            onAccountLoaded={(account, token, loadedProgress) => {
-              setLinkedAccount(account);
-              setAuthToken(token);
-              saveProgress(preserveDeviceAiConfig(loadedProgress, latestProgressRef.current));
-              const reloaded = loadProgress();
-              latestProgressRef.current = reloaded;
-              setProgress(reloaded);
-              setGuestProfile({
-                playerId: account.playerId,
-                nickname: sanitizeNickname(account.nickname),
-              });
-            }}
-            onSyncNow={syncLinkedAccountNow}
-            onSignOut={handleSignOut}
-          />
-        </Suspense>
-      )}
       {!isAnyGameFullscreen && (
         <SiteFooter
           variant="app"
@@ -3722,7 +3778,64 @@ export default function App() {
           )}
         </Suspense>
 
-        {showQuickSetupSheet && (
+      {(showAccountSyncModal || accountSyncEverOpened) && (
+        <Suspense fallback={null}>
+          <AccountSyncModal
+            isOpen={showAccountSyncModal}
+            onClose={() => setShowAccountSyncModal(false)}
+            playerId={guestProfile.playerId}
+            nickname={guestProfile.nickname}
+            progress={progress}
+            linkedAccount={linkedAccount}
+            authToken={authToken}
+            initialReferralCode={accountSyncPrefillRefCode}
+            initialMode={accountSyncInitialMode}
+            accountSyncBusy={authSyncBusy}
+            onNicknameChange={handleChangeGuestNickname}
+            onAccountLinked={(account, token, updatedProgress) => {
+              const targetProgress = updatedProgress ?? latestProgressRef.current;
+              if (hasCompletedFirstLearningAction(targetProgress)) {
+                trackProductEvent('signup_after_success', {
+                  xp: targetProgress.xp,
+                  lessonsCompleted: Object.keys(targetProgress.lessonRecords).length,
+                });
+              }
+              authEpochRef.current += 1;
+              const scoped = preserveDeviceAiConfig(updatedProgress ?? targetProgress, latestProgressRef.current);
+              const scope = accountProgressScope(account);
+              saveProgress(scoped, scope);
+              consumeGuestProgress();
+              saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
+              setLinkedAccount(account);
+              setAuthToken(token);
+              latestProgressRef.current = scoped;
+              setProgress(scoped);
+              setGuestProfile({ playerId: account.playerId, nickname: sanitizeNickname(account.nickname) });
+            }}
+            onAccountLoaded={(account, token, loadedProgress, mergedGuestProgress) => {
+              authEpochRef.current += 1;
+              const scope = accountProgressScope(account);
+              const scoped = hasAccountProgress(scope)
+                ? preserveDeviceAiConfig(loadedProgress, loadProgress(scope))
+                : loadedProgress;
+              saveProgress(scoped, scope);
+              if (mergedGuestProgress) {
+                consumeGuestProgress();
+                saveGuestProfile({ playerId: generateUniquePlayerId(), nickname: generateRandomGuestNickname() });
+              }
+              setLinkedAccount(account);
+              setAuthToken(token);
+              latestProgressRef.current = scoped;
+              setProgress(scoped);
+              setGuestProfile({ playerId: account.playerId, nickname: sanitizeNickname(account.nickname) });
+            }}
+            onSyncNow={syncLinkedAccountNow}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
+      )}
+
+        {showQuickSetupSheet && (!kidsExperience || showLanding) && (
           <Suspense fallback={null}>
             <QuickSetupFlow
               isOpen={showQuickSetupSheet}
@@ -3730,26 +3843,11 @@ export default function App() {
               initialLevel={progress.preferredCefrLevel ?? 'A1'}
               initialLearnerFor={progress.learnerFor}
               initialMainLearningGoal={progress.mainLearningGoal}
-              onConfirm={(
-                track: AgeTrack,
-                preferredCefrLevel: PreferredCefrChoice,
-                learnerFor,
-                mainLearningGoal
-              ) => {
-                updateProgress((p) => ({
-                  ...p,
-                  track,
-                  preferredCefrLevel,
-                  learnerFor,
-                  mainLearningGoal,
-                  onboardingConfirmed: true,
-                }));
-                trackProductEvent('quicksetup_completed', {
-                  track,
-                  level: preferredCefrLevel,
-                  learnerFor,
-                  mainLearningGoal,
-                });
+              onConfirm={(track, preferredCefrLevel, learnerFor, mainLearningGoal) => {
+                const audience = normalizeAudienceSelection(track, preferredCefrLevel, learnerFor, mainLearningGoal);
+                updateProgress(p=>({...p,...audience,onboardingConfirmed:true}));
+                trackProductEvent('quicksetup_completed', audience);
+                trackAudienceSelection(audience);
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
                 if (showLanding) {
@@ -3757,30 +3855,21 @@ export default function App() {
                   handleTabSelect('dashboard');
                 }
               }}
-              onSkip={(learnerFor, mainLearningGoal) => {
-                updateProgress((p) => ({
-                  ...p,
-                  learnerFor,
-                  mainLearningGoal,
-                  onboardingConfirmed: true,
-                }));
-                trackProductEvent('quicksetup_skipped', {
-                  learnerFor,
-                  mainLearningGoal,
-                });
+              onSkip={(track, preferredCefrLevel, learnerFor, mainLearningGoal) => {
+                const audience = normalizeAudienceSelection(track, preferredCefrLevel, learnerFor, mainLearningGoal);
+                updateProgress(p=>({...p,...audience,onboardingConfirmed:true}));
+                trackProductEvent('quicksetup_skipped', audience);
+                trackAudienceSelection(audience);
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
-                if (showLanding) {
-                  setShowLanding(false);
-                  handleTabSelect('dashboard');
-                }
+                if(showLanding){setShowLanding(false);handleTabSelect('dashboard');}
               }}
               onClose={() => setShowQuickSetupSheet(false)}
             />
           </Suspense>
         )}
 
-        {showFirst60sReplay && (
+        {showFirst60sReplay && !kidsExperience && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
             <div
               aria-hidden="true"
@@ -3813,7 +3902,7 @@ export default function App() {
         onClose={() => setLegalModalTab(null)}
       />
 
-      {progress.voiceEnabled &&
+      {!kidsExperience && progress.voiceEnabled &&
         ttsStatus.state === 'loading' &&
         !dismissedVoiceNotice && (
           <div

@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import type { CryptoItemId, CryptoLoadout } from '../types/cryptoStore.ts';
 import type { MysteryDropRecord, SocialClaimRecord, SocialGrowthState } from '../types/growth.ts';
 import type {
@@ -641,7 +642,8 @@ export function mergeUserProgress(
           ? cloud.mainLearningGoal
           : local.mainLearningGoal ?? cloud.mainLearningGoal,
     xp: Math.max(local.xp ?? 0, cloud.xp ?? 0),
-    coins: Math.max(local.coins ?? 0, cloud.coins ?? 0),
+    coins: (cloud.paidCoinsRevision ?? 0)>0 ? cloud.coins : Math.max(local.coins ?? 0, cloud.coins ?? 0),
+    paidCoinsRevision: cloud.paidCoinsRevision ?? 0,
     streakDays: Math.max(local.streakDays ?? 0, cloud.streakDays ?? 0),
     lastActiveDateIso,
     lastDailyGoalCoinDateIso: pickLaterIso(
@@ -801,6 +803,7 @@ export function mergeUserProgress(
           }
         : undefined,
     claimedRewardIds: unionStrings(local.claimedRewardIds, cloud.claimedRewardIds),
+    kidsAdventureCompletedIds: mergeKidsAdventureIds(local.kidsAdventureCompletedIds, cloud.kidsAdventureCompletedIds),
     completedMiniSceneIds: unionStrings(
       local.completedMiniSceneIds,
       cloud.completedMiniSceneIds

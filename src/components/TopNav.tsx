@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { NumberTicker } from './NumberTicker';
 import { m } from 'motion/react';
 import {
-  BarChart3,
   BookOpen,
   BookOpenText,
   Cloud,
@@ -137,7 +136,7 @@ const MOBILE_NAV_ITEMS: {
   { id: 'dashboard', label: 'Dashboard', labelKey: 'nav.dashboard', icon: Home },
   { id: 'learn', label: 'Lessons', labelKey: 'nav.lessons', icon: BookOpen },
   { id: 'deck', label: 'Vocab Deck', mobileLabel: 'Deck', labelKey: 'nav.deck', icon: Layers },
-  { id: 'progress', label: 'Progress', labelKey: 'nav.progress', icon: BarChart3 },
+  { id: 'progress', label: 'Profile', labelKey: 'nav.profileShort', icon: CatProfileIcon },
   { id: 'games', label: 'Games', labelKey: 'nav.games', icon: Gamepad2 },
 ];
 
@@ -616,7 +615,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         </m.div>
       )}
 
-      {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Progress, Games) */}
+      {/* Mobile Bottom Thumb-Zone Navigation Bar (5 primary tabs: Home, Lessons, Deck, Profile, Games) */}
       <div className="md:hidden">
         <nav
           aria-label="Mobile bottom navigation"
@@ -630,7 +629,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   ? !isLandingActive && showVocabDeck
                   : item.id === 'games'
                     ? isGamesActive
-                    : !isLandingActive && !showVocabDeck && activeTab === item.id;
+                    : !isLandingActive && !showVocabDeck && (item.id === 'progress' ? activeTab === 'profile' || activeTab === 'progress' : activeTab === item.id);
               return (
                 <button
                   key={item.id}
@@ -645,7 +644,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                         handleNavClick('learn');
                       }
                     } else {
-                      handleNavClick(item.id);
+                      handleNavClick(item.id === 'progress' ? 'profile' : item.id);
                     }
                   }}
                   aria-current={isActive ? 'page' : undefined}

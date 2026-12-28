@@ -700,6 +700,7 @@ export function buildPackTreasureChestObject(
   const { group, trackGeo, trackMat, dispose } = buildOwnedResourceContainer();
 
   const tierMap: Record<PlategaTariffId, 1 | 2 | 3 | 4> = {
+    'mini-coin-pouch': 1,
     'starter-coin-pouch': 1,
     'scholar-wardrobe-pass': 2,
     'meowland-collector-pack': 3,

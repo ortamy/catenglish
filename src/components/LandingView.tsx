@@ -16,6 +16,7 @@ import type { MysteryDropRecord } from '../types/growth';
 import type { CatDecorId, CatOutfitId, Lesson, UserProgress } from '../types/learning';
 import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
+import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { FinalCtaCatSketch3D } from '../three/FinalCtaCatSketch3D';
 import { GameModePortrait3D } from './GameModePortrait3D';
 import { IslandChain3D } from './IslandChain3D';
@@ -106,6 +107,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   progress,
   onOpenAccountSync,
   onOpenHome,
+  onOpenQuickSetup,
   onSkipToDashboard,
   onFooterNavigate,
   onOpenTariffs,
@@ -118,6 +120,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   const demoSectionRef = useRef<HTMLElement | null>(null);
   const scrollTrackedRef = useRef(false);
 
+  useEffect(()=>{trackProductEvent('landing_viewed');},[]);
   const [hasListened, setHasListened] = useState(false);
   const [phraseInput, setPhraseInput] = useState('');
   const [phraseCompleted, setPhraseCompleted] = useState(false);
@@ -133,6 +136,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
   const dashboardCtaLabel = isReturning ? t('landing.continueLearning') : t('nav.dashboard');
   const handleHeroCta = () => {
+    if (!progress.onboardingConfirmed && onOpenQuickSetup) {
+      trackProductEvent('hero_cta_click', { source: 'hero', returning: false });
+      onOpenQuickSetup();
+      return;
+    }
     if (isReturning || !onFooterNavigate) {
       handleOpenDashboardCta('hero');
       return;
@@ -164,6 +172,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
       source,
       returning: isReturning,
     });
+    if (!progress.onboardingConfirmed && onOpenQuickSetup) {
+      onOpenQuickSetup();
+      return;
+    }
     if (onSkipToDashboard) {
       onSkipToDashboard();
     } else {
@@ -227,16 +239,17 @@ export const LandingView: React.FC<LandingViewProps> = ({
     >
       {/* ═══ HERO (100dvh, strictly single focus + live 3D Meowland parade) ═══ */}
       <section className="relative min-h-[100dvh] flex flex-col justify-between bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
-        {/* Minimal corner wordmark & compact SOL crypto support badge */}
-        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between gap-4">
+        {/* Brand, official public links and compact support shortcut for the full course. */}
+        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2.5">
             <CatBrandMark className="w-7 h-7 shrink-0" />
             <span className="font-display font-semibold text-base sm:text-lg tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Catenglish
             </span>
           </div>
-
-          {/* Compact SOL crypto support button with Solana logo and subtle glow */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <OfficialSocialLinks placement="landing-header" />
+            {/* Compact SOL crypto support button with Solana logo and subtle glow */}
           <button
             type="button"
             id="crypto-support-sol-btn"
@@ -296,6 +309,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </svg>
             </span>
           </button>
+          </div>
         </header>
 
         {/* Single-focus center statement */}
@@ -315,7 +329,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               onClick={handleHeroCta}
               className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <span>{isReturning ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
+              <span>{progress.onboardingConfirmed ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
             </button>
           </div>
         </div>

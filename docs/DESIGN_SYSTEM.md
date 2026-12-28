@@ -26,3 +26,6 @@ This document defines the canonical design tokens, typography hierarchy, compone
 ## 2. Interactive Component Showcase (`DesignSystemView.tsx`)
 - Accessible via the "Design System" link under **Support** in `SiteFooter.tsx`.
 - Renders live samples of typography, buttons, header pills, color swatches, and 3D card components directly from the application's active CSS and TypeScript tokens.
+
+## Kids-first layout
+The child shell keeps brand mint, white cards and rounded forms with high contrast. Lesson scenes fill the largest region; one instruction at a time, three choices, minimum 48px touch targets, four navigation items, positive retry feedback, and no time-pressure or economy. Parent controls expose language, voice and reduced motion. Render existing Three.js first, or use an equivalent static 3D frame on unavailable WebGL. Do not add long rule paragraphs, telemetry, or additional visible actions to the lesson player.

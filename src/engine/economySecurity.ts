@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import type { CryptoItemId } from '../types/cryptoStore.ts';
 import type {
   ArchipelagoIslandId,
@@ -366,10 +367,13 @@ export function reconcileSyncedProgressWithServer(params: {
     MAX_PLAUSIBLE_COIN_BALANCE,
     rawClientCoins > prevCoins ? Math.min(rawClientCoins, prevCoins + maxPlausibleCoinGain) : rawClientCoins
   );
-  const finalCoins = Math.min(
-    MAX_PLAUSIBLE_COIN_BALANCE,
-    clampedClientCoins + Math.max(0, params.unseenReferralCoins)
-  );
+  const paidCoinsRevision = Number.isSafeInteger(serverProgress.paidCoinsRevision) && (serverProgress.paidCoinsRevision ?? 0)>0
+    ? serverProgress.paidCoinsRevision! : 0;
+  const clientPaidRevision = clientProgress.paidCoinsRevision ?? 0;
+  // A stale client may submit ordinary learning progress, but it cannot overwrite the newer paid balance.
+  // A client cannot advance the server-owned revision.
+  const finalCoins = Math.min(MAX_PLAUSIBLE_COIN_BALANCE,
+    (clientPaidRevision === paidCoinsRevision ? clampedClientCoins : prevCoins) + Math.max(0, params.unseenReferralCoins));
 
   const completedMiniSceneIds = Array.from(
     new Set([...(serverProgress.completedMiniSceneIds ?? []), ...(clientProgress.completedMiniSceneIds ?? [])])
@@ -398,6 +402,7 @@ export function reconcileSyncedProgressWithServer(params: {
     ...clientProgress,
     xp: nextXp,
     coins: finalCoins,
+    paidCoinsRevision,
     ownedOutfitIds,
     equippedOutfitIds,
     ownedToyIds,
@@ -414,6 +419,7 @@ export function reconcileSyncedProgressWithServer(params: {
     equippedCryptoLoadout,
     claimedRewardIds,
     completedMiniSceneIds,
+    kidsAdventureCompletedIds: mergeKidsAdventureIds(serverProgress.kidsAdventureCompletedIds, clientProgress.kidsAdventureCompletedIds),
     dailyMicroChallenge,
     quickSessionsCompleted: Math.max(
       serverProgress.quickSessionsCompleted ?? 0,

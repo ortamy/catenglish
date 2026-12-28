@@ -352,3 +352,16 @@ test('Upgrades 4 & 5: 3D reactions, Shop clarity, Platega localization, ShareCar
     assert.ok(!src.includes("data/vocabDeck"), `${rel} must not statically import vocabDeck`);
   }
 });
+
+test('stale or forged paid revision cannot overwrite paid credit', () => {
+  const baseline={...createInitialProgress('teens'),coins:160,paidCoinsRevision:1};
+  const reconcile=(coins:number,paidCoinsRevision:number)=>reconcileSyncedProgressWithServer({
+    clientProgress:{...baseline,coins,paidCoinsRevision},serverProgress:baseline,
+    verifiedCryptoItemIds:[],serverReferralCode:'CAT-TEST12',serverReferredByCode:null,
+    serverReferralCount:0,serverReferralCoinsEarned:0,unseenReferralCoins:0,
+  });
+  assert.equal(reconcile(60,0).coins,160);
+  assert.equal(reconcile(9999,2).coins,160);
+  assert.equal(reconcile(9999,2).paidCoinsRevision,1);
+  assert.equal(reconcile(120,1).coins,120);
+});

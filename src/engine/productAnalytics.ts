@@ -37,7 +37,24 @@ export type FunnelAnalyticsEventName =
   | 'demo_start'
   | 'demo_phrase_completed'
   | 'resident_pass_viewed'
-  | 'resident_pass_shared';
+  | 'resident_pass_shared'
+  | 'landing_viewed'
+  | 'audience_setup_started'
+  | 'audience_age_kids'
+  | 'audience_age_teens'
+  | 'audience_age_adults'
+  | 'audience_for_self'
+  | 'audience_for_child'
+  | 'audience_for_students'
+  | 'audience_for_unknown'
+  | 'audience_goal_speak'
+  | 'audience_goal_school'
+  | 'audience_goal_travel'
+  | 'audience_goal_work_study'
+  | 'audience_goal_unknown'
+  | 'audience_level_a1'
+  | 'audience_level_a2'
+  | 'audience_level_b1plus';
 
 export interface ProductAnalyticsEvent {
   name: FunnelAnalyticsEventName;
@@ -116,7 +133,7 @@ export function trackProductEvent(
         void fetch('/api/analytics/event', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: event.name, meta: event.meta }),
+          body: JSON.stringify({ name: event.name }),
           keepalive: true,
         }).catch(() => {
           // Non-blocking best-effort analytics sink

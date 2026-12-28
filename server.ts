@@ -19,10 +19,12 @@ import {
 import {
   PLATEGA_MAX_TRANSACTION_RUB,
   buildPreModerationStubResponse,
+  buildPlategaTransactionPayload,
   getPublicPlategaTariffs,
   resolvePlategaGatewayStatus,
   validatePlategaPurchaseRequest,
 } from './src/engine/plategaEngine.ts';
+import { authenticCallback, isPaymentUuid, PlategaGateway, readPlategaConfig, reconcilePlatega, tokenHash, type PaymentOrder } from './src/engine/plategaGateway.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
 import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
 import type { EconomyRewardKind } from './src/engine/economySecurity.ts';
@@ -33,7 +35,7 @@ import {
   type MeowboundRunState,
 } from './src/engine/meowboundEngine.ts';
 import { createIpRateLimiter, type IpRateLimiter } from './src/engine/rateLimiter.ts';
-import { AccountStorageConflictError, createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
+import { AccountStorageConflictError, SupabaseAccountPersistenceAdapter, createAccountPersistenceAdapterFromEnv } from './src/engine/accountPersistenceAdapter.ts';
 import { SESSION_TTL_MS, ServerAccountStore } from './src/engine/serverAccountStore.ts';
 import { isCloudProgressSnapshot } from './src/engine/cloudProgressPrivacy.ts';
 import {
@@ -344,9 +346,13 @@ async function startServer() {
       return path.join(os.tmpdir(), 'catenglish-data');
     }
   })();
-  const accountStore = new ServerAccountStore(
-    createAccountPersistenceAdapterFromEnv(fallbackDataDir)
-  );
+  const accountAdapter = createAccountPersistenceAdapterFromEnv(fallbackDataDir);
+  // Production Supabase is only eligible to listen after the authorized import
+  // has passed the configured project/count gate; no fallback to local state.
+  if (accountAdapter instanceof SupabaseAccountPersistenceAdapter) {
+    await accountAdapter.verifyStorageReady();
+  }
+  const accountStore = new ServerAccountStore(accountAdapter);
 
   // Express 4 does not automatically forward async rejections. Storage outages
   // must never crash the server, disclose credentials or pretend a save succeeded.
@@ -386,6 +392,29 @@ async function startServer() {
       rooms: roomManager.getRoomSummaries(),
     });
   });
+
+  // No admin authority is accepted from email, nickname, request body or frontend.
+  // The private SQL RPC rechecks a hashed, unexpired session and DB-managed role.
+  app.get('/api/admin/studio', accountApi(async (req, res) => {
+    if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
+    const { token } = extractSessionToken(req);
+    if (!token) { res.status(401).json({ error: 'Sign in required.' }); return; }
+    if (!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)) {
+      res.status(503).json({ error: 'Studio requires the dedicated CatEnglish database.' });
+      return;
+    }
+    const days = req.query.days === '7' ? 7 : req.query.days === '90' ? 90 : 30;
+    const offset = Number(req.query.offset ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) {
+      res.status(400).json({ error: 'Invalid page.' }); return;
+    }
+    const data = await accountAdapter.readStudio(crypto.createHash('sha256').update(token).digest('hex'), days, offset);
+    if (!data || typeof data !== 'object' || !('authorized' in data)) {
+      res.status(503).json({ error: 'Studio data unavailable.' }); return;
+    }
+    if (data.authorized !== true) { res.status(403).json({ error: 'Administrator access required.' }); return; }
+    res.json(data);
+  }));
 
   app.get('/api/auth/me', accountApi(async (req, res) => {
     const { token, viaCookie } = extractSessionToken(req);
@@ -521,7 +550,11 @@ async function startServer() {
       return;
     }
 
-    const result = await accountStore.syncProgress(token, progress, nickname, { merge });
+    const expected = req.body?.expectedAccount;
+    if (expected !== undefined && (typeof expected?.email !== 'string' || typeof expected?.playerId !== 'string')) {
+      res.status(400).json({ error: 'Invalid account scope.' }); return;
+    }
+    const result = await accountStore.syncProgress(token, progress, nickname, { merge, expectedAccount: expected });
     if (!result.ok) {
       if (result.status === 401 && viaCookie) clearSessionCookie(req, res);
       res.status(result.status).json({ error: result.error });
@@ -647,41 +680,21 @@ async function startServer() {
     res.json({ ok: true, accepted: true, event: sanitized });
   });
 
-  // Bounded ephemeral ring buffer for product analytics (honest P0 sink until external BI DB is attached)
-  const serverAnalyticsBuffer: Array<{
-    name: string;
-    timestampIso: string;
-    meta?: Record<string, string | number | boolean>;
-  }> = [];
+  // For product telemetry only count allowlisted first-party event names.
+  // No free-text metadata, IP, email, stable device ID or chat transcript is stored.
   const meowboundRunStore = new Map<string, MeowboundRunState>();
-
-  app.post('/api/analytics/event', (req, res) => {
+  app.post('/api/analytics/event', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
-    const rawName = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 48) : '';
-    if (!rawName || !/^[a-z0-9_]+$/.test(rawName)) {
-      res.status(400).json({ ok: false, error: 'Valid event name is required.' });
-      return;
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (!/^[a-z0-9_]{1,48}$/.test(name)) {
+      res.status(400).json({ ok: false, error: 'Valid event name is required.' }); return;
     }
-    const rawMeta = req.body?.meta;
-    const safeMeta: Record<string, string | number | boolean> = {};
-    if (rawMeta && typeof rawMeta === 'object' && !Array.isArray(rawMeta)) {
-      for (const [k, v] of Object.entries(rawMeta).slice(0, 12)) {
-        if (typeof v === 'string') safeMeta[k.slice(0, 32)] = v.slice(0, 80);
-        else if (typeof v === 'number' && Number.isFinite(v)) safeMeta[k.slice(0, 32)] = v;
-        else if (typeof v === 'boolean') safeMeta[k.slice(0, 32)] = v;
-      }
+    if (!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)) {
+      res.json({ ok: true, accepted: false, storage: 'disabled' }); return;
     }
-    const entry = {
-      name: rawName,
-      timestampIso: new Date().toISOString(),
-      ...(Object.keys(safeMeta).length > 0 ? { meta: safeMeta } : {}),
-    };
-    serverAnalyticsBuffer.push(entry);
-    if (serverAnalyticsBuffer.length > 500) {
-      serverAnalyticsBuffer.splice(0, serverAnalyticsBuffer.length - 500);
-    }
-    res.json({ ok: true, storage: 'ephemeral-memory-ring', buffered: serverAnalyticsBuffer.length });
-  });
+    const accepted = await accountAdapter.recordProductEvent(name);
+    res.json({ ok: true, accepted, storage: accepted ? 'daily-aggregate' : 'ignored' });
+  }));
 
   app.post('/api/meowbound/spin', (req, res) => {
     if (!enforceIpRateLimit(economyRateLimiter, req, res)) return;
@@ -1371,164 +1384,119 @@ async function startServer() {
     }
   });
 
-  app.get('/api/platega/status', (_req, res) => {
-    const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
-    const secret = process.env.PLATEGA_SECRET?.trim() || '';
-    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
+  const plategaConfig = readPlategaConfig();
+  const durablePlatega = accountAdapter instanceof SupabaseAccountPersistenceAdapter ? accountAdapter : null;
+  const plategaGateway = plategaConfig ? new PlategaGateway(plategaConfig) : null;
+  const canReconcilePlatega = async () => {
+    if (!durablePlatega || !plategaGateway) return false;
+    try { return await durablePlatega.plategaReady(); } catch { return false; }
+  };
+
+  const canAcceptPlatega = async () => process.env.PLATEGA_LIVE_ENABLED === 'true' && await canReconcilePlatega();
+
+  app.get('/api/platega/status', accountApi(async (_req, res) => {
+    const live = await canAcceptPlatega();
     const gateway = resolvePlategaGatewayStatus({
-      liveFlag,
-      merchantId,
-      secret,
-      adapterActivated: false,
+      liveFlag: process.env.PLATEGA_LIVE_ENABLED === 'true',
+      merchantId: process.env.PLATEGA_MERCHANT_ID,
+      secret: process.env.PLATEGA_SECRET,
+      adapterActivated: live,
     });
     const moderationCode = resolvePlategaModerationCode(
       process.env.PLATEGA_MODERATION_CODE ?? process.env.VITE_PLATEGA_MODERATION_CODE
     );
+    res.json({ok:true,mode:gateway.mode,status:gateway.gatewayStatus,
+      livePaymentsAvailable:gateway.livePaymentsAvailable,maxAmountRub:PLATEGA_MAX_TRANSACTION_RUB,
+      currency:'RUB',moderationCode,tariffs:getPublicPlategaTariffs()});
+  }));
 
-    res.json({
-      ok: true,
-      mode: gateway.mode,
-      status: gateway.gatewayStatus,
-      livePaymentsAvailable: gateway.livePaymentsAvailable,
-      maxAmountRub: PLATEGA_MAX_TRANSACTION_RUB,
-      currency: 'RUB',
-      moderationCode,
-      tariffs: getPublicPlategaTariffs(),
-    });
-  });
-
-  app.post('/api/platega/create-payment', (req, res) => {
+  app.post('/api/platega/create-payment', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(plategaRateLimiter, req, res)) return;
-
-    const tariffId = typeof req.body?.tariffId === 'string' ? req.body.tariffId.trim() : '';
-    const email = typeof req.body?.email === 'string' ? req.body.email : '';
-    const playerId =
-      typeof req.body?.playerId === 'string' ? req.body.playerId.trim().slice(0, 48) : undefined;
-    const requestedAmountRaw = req.body?.amountRub ?? req.body?.priceRub;
-    const requestedAmountRub =
-      requestedAmountRaw !== undefined && requestedAmountRaw !== null
-        ? Number(requestedAmountRaw)
-        : null;
-
-    const validation = validatePlategaPurchaseRequest({
-      tariffId,
-      email,
-      customAmountRub: requestedAmountRub,
-    });
-
-    if (!validation.ok || !validation.tariff || !validation.email) {
-      res.status(400).json({
-        ok: false,
-        granted: false,
-        error: validation.error ?? 'Invalid payment request.',
-      });
+    const tariffId=typeof req.body?.tariffId==='string'?req.body.tariffId.trim():'';
+    const email=typeof req.body?.email==='string'?req.body.email:'';
+    const requestedAmountRaw=req.body?.amountRub??req.body?.priceRub;
+    const requestedAmountRub=requestedAmountRaw==null?null:Number(requestedAmountRaw);
+    const validation=validatePlategaPurchaseRequest({tariffId,email,customAmountRub:requestedAmountRub});
+    if(!validation.ok||!validation.tariff||!validation.email|| (requestedAmountRub!==null&&requestedAmountRub!==validation.tariff.priceRub)){
+      res.status(400).json({ok:false,granted:false,error:validation.error??'Submitted amount does not match authoritative tariff price.'});return;
+    }
+    const moderationCode=resolvePlategaModerationCode(process.env.PLATEGA_MODERATION_CODE??process.env.VITE_PLATEGA_MODERATION_CODE);
+    const stub=buildPreModerationStubResponse({tariff:validation.tariff,email:validation.email,
+      originUrl:process.env.APP_URL||'https://cat-english.ai.studio',moderationCode});
+    if(!await canAcceptPlatega()||!durablePlatega||!plategaGateway||!plategaConfig){
+      if(process.env.PLATEGA_LIVE_ENABLED==='true'&&process.env.PLATEGA_MERCHANT_ID&&process.env.PLATEGA_SECRET){
+        res.status(503).json({...stub,ok:false,status:'gateway_not_activated',gatewayStatus:'awaiting_activation',
+          message:'Platega live redirect adapter awaits merchant approval and verified durable storage. No funds were charged.',
+          messageRu:'Оплата недоступна до завершения подключения. Средства не списаны.',
+          messageEs:'Pago no disponible. No se cobraron fondos.'});
+      }else res.json(stub);
       return;
     }
-
-    if (
-      requestedAmountRub !== null &&
-      requestedAmountRub !== validation.tariff.priceRub
-    ) {
-      res.status(400).json({
-        ok: false,
-        granted: false,
-        error: 'Submitted amount does not match authoritative tariff price.',
-      });
-      return;
+    const {token,viaCookie}=extractSessionToken(req);
+    if(viaCookie&&!verifyCookieCsrf(req,res))return;
+    if(!token){res.status(401).json({error:'Sign in to purchase coins.'});return;}
+    const account=await accountStore.getSessionAccount(token);
+    if(!account.ok){res.status(401).json({error:'Sign in to purchase coins.'});return;}
+    if(account.progress.track==='kids'||account.progress.learnerFor==='child'){res.status(403).json({error:'Purchases are unavailable in the child learning path.'});return;}
+    if(account.account.email.toLowerCase()!==validation.email){res.status(400).json({error:'Use the email of your signed-in account.'});return;}
+    if(!isPaymentUuid(req.body?.requestId)){res.status(400).json({error:'A checkout request ID is required.'});return;}
+    let order=await durablePlatega.plategaStart(tokenHash(token),req.body.requestId,tariffId) as PaymentOrder;
+    if(!order.authorized){res.status(401).json({error:'Sign in to purchase coins.'});return;}
+    if(order.conflict||!isPaymentUuid(order.orderId)||order.tariffId!==tariffId||order.amountRub!==validation.tariff.priceRub||order.coins!==validation.tariff.coinsGranted){res.status(409).json({error:'Checkout conflict. Do not create another payment.'});return;}
+    if(order.created){
+      // On timeout/unknown write, the existing creating row remains: NEVER blindly retry a provider POST.
+      if(order.payerEmail!==validation.email){res.status(409).json({error:'Account email changed. Contact support.'});return;}
+      try {
+        const created=await plategaGateway.create(order.orderId,validation.tariff,order.payerEmail);
+        order=await durablePlatega.plategaBind(order.orderId,created.providerId,created.paymentUrl) as PaymentOrder;
+      }catch{res.status(503).json({error:'Payment creation may be pending. Check status or contact support; do not pay twice.',orderId:order.orderId});return;}
     }
-
-    const originUrl =
-      typeof process.env.APP_URL === 'string' && process.env.APP_URL.trim()
-        ? process.env.APP_URL.trim()
-        : `${req.protocol}://${req.get('host') || 'catenglish.app'}`;
-
-    const moderationCode = resolvePlategaModerationCode(
-      process.env.PLATEGA_MODERATION_CODE ?? process.env.VITE_PLATEGA_MODERATION_CODE
-    );
-    const merchantId = process.env.PLATEGA_MERCHANT_ID?.trim() || '';
-    const secret = process.env.PLATEGA_SECRET?.trim() || '';
-    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
-    const gateway = resolvePlategaGatewayStatus({
-      liveFlag,
-      merchantId,
-      secret,
-      adapterActivated: false,
-    });
-
-    // Pre-moderation mode or incomplete merchant credentials: fail closed (zero charges, zero grants)
-    if (gateway.gatewayStatus === 'pre_moderation') {
-      const stub = buildPreModerationStubResponse({
-        tariff: validation.tariff,
-        email: validation.email,
-        playerId,
-        originUrl,
-        moderationCode,
-      });
-      res.json(stub);
-      return;
+    if(!isPaymentUuid(order.orderId)||order.state!=='pending'||!order.paymentUrl){
+      res.status(409).json({error:order.granted?'Payment already credited.':'Payment status needs review. Do not create a duplicate.',orderId:order.orderId});return;
     }
+    res.json({ok:true,status:'ready_for_redirect',gatewayStatus:'live',livePaymentsAvailable:true,granted:false,
+      moderationCode:null,orderId:order.orderId,paymentUrl:order.paymentUrl,
+      transactionPayload:buildPlategaTransactionPayload({tariff:validation.tariff,email:validation.email,
+        orderId:order.orderId,originUrl:plategaConfig.origin,mode:'live',moderationCode:null})});
+  }));
 
-    // Live gateway adapter hook (requires verified Platega merchant approval & API activation)
-    const stub = buildPreModerationStubResponse({
-      tariff: validation.tariff,
-      email: validation.email,
-      playerId,
-      originUrl,
-      merchantId,
-      moderationCode,
-    });
-    res.status(503).json({
-      ...stub,
-      ok: false,
-      status: 'gateway_not_activated',
-      gatewayStatus: 'awaiting_activation',
-      message: 'Platega live redirect adapter awaits gateway activation. No funds were charged.',
-      messageRu: 'Платёжный редирект Platega ожидает активации шлюза. Средства не списаны.',
-      messageEs: 'La pasarela de Platega espera activación final. No se cobraron fondos.',
-      error: 'Platega live redirect adapter awaits gateway activation.',
-    });
-  });
-
-  app.post('/api/platega/webhook', (req, res) => {
-    if (!enforceIpRateLimit(plategaRateLimiter, req, res)) return;
-
-    const webhookSecret = process.env.PLATEGA_WEBHOOK_SECRET?.trim() || '';
-    const liveFlag = process.env.PLATEGA_LIVE_ENABLED === 'true';
-
-    if (!liveFlag || !webhookSecret) {
-      res.status(503).json({
-        ok: false,
-        error: 'Platega live webhooks are disabled while gateway moderation is pending.',
-      });
-      return;
+  app.get('/api/platega/order/:id', accountApi(async (req,res)=>{
+    if(!enforceIpRateLimit(plategaRateLimiter,req,res))return;
+    const {token}=extractSessionToken(req);
+    const id=req.params.id;
+    if(!token||!isPaymentUuid(id)){res.status(401).json({error:'Sign in and select your order.'});return;}
+    if(!durablePlatega||!plategaGateway||!await canReconcilePlatega()){res.status(503).json({error:'Payment status unavailable.'});return;}
+    let order=await durablePlatega.plategaRead(tokenHash(token),id) as PaymentOrder;
+    if(!order.authorized){res.status(404).json({error:'Order unavailable.'});return;}
+    // The browser return URL never proves payment; reconcile through the trusted provider.
+    if(isPaymentUuid(order.providerId)&&(order.state==='pending'||order.state==='disputed'||order.state==='creating')){
+      try{order=await reconcilePlatega(durablePlatega,plategaGateway,order.providerId,id);}
+      catch{res.status(503).json({error:'Payment status temporarily unavailable.'});return;}
     }
+    res.json({orderId:id,state:order.state,granted:order.granted===true,coins:order.coins});
+  }));
 
-    const providedSig = String(
-      req.headers['x-platega-signature'] ?? req.headers['x-signature'] ?? ''
-    ).trim();
-    if (!providedSig) {
-      res.status(401).json({ ok: false, error: 'Missing webhook signature.' });
-      return;
+  app.post('/api/platega/webhook', accountApi(async (req,res)=>{
+    // Merchant dashboard validates the HTTPS callback with an empty POST. It can never grant coins.
+    if(req.body==null||(typeof req.body==='object'&&!Array.isArray(req.body)&&Object.keys(req.body).length===0)){
+      res.status(200).json({ok:true});return;
     }
-
-    const canonicalPayload = JSON.stringify(req.body ?? {});
-    const expectedSig = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(canonicalPayload)
-      .digest('hex');
-
-    const providedBuf = Buffer.from(providedSig, 'utf8');
-    const expectedBuf = Buffer.from(expectedSig, 'utf8');
-    if (
-      providedBuf.length !== expectedBuf.length ||
-      !crypto.timingSafeEqual(providedBuf, expectedBuf)
-    ) {
-      res.status(401).json({ ok: false, error: 'Invalid webhook signature.' });
-      return;
+    if(!enforceIpRateLimit(plategaRateLimiter,req,res))return;
+    if(!plategaConfig||!plategaGateway||!durablePlatega){res.status(503).json({error:'Gateway not activated.'});return;}
+    if(!authenticCallback(req.headers,plategaConfig)){res.status(401).json({error:'Invalid webhook authentication.'});return;}
+    if(!isPaymentUuid(req.body.id)||!isPaymentUuid(req.body.payload)){res.status(400).json({error:'Invalid payment callback.'});return;}
+    if(!await canReconcilePlatega()){res.status(503).json({error:'Durable payment storage unavailable.'});return;}
+    const refund=req.body.refundId;
+    if(refund!==undefined&&!isPaymentUuid(refund)){res.status(400).json({error:'Invalid refund event.'});return;}
+    try {
+      await reconcilePlatega(durablePlatega,plategaGateway,req.body.id,req.body.payload,
+        refund?'refund:'+refund+':'+String(req.body.refundStatus??'').slice(0,20):'notification');
+      res.status(200).json({ok:true,received:true});
+    }catch{
+      // Retry is required if status verification or durable commit is uncertain.
+      res.status(503).json({error:'Payment event not reconciled.'});
     }
-
-    res.json({ ok: true, received: true });
-  });
+  }));
 
   const candidateDistDirs = [
     path.resolve(__dirname, 'dist'),

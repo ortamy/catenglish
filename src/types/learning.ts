@@ -890,6 +890,8 @@ export interface UserProgress {
   preferredCefrLevel?: PreferredCefrChoice;
   xp: number;
   coins: number;
+  /** Monotonic server-only paid credit revision; stale sync cannot erase payment grants. */
+  paidCoinsRevision?: number;
   streakDays: number;
   lastActiveDateIso: string | null;
   lastDailyGoalCoinDateIso?: string | null;
@@ -972,6 +974,7 @@ export interface UserProgress {
     lastCorrect?: boolean;
   };
   completedMiniSceneIds?: string[];
+  kidsAdventureCompletedIds?: string[];
 }
 
 export interface LevelInfo {

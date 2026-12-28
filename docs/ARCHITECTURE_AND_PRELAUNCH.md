@@ -200,10 +200,9 @@ are redacted before sync and in the server storage path.
 
 **Deployment checklist (do not run against MONO/portfolio):**
 1. Obtain a separate Catenglish Supabase project within the owner's permitted
-   free quota. The current verified organization already has two active free
-   projects (mono-leads and portfolio); free provisioning is blocked pending an
-   owner choice or an available dedicated project. Do not pause/reuse unrelated
-   projects or upgrade to paid automatically.
+   free quota. The dedicated CatEnglish project `mluwgjadsvbzxtwoisia` was
+   provisioned after the owner's explicit portfolio removal; MONO stays
+   separate. Do not pause/reuse unrelated projects or upgrade to paid.
 2. Before changing the active driver, inspect the current Catenglish storage
    driver, make an authorized backup of existing account/session/growth records
    in a secure server-only location and plan a one-time offline import. Never
@@ -211,14 +210,22 @@ are redacted before sync and in the server storage path.
    current deployment until existing-account migration is verified. The new
    migration is additive/idempotent and initializes an empty pilot store only;
    it does not import existing data.
-3. Apply `supabase/migrations/001_catenglish_account_store.sql` in the **dedicated
-   Catenglish project**. Verify the three browser-facing roles do not have table
-   access, that anon/authenticated cannot execute the RPCs, and that service_role
+3. The verified **dedicated Catenglish project** already has both
+   `001_catenglish_account_store.sql` and `002_catenglish_relational_studio.sql`.
+   Use the [legacy migration runbook](../scripts/LEGACY_MIGRATION.md) to import
+   only after the complete source export; never replay 001 over 002. Verify
+   that public/anon/authenticated/service_role do not have direct table access,
+   that anon/authenticated cannot execute the RPCs, and that service_role
    can execute them. The strict fixture checks SQL replay and CAS conflict behavior.
 4. In the actual server hosting secret settings (not the Vite build or browser),
    set `AUTH_STORAGE_DRIVER=supabase`, `CATENGLISH_SUPABASE_URL` to the dedicated
    project HTTPS origin and `CATENGLISH_SUPABASE_SERVICE_ROLE_KEY` to its server-only
-   secret/service_role key. Restart only after backing up/importing trusted state.
+   secret/service_role key. Production/Cloud Run also requires
+   `CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF` (verified dedicated ref) and
+   `CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS` (verified positive source count).
+   Startup fails closed before listening on missing gate, wrong project,
+   unavailable store, zero revision or insufficient imported accounts. Restart
+   only after exact backup/import verification.
 5. Test an isolated synthetic registration, login, profile edit, progress sync,
    reload, logout, session expiry, and recovery from a temporary DB outage.
    Confirm no premium crypto grant from browser-supplied item IDs and that
@@ -228,11 +235,12 @@ are redacted before sync and in the server storage path.
    **same backing store** and reconcile any writes; do not reset the database.
 
 This is a compatibility pilot for the current whole-state account persistence
-interface, not a high-scale database design. The single private snapshot is
-bounded to 16 MiB; concurrent writes use optimistic CAS and can temporarily fail
-when there is contention. Normalize accounts, sessions, per-user learning records
-and global rewards into indexed transactional tables before a public high-volume
-launch. Concurrent active devices editing the same profile still use the existing
+interface, not a high-scale database design. The private compatibility snapshot
+ is bounded to 16 MiB; concurrent writes use optimistic CAS and can temporarily
+ fail under contention. Migration 002 persists account, session, learning and
+ global reward rows separately while retaining the whole-state transport. Narrow
+ per-account transactional RPCs remain needed before a high-volume launch.
+ Concurrent active devices editing the same profile still use the existing
 progress merge/sync rules. The current system does not provide email ownership
 verification/password reset; those should be implemented with a secure,
 verified migration rather than silently replacing active credentials. Existing
@@ -245,4 +253,13 @@ and `PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test supabase/t
 (PGlite 0.6.4 fixture; no remote database or provider calls).
 
 ### Nightly release gates
-The no-deploy `Verify Catenglish` workflow tests all source fixtures, TypeScript, isolated PostgreSQL migration and Vite build on the nightly branch/PR. Cloud Run remains an explicitly enabled existing-service release only (`CATENGLISH_AUTO_DEPLOY=1` and authorized Google Cloud credentials). Deploy env updates preserve unrelated existing secrets/configuration rather than replace the entire environment. No Cloud Run resources, paid services or new Supabase projects were created during this sprint. The free Supabase account has its two active projects already; keep the existing storage and don't switch driver without a dedicated project and data-preserving migration.
+The no-deploy `Verify Catenglish` workflow tests all source fixtures, TypeScript, isolated PostgreSQL migration and Vite build on the nightly branch/PR. Cloud Run remains a manual, explicitly enabled existing-service release only (dispatch from main, `CATENGLISH_AUTO_DEPLOY=1`, `CATENGLISH_LEGACY_MIGRATION_VERIFIED=1`, verified data-preserving import and authorized Google Cloud credentials). Main pushes verify without deployment. Deploy env updates preserve unrelated existing secrets/configuration rather than replace the entire environment. No Cloud Run resources or paid services were created during the readiness pass. The dedicated free CatEnglish database is ready; keep the existing storage and do not switch driver until a data-preserving migration has been verified.
+
+### Account + Studio rollout (2026-12-28)
+See [CatEnglish database and Studio](CATENGLISH_DATABASE_STUDIO.md) for the isolated private row schema, compatible CAS snapshot transition, role provisioning, metrics definitions and rollback gates. New UI keeps guest onboarding/home actions separate from Profile analytics. A confirmed cookie hydrates only the same account's local cache; explicit guest import on sign-in is opt-in. Studio is read-only and fails closed without the database/role. Before production switching from file storage: export current trusted production account snapshot securely, verify exact account/session/ledger counts and revision, import into the dedicated DB, test register/login/sync/logout and account isolation, then change server-only secrets/driver, verify health and rollback plan. Do not drop original storage or activate an admin by email assertion. Email verification/recovery and per-account transactional RPCs remain release follow-ups; current legacy auth remains compatible.
+
+### Kids-first visual route (staged; do not deploy before account preservation)
+- New visitors always start on the public landing and qualify through age, learner, goal and CEFR level before entering; established teen/adult users keep their original curriculum. The kids/child track selects a separate four-tab shell (Home, Adventures, Games, My cat), not a CSS-hidden adult dashboard. The parent-only navigation friction gate is not identity/age verification. No shop, gambling/risk, external social links, open chat, microphone or referral CTAs are included in the child shell. Payment endpoints remain unchanged and inactive.
+- The child audience enters ten short A1 visual adventures; teen/adult learners enter level-based lessons with audience/goal-specific shortcuts; educator intent surfaces the dictionary. Ten short A1 visual adventures use the existing canonical Three.js rig and SceneSpec, three words per adventure and six steps (see three scenes, then answer three questions). Three repeatable game modes reuse the same scene data: picture matching, first-letter word assembly, and sequential story scenes. Progress uses allowlisted, idempotent `kidsAdventureCompletedIds` merged with existing account snapshots; no XP, coins, referral eligibility or adult lesson records are mutated. Never migrate/delete old records as part of this feature.
+- Scene frames use the canonical CatStage renderer, not 2D illustration assets. The optional static preview pose and initial grounding support short scenes and accessibility. Native 3D remains the primary view; static pre-rendered 3D frames are used when WebGL is unavailable. Reduced-motion and language preferences remain available.
+- Acceptance gate: browser smoke at 375×812 / 390×844 and desktop; first quest with retry and refresh persistence; all three games; parent gate; child deep links cannot mount adult modes; WebGL-disabled fallback; existing full test suite. Validate with at least five children (target four completing unaided) before expanding beyond these ten adventures. No claim of validated retention or learning gains yet.

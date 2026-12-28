@@ -123,6 +123,10 @@ interface CatStageProps {
   onToggleFullscreen?: () => void;
   fullscreenTestId?: string;
   frameless?: boolean;
+  fallbackImageSrc?: string;
+  groundedInitialFrame?: boolean;
+  hideStatusDecor?: boolean;
+  staticPreviewProgress?: number;
   className?: string;
 }
 
@@ -235,6 +239,10 @@ export const CatStage: React.FC<CatStageProps> = ({
   onToggleFullscreen,
   fullscreenTestId,
   frameless = false,
+  fallbackImageSrc,
+  groundedInitialFrame = false,
+  hideStatusDecor = false,
+  staticPreviewProgress,
   className = '',
 }) => {
   const { t } = useI18n();
@@ -1785,7 +1793,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       const isSqueezeImpact = spec.action === 'squeezeFail' && p > 0.18 && p < 0.72;
       const squeezeAmt = isSqueezeImpact ? Math.sin(((p - 0.18) / 0.54) * Math.PI) : 0;
       const tiredPose = activeWordPlan ? computeTiredPosture({ ...spec, action: 'idle', mood: 'idle' }, 0) : computeTiredPosture(spec, p);
-      const showLowBattery = !activeWordPlan && shouldShowLowBatteryIndicator(spec);
+      const showLowBattery = !hideStatusDecor && !activeWordPlan && shouldShowLowBatteryIndicator(spec);
 
       const targetBodyPitch = isStretch
         ? 0.34 * Math.max(stretchFactor, Math.sin(Math.min(1, p * 1.15) * Math.PI))
@@ -2210,7 +2218,9 @@ export const CatStage: React.FC<CatStageProps> = ({
         );
         shopPropsStage.tick(elapsed, s.reducedMotion);
       }
-      const p = s.reducedMotion
+      const p = effectiveStaticMode && staticPreviewProgress !== undefined
+        ? THREE.MathUtils.clamp(staticPreviewProgress, 0, 1)
+        : s.reducedMotion
         ? 1
         : motion.duration > 0
           ? Math.min(1, s.actionTimer / motion.duration)
@@ -2251,7 +2261,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       const forcedTired = activeWordPlan
         ? computeTiredPosture({ ...spec, action: 'idle', mood: 'idle' }, 0)
         : computeTiredPosture(spec, p);
-      const forcedLowBattery = !activeWordPlan && shouldShowLowBatteryIndicator(spec);
+      const forcedLowBattery = !hideStatusDecor && !activeWordPlan && shouldShowLowBatteryIndicator(spec);
       primaryCat.bodyPivot.position.y = forcedTired.bodyDropY;
       primaryCat.bodyPivot.rotation.x = forcedTired.bodyPitchX;
       primaryCat.bodyPivot.scale.set(
@@ -2358,6 +2368,27 @@ export const CatStage: React.FC<CatStageProps> = ({
           spec.sceneId === 'passive-stage' ||
           (spec.sceneId === 'fish-meal' && !isEmptyFishMeal) ||
           (Boolean(spec.showToyItem) && !spec.propItem));
+      // Static learning previews use the same anchored prop transforms as the live loop.
+      if (groundedInitialFrame && spec.sceneId === 'fish-meal' && diorama.toyFishGroup.visible) {
+        diorama.toyFishGroup.position.set(0.68, 0.25, 0.45);
+        diorama.toyFishGroup.rotation.set(0, 0.4, 0);
+        diorama.toyFishGroup.scale.setScalar(0.95);
+        if (spec.action === 'eatFish') {
+          primaryCat.headGroup.rotation.x = pose.pitch ?? 0.14;
+          primaryCat.leftEye.scale.y = 0.42;
+          primaryCat.rightEye.scale.y = 0.42;
+        }
+      }
+      if (groundedInitialFrame && hasCarriedProp && spec.propItem) {
+        const item = diorama.propItems.items[spec.propItem];
+        if (item) {
+          const e = THREE.MathUtils.smoothstep(p, 0, 1);
+          const x = spec.action === 'giveObject' ? THREE.MathUtils.lerp(-0.42, 0.42, e) : THREE.MathUtils.lerp(0.42, -0.42, e);
+          item.visible = true;
+          item.position.set(x, 0.56 + Math.sin(e * Math.PI) * 0.42, 0.14);
+          item.rotation.set(0, 0.25, Math.sin(e * Math.PI) * 0.2);
+        }
+      }
       const desiredCam = computeDesiredCamPos(motion, s.cameraAngle, _desiredCamPos);
       if (isSoftwareGl || s.reducedMotion) {
         camera.position.copy(desiredCam);
@@ -2404,8 +2435,8 @@ export const CatStage: React.FC<CatStageProps> = ({
       }
     };
 
-    if (effectiveStaticMode) forceRenderFrameRef.current?.();
-    else tick();
+    if (effectiveStaticMode || groundedInitialFrame) forceRenderFrameRef.current?.();
+    if (!effectiveStaticMode) tick();
 
     return () => {
       disposed = true;
@@ -2448,7 +2479,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       envTex.dispose();
       renderer.dispose();
     };
-  }, [effectiveStaticMode, viewportReady, frameless, rendererAttempt]);
+  }, [effectiveStaticMode, viewportReady, frameless, rendererAttempt, groundedInitialFrame, staticPreviewProgress, hideStatusDecor]);
 
   const handleResetView = () => {
     stateRef.current.cameraResetRequested = true;
@@ -2544,7 +2575,11 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       {/* Keep the mounted canvas alive on context loss so WebGL can restore it. */}
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" aria-hidden={webglFallback} />
-      {webglFallback && (frameless ? (
+      {webglFallback && (fallbackImageSrc ? (
+        <div className="absolute inset-0 z-10 bg-[#f4f7f5] flex items-center justify-center">
+          <img src={fallbackImageSrc} alt={sceneSpec.accessibleText} className="w-full h-full object-contain" />
+        </div>
+      ) : frameless ? (
         <div
           data-testid="cat-3d-frameless-fallback"
           role="img"

@@ -21,20 +21,20 @@ export const ONBOARDING_TRACK_OPTIONS: {
   {
     id: 'kids',
     label: 'Kids · 6–11',
-    hint: 'Playful 3D cubes & gentle stories',
-    outcome: 'Starts with phonics blocks, short A1 scenes & visual cues.',
+    hint: 'Pictures, words and stories',
+    outcome: 'Short visual lessons, three games and stars.',
   },
   {
     id: 'teens',
     label: 'Teens · 12–17',
-    hint: 'Open world quests & voice chat',
-    outcome: 'Unlocks Meowland quests, everyday slang & fast 3D voice tasks.',
+    hint: 'Quests and visual lessons',
+    outcome: 'Level-based lessons and Meowland 3D adventures.',
   },
   {
     id: 'adults',
     label: 'Adults · 18+',
-    hint: 'Direct grammar physics & fast drills',
-    outcome: 'Focuses on live speaking clubs, clean contrast & A1–C2 fluency.',
+    hint: 'Real-life English and practice',
+    outcome: 'Targeted lessons and practice at your level.',
   },
 ];
 
@@ -127,6 +127,8 @@ interface QuickSetupFlowProps {
     mainLearningGoal: MainLearningGoalChoice
   ) => void;
   onSkip: (
+    track: AgeTrack,
+    level: PreferredCefrChoice,
     learnerFor: LearnerForChoice,
     mainLearningGoal: MainLearningGoalChoice
   ) => void;
@@ -143,7 +145,9 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
   onSkip,
   onClose,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const localized=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
+  const tracks={kids:[localized('Kids · 6–11','Дети · 6–11','Niños · 6–11'),localized('Scenes, games and stars','Сцены, игры и звёзды','Escenas, juegos y estrellas')],teens:[localized('Teens · 12–17','Подростки · 12–17','Adolescentes · 12–17'),localized('Lessons and Meowland quests','Уроки и Meowland','Lecciones y aventuras Meowland')],adults:[localized('Adults · 18+','Взрослые · 18+','Adultos · 18+'),localized('Real-life English','Английский для жизни','Inglés para la vida')]};
   const [step, setStep] = useState<SetupStep>(1);
   const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(initialTrack);
   const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(initialLevel);
@@ -163,6 +167,8 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
     setSelectedGoal(initialMainLearningGoal ?? 'skipped');
   }, [isOpen, initialTrack, initialLevel, initialLearnerFor, initialMainLearningGoal]);
 
+  useEffect(()=>{if(isOpen)trackProductEvent('audience_setup_started');},[isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     if (step === 2) {
@@ -173,6 +179,8 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
   }, [isOpen, step]);
 
   const handleSkipCurrent = () => {
+    // Age/learner audience is required; goals and level can be skipped.
+    if (step < 3) {onClose?.();return;}
     if (step === 2) {
       trackProductEvent('goal_question_skipped', { questionId: 'learner_for' });
     } else if (step === 3) {
@@ -184,7 +192,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
         : 'skipped';
     const finalGoal: MainLearningGoalChoice =
       selectedGoal && selectedGoal !== 'skipped' ? selectedGoal : 'skipped';
-    onSkip(finalWho, finalGoal);
+    onSkip(selectedTrack, selectedLevel, finalWho, finalGoal);
   };
 
   useEffect(() => {
@@ -273,6 +281,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
               type="button"
               data-testid="onboarding-dismiss-btn"
               onClick={handleSkipCurrent}
+              disabled={step < 3}
               className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               {t('dashboard.skipForNow')}
@@ -313,12 +322,12 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   }`}
                 >
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{opt.label}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{tracks[opt.id][0]}</p>
                     <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mt-0.5">
-                      {opt.hint}
+                      {tracks[opt.id][1]}
                     </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-snug">{opt.outcome}</p>
+
                 </button>
               );
             })}
@@ -338,6 +347,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   aria-pressed={active}
                   onClick={() => {
                     setSelectedLearnerFor(opt.id);
+                    if(opt.id==='child'){setSelectedTrack('kids');setSelectedLevel('A1');}
                     trackProductEvent('goal_question_answered', {
                       questionId: 'learner_for',
                       value: opt.id,

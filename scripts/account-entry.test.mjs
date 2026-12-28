@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const fixture = fileURLToPath(new URL('./fixtures/account-entry-preload.mjs', import.meta.url));
+async function launch(empty) {
+  const reservation = createServer();
+  reservation.listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const { port } = reservation.address();
+  await new Promise((resolve, reject) => reservation.close(e => e ? reject(e) : resolve()));
+  const env = {
+    PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', PORT: String(port),
+    AUTH_STORAGE_DRIVER: 'supabase', CATENGLISH_SUPABASE_URL: 'https://catenglish-fixture.supabase.co',
+    CATENGLISH_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture_not_real',
+    CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF: 'catenglish-fixture',
+    CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS: '1', CATENGLISH_TEST_EMPTY_STORE: empty ? '1' : '0',
+  };
+  const child = spawn(process.execPath, ['--import', 'tsx', '--import', fixture, 'server.ts'], {
+    cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let diagnostic = '';
+  child.stderr.setEncoding('utf8');
+  child.stdout.setEncoding('utf8');
+  child.stderr.on('data', text => { diagnostic = (diagnostic + text).slice(-3000); });
+  child.stdout.on('data', text => { diagnostic = (diagnostic + text).slice(-3000); });
+  const exit = once(child, 'exit');
+  const base = `http://127.0.0.1:${port}`;
+  const close = async () => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM'); await exit; };
+  const ready = async () => {
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) throw Error('Fixture server unexpectedly exited: ' + diagnostic);
+      try { return await request('/api/health'); } catch { await delay(100); }
+    }
+    throw Error('Fixture server did not become ready: ' + diagnostic);
+  };
+  const request = (url, options = {}) => fetch(base + url, { ...options, signal: AbortSignal.timeout(5000) });
+  return { request, ready, exit, close, diagnostic: () => diagnostic };
+}
+
+test('production entry point refuses to listen on an empty imported-store fixture', { timeout: 25000 }, async () => {
+  const server = await launch(true);
+  try {
+    const [code] = await Promise.race([server.exit, delay(18000, undefined, { ref: false }).then(() => { throw Error('Server did not exit'); })]);
+    assert.notEqual(code, 0);
+    assert.match(server.diagnostic(), /imported-store readiness check failed/);
+    await assert.rejects(server.request('/api/health'));
+  } finally { await server.close(); }
+});
+
+test('production HTTP entry point serves migrated login, isolated sync, admin denial and logout from real SQL fixture', { timeout: 55000 }, async () => {
+  const server = await launch(false);
+  const json = (body, token) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  const auth = token => ({ headers: { Authorization: `Bearer ${token}` } });
+  try {
+    const health = await server.ready();
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).authStorage, 'supabase');
+    const studio = await server.request('/studio');
+    assert.equal(studio.status, 200);
+    assert.match(await studio.text(), /id="root"/);
+    assert.equal((await server.request('/api/auth/me')).status, 401);
+    const login = await server.request('/api/auth/login', json({ email: 'legacy@example.invalid', password: 'fixture-password-only' }));
+    assert.equal(login.status, 200);
+    assert.match(login.headers.get('set-cookie'), /HttpOnly/);
+    const account = await login.json();
+    assert.equal(account.progress.xp, 321);
+    assert.equal(account.account.playerId, 'fixture-legacy');
+    assert.equal((await server.request('/api/admin/studio', auth(account.token))).status, 403);
+    const wrongScope = await server.request('/api/auth/sync', json({ progress: account.progress, expectedAccount: { email: 'other@example.invalid', playerId: 'other' } }, account.token));
+    assert.equal(wrongScope.status, 403);
+    const synced = await server.request('/api/auth/sync', json({ progress: { ...account.progress, xp: 337 }, expectedAccount: { email: account.account.email, playerId: account.account.playerId } }, account.token));
+    assert.equal(synced.status, 200);
+    const reloaded = await server.request('/api/auth/me', auth(account.token));
+    assert.equal((await reloaded.json()).progress.xp, 337);
+    assert.equal((await server.request('/api/auth/logout', json({}, account.token))).status, 200);
+    assert.equal((await server.request('/api/auth/me', auth(account.token))).status, 401);
+  } finally { await server.close(); }
+});
