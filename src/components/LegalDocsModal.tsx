@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { Check, Copy, FileText, LifeBuoy, Mail, Shield, X } from 'lucide-react';
+import { Check, Copy, FileText, LifeBuoy, Mail, Send, Shield, X } from 'lucide-react';
 import {
   LEGAL_SUPPORT_CONFIG,
+  OFFICIAL_TELEGRAM_CHANNEL_URL,
   PLATEGA_MODERATION_CODE,
   PRIVACY_POLICY_SECTIONS,
   TERMS_OF_USE_SECTIONS,
@@ -209,6 +210,22 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
                     ? LEGAL_SUPPORT_CONFIG.supportHoursRu
                     : LEGAL_SUPPORT_CONFIG.supportHours}
                 </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-[var(--text-muted)]">
+                  {t('legal.telegramChannel')}
+                </p>
+                <a
+                  href={OFFICIAL_TELEGRAM_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="legal-support-telegram"
+                  className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-sm font-semibold text-slate-700 dark:text-[var(--text-secondary)] inline-flex items-center gap-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-emerald-500"
+                >
+                  <Send className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                  @catenglishtv
+                </a>
               </div>
 
               <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-2 text-xs text-slate-600 dark:text-[var(--text-muted)] leading-relaxed">

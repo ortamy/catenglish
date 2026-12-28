@@ -94,6 +94,7 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'legal.directSupportHeading': 'Прямая связь со службой поддержки (Email)',
   'legal.directSupportIntro':
     'По всем вопросам оплаты, возвратов, восстановления покупок или работы уроков пишите напрямую в службу поддержки Catenglish (без групповых чатов и ботов):',
+  'legal.telegramChannel': 'Канал в Telegram',
   'legal.copyEmail': 'Скопировать email',
   'legal.copied': 'Скопировано',
   'legal.billingHeading': 'Что указать в обращении по оплате',

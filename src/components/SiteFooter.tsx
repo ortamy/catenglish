@@ -1,7 +1,7 @@
 import React from 'react';
-import { ArrowRight, Mail, Sparkles } from 'lucide-react';
+import { ArrowRight, Mail, Send, Sparkles } from 'lucide-react';
 import { formatBuildBadgeLabel, getClientBuildInfo } from '../config/buildInfo';
-import { LEGAL_SUPPORT_CONFIG, PLATEGA_MODERATION_CODE } from '../config/legalAndModerationConfig';
+import { LEGAL_SUPPORT_CONFIG, OFFICIAL_TELEGRAM_CHANNEL_URL, PLATEGA_MODERATION_CODE } from '../config/legalAndModerationConfig';
 import { OFFICIAL_THREADS_PROFILE_URL, OFFICIAL_X_PROFILE_URL } from '../engine/socialGrowthEngine';
 import { useI18n } from '../context/I18nContext';
 import type { UiLocale } from '../i18n/types';
@@ -166,6 +166,17 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                 >
                   <ThreadsIcon className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('footer.social.threads')}</span>
+                </a>
+                <a
+                  href={OFFICIAL_TELEGRAM_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-social-telegram"
+                  aria-label={t('legal.telegramChannel')}
+                  className={`h-9 px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white leading-none whitespace-nowrap box-border transition-colors ${focusRingClass}`}
+                >
+                  <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Telegram</span>
                 </a>
               </nav>
               <div>

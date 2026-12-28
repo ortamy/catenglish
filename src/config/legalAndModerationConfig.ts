@@ -49,6 +49,8 @@ export interface LegalDocumentSection {
   bodyEn: string;
 }
 
+export const OFFICIAL_TELEGRAM_CHANNEL_URL = 'https://t.me/catenglishtv';
+
 export const LEGAL_SUPPORT_CONFIG = {
   projectName: 'Catenglish',
   effectiveDate: '2026-12-13',
