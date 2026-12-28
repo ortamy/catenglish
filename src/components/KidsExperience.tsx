@@ -14,6 +14,7 @@ interface Props {
   isLinked: boolean;
   onActivate: ()=>void;
   onComplete: (id:string)=>void;
+  onAdventureStart: ()=>void;
   onSpeak: (word:string)=>void;
   onStop: ()=>void;
   onToggleVoice: ()=>void;
@@ -33,7 +34,7 @@ const randomOptions=(letter:string,step:number)=> {
   return choices.map((_,i)=>choices[(i+step+1)%3]);
 };
 
-export default function KidsExperience({progress,isLinked,onActivate,onComplete,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onGrammar,onLegal}:Props) {
+export default function KidsExperience({progress,isLinked,onActivate,onComplete,onAdventureStart,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onGrammar,onLegal}:Props) {
   const {locale}=useI18n();
   const tr=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
   const [page,setPage]=useState<Page>('home');
@@ -48,7 +49,7 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
   const completed=mergeKidsAdventureIds(progress.kidsAdventureCompletedIds);
   const next=getKidsNext(completed);
   function start(adventure:KidsAdventure,mode:Mode='lesson'){
-    onActivate(); setSession({adventure,mode}); window.scrollTo(0,0);
+    onActivate(); if(mode==='lesson')onAdventureStart(); setSession({adventure,mode}); window.scrollTo(0,0);
   }
   function navigate(target:Page){onStop();setSession(null);setPage(target);window.scrollTo(0,0);}
   function openParent(){setQuestion([7+Math.floor(Math.random()*8),5+Math.floor(Math.random()*7)]);setParent(true);setUnlocked(false);setAnswer('');setParentError(false);}

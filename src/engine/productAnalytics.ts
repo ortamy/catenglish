@@ -38,6 +38,9 @@ export type FunnelAnalyticsEventName =
   | 'demo_phrase_completed'
   | 'resident_pass_viewed'
   | 'resident_pass_shared'
+  | 'visit_started'
+  | 'kids_adventure_started'
+  | 'kids_adventure_completed'
   | 'landing_viewed'
   | 'audience_setup_started'
   | 'audience_age_kids'
@@ -153,4 +156,17 @@ export function getRecordedProductEvents(): ProductAnalyticsEvent[] {
 
 export function clearRecordedProductEvents(): void {
   recordedAnalyticsEvents.length = 0;
+}
+
+const VISIT_SESSION_KEY='catenglish_visit_reported_v1';
+let visitReportedInMemory=false;
+/** Per-tab browser session reporting; no ID or fingerprint is transmitted. Not unique people. */
+export function reportVisitOnce():void {
+  if(typeof window==='undefined'||visitReportedInMemory)return;
+  try {
+    if(window.sessionStorage?.getItem(VISIT_SESSION_KEY)==='1'){visitReportedInMemory=true;return;}
+    window.sessionStorage?.setItem(VISIT_SESSION_KEY,'1');
+  }catch{/* storage-blocked browsing reports once per loaded document */}
+  visitReportedInMemory=true;
+  trackProductEvent('visit_started');
 }

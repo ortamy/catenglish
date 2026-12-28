@@ -481,7 +481,7 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_studio_business_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -515,9 +515,17 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
 
   async readStudio(tokenHash: string, days: number, offset: number): Promise<unknown> {
     if (!/^[a-f0-9]{64}$/.test(tokenHash)) return { authorized: false };
-    return this.rpc('catenglish_studio_read', {
+    const base = await this.rpc('catenglish_studio_read', {
       p_token_hash: tokenHash, p_days: days, p_limit: 50, p_offset: offset,
     });
+    if (!base || typeof base !== 'object' || (base as { authorized?: boolean }).authorized !== true) return base;
+    // Older/staged databases may not yet have the payment reporting RPC. Never invent zero metrics.
+    try {
+      const business = await this.rpc('catenglish_studio_business_read', {
+        p_token_hash: tokenHash, p_days: days,
+      });
+      return {...base, business: business && typeof business === 'object' && (business as { authorized?: boolean }).authorized === true ? business : null};
+    } catch { return {...base,business:null}; }
   }
 
   async recordProductEvent(name: string): Promise<boolean> {

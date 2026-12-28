@@ -73,6 +73,17 @@ test('production HTTP entry point serves migrated login, isolated sync, admin de
     assert.equal(account.progress.xp, 321);
     assert.equal(account.account.playerId, 'fixture-legacy');
     assert.equal((await server.request('/api/admin/studio', auth(account.token))).status, 403);
+    const adminLogin=await server.request('/api/auth/login',json({email:'owner@example.invalid',password:'fixture-admin-password-only'}));
+    assert.equal(adminLogin.status,200);const admin=await adminLogin.json();
+    const visit=await server.request('/api/analytics/event',json({name:'visit_started',meta:{email:'never-record@example.invalid'}}));
+    assert.equal((await visit.json()).accepted,true);
+    const ownerStudio=await server.request('/api/admin/studio?days=7',auth(admin.token));assert.equal(ownerStudio.status,200);
+    const metrics=await ownerStudio.json();assert.equal(metrics.authorized,true);assert.equal(metrics.business.authorized,true);
+    assert.equal(metrics.business.confirmedGrossRub,0);assert.equal(metrics.business.confirmedPayments,0);
+    assert.ok(metrics.business.visitCoverageSince);assert.equal(metrics.daily.at(-1).eventCounts.visit_started,1);
+    assert.ok(!JSON.stringify(metrics).includes('never-record@example.invalid'));
+    assert.equal((await server.request('/api/auth/logout',json({},admin.token))).status,200);
+    assert.equal((await server.request('/api/admin/studio',auth(admin.token))).status,403);
     const wrongScope = await server.request('/api/auth/sync', json({ progress: account.progress, expectedAccount: { email: 'other@example.invalid', playerId: 'other' } }, account.token));
     assert.equal(wrongScope.status, 403);
     const synced = await server.request('/api/auth/sync', json({ progress: { ...account.progress, xp: 337 }, expectedAccount: { email: account.account.email, playerId: account.account.playerId } }, account.token));
