@@ -37,7 +37,13 @@ export function safePaymentUrl(v:unknown): string {
 }
 
 export class PlategaGateway {
-  constructor(private readonly config:PlategaConfig,private readonly fetcher:typeof fetch=fetch) {}
+  private readonly config: PlategaConfig;
+  private readonly fetcher: typeof fetch;
+
+  constructor(config: PlategaConfig, fetcher: typeof fetch = fetch) {
+    this.config = config;
+    this.fetcher = fetcher;
+  }
   private async request(path:string,body?:object):Promise<Record<string,unknown>> {
     const res=await this.fetcher(PLATEGA_API+path,{
       method:body?'POST':'GET',headers:{'X-MerchantId':this.config.merchantId,'X-Secret':this.config.secret,
