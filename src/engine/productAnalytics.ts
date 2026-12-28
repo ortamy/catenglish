@@ -41,6 +41,8 @@ export type FunnelAnalyticsEventName =
   | 'visit_started'
   | 'kids_adventure_started'
   | 'kids_adventure_completed'
+  | 'kids_practice_started'
+  | 'kids_practice_completed'
   | 'landing_viewed'
   | 'audience_setup_started'
   | 'audience_age_kids'

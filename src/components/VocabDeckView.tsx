@@ -138,6 +138,10 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
   const [quizSelection, setQuizSelection] = useState<string | null>(null);
   const [quizOutcome, setQuizOutcome] = useState<'correct' | 'wrong' | null>(null);
+  // The rated card may immediately leave the due filter. Keep its feedback visible
+  // until the learner explicitly advances, rather than grading a different card.
+  const [answeredCard, setAnsweredCard] = useState<HydratedVocabCard | null>(null);
+  const [answeredPeers, setAnsweredPeers] = useState<HydratedVocabCard[] | null>(null);
   const [typedUsageInput, setTypedUsageInput] = useState('');
 
   const visibleCards = useMemo(() => {
@@ -150,13 +154,14 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   }, [allHydrated, mode, cefrBucket]);
 
   const activeCard: HydratedVocabCard | null = useMemo(() => {
+    if (answeredCard) return answeredCard;
     if (visibleCards.length === 0) return null;
     if (selectedCardId) {
       const found = visibleCards.find((c) => c.entry.id === selectedCardId);
       if (found) return found;
     }
     return visibleCards[0];
-  }, [visibleCards, selectedCardId]);
+  }, [visibleCards, selectedCardId, answeredCard]);
 
   const activeIndex = activeCard
     ? visibleCards.findIndex((c) => c.entry.id === activeCard.entry.id)
@@ -168,18 +173,18 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   );
 
   const contextPrompt = useMemo(
-    () => (activeCard ? buildContextCheckPrompt(activeCard, allHydrated) : null),
-    [activeCard, allHydrated]
+    () => (activeCard ? buildContextCheckPrompt(activeCard, answeredPeers ?? allHydrated) : null),
+    [activeCard, allHydrated, answeredPeers]
   );
 
   const cluePrompt = useMemo(
-    () => (activeCard ? buildClueDecodePrompt(activeCard, allHydrated) : null),
-    [activeCard, allHydrated]
+    () => (activeCard ? buildClueDecodePrompt(activeCard, answeredPeers ?? allHydrated) : null),
+    [activeCard, allHydrated, answeredPeers]
   );
 
   const usagePrompt = useMemo(
-    () => (activeCard ? buildActiveUsagePrompt(activeCard, allHydrated) : null),
-    [activeCard, allHydrated]
+    () => (activeCard ? buildActiveUsagePrompt(activeCard, answeredPeers ?? allHydrated) : null),
+    [activeCard, allHydrated, answeredPeers]
   );
 
   // Keep CatStage synchronized whenever the active flashcard or practice mode changes
@@ -206,6 +211,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
     setShowPhysicsHint(false);
     setQuizSelection(null);
     setQuizOutcome(null);
+    setAnsweredCard(null);
+    setAnsweredPeers(null);
     setTypedUsageInput('');
   };
 
@@ -269,6 +276,8 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
     speakOnFinish?: string
   ) => {
     if (!activeCard || quizOutcome !== null) return;
+    setAnsweredCard(activeCard);
+    setAnsweredPeers(allHydrated);
     setQuizSelection(selected);
     setQuizOutcome(isCorrect ? 'correct' : 'wrong');
     const rating: VocabSrsRating = isCorrect ? 'good' : 'again';
@@ -289,11 +298,15 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
   };
 
   const handleAdvanceAfterQuiz = () => {
-    if (visibleCards.length <= 1) {
+    if (!visibleCards.length) {
       resetPracticeTurnState();
+      setSelectedCardId(null);
       return;
     }
-    handleStep(1);
+    // In due-only mode a correct answer can remove the current card immediately.
+    // Continue at the first remaining due card, without skipping it.
+    const next = visibleCards[activeIndex < 0 ? 0 : (activeIndex + 1) % visibleCards.length];
+    handleSelectCard(next);
   };
 
   return (
@@ -368,8 +381,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   onClick={() => {
                     setMode(tab.id);
                     setSelectedCardId(null);
-                    setIsFlipped(false);
-                    setShowPhysicsHint(false);
+                    resetPracticeTurnState();
                     setFeedbackBanner(null);
                   }}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap tabular-nums transition-colors ${
@@ -570,7 +582,7 @@ export const VocabDeckView: React.FC<VocabDeckViewProps> = ({
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span className="px-2 text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] tabular-nums border-x border-slate-200 dark:border-[var(--border-hairline)]">
-                  {activeIndex + 1}/{visibleCards.length}
+                  {activeIndex < 0 ? 'Reviewed' : `${activeIndex + 1}/${visibleCards.length}`}
                 </span>
                 <button
                   type="button"

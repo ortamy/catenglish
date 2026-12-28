@@ -451,8 +451,9 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   private readonly serviceKey: string;
   private readonly revisions = new WeakMap<StoredAccountFile, number>();
   private readonly minimumImportedAccounts: number | undefined;
+  private readonly freshStartApproved: boolean;
   constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch;
-    importGate?: { projectRef: string; minimumAccounts: number } }) {
+    importGate?: { projectRef: string; minimumAccounts: number }; freshStartProjectRef?: string }) {
     const url = new URL(config.url);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
         url.pathname !== '/' || !/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname) || url.port) {
@@ -475,6 +476,11 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
       }
       this.minimumImportedAccounts = minimumAccounts;
     }
+    if (config.freshStartProjectRef && (config.importGate || !/^[a-z0-9-]+$/.test(config.freshStartProjectRef) ||
+        url.hostname !== `${config.freshStartProjectRef}.supabase.co`)) {
+      throw new Error('Fresh start requires the explicitly selected Catenglish project and no import gate.');
+    }
+    this.freshStartApproved = Boolean(config.freshStartProjectRef);
     this.baseUrl = url.origin;
     this.serviceKey = key;
     this.fetcher = config.fetcher ?? fetch;
@@ -497,8 +503,8 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
 
   async plategaReady(): Promise<boolean> {
-    // Only an imported, explicitly gated account store can accept money.
-    return this.minimumImportedAccounts !== undefined && (await this.rpc('catenglish_platega_ready', {})) === true;
+    // Only an explicitly approved durable account store can accept money; SQL also requires a registered account.
+    return (this.minimumImportedAccounts !== undefined || this.freshStartApproved) && (await this.rpc('catenglish_platega_ready', {})) === true;
   }
   plategaStart(hash:string, request:string, tariff:string) {
     return this.rpc('catenglish_platega_start',{p_hash:hash,p_request:request,p_tariff:tariff});
@@ -583,12 +589,15 @@ export function createAccountPersistenceAdapterFromEnv(
     const count = process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS?.trim() || '';
     const requireImportGate = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE) ||
       process.env.SERVE_DIST === 'true';
-    if ((requireImportGate || projectRef || count) &&
+    const freshStartProjectRef = process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF?.trim() || '';
+    if (freshStartProjectRef && (projectRef || count)) throw new Error('Choose either fresh start or verified migration, not both.');
+    if (!freshStartProjectRef && (requireImportGate || projectRef || count) &&
         (!projectRef || !/^[1-9][0-9]*$/.test(count) || !Number.isSafeInteger(Number(count)))) {
       throw new Error('Production Supabase requires the verified migration project ref and a positive imported account count.');
     }
     return new SupabaseAccountPersistenceAdapter({
       importGate: projectRef && count ? { projectRef, minimumAccounts: Number(count) } : undefined,
+      freshStartProjectRef: freshStartProjectRef || undefined,
       url: process.env.CATENGLISH_SUPABASE_URL?.trim() || '',
       serviceKey: process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY?.trim() || '',
     });

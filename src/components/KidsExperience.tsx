@@ -4,17 +4,19 @@ import { CatBrandMark } from './CatBrandMark';
 import { CatStage } from '../three/CatStage';
 import { KIDS_ADVENTURES, getKidsNext, kidsChoices, kidsFrame, kidsPoseProgress, kidsCamera, mergeKidsAdventureIds, type KidsAdventure, type KidsWord } from '../data/kidsAdventures';
 import { useI18n } from '../context/I18nContext';
+import { buildKidsPractice, kidsPracticeSummary, recordKidsRecall, type KidsRecallMemory } from '../engine/kidsPracticeEngine';
 import type { UserProgress } from '../types/learning';
 import type { UiLocale } from '../i18n/index';
 
 type Page='home'|'adventures'|'games'|'cat';
-type Mode='lesson'|'listen'|'spell'|'story';
+type Mode='lesson'|'listen'|'spell'|'story'|'practice';
 interface Props {
   progress: UserProgress;
   isLinked: boolean;
   onActivate: ()=>void;
   onComplete: (id:string)=>void;
   onAdventureStart: ()=>void;
+  onPracticeEvent?: (event:'start'|'complete')=>void;
   onSpeak: (word:string)=>void;
   onStop: ()=>void;
   onToggleVoice: ()=>void;
@@ -34,11 +36,12 @@ const randomOptions=(letter:string,step:number)=> {
   return choices.map((_,i)=>choices[(i+step+1)%3]);
 };
 
-export default function KidsExperience({progress,isLinked,onActivate,onComplete,onAdventureStart,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onGrammar,onLegal}:Props) {
+export default function KidsExperience({progress,isLinked,onActivate,onComplete,onAdventureStart,onPracticeEvent,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onGrammar,onLegal}:Props) {
   const {locale}=useI18n();
   const tr=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
   const [page,setPage]=useState<Page>('home');
   const [session,setSession]=useState<{adventure:KidsAdventure;mode:Mode}|null>(null);
+  const [recall,setRecall]=useState<KidsRecallMemory>({});
   const [parent,setParent]=useState(false);
   const [unlocked,setUnlocked]=useState(false);
   const [answer,setAnswer]=useState('');
@@ -48,12 +51,19 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
   const parentButtonRef=useRef<HTMLButtonElement>(null);
   const completed=mergeKidsAdventureIds(progress.kidsAdventureCompletedIds);
   const next=getKidsNext(completed);
+  const summary=kidsPracticeSummary(completed,recall);
+  const practice=buildKidsPractice(completed,recall);
+  const homeAdventure=completed.length===KIDS_ADVENTURES.length&&practice?practice:next;
+  const homeWord=homeAdventure.id==='actions'?homeAdventure.words[2]:homeAdventure.words[0];
   function start(adventure:KidsAdventure,mode:Mode='lesson'){
-    onActivate(); if(mode==='lesson')onAdventureStart(); setSession({adventure,mode}); window.scrollTo(0,0);
+    onActivate(); if(mode==='lesson')onAdventureStart(); if(mode==='practice')onPracticeEvent?.('start'); setSession({adventure,mode}); window.scrollTo(0,0);
   }
+  function startPractice(completedIds=completed){const planned=buildKidsPractice(completedIds,recall);if(planned)start(planned,'practice');}
+  function nextAdventure(finishedId:string){const ids=mergeKidsAdventureIds(completed,[finishedId]);if(ids.length===KIDS_ADVENTURES.length)startPractice(ids);else start(getKidsNext(ids));}
   function navigate(target:Page){onStop();setSession(null);setPage(target);window.scrollTo(0,0);}
   function openParent(){setQuestion([7+Math.floor(Math.random()*8),5+Math.floor(Math.random()*7)]);setParent(true);setUnlocked(false);setAnswer('');setParentError(false);}
   function closeParent(){setParent(false);setUnlocked(false);setAnswer('');parentButtonRef.current?.focus();}
+  useEffect(()=>setRecall({}),[isLinked]);
   useEffect(()=>{if(parent && unlocked)dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();},[parent,unlocked]);
   // A friction gate for grown-up navigation, not an authentication or purchase authorization mechanism.
   return <div className="ce-kids" data-testid="kids-experience">
@@ -65,14 +75,15 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
       </div>
     </header>
     <main className="ce-kids-main">
-      {session ? <KidsSession key={session.adventure.id+session.mode} adventure={session.adventure} mode={session.mode} progress={progress} onSpeak={onSpeak} onStop={onStop} onBack={()=>navigate(page)} onFinish={()=>{if(session.mode==='lesson')onComplete(session.adventure.id);}} onNext={()=>start(getKidsNext(mergeKidsAdventureIds(completed,[session.adventure.id])))} onToggleVoice={onToggleVoice}/> :
+      {session ? <KidsSession key={session.adventure.id+session.mode} adventure={session.adventure} mode={session.mode} progress={progress} onSpeak={onSpeak} onStop={onStop} onBack={()=>navigate(page)} onFinish={()=>{if(session.mode==='lesson')onComplete(session.adventure.id);if(session.mode==='practice')onPracticeEvent?.('complete');}} onNext={()=>nextAdventure(session.adventure.id)} onRepeat={()=>{if(session.mode==='practice')onPracticeEvent?.('start');else if(session.mode==='lesson')onAdventureStart();}} onPractice={session.mode==='lesson'?()=>startPractice(mergeKidsAdventureIds(completed,[session.adventure.id])):undefined} onRecall={(word,firstTry)=>setRecall(previous=>recordKidsRecall(previous,word,firstTry))} onToggleVoice={onToggleVoice}/> :
       page==='home' ? <>
         <section className="ce-kids-home">
           <div className="ce-kids-hero-copy"><span className="ce-kids-kicker">{tr('LET’S PLAY','ПОИГРАЕМ','VAMOS A JUGAR')}</span><h1>{tr('Hello, little explorer!','Привет, исследователь!','¡Hola, explorador!')}</h1><p>{tr('Learn English with your cat.','Учим английский вместе с котом.','Aprende inglés con tu gato.')}</p>
-          <button className={button+' ce-kids-primary'} onClick={()=>start(next)}><Play fill="currentColor" size={24}/>{completed.length?tr('Continue','Продолжить','Continuar'):tr('Start','Начать','Empezar')}<ArrowRight size={20}/></button>
-          <small>{title(next,locale)} · {tr('3 words','3 слова','3 palabras')}</small></div>
-          <div className="ce-kids-hero-scene"><CatStage hideStatusDecor groundedInitialFrame staticPreviewProgress={kidsPoseProgress(KIDS_ADVENTURES[0].words[2])} cameraAngle="front" scene={KIDS_ADVENTURES[0].words[2].scene} frameless hideActionLabel hideTopLabel hideBottomCaption reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} fallbackImageSrc={kidsFrame('jump')}/></div>
+          <button className={button+' ce-kids-primary'} onClick={()=>completed.length===KIDS_ADVENTURES.length?startPractice():start(next)}><Play fill="currentColor" size={24}/>{completed.length?tr('Continue','Продолжить','Continuar'):tr('Start','Начать','Empezar')}<ArrowRight size={20}/></button>
+          <small>{title(homeAdventure,locale)} · {tr('3 words','3 слова','3 palabras')}</small></div>
+          <div className="ce-kids-hero-scene"><CatStage hideStatusDecor groundedInitialFrame staticPreviewProgress={kidsPoseProgress(homeWord)} cameraAngle={kidsCamera(homeWord)} scene={homeWord.scene} frameless hideActionLabel hideTopLabel hideBottomCaption reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} fallbackImageSrc={kidsFrame(homeWord.id)}/></div>
         </section>
+        {practice&&<button className={button+' mt-4 w-full'} onClick={()=>startPractice()}><RotateCcw size={22}/>{tr('Practice','Повторить','Repasar')}<ChevronRight size={20}/></button>}
         <section className="ce-kids-home-shortcuts">
           <button onClick={()=>navigate('adventures')}><BookOpen size={28}/><strong>{tr('Adventures','Приключения','Aventuras')}</strong><ChevronRight size={21}/></button>
           <button onClick={()=>navigate('games')}><Gamepad2 size={28}/><strong>{tr('Games','Игры','Juegos')}</strong><ChevronRight size={21}/></button>
@@ -110,6 +121,7 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
           {parentError&&<p role="alert">{tr('Try again','Попробуйте ещё','Inténtalo otra vez')}</p>}<button className={button+' ce-kids-primary'}>{tr('Continue','Продолжить','Continuar')}</button>
         </form>:<>
           <p>{completed.length} / 10 {tr('completed adventures','пройденных приключений','aventuras completadas')}</p>
+          <p>{summary.wordsPracticed} {tr('words encountered','слов в приключениях','palabras exploradas')}{summary.wordsToRevisit>0&&<> · {summary.wordsToRevisit} {tr('to revisit this session','для повторения сейчас','para repasar ahora')}</>}</p>
           <button className={button} onClick={onToggleVoice}>{progress.voiceEnabled?<Volume2 size={20}/>:<VolumeX size={20}/>} {tr('Audio','Звук','Audio')}: {progress.voiceEnabled?tr('On','Вкл.','Sí'):tr('Off','Выкл.','No')}</button>
           <div className="ce-kids-parent-locales" aria-label={tr('Language','Язык','Idioma')}>{(['en','ru','es'] as const).map(code=><button key={code} className={button} aria-pressed={locale===code} onClick={()=>onLocale(code)}>{code.toUpperCase()}</button>)}</div>
           <button className={button} onClick={onToggleReducedMotion}>{tr('Animation','Анимация','Animación')}: {progress.reducedMotion?tr('Less','Меньше','Menos'):tr('Full','Все','Completa')}</button>
@@ -123,8 +135,8 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
   </div>;
 }
 
-interface SessionProps {adventure:KidsAdventure;mode:Mode;progress:UserProgress;onSpeak:(word:string)=>void;onStop:()=>void;onBack:()=>void;onFinish:()=>void;onNext:()=>void;onToggleVoice:()=>void}
-function KidsSession({adventure,mode,progress,onSpeak,onStop,onBack,onFinish,onNext,onToggleVoice}:SessionProps) {
+interface SessionProps {adventure:KidsAdventure;mode:Mode;progress:UserProgress;onSpeak:(word:string)=>void;onStop:()=>void;onBack:()=>void;onFinish:()=>void;onNext:()=>void;onRepeat:()=>void;onPractice?:()=>void;onRecall:(word:KidsWord,firstTry:boolean)=>void;onToggleVoice:()=>void}
+function KidsSession({adventure,mode,progress,onSpeak,onStop,onBack,onFinish,onNext,onRepeat,onPractice,onRecall,onToggleVoice}:SessionProps) {
   const {locale}=useI18n(); const tr=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
   const [step,setStep]=useState(0); const [feedback,setFeedback]=useState<'right'|'retry'|null>(null); const [replay,setReplay]=useState(0);
   const total=mode==='lesson'?6:3; const done=step>=total;
@@ -132,18 +144,18 @@ function KidsSession({adventure,mode,progress,onSpeak,onStop,onBack,onFinish,onN
   const wordIndex=(mode==='lesson'?Math.max(0,step-3):step)%3;
   const target=teach?adventure.words[step]:adventure.words[wordIndex];
   const canSpeak=progress.voiceEnabled;
-  const finishRef=useRef(false); const guard=useRef(false);
+  const finishRef=useRef(false); const guard=useRef(false); const hadMistake=useRef(false); const answered=useRef(false);
   const stageRef=useRef<HTMLDivElement>(null);
-  useEffect(()=>{guard.current=false;},[step]);
+  useEffect(()=>{guard.current=false;hadMistake.current=false;answered.current=false;},[step]);
   useEffect(()=>()=>onStop(),[onStop]);
   function advance(){
     if(guard.current)return;guard.current=true;onStop();setFeedback(null);setStep(n=>n+1);
     if(step===total-1 && !finishRef.current){finishRef.current=true;onFinish();}
   }
-  function choose(value:string){if(feedback==='right'||guard.current)return;const correct=mode==='spell'?target.word[0]:target.id;
-    setFeedback(value===correct?'right':'retry');if(value===correct){onSpeak(target.word);setReplay(n=>n+1);}
+  function choose(value:string){if(answered.current||guard.current)return;const correct=mode==='spell'?target.word[0]:target.id;
+    setFeedback(value===correct?'right':'retry');if(value===correct){answered.current=true;onRecall(target,!hadMistake.current);onSpeak(target.word);setReplay(n=>n+1);}else hadMistake.current=true;
   }
-  const isPicture=mode==='listen'||mode==='story';
+  const isPicture=mode==='listen'||mode==='story'||(mode==='practice'&&step%2===1);
   const scene=target.scene;
   useEffect(()=>{if(!done && (teach || isPicture) && canSpeak) onSpeak(target.word);},[step,done,teach,isPicture,canSpeak,onSpeak,target.word]);
   // In picture-choice challenges the target is not shown before the answer.
@@ -151,9 +163,9 @@ function KidsSession({adventure,mode,progress,onSpeak,onStop,onBack,onFinish,onN
   return <section className="ce-kids-session" data-testid="kids-session">
     <div className="ce-kids-session-top"><button className="ce-kids-icon" onClick={onBack} aria-label={tr('Back','Назад','Atrás')}><ArrowLeft size={24}/></button>
       <div className="ce-kids-progress" role="progressbar" aria-label={tr('Progress','Прогресс','Progreso')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(step,total)}>{Array.from({length:total},(_,i)=><span key={i} className={i<step?'ce-kids-progress-filled':''}/>)}</div><span>{Math.min(step+1,total)}/{total}</span></div>
-    {done?<div className="ce-kids-done" data-testid="kids-done"><Star size={78} fill="#fbbf24" color="#b45309"/><h1>{tr('Great job!','Молодец!','¡Muy bien!')}</h1><div className="ce-kids-word-recap">{adventure.words.map(w=><button key={w.id} onClick={()=>onSpeak(w.word)}>{wordImage(w)}<strong>{w.word}</strong><Volume2 size={18}/></button>)}</div><button className={button+' ce-kids-primary'} onClick={mode==='lesson'?onNext:onBack}>{tr('Next','Дальше','Siguiente')}<ArrowRight size={20}/></button><button className={button} onClick={()=>{finishRef.current=false;guard.current=false;setFeedback(null);setStep(0);}}><RotateCcw size={20}/>{tr('Again','Ещё','Otra vez')}</button></div>:
-    <><h1 className="ce-kids-instruction">{teach?target.word:mode==='spell'?tr('Complete the word','Собери слово','Completa la palabra'):isPicture?mode==='story'?([tr('First:','Сначала:','Primero:'),tr('Then:','Потом:','Después:'),tr('Finally:','В конце:','Finalmente:')][step]+' '+target.word):target.word:tr('What do you see?','Что ты видишь?','¿Qué ves?')}</h1>
-      {showScene?<div className="ce-kids-scene" ref={stageRef}><CatStage hideStatusDecor groundedInitialFrame staticPreviewProgress={kidsPoseProgress(target)} cameraAngle={kidsCamera(target)} key={target.id} scene={scene} reactionNonce={feedback==='right'?1:0} reactionType="celebrate" frameless hideActionLabel hideTopLabel hideBottomCaption fallbackImageSrc={kidsFrame(target.id)} replayNonce={replay} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/></div>:<div className="ce-kids-listen"><Headphones size={52}/><button className={button} onClick={()=>onSpeak(target.word)}><Volume2 size={24}/>{tr('Listen','Слушай','Escucha')}</button></div>}
+    {done?<div className="ce-kids-done" data-testid="kids-done"><Star size={78} fill="#fbbf24" color="#b45309"/><h1>{tr('Great job!','Молодец!','¡Muy bien!')}</h1><div className="ce-kids-word-recap">{adventure.words.map(w=><button key={w.id} onClick={()=>onSpeak(w.word)}>{wordImage(w)}<strong>{w.word}</strong><Volume2 size={18}/></button>)}</div><button className={button+' ce-kids-primary'} onClick={mode==='lesson'?onNext:onBack}>{tr('Next','Дальше','Siguiente')}<ArrowRight size={20}/></button>{onPractice&&<button className={button} onClick={onPractice}><RotateCcw size={20}/>{tr('Practice','Повторить','Repasar')}</button>}<button className={button} onClick={()=>{onRepeat();finishRef.current=false;guard.current=false;hadMistake.current=false;answered.current=false;setFeedback(null);setStep(0);}}><RotateCcw size={20}/>{tr('Again','Ещё','Otra vez')}</button></div>:
+    <><h1 className="ce-kids-instruction">{teach?target.word:mode==='spell'?tr('Complete the word','Собери слово','Completa la palabra'):isPicture?mode==='story'?([tr('First:','Сначала:','Primero:'),tr('Then:','Потом:','Después:'),tr('Finally:','В конце:','Finalmente:')][step]+' '+target.word):mode==='practice'&&canSpeak&&feedback!=='right'?tr('Listen & choose','Слушай и выбирай','Escucha y elige'):target.word:tr('What do you see?','Что ты видишь?','¿Qué ves?')}</h1>
+      {showScene?<div className="ce-kids-scene" ref={stageRef}><CatStage hideStatusDecor groundedInitialFrame staticPreviewProgress={kidsPoseProgress(target)} cameraAngle={kidsCamera(target)} key={target.id} scene={scene} onCatTap={teach?()=>{setReplay(n=>n+1);onSpeak(target.word);}:undefined} reactionNonce={feedback==='right'?1:0} reactionType="celebrate" frameless hideActionLabel hideTopLabel hideBottomCaption fallbackImageSrc={kidsFrame(target.id)} replayNonce={replay} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/></div>:<div className="ce-kids-listen"><Headphones size={52}/><button className={button} onClick={()=>{if(!canSpeak)onToggleVoice();else onSpeak(target.word);}}>{canSpeak?<Volume2 size={24}/>:<VolumeX size={24}/>} {tr('Listen','Слушай','Escucha')}</button></div>}
       <div className="ce-kids-controls">{(teach||feedback==='right'||isPicture)&&<button className="ce-kids-icon" aria-label={tr('Listen','Слушать','Escuchar')} onClick={()=>{if(!canSpeak)onToggleVoice();else onSpeak(target.word);}}>{canSpeak?<Volume2 size={23}/>:<VolumeX size={23}/>}</button>}
       {showScene&&<button className="ce-kids-icon" aria-label={tr('Replay','Повтор','Repetir')} onClick={()=>setReplay(n=>n+1)}><RotateCcw size={22}/></button>}</div>
       {!teach && <div className="ce-kids-answer-block">

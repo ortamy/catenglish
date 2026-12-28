@@ -2789,6 +2789,7 @@ export default function App() {
                 if (latestProgressRef.current.track !== 'kids' || latestProgressRef.current.learnerFor !== 'child' || !latestProgressRef.current.onboardingConfirmed) updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
               }}
               onAdventureStart={()=>trackProductEvent('kids_adventure_started')}
+              onPracticeEvent={event=>trackProductEvent(event==='start'?'kids_practice_started':'kids_practice_completed')}
               onComplete={(id)=>{
                 const before=latestProgressRef.current;
                 const first=(before.kidsAdventureCompletedIds?.length??0)===0 && Object.keys(before.lessonRecords??{}).length===0;
