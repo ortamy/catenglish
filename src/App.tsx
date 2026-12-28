@@ -57,6 +57,7 @@ import {
 import { First60sExperience } from './components/First60sExperience';
 import { CatStage } from './three/CatStage';
 import { recordKidsAdventure } from './data/kidsAdventures';
+import { normalizeAudienceSelection, trackAudienceSelection } from './engine/audienceQualification';
 import { KIDS_LESSON_OVERRIDES } from './data/kidsLessonOverrides';
 import { isKidsRestrictedTrack } from './engine/dashboardBannerEngine';
 const KidsExperience = lazy(() => import('./components/KidsExperience'));
@@ -771,8 +772,7 @@ export default function App() {
   }, []);
 
   const restrictedKids = isKidsRestrictedTrack(progress);
-  const freshKidsEntry = showLanding && !linkedAccount && !hasSavedUserProfile(progress) && new URLSearchParams(window.location.search).get('landing') !== '1';
-  const kidsExperience = restrictedKids || freshKidsEntry;
+  const kidsExperience = restrictedKids && !showLanding;
   const activeUiLocale = resolveUiLocale(progress);
   const activeScaffoldingMode = resolveScaffoldingMode(progress);
 
@@ -974,7 +974,7 @@ export default function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (isKidsRestrictedTrack(latestProgressRef.current)) return;
+    if (showLanding || isKidsRestrictedTrack(latestProgressRef.current)) return;
     if (params.get('multiplayer') === '1') {
       setActiveTab('multiplayer');
       setEnteredModePlay(true);
@@ -2256,11 +2256,12 @@ export default function App() {
 
   const handleEnterFromLanding = useCallback(
     (targetTab: AppTab = 'dashboard') => {
+      if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       handleTabSelect(targetTab);
     },
-    [handleTabSelect]
+    [handleTabSelect, showLanding]
   );
 
   const handleOpenQuickSetupFromLanding = useCallback(() => {
@@ -2272,6 +2273,7 @@ export default function App() {
   }, [handleEnterFromLanding]);
 
   const handleSkipLandingToDashboard = useCallback(() => {
+    if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
     markLandingVisited();
     setShowQuickSetupSheet(false);
     setShowLanding(false);
@@ -2284,6 +2286,7 @@ export default function App() {
       selectedPromptsCount: number;
       skipped: boolean;
     }) => {
+      if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       handleCompleteFirst60s(payload);
       markLandingVisited();
       setShowQuickSetupSheet(false);
@@ -2295,6 +2298,7 @@ export default function App() {
 
   const handleStartLessonFromLanding = useCallback(
     (lesson: Lesson) => {
+      if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       handleStartLesson(lesson);
@@ -2376,6 +2380,7 @@ export default function App() {
   }, []);
 
   const handleOpenPuzzlesFromLanding = useCallback(() => {
+    if (!latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
     markLandingVisited();
     setShowLanding(false);
     handleOpenPuzzles();
@@ -2383,6 +2388,7 @@ export default function App() {
 
   const handleFooterNavigate = useCallback(
     (destination: FooterNavDestination) => {
+      if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
       markLandingVisited();
       setShowLanding(false);
       if (destination === 'warmup') {
@@ -2439,6 +2445,8 @@ export default function App() {
   }, []);
 
   const handleOpenRubTariffs = useCallback(() => {
+    if (showLanding && !latestProgressRef.current.onboardingConfirmed) {setShowQuickSetupSheet(true);return;}
+    if (isKidsRestrictedTrack(latestProgressRef.current)) return;
     markLandingVisited();
     setShowLanding(false);
     stopSpeaking();
@@ -2455,7 +2463,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [showLanding]);
 
   const handleSolveDetectiveCase = useCallback(
     (caseId: string, xpReward = 15) => {
@@ -3827,7 +3835,7 @@ export default function App() {
         </Suspense>
       )}
 
-        {showQuickSetupSheet && !kidsExperience && (
+        {showQuickSetupSheet && (!kidsExperience || showLanding) && (
           <Suspense fallback={null}>
             <QuickSetupFlow
               isOpen={showQuickSetupSheet}
@@ -3835,26 +3843,11 @@ export default function App() {
               initialLevel={progress.preferredCefrLevel ?? 'A1'}
               initialLearnerFor={progress.learnerFor}
               initialMainLearningGoal={progress.mainLearningGoal}
-              onConfirm={(
-                track: AgeTrack,
-                preferredCefrLevel: PreferredCefrChoice,
-                learnerFor,
-                mainLearningGoal
-              ) => {
-                updateProgress((p) => ({
-                  ...p,
-                  track,
-                  preferredCefrLevel,
-                  learnerFor,
-                  mainLearningGoal,
-                  onboardingConfirmed: true,
-                }));
-                trackProductEvent('quicksetup_completed', {
-                  track,
-                  level: preferredCefrLevel,
-                  learnerFor,
-                  mainLearningGoal,
-                });
+              onConfirm={(track, preferredCefrLevel, learnerFor, mainLearningGoal) => {
+                const audience = normalizeAudienceSelection(track, preferredCefrLevel, learnerFor, mainLearningGoal);
+                updateProgress(p=>({...p,...audience,onboardingConfirmed:true}));
+                trackProductEvent('quicksetup_completed', audience);
+                trackAudienceSelection(audience);
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
                 if (showLanding) {
@@ -3862,23 +3855,14 @@ export default function App() {
                   handleTabSelect('dashboard');
                 }
               }}
-              onSkip={(learnerFor, mainLearningGoal) => {
-                updateProgress((p) => ({
-                  ...p,
-                  learnerFor,
-                  mainLearningGoal,
-                  onboardingConfirmed: true,
-                }));
-                trackProductEvent('quicksetup_skipped', {
-                  learnerFor,
-                  mainLearningGoal,
-                });
+              onSkip={(track, preferredCefrLevel, learnerFor, mainLearningGoal) => {
+                const audience = normalizeAudienceSelection(track, preferredCefrLevel, learnerFor, mainLearningGoal);
+                updateProgress(p=>({...p,...audience,onboardingConfirmed:true}));
+                trackProductEvent('quicksetup_skipped', audience);
+                trackAudienceSelection(audience);
                 markLandingVisited();
                 setShowQuickSetupSheet(false);
-                if (showLanding) {
-                  setShowLanding(false);
-                  handleTabSelect('dashboard');
-                }
+                if(showLanding){setShowLanding(false);handleTabSelect('dashboard');}
               }}
               onClose={() => setShowQuickSetupSheet(false)}
             />

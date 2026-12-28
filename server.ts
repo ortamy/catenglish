@@ -1437,6 +1437,7 @@ async function startServer() {
     if(!token){res.status(401).json({error:'Sign in to purchase coins.'});return;}
     const account=await accountStore.getSessionAccount(token);
     if(!account.ok){res.status(401).json({error:'Sign in to purchase coins.'});return;}
+    if(account.progress.track==='kids'||account.progress.learnerFor==='child'){res.status(403).json({error:'Purchases are unavailable in the child learning path.'});return;}
     if(account.account.email.toLowerCase()!==validation.email){res.status(400).json({error:'Use the email of your signed-in account.'});return;}
     if(!isPaymentUuid(req.body?.requestId)){res.status(400).json({error:'A checkout request ID is required.'});return;}
     let order=await durablePlatega.plategaStart(tokenHash(token),req.body.requestId,tariffId) as PaymentOrder;

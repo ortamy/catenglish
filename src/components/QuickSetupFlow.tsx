@@ -21,20 +21,20 @@ export const ONBOARDING_TRACK_OPTIONS: {
   {
     id: 'kids',
     label: 'Kids · 6–11',
-    hint: 'Playful 3D cubes & gentle stories',
-    outcome: 'Starts with phonics blocks, short A1 scenes & visual cues.',
+    hint: 'Pictures, words and stories',
+    outcome: 'Short visual lessons, three games and stars.',
   },
   {
     id: 'teens',
     label: 'Teens · 12–17',
-    hint: 'Open world quests & voice chat',
-    outcome: 'Unlocks Meowland quests, everyday slang & fast 3D voice tasks.',
+    hint: 'Quests and visual lessons',
+    outcome: 'Level-based lessons and 3D adventures.',
   },
   {
     id: 'adults',
     label: 'Adults · 18+',
-    hint: 'Direct grammar physics & fast drills',
-    outcome: 'Focuses on live speaking clubs, clean contrast & A1–C2 fluency.',
+    hint: 'Real-life English and practice',
+    outcome: 'Targeted lessons and practice at your level.',
   },
 ];
 
@@ -127,6 +127,8 @@ interface QuickSetupFlowProps {
     mainLearningGoal: MainLearningGoalChoice
   ) => void;
   onSkip: (
+    track: AgeTrack,
+    level: PreferredCefrChoice,
     learnerFor: LearnerForChoice,
     mainLearningGoal: MainLearningGoalChoice
   ) => void;
@@ -173,6 +175,8 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
   }, [isOpen, step]);
 
   const handleSkipCurrent = () => {
+    // Age/learner audience is required; goals and level can be skipped.
+    if (step < 3) {onClose?.();return;}
     if (step === 2) {
       trackProductEvent('goal_question_skipped', { questionId: 'learner_for' });
     } else if (step === 3) {
@@ -184,7 +188,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
         : 'skipped';
     const finalGoal: MainLearningGoalChoice =
       selectedGoal && selectedGoal !== 'skipped' ? selectedGoal : 'skipped';
-    onSkip(finalWho, finalGoal);
+    onSkip(selectedTrack, selectedLevel, finalWho, finalGoal);
   };
 
   useEffect(() => {
@@ -273,6 +277,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
               type="button"
               data-testid="onboarding-dismiss-btn"
               onClick={handleSkipCurrent}
+              disabled={step < 3}
               className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               {t('dashboard.skipForNow')}
@@ -338,6 +343,7 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   aria-pressed={active}
                   onClick={() => {
                     setSelectedLearnerFor(opt.id);
+                    if(opt.id==='child'){setSelectedTrack('kids');setSelectedLevel('A1');}
                     trackProductEvent('goal_question_answered', {
                       questionId: 'learner_for',
                       value: opt.id,

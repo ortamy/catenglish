@@ -1,4 +1,5 @@
 import { NumberTicker } from './NumberTicker';
+import { audienceFocus } from '../engine/audienceQualification';
 import React, { useEffect, useMemo, useState } from 'react';
 import { m } from 'motion/react';
 import {
@@ -169,7 +170,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onApplyReferralCode,
   onOpenAccountSync,
 }) => {
-  const { scaffolding, t } = useI18n();
+  const { scaffolding, t, locale } = useI18n();
+  const focus=progress.onboardingConfirmed?audienceFocus(progress):'learn';
+  const content=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
+  const focusedShortcut=focus==='talk'?{tab:'talk' as const,label:content('Speaking','Разговор','Hablar'),Icon:MessageCircle}:focus==='cinema'?{tab:'cinema' as const,label:content('Stories','Истории','Historias'),Icon:Clapperboard}:focus==='town'?{tab:'town' as const,label:content('Adventures','Приключения','Aventuras'),Icon:Compass}:focus==='dictionary'?{tab:'dictionary' as const,label:t('nav.dictionary'),Icon:BookOpenText}:{tab:'games' as const,label:t('nav.games'),Icon:Gamepad2};
   const todayIso = getTodayIso();
   const [earnCardHovered, setEarnCardHovered] = useState(false);
   const [bannerState] = useState(() =>
@@ -547,11 +551,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <button
         type="button"
         data-testid="dashboard-quick-link-games"
-        onClick={() => onSelectTab('games')}
+        data-audience-focus={focus}
+        onClick={() => onSelectTab(focusedShortcut.tab)}
         className="h-10 px-2 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400 hover:bg-emerald-50/30 dark:hover:bg-[var(--surface-muted)] text-slate-800 dark:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap box-border transition-colors"
       >
-        <Gamepad2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        {t('nav.games')}
+        <focusedShortcut.Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+        {focusedShortcut.label}
       </button>
       <button
         type="button"
@@ -888,6 +893,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)] text-balance">
             {t('dashboard.title')}
           </h1>
+          {progress.onboardingConfirmed&&<p data-testid="dashboard-audience" className="text-xs text-slate-500 mt-1">{progress.learnerFor==='students'?content('Teaching path','Путь преподавателя','Ruta docente'):progress.track==='teens'?content('Teen learning path','Путь подростка','Ruta adolescente'):content('Adult learning path','Путь взрослого','Ruta adulta')} · {progress.preferredCefrLevel??'A1'}</p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">

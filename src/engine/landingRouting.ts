@@ -36,6 +36,7 @@ export function hasSavedUserProfile(
   if ((progress.customVocabCards?.length ?? 0) > 0) return true;
   if ((progress.solvedDetectiveIds?.length ?? 0) > 0) return true;
   if ((progress.solvedPuzzleIds?.length ?? 0) > 0) return true;
+  if ((progress.kidsAdventureCompletedIds?.length ?? 0) > 0) return true;
   if ((progress.kidsAlphabetLetters?.length ?? 0) > 0) return true;
   if ((progress.kidsAlphabetWords?.length ?? 0) > 0) return true;
   if ((progress.talkCompletedTaskIds?.length ?? 0) > 0) return true;
@@ -62,8 +63,10 @@ export function resolveInitialLandingState(
   const params = new URLSearchParams(search);
   const hasDeepLink =
     DEEP_LINK_FLAGS.some((key) => params.get(key) === '1') || Boolean(params.get('room'));
-  if (hasDeepLink) return false;
   if (params.get('landing') === '1') return true;
-  if (options.visitedLanding || options.hasSavedProfile) return false;
-  return true;
+  // A visit to the public landing or a deep link is not audience qualification.
+  // New learners always start at the landing; established learners retain deep links.
+  if (!options.hasSavedProfile) return true;
+  if (hasDeepLink) return false;
+  return false;
 }

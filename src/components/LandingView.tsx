@@ -107,6 +107,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   progress,
   onOpenAccountSync,
   onOpenHome,
+  onOpenQuickSetup,
   onSkipToDashboard,
   onFooterNavigate,
   onOpenTariffs,
@@ -134,6 +135,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
   const dashboardCtaLabel = isReturning ? t('landing.continueLearning') : t('nav.dashboard');
   const handleHeroCta = () => {
+    if (!progress.onboardingConfirmed && onOpenQuickSetup) {
+      trackProductEvent('hero_cta_click', { source: 'hero', returning: false });
+      onOpenQuickSetup();
+      return;
+    }
     if (isReturning || !onFooterNavigate) {
       handleOpenDashboardCta('hero');
       return;
@@ -165,6 +171,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
       source,
       returning: isReturning,
     });
+    if (!progress.onboardingConfirmed && onOpenQuickSetup) {
+      onOpenQuickSetup();
+      return;
+    }
     if (onSkipToDashboard) {
       onSkipToDashboard();
     } else {
@@ -318,7 +328,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               onClick={handleHeroCta}
               className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <span>{isReturning ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
+              <span>{progress.onboardingConfirmed ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
             </button>
           </div>
         </div>
