@@ -16,6 +16,7 @@ import type { MysteryDropRecord } from '../types/growth';
 import type { CatDecorId, CatOutfitId, Lesson, UserProgress } from '../types/learning';
 import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
+import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { FinalCtaCatSketch3D } from '../three/FinalCtaCatSketch3D';
 import { GameModePortrait3D } from './GameModePortrait3D';
 import { IslandChain3D } from './IslandChain3D';
@@ -227,14 +228,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
     >
       {/* ═══ HERO (100dvh, strictly single focus + live 3D Meowland parade) ═══ */}
       <section className="relative min-h-[100dvh] flex flex-col justify-between bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
-        {/* Minimal corner wordmark — no navigation menu, no header CTA */}
-        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7">
+        {/* Brand and compact public links; the hero retains its single learning CTA. */}
+        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2.5">
             <CatBrandMark className="w-7 h-7 shrink-0" />
             <span className="font-display font-semibold text-base sm:text-lg tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Catenglish
             </span>
           </div>
+          <OfficialSocialLinks placement="landing-header" />
         </header>
 
         {/* Single-focus center statement */}

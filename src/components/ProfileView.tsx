@@ -59,6 +59,7 @@ import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
+import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
 import { AppTab } from './TopNav';
 
@@ -202,13 +203,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   return (
     <div className="space-y-6" data-testid="profile-view">
       {/* Page Header */}
-      <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
-          {t('profile.title')}
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
-          {t('profile.subtitle')}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">
+            {t('profile.title')}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
+            {t('profile.subtitle')}
+          </p>
+        </div>
+        <OfficialSocialLinks placement="profile-header" />
       </div>
 
       {/* Account & Cloud Sync Card (Guest-first migration or active session controls) */}

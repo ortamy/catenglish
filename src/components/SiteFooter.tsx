@@ -1,14 +1,14 @@
 import React from 'react';
-import { ArrowRight, Mail, Send, Sparkles, Youtube } from 'lucide-react';
+import { ArrowRight, Mail, Sparkles } from 'lucide-react';
 import { formatBuildBadgeLabel, getClientBuildInfo } from '../config/buildInfo';
-import { LEGAL_SUPPORT_CONFIG, OFFICIAL_TELEGRAM_CHANNEL_URL, OFFICIAL_YOUTUBE_CHANNEL_URL, PLATEGA_MODERATION_CODE } from '../config/legalAndModerationConfig';
-import { OFFICIAL_THREADS_PROFILE_URL, OFFICIAL_X_PROFILE_URL } from '../engine/socialGrowthEngine';
+import { LEGAL_SUPPORT_CONFIG, PLATEGA_MODERATION_CODE } from '../config/legalAndModerationConfig';
 import { useI18n } from '../context/I18nContext';
 import type { UiLocale } from '../i18n/types';
 import type { UiTranslationKey } from '../i18n';
 import { FooterCatPerched3D } from '../three/FooterCatPerched3D';
 import type { LegalDocTab } from '../types/platega';
 import { CatBrandMark } from './CatBrandMark';
+import { OfficialSocialLinks } from './OfficialSocialLinks';
 import type { AppTab } from './TopNav';
 
 export type FooterNavDestination = AppTab | 'vocab' | 'puzzles' | 'warmup' | 'design-system';
@@ -26,20 +26,6 @@ interface SiteFooterProps {
   staticSceneMode?: boolean;
   showMascot?: boolean;
 }
-
-const XIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-  </svg>
-);
-
-const ThreadsIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-    <path d="M19 12a7 7 0 1 0-3.2 5.9" />
-    <path d="M15.5 11.8c0-2.6-1.4-4.1-3.6-4.1-2 0-3.4 1.3-3.4 3.2 0 1.8 1.3 3 3.2 3 1.4 0 2.5-.7 3.1-1.8" />
-    <path d="M15.5 10.6c.2 3.1-.4 5-2.1 5.6" />
-  </svg>
-);
 
 const LEARN_LINKS: { id: FooterNavDestination; labelKey: UiTranslationKey }[] = [
   { id: 'learn', labelKey: 'footer.link.allLessons' },
@@ -146,50 +132,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
             </div>
 
             <div className="space-y-1.5 pt-1">
-              <nav aria-label={t('footer.navAriaSocial')} className="flex flex-wrap items-center gap-2">
-                <a
-                  href={OFFICIAL_X_PROFILE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="footer-social-x"
-                  className={`h-9 px-2.5 -ml-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white leading-none whitespace-nowrap box-border transition-colors ${focusRingClass}`}
-                >
-                  <XIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('footer.social.x')}</span>
-                </a>
-                <a
-                  href={OFFICIAL_THREADS_PROFILE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="footer-social-threads"
-                  className={`h-9 px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white leading-none whitespace-nowrap box-border transition-colors ${focusRingClass}`}
-                >
-                  <ThreadsIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('footer.social.threads')}</span>
-                </a>
-                <a
-                  href={OFFICIAL_TELEGRAM_CHANNEL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="footer-social-telegram"
-                  aria-label={t('legal.telegramChannel')}
-                  className={`h-9 px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white leading-none whitespace-nowrap box-border transition-colors ${focusRingClass}`}
-                >
-                  <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Telegram</span>
-                </a>
-                <a
-                  href={OFFICIAL_YOUTUBE_CHANNEL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="footer-social-youtube"
-                  aria-label={t('legal.youtubeChannel')}
-                  className={`h-9 px-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white leading-none whitespace-nowrap box-border transition-colors ${focusRingClass}`}
-                >
-                  <Youtube className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>YouTube</span>
-                </a>
-              </nav>
+              <OfficialSocialLinks placement="footer" />
               <div>
                 <a
                   href={`mailto:${LEGAL_SUPPORT_CONFIG.supportEmail}`}

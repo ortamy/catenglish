@@ -51,6 +51,7 @@ export interface LegalDocumentSection {
 
 export const OFFICIAL_TELEGRAM_CHANNEL_URL = 'https://t.me/catenglishtv';
 export const OFFICIAL_YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@catenglish_tv';
+export const OFFICIAL_GITHUB_REPO_URL = 'https://github.com/ortamy/catenglish';
 
 export const LEGAL_SUPPORT_CONFIG = {
   projectName: 'Catenglish',

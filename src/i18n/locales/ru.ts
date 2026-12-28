@@ -96,6 +96,7 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
     'По всем вопросам оплаты, возвратов, восстановления покупок или работы уроков пишите напрямую в службу поддержки Catenglish (без групповых чатов и ботов):',
   'legal.telegramChannel': 'Канал в Telegram',
   'legal.youtubeChannel': 'Канал на YouTube',
+  'legal.githubRepository': 'Репозиторий на GitHub',
   'legal.officialChannels': 'Официальные каналы',
   'legal.copyEmail': 'Скопировать email',
   'legal.copied': 'Скопировано',

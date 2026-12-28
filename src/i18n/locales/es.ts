@@ -96,6 +96,7 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
     'Para consultas de recibos, reembolsos, ayuda con la sincronización de cuenta o fallos técnicos, escribe directamente al equipo de Catenglish por correo electrónico:',
   'legal.telegramChannel': 'Canal de Telegram',
   'legal.youtubeChannel': 'Canal de YouTube',
+  'legal.githubRepository': 'Repositorio de GitHub',
   'legal.officialChannels': 'Canales oficiales',
   'legal.copyEmail': 'Copiar email',
   'legal.copied': 'Copiado',
