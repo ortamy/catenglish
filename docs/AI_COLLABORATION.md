@@ -15,3 +15,5 @@
 - Inspect ages 6–11, 12–17, 18+, parent, teacher, goals and level. Confirm child choices cannot reach paid/social UI; do not alter auth or payment infrastructure.
 - Review the existing 10 visual adventures and the optional A1 grammar route. Fix only clear scene, instruction or spacing issues, avoid new dashboard sections and heavy assets.
 - Return branch/diff, screenshots, test output, and 3 specific remaining improvements. Do not deploy, or duplicate the audience engine, Studio or payment work.
+
+The connected Vercel project still produces PR previews. Automatic deployments from main are disabled in vercel.json during the account-preservation window, alongside the Cloud Run manual migration gate. Restore only when the target environment and account migration have been verified.
