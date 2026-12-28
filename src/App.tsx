@@ -908,6 +908,12 @@ export default function App() {
       if (data.account) {
         setLinkedAccount(data.account);
       }
+      if (data.progress && (data.progress.paidCoinsRevision ?? 0)>0) {
+        const authoritative = data.progress;
+        updateProgress((prev) => (prev.paidCoinsRevision ?? 0) === (authoritative.paidCoinsRevision ?? 0)
+          ? prev : { ...prev, coins:authoritative.coins,paidCoinsRevision:authoritative.paidCoinsRevision,
+            socialGrowth:authoritative.socialGrowth ?? prev.socialGrowth });
+      }
       if (data.progress?.socialGrowth) {
         const serverGrowth = data.progress.socialGrowth;
         updateProgress((prev) => {
@@ -941,6 +947,12 @@ export default function App() {
       if (epoch === authEpochRef.current) setAuthSyncBusy(false);
     }
   }, [authToken, linkedAccountIdentity, progress, guestProfile.nickname, updateProgress]);
+
+  useEffect(() => {
+    const refresh=()=>{void syncLinkedAccountNow();};
+    window.addEventListener('catenglish:payment-confirmed',refresh);
+    return()=>window.removeEventListener('catenglish:payment-confirmed',refresh);
+  },[syncLinkedAccountNow]);
 
   useEffect(() => {
     if (!linkedAccountIdentity) return;

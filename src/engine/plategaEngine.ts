@@ -12,6 +12,14 @@ export const PLATEGA_CURRENCY = 'RUB' as const;
 
 export const PLATEGA_TARIFFS: PlategaTariff[] = [
   {
+    id: 'mini-coin-pouch', name: 'Mini Coin Pouch', ruName: 'Мини-мешочек монет',
+    priceRub: 149, currency: 'RUB', coinsGranted: 100, badgeText: '100 Coins',
+    description: 'A small first pack for cosmetic items.',
+    ruDescription: 'Небольшой первый пакет для косметических предметов.',
+    deliverables: ['100 Wardrobe Coins', 'Synced to your account'],
+    ruDeliverables: ['100 монет гардероба', 'Привязка к аккаунту'],
+  },
+  {
     id: 'starter-coin-pouch',
     name: 'Starter Coin Pouch',
     ruName: 'Стартовый мешочек монет',

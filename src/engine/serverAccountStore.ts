@@ -525,6 +525,7 @@ export class ServerAccountStore {
         verifiedCryptoItemIds: [],
         progress: {
           ...redactCloudProgress(params.progress),
+          paidCoinsRevision: 0,
           ownedCryptoItemIds: [],
           equippedCryptoLoadout: { locationId: null, trailId: null, auraId: null, gambitFlairId: null },
           claimedRewardIds: normalizeClaimedRewardIds(params.progress?.claimedRewardIds),

@@ -1,4 +1,5 @@
 export type PlategaTariffId =
+  | 'mini-coin-pouch'
   | 'starter-coin-pouch'
   | 'scholar-wardrobe-pass'
   | 'meowland-collector-pack'

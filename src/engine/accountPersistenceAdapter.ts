@@ -481,7 +481,7 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_record_product_event', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -494,6 +494,23 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     });
     if (!response.ok) throw new Error(`Catenglish account storage unavailable (HTTP ${response.status}).`);
     return response.json();
+  }
+
+  async plategaReady(): Promise<boolean> {
+    // Only an imported, explicitly gated account store can accept money.
+    return this.minimumImportedAccounts !== undefined && (await this.rpc('catenglish_platega_ready', {})) === true;
+  }
+  plategaStart(hash:string, request:string, tariff:string) {
+    return this.rpc('catenglish_platega_start',{p_hash:hash,p_request:request,p_tariff:tariff});
+  }
+  plategaRead(hash:string, order:string) {
+    return this.rpc('catenglish_platega_read',{p_hash:hash,p_order:order});
+  }
+  plategaBind(order:string, provider:string, url:string) {
+    return this.rpc('catenglish_platega_bind',{p_order:order,p_provider:provider,p_url:url});
+  }
+  plategaApply(v:{orderId:string;providerId:string;amount:number;currency:string;status:string},eventKey:string) {
+    return this.rpc('catenglish_platega_apply',{p_order:v.orderId,p_provider:v.providerId,p_amount:v.amount,p_currency:v.currency,p_status:v.status,p_event_key:eventKey});
   }
 
   async readStudio(tokenHash: string, days: number, offset: number): Promise<unknown> {
