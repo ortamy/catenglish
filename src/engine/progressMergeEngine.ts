@@ -654,6 +654,9 @@ export function mergeUserProgress(
     todayXp,
     soundEnabled: local.soundEnabled ?? cloud.soundEnabled ?? true,
     voiceEnabled: local.voiceEnabled ?? cloud.voiceEnabled ?? true,
+    catMeowVolume: local.catMeowVolume ?? cloud.catMeowVolume ?? 1.0,
+    uiChirpVolume: local.uiChirpVolume ?? cloud.uiChirpVolume ?? 1.0,
+    speechVolume: local.speechVolume ?? cloud.speechVolume ?? 1.0,
     professorAccessories: Boolean(
       local.professorAccessories ||
         cloud.professorAccessories ||

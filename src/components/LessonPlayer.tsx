@@ -29,6 +29,18 @@ import {
 } from '../engine/progressEngine';
 import { HESITATION_THRESHOLD_MS } from '../engine/retentionEngine';
 import { createStudyAttemptGate } from '../engine/studyAttemptEngine';
+import {
+  applyKidsExerciseOverride,
+  applyKidsExploreOverride,
+  filterExercisesForTrack,
+  getKidsLessonOverride,
+  getKidsVisualSteps,
+  getNextStageForKids,
+  groupExploreOptionsForKids,
+  isKidsLessonMode,
+  KIDS_MAX_EXPLORE_PER_PAGE,
+  withKidsSceneCaption,
+} from '../engine/kidsLessonEngine';
 import { getVerbClusterByLessonId } from '../engine/semanticAtlasEngine';
 import { type StageReactionType, StageWordAssemblyConfig } from '../three/CatStage';
 import {
@@ -171,12 +183,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   onExit,
 }) => {
   const { locale, scaffolding, t } = useI18n();
+  const kidsMode = isKidsLessonMode(track);
+  const kidsOverride = useMemo(
+    () => (kidsMode ? getKidsLessonOverride(lesson.id) : null),
+    [kidsMode, lesson.id]
+  );
   const showRuNotes = showRussian && !scaffolding.englishImmersionOnly;
   const [stage, setStage] = useState<LessonStage>('explore');
   const [exploreIdx, setExploreIdx] = useState(0);
+  const [explorePage, setExplorePage] = useState(0);
   const [contrastSide, setContrastSide] = useState<'A' | 'B'>('A');
   const [exerciseIdx, setExerciseIdx] = useState(0);
   const [builderSeqNonce, setBuilderSeqNonce] = useState(0);
+
+  useEffect(() => {
+    setExplorePage(0);
+    setExploreIdx(0);
+  }, [lesson.id, kidsMode]);
 
   // Per-exercise interaction state
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -285,15 +308,42 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     );
   };
 
+  const activeExercises = useMemo(() => {
+    const filtered = filterExercisesForTrack(lesson.exercises, track, lesson.estimatedLevel);
+    if (!kidsMode) return filtered;
+    return filtered.map((ex) => applyKidsExerciseOverride(lesson.id, ex));
+  }, [kidsMode, lesson.estimatedLevel, lesson.exercises, lesson.id, track]);
+
+  const exploreGroups = useMemo(() => {
+    if (!kidsMode) return [lesson.exploreOptions];
+    return groupExploreOptionsForKids(lesson.exploreOptions, KIDS_MAX_EXPLORE_PER_PAGE);
+  }, [kidsMode, lesson.exploreOptions]);
+
+  const safeExplorePage = Math.min(explorePage, Math.max(0, exploreGroups.length - 1));
+  const visibleExploreItems = useMemo(() => {
+    const baseOffset = kidsMode ? safeExplorePage * KIDS_MAX_EXPLORE_PER_PAGE : 0;
+    const slice = exploreGroups[safeExplorePage] ?? lesson.exploreOptions;
+    return slice.map((opt, localIdx) => ({
+      opt,
+      globalIdx: baseOffset + localIdx,
+    }));
+  }, [exploreGroups, kidsMode, lesson.exploreOptions, safeExplorePage]);
+
+  const speakIfKids = (text: string) => {
+    if (kidsMode && soundEnabled && text.trim()) {
+      onSpeak(text);
+    }
+  };
+
   const stageExercises = useMemo(() => {
     if (stage === 'choose' || stage === 'build' || stage === 'apply') {
-      return lesson.exercises.filter((e) => e.stage === stage);
+      return activeExercises.filter((e) => e.stage === stage);
     }
     if (stage === 'review') {
-      return lesson.exercises.filter((e) => missedIds.includes(e.id));
+      return activeExercises.filter((e) => missedIds.includes(e.id));
     }
     return [];
-  }, [lesson.exercises, stage, missedIds]);
+  }, [activeExercises, stage, missedIds]);
 
   const currentExercise = stageExercises[exerciseIdx];
   const exerciseKey = `${stage}:${exerciseIdx}:${currentExercise?.id ?? 'none'}`;
@@ -353,13 +403,24 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     if (stage === 'explore') {
       const opt = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
       if (opt) {
-        onSyncStage({ scene: opt.scene, reactionNonce, reactionType, replayNonce });
+        const scene = kidsMode
+          ? withKidsSceneCaption(opt.scene, opt.exampleSentence)
+          : opt.scene;
+        onSyncStage({ scene, reactionNonce, reactionType, replayNonce });
       }
     } else if (stage === 'understand') {
       const side = contrastSide === 'A' ? lesson.understand.contrastA : lesson.understand.contrastB;
       onSyncStage({ scene: side.scene, reactionNonce, reactionType, replayNonce });
     } else if ((stage === 'choose' || stage === 'build' || stage === 'apply' || stage === 'review') && currentExercise) {
-      const sceneToShow = previewSceneOverride ?? currentExercise.scene;
+      const rawScene = previewSceneOverride ?? currentExercise.scene;
+      const sceneToShow = kidsMode
+        ? withKidsSceneCaption(
+            rawScene,
+            feedback === 'correct'
+              ? currentExercise.spokenSentence
+              : currentExercise.prompt
+          )
+        : rawScene;
       onSyncStage({
         scene: sceneToShow,
         reactionNonce,
@@ -391,6 +452,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     reactionType,
     replayNonce,
     lesson,
+    kidsMode,
+    feedback,
     onSyncStage,
   ]);
 
@@ -467,13 +530,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   };
 
   const advanceToNextAvailableStage = (fromStage: LessonStage, nextMissedIds = missedIds) => {
+    if (kidsMode) {
+      const next = getNextStageForKids(fromStage, activeExercises, nextMissedIds);
+      if (next === 'done') {
+        finishLesson(nextMissedIds, resolvedIds);
+      } else {
+        resetForNextStep(next, 0);
+      }
+      return;
+    }
+
     const order: LessonStage[] = ['explore', 'understand', 'choose', 'build', 'apply', 'review', 'done'];
     const startIdx = order.indexOf(fromStage) + 1;
 
     for (let i = startIdx; i < order.length; i++) {
       const candidate = order[i];
       if (candidate === 'choose' || candidate === 'build' || candidate === 'apply') {
-        if (lesson.exercises.some((e) => e.stage === candidate)) {
+        if (activeExercises.some((e) => e.stage === candidate)) {
           resetForNextStep(candidate, 0);
           return;
         }
@@ -499,14 +572,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     setReactionNonce((n) => n + 1);
     playCelebrateSound(soundEnabled);
 
-    const missedExercises = lesson.exercises.filter((e) =>
+    const missedExercises = activeExercises.filter((e) =>
       finalMissedIds.includes(e.id) && !finalResolvedIds.includes(e.id)
     );
 
     onComplete({
       earnedXp,
       firstAttemptCorrectCount: firstAttemptCorrectIds.length,
-      totalCount: lesson.exercises.length,
+      totalCount: activeExercises.length,
       missedExercises,
       resolvedExerciseIds: finalResolvedIds,
       alreadyEnqueuedMissIds: [...enqueuedMissIds.current],
@@ -675,25 +748,41 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     return ALL_STAGE_KEYS.filter((item) => {
       if (item.id === 'explore' || item.id === 'understand') return true;
       if (item.id === 'choose' || item.id === 'build' || item.id === 'apply') {
-        return lesson.exercises.some((e) => e.stage === item.id);
+        return activeExercises.some((e) => e.stage === item.id);
       }
       if (item.id === 'review') {
         return missedIds.length > 0 || stage === 'review';
       }
       return false;
     });
-  }, [lesson.exercises, missedIds.length, stage]);
+  }, [activeExercises, missedIds.length, stage]);
+
+  const kidsSteps = useMemo(() => getKidsVisualSteps(stage), [stage]);
+  const activeKidsStepIdx = kidsSteps.findIndex((s) => s.active);
 
   const activeStageIndex = visibleStages.findIndex((s) => s.id === stage);
   const overallPercent =
     stage === 'done'
       ? 100
-      : Math.round(
-          ((Math.max(0, activeStageIndex) + 0.5) / Math.max(1, visibleStages.length)) * 100
-        );
+      : kidsMode
+        ? Math.round(((Math.max(0, activeKidsStepIdx) + 0.5) / kidsSteps.length) * 100)
+        : Math.round(
+            ((Math.max(0, activeStageIndex) + 0.5) / Math.max(1, visibleStages.length)) * 100
+          );
   const currentStageMeta = ALL_STAGE_KEYS.find((s) => s.id === stage);
 
   const currentExplore = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
+  const currentExploreDisplay = useMemo(() => {
+    if (!currentExplore) return null;
+    if (!kidsMode) {
+      return {
+        label: currentExplore.label,
+        explanation: currentExplore.explanation,
+        ruExplanation: currentExplore.ruExplanation,
+      };
+    }
+    return applyKidsExploreOverride(lesson.id, currentExplore);
+  }, [currentExplore, kidsMode, lesson.id]);
   const currentContrast =
     contrastSide === 'A' ? lesson.understand.contrastA : lesson.understand.contrastB;
 
@@ -701,6 +790,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
     <div
       data-testid="lesson-player"
       data-lesson-stage={stage}
+      data-kids-mode={kidsMode ? 'true' : 'false'}
       className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-4 sm:p-5 space-y-4"
     >
       {/* Top Bar: Back + Stage Progress + EN/RU Toggle + XP */}
@@ -746,7 +836,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
         </div>
       </div>
 
-      {locale !== 'en' && stage !== 'done' && (
+      {locale !== 'en' && stage !== 'done' && !kidsMode && (
         <p
           data-testid="lesson-immersion-notice"
           className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] rounded-lg px-2.5 py-1.5"
@@ -756,47 +846,82 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
       )}
 
       {/* Dynamic Stage Step Indicator */}
-      <div
-        className="flex items-center gap-1 overflow-x-auto no-scrollbar"
-        aria-label="Lesson progress steps"
-      >
-        {visibleStages.map((item, idx) => {
-          const isCurrent = item.id === stage;
-          const isPast = activeStageIndex > idx || stage === 'done';
-          return (
-            <span
-              key={item.id}
-              className={`flex-1 min-w-[60px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center whitespace-nowrap transition-colors ${
-                isCurrent
-                  ? 'bg-slate-900 dark:bg-emerald-600 text-white'
-                  : isPast
-                    ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
-                    : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)]'
-              }`}
-            >
-              {idx + 1}. {t(item.shortKey)}
-            </span>
-          );
-        })}
-      </div>
+      {kidsMode ? (
+        <div
+          data-testid="lesson-kids-steps"
+          className="grid grid-cols-3 gap-2"
+          aria-label="Lesson progress steps"
+        >
+          {kidsSteps.map((step, idx) => {
+            const labelKey =
+              step.id === 'watch'
+                ? 'lesson.kids.watch'
+                : step.id === 'pick'
+                  ? 'lesson.kids.pick'
+                  : 'lesson.kids.build';
+            return (
+              <span
+                key={step.id}
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-center whitespace-nowrap transition-colors ${
+                  step.active
+                    ? 'bg-emerald-600 text-white'
+                    : step.done
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)]'
+                }`}
+              >
+                {idx + 1}. {t(labelKey)}
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          aria-label="Lesson progress steps"
+        >
+          {visibleStages.map((item, idx) => {
+            const isCurrent = item.id === stage;
+            const isPast = activeStageIndex > idx || stage === 'done';
+            return (
+              <span
+                key={item.id}
+                className={`flex-1 min-w-[60px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-center whitespace-nowrap transition-colors ${
+                  isCurrent
+                    ? 'bg-slate-900 dark:bg-emerald-600 text-white'
+                    : isPast
+                      ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-slate-100 dark:bg-[var(--surface-muted)] text-slate-400 dark:text-[var(--text-subtle)]'
+                }`}
+              >
+                {idx + 1}. {t(item.shortKey)}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/* STAGE 1: EXPLORE — Switch words & watch meaning change live       */}
       {/* ================================================================= */}
-      {stage === 'explore' && currentExplore && (
+      {stage === 'explore' && currentExplore && currentExploreDisplay && (
         <div className="space-y-4">
           <div>
             <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              {lesson.levelLabel ?? lesson.estimatedLevel} · {lesson.title}
+              {kidsMode
+                ? `${lesson.estimatedLevel} · ${kidsOverride?.title ?? lesson.title}`
+                : `${lesson.levelLabel ?? lesson.estimatedLevel} · ${lesson.title}`}
             </p>
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
-              {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue))
-                ? 'Switch scene roles to see when have becomes has'
-                : 'Tap a word to see the cat act it out'}
+              {kidsMode
+                ? (kidsOverride?.exploreHeading ?? t('lesson.kids.tapToWatch'))
+                : lesson.exploreOptions.some((opt) => Boolean(opt.roleCue))
+                  ? 'Switch scene roles to see when have becomes has'
+                  : 'Tap a word to see the cat act it out'}
             </h2>
           </div>
 
-          {isSightCinemaLesson && (
+          {isSightCinemaLesson && !kidsMode && (
             <div className="rounded-xl border border-slate-800/80 bg-[#0c1322] text-slate-100 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
@@ -823,7 +948,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             </div>
           )}
 
-          {lesson.exploreOptions.some((opt) => Boolean(opt.roleCue)) ? (
+          {!kidsMode && lesson.exploreOptions.some((opt) => Boolean(opt.roleCue)) ? (
             <PossessionRoleExplorer
               options={lesson.exploreOptions}
               selectedIdx={exploreIdx}
@@ -839,61 +964,137 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             />
           ) : (
             <>
-              <div className="flex flex-wrap gap-1.5">
-                {lesson.exploreOptions.map((opt, idx) => {
-                  const active = idx === exploreIdx;
+              <div
+                data-testid="lesson-explore-options"
+                className={
+                  kidsMode
+                    ? 'grid grid-cols-2 gap-2.5'
+                    : 'flex flex-wrap gap-1.5'
+                }
+              >
+                {visibleExploreItems.map(({ opt, globalIdx }) => {
+                  const active = globalIdx === exploreIdx;
+                  const labelText = kidsMode
+                    ? applyKidsExploreOverride(lesson.id, opt).label
+                    : opt.label;
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => {
-                        setExploreIdx(idx);
+                        setExploreIdx(globalIdx);
                         setReplayNonce((n) => n + 1);
+                        speakIfKids(opt.exampleSentence);
                       }}
                       aria-pressed={active}
-                      className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors ${
+                      className={`rounded-xl border font-bold transition-colors ${
+                        kidsMode
+                          ? 'min-h-[56px] px-4 py-3 text-base'
+                          : 'min-h-[44px] px-3 py-1.5 text-xs'
+                      } ${
                         active
-                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
+                          ? kidsMode
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
                           : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                       }`}
                     >
-                      {opt.label}
+                      {labelText}
                     </button>
                   );
                 })}
               </div>
 
+              {kidsMode && exploreGroups.length > 1 && (
+                <div
+                  data-testid="lesson-kids-explore-pager"
+                  className="flex items-center justify-between gap-2"
+                >
+                  <button
+                    type="button"
+                    disabled={safeExplorePage === 0}
+                    onClick={() => {
+                      const prevPage = Math.max(0, safeExplorePage - 1);
+                      setExplorePage(prevPage);
+                      const nextIdx = prevPage * KIDS_MAX_EXPLORE_PER_PAGE;
+                      setExploreIdx(nextIdx);
+                      setReplayNonce((n) => n + 1);
+                      const first = lesson.exploreOptions[nextIdx];
+                      if (first) speakIfKids(first.exampleSentence);
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)] disabled:opacity-40 whitespace-nowrap shrink-0"
+                  >
+                    {t('lesson.kids.prevSet')}
+                  </button>
+                  <span className="text-xs font-bold text-slate-500 dark:text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                    {t('lesson.kids.groupLabel', {
+                      current: safeExplorePage + 1,
+                      total: exploreGroups.length,
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeExplorePage >= exploreGroups.length - 1}
+                    onClick={() => {
+                      const nextPage = Math.min(exploreGroups.length - 1, safeExplorePage + 1);
+                      setExplorePage(nextPage);
+                      const nextIdx = nextPage * KIDS_MAX_EXPLORE_PER_PAGE;
+                      setExploreIdx(nextIdx);
+                      setReplayNonce((n) => n + 1);
+                      const first = lesson.exploreOptions[nextIdx];
+                      if (first) speakIfKids(first.exampleSentence);
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] text-xs font-bold text-slate-700 dark:text-[var(--text-secondary)] disabled:opacity-40 whitespace-nowrap shrink-0"
+                  >
+                    {t('lesson.kids.nextSet')}
+                  </button>
+                </div>
+              )}
+
               <div className="rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-base font-bold text-slate-900 dark:text-[var(--text-primary)]">
+                    <p
+                      className={
+                        kidsMode
+                          ? 'text-lg sm:text-xl font-bold text-slate-900 dark:text-[var(--text-primary)]'
+                          : 'text-base font-bold text-slate-900 dark:text-[var(--text-primary)]'
+                      }
+                    >
                       <InteractiveText
                         as="span"
                         text={currentExplore.exampleSentence}
                         sourceContext={lessonSourceContext}
                       />
                     </p>
-                    <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    <p
+                      className={
+                        kidsMode
+                          ? 'text-sm font-medium text-slate-700 dark:text-[var(--text-secondary)] mt-1'
+                          : 'text-xs text-slate-700 dark:text-[var(--text-secondary)] mt-1 leading-relaxed'
+                      }
+                    >
                       <InteractiveText
                         as="span"
-                        text={currentExplore.explanation}
+                        text={currentExploreDisplay.explanation}
                         sourceContext={lessonSourceContext}
                       />
                     </p>
                     {showRuNotes && (
                       <p className="text-xs text-slate-500 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
-                        {currentExplore.ruExplanation}
+                        {currentExploreDisplay.ruExplanation}
                       </p>
                     )}
-                    {(currentExplore.physicsCue ||
-                      currentExplore.vectorFormula ||
-                      currentExplore.contrastPair) && (
-                      <Why3DBreakdownAccordion
-                        resetKey={`explore-${lesson.id}-${exploreIdx}`}
-                      >
-                        {renderPhysicsBreakdown(currentExplore, 'neutral')}
-                      </Why3DBreakdownAccordion>
-                    )}
+                    {!kidsMode &&
+                      (currentExplore.physicsCue ||
+                        currentExplore.vectorFormula ||
+                        currentExplore.contrastPair) && (
+                        <Why3DBreakdownAccordion
+                          resetKey={`explore-${lesson.id}-${exploreIdx}`}
+                        >
+                          {renderPhysicsBreakdown(currentExplore, 'neutral')}
+                        </Why3DBreakdownAccordion>
+                      )}
                   </div>
 
                   <div className="flex flex-col gap-1.5 shrink-0">
@@ -901,7 +1102,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       type="button"
                       onClick={() => onSpeak(currentExplore.exampleSentence)}
                       aria-label={`Listen: ${currentExplore.exampleSentence}`}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 transition-colors"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 transition-colors"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -909,9 +1110,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       type="button"
                       onClick={() => setReplayNonce((n) => n + 1)}
                       aria-label="Replay cat demonstration"
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] transition-colors"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white dark:bg-[var(--surface-card)] border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] transition-colors"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <Play className="w-4 h-4 fill-current" />
                     </button>
                   </div>
                 </div>
@@ -921,10 +1122,15 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
           <button
             type="button"
-            onClick={() => resetForNextStep('understand')}
-            className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+            data-testid="lesson-explore-continue-btn"
+            onClick={() =>
+              kidsMode
+                ? advanceToNextAvailableStage('explore')
+                : resetForNextStep('understand')
+            }
+            className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
           >
-            {t('lesson.continueToRule')}
+            {kidsMode ? t('lesson.kids.play') : t('lesson.continueToRule')}
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -1064,10 +1270,11 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-500 dark:text-[var(--text-muted)] tabular-nums">
-                  {currentStageMeta ? t(currentStageMeta.shortKey) : t('lesson.stage.apply')} · {exerciseIdx + 1} /{' '}
-                  {stageExercises.length}
+                  {kidsMode
+                    ? `${stage === 'choose' ? t('lesson.kids.pick') : t('lesson.kids.build')} · ${exerciseIdx + 1} / ${stageExercises.length}`
+                    : `${currentStageMeta ? t(currentStageMeta.shortKey) : t('lesson.stage.apply')} · ${exerciseIdx + 1} / ${stageExercises.length}`}
                 </span>
-                {currentExercise.isTransfer && (
+                {!kidsMode && currentExercise.isTransfer && (
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     · New context
                   </span>
@@ -1087,24 +1294,34 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       setReactionNonce((n) => n + 1);
                     }
                   }}
-                  className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                  className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
                     showHint
                       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-300'
                       : 'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                  {t('lesson.physicsHintBtn')}
+                  {kidsMode ? t('lesson.kids.hint') : t('lesson.physicsHintBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onSpeak(currentExercise.spokenSentence)}
                   aria-label="Hear English sentence"
-                  className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1"
+                  className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                   {t('common.listen')}
                 </button>
+                {kidsMode && (
+                  <button
+                    type="button"
+                    onClick={() => setReplayNonce((n) => n + 1)}
+                    aria-label="Replay cat demonstration"
+                    className="min-h-[40px] px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] inline-flex items-center justify-center shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1143,12 +1360,14 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 {showRuNotes && currentExercise.ruHint && (
                   <p className="text-amber-800 dark:text-amber-300">{currentExercise.ruHint}</p>
                 )}
-                {renderPhysicsBreakdown(currentExercise, 'amber')}
+                {!kidsMode && renderPhysicsBreakdown(currentExercise, 'amber')}
               </div>
             )}
 
             <ExerciseWidget
               reducedMotion={reducedMotion}
+              kidsMode={kidsMode}
+              onAutoSpeak={speakIfKids}
               exercise={currentExercise}
               feedback={feedback}
               showRussian={showRuNotes}
@@ -1173,21 +1392,21 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold">
+                  <p className={kidsMode ? 'text-base font-bold' : 'text-sm font-bold'}>
                     {feedback === 'correct'
-                      ? t('lesson.feedbackCorrect')
-                      : t('lesson.feedbackWrong')}
+                      ? (kidsMode ? t('lesson.kids.greatJob') : t('lesson.feedbackCorrect'))
+                      : (kidsMode ? t('lesson.kids.tryAgainShort') : t('lesson.feedbackWrong'))}
                   </p>
                   <button
                     type="button"
                     onClick={() => setReplayNonce((n) => n + 1)}
-                    className="text-xs font-semibold underline underline-offset-2 inline-flex items-center gap-1"
+                    className="text-xs font-semibold underline underline-offset-2 inline-flex items-center gap-1 whitespace-nowrap"
                   >
                     <RotateCcw className="w-3 h-3" />
                     {t('lesson.replayScene')}
                   </button>
                 </div>
-                <p className="text-xs leading-relaxed">
+                <p className={kidsMode ? 'text-sm font-medium leading-snug' : 'text-xs leading-relaxed'}>
                   <InteractiveText
                     as="span"
                     text={feedbackText}
@@ -1199,20 +1418,21 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                     {currentExercise.ruExplanation}
                   </p>
                 )}
-                {(currentExercise.physicsCue ||
-                  currentExercise.vectorFormula ||
-                  currentExercise.contrastPair) && (
-                  <Why3DBreakdownAccordion
-                    resetKey={`feedback-${currentExercise.id}-${feedback}`}
-                  >
-                    {renderPhysicsBreakdown(
-                      currentExercise,
-                      feedback === 'correct' ? 'emerald' : 'rose'
-                    )}
-                  </Why3DBreakdownAccordion>
-                )}
+                {!kidsMode &&
+                  (currentExercise.physicsCue ||
+                    currentExercise.vectorFormula ||
+                    currentExercise.contrastPair) && (
+                    <Why3DBreakdownAccordion
+                      resetKey={`feedback-${currentExercise.id}-${feedback}`}
+                    >
+                      {renderPhysicsBreakdown(
+                        currentExercise,
+                        feedback === 'correct' ? 'emerald' : 'rose'
+                      )}
+                    </Why3DBreakdownAccordion>
+                  )}
 
-                {resolvedContrast && (
+                {!kidsMode && resolvedContrast && (
                   <div
                     data-testid="real-world-contrast-pair"
                     className={`pt-2.5 mt-2.5 border-t space-y-2.5 ${
@@ -1362,9 +1582,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   data-testid="lesson-check-answer-btn"
                   disabled={!canSubmit}
                   onClick={handleCheckAnswer}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm transition-colors"
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-slate-900 dark:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm transition-colors whitespace-nowrap"
                 >
-                  {t('lesson.checkAnswer')}
+                  {kidsMode ? t('lesson.kids.check') : t('lesson.checkAnswer')}
                 </button>
               ) : feedback === 'wrong' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1374,7 +1594,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                       actionGate.current.release(`answer:${exerciseKey}`);
                       clearInputState();
                     }}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <RotateCcw className="w-4 h-4" />
                     {t('common.tryAgain')}
@@ -1382,7 +1602,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   <button
                     type="button"
                     onClick={handleContinueExercise}
-                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-semibold text-sm inline-flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-slate-700 dark:text-[var(--text-secondary)] font-semibold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     {stage === 'review' ? t('lesson.keepForLater') : t('lesson.reviewLater')}
                     <ArrowRight className="w-4 h-4" />
@@ -1391,16 +1611,23 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               ) : (
                 <button
                   type="button"
+                  data-testid="lesson-continue-btn"
                   onClick={handleContinueExercise}
-                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                 >
-                  {exerciseIdx < stageExercises.length - 1
-                    ? t('common.continue')
-                    : stage === 'apply' && missedIds.length > 0
-                      ? `${t('lesson.stage.review')} (${missedIds.length})`
+                  {kidsMode
+                    ? exerciseIdx < stageExercises.length - 1
+                      ? t('lesson.kids.next')
                       : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
-                        ? t('lesson.finishLesson')
-                        : t('lesson.nextStage')}
+                        ? t('lesson.kids.done')
+                        : t('lesson.kids.next')
+                    : exerciseIdx < stageExercises.length - 1
+                      ? t('common.continue')
+                      : stage === 'apply' && missedIds.length > 0
+                        ? `${t('lesson.stage.review')} (${missedIds.length})`
+                        : stage === 'review' || (stage === 'apply' && missedIds.length === 0)
+                          ? t('lesson.finishLesson')
+                          : t('lesson.nextStage')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -1425,7 +1652,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               {lesson.title} completed
             </h2>
             <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
-              First-attempt score: {firstAttemptCorrectIds.length} / {lesson.exercises.length}
+              First-attempt score: {firstAttemptCorrectIds.length} / {activeExercises.length}
             </p>
           </div>
           <button

@@ -175,6 +175,12 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'settings.slowClarityTitle': 'Чёткое слово по клику (0.8× для отдельных слов)',
   'settings.slowClarityDesc':
     'Произносит отдельные слова медленнее, сохраняя естественный темп 1.0× для предложений',
+  'settings.volumeStudioTitle': 'Громкость звуков',
+  'settings.volumeStudioDesc':
+    'Настройте мяуканье кота, сигналы интерфейса и речь отдельно.',
+  'settings.volumeCatMeows': 'Мяуканье',
+  'settings.volumeUiChirps': 'Сигналы UI',
+  'settings.volumeSpeech': 'Речь',
   'settings.mascotTitle': 'Кот-учитель',
   'settings.mascotDesc':
     'Применяется в уроках, Meowlab, Meowbloxy, Аркаде и Meowland',
@@ -480,6 +486,22 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
   'lesson.backToLessons': 'К списку уроков',
   'lesson.englishImmersionNotice':
     'Сами английские задания и предложения остаются на английском для естественного погружения.',
+  'lesson.kids.watch': 'Смотри',
+  'lesson.kids.pick': 'Выбери',
+  'lesson.kids.build': 'Собери',
+  'lesson.kids.tapToWatch': 'Нажми — кот покажет!',
+  'lesson.kids.groupLabel': 'Набор {current}/{total}',
+  'lesson.kids.play': 'Играть',
+  'lesson.kids.hint': 'Подсказка',
+  'lesson.kids.greatJob': 'Ура!',
+  'lesson.kids.tryAgainShort': 'Ещё раз!',
+  'lesson.kids.check': 'Готово',
+  'lesson.kids.next': 'Дальше',
+  'lesson.kids.prevSet': 'Назад',
+  'lesson.kids.nextSet': 'Ещё',
+  'lesson.kids.done': 'Финиш',
+  'lesson.kids.tapWordsOrder': 'Нажимай слова по порядку:',
+  'lesson.kids.pickSpot': 'Выбери место:',
 
   // Word Detective
   'detective.scannerTitle': 'Сканер подсказок слова',

@@ -3,12 +3,15 @@ import { Check, GripHorizontal, RotateCcw, X } from 'lucide-react';
 import { shuffleDeterministically } from '../engine/progressEngine';
 import { ExerciseItem, SceneSpec } from '../types/learning';
 import { InteractiveText } from './InteractiveText';
+import { useI18n } from '../context/I18nContext';
 
 interface ExerciseWidgetProps {
   exercise: ExerciseItem;
   feedback: 'idle' | 'correct' | 'wrong';
   showRussian: boolean;
   reducedMotion?: boolean;
+  kidsMode?: boolean;
+  onAutoSpeak?: (text: string) => void;
   // State managed by LessonPlayer
   selectedOption: string | null;
   onSelectOption: (val: string) => void;
@@ -25,6 +28,8 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   feedback,
   showRussian,
   reducedMotion = false,
+  kidsMode = false,
+  onAutoSpeak,
   selectedOption,
   onSelectOption,
   selectedTokenIndices,
@@ -34,6 +39,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   onPreviewScene,
   onSubmitEnter,
 }) => {
+  const { t } = useI18n();
   const [draggingCat, setDraggingCat] = useState(false);
 
   const shuffledOptions = useMemo(
@@ -134,9 +140,20 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 key={option}
                 type="button"
                 disabled={feedback !== 'idle'}
-                onClick={() => onSelectOption(option)}
+                onClick={() => {
+                  onSelectOption(option);
+                  if (kidsMode && onAutoSpeak) {
+                    const spoken =
+                      exercise.type === 'fill-gap' && exercise.gapTemplate
+                        ? exercise.gapTemplate.replace('___', option)
+                        : option;
+                    onAutoSpeak(spoken);
+                  }
+                }}
                 aria-pressed={isSelected}
-                className={`w-full min-h-[46px] text-left px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors flex items-center justify-between gap-3 ${btnStyle}`}
+                className={`w-full text-left px-4 rounded-xl border font-semibold transition-colors flex items-center justify-between gap-3 ${
+                  kidsMode ? 'min-h-[54px] py-3 text-base' : 'min-h-[46px] py-2.5 text-sm'
+                } ${btnStyle}`}
               >
                 <span>{option}</span>
                 {feedback === 'correct' && isCorrectOpt && (
@@ -159,9 +176,11 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   if (exercise.type === 'choose-scene') {
     return (
       <div className="space-y-2.5">
-        <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
-          Tap each option to preview it in the 3D scene, then check your answer.
-        </p>
+        {!kidsMode && (
+          <p className="text-xs text-slate-500 dark:text-[var(--text-muted)]">
+            Tap each option to preview it in the 3D scene, then check your answer.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {shuffledScenes.map((choice) => {
             const isSelected = selectedOption === choice.id;
@@ -185,21 +204,28 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 onClick={() => {
                   onSelectOption(choice.id);
                   onPreviewScene(choice.scene);
+                  if (kidsMode && onAutoSpeak) {
+                    onAutoSpeak(choice.label);
+                  }
                 }}
                 aria-pressed={isSelected}
-                className={`min-h-[60px] text-left px-3.5 py-3 rounded-xl border transition-colors flex items-center justify-between gap-2 ${cardStyle}`}
+                className={`min-h-[60px] text-left px-4 py-3 rounded-xl border transition-colors flex items-center justify-between gap-2 ${cardStyle}`}
               >
                 <div>
-                  <p className="text-sm font-bold">{choice.label}</p>
-                  <p
-                    className={`text-[11px] mt-0.5 ${
-                      isSelected && feedback === 'idle'
-                        ? 'text-slate-300'
-                        : 'text-slate-500 dark:text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {isSelected ? 'Shown in 3D scene' : 'Tap to preview in 3D'}
+                  <p className={kidsMode ? 'text-base font-bold' : 'text-sm font-bold'}>
+                    {choice.label}
                   </p>
+                  {!kidsMode && (
+                    <p
+                      className={`text-[11px] mt-0.5 ${
+                        isSelected && feedback === 'idle'
+                          ? 'text-slate-300'
+                          : 'text-slate-500 dark:text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isSelected ? 'Shown in 3D scene' : 'Tap to preview in 3D'}
+                    </p>
+                  )}
                 </div>
                 {feedback === 'correct' && isCorrectOpt && (
                   <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -223,17 +249,19 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
 
     return (
       <div className="space-y-3">
-        <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-1.5 text-[11px] text-slate-700 dark:text-[var(--text-secondary)]">
-          <span className="font-semibold text-emerald-800 dark:text-emerald-300">Domino Chain: </span>
-          <span className="font-mono font-medium">
-            Actor / Anchor → Action Vector → Target → Place / Time Frame
-          </span>
-          {showRussian && (
-            <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 italic">
-              Цепочка домино: Актёр / Опора → Вектор действия → Цель → Место / Время
-            </p>
-          )}
-        </div>
+        {!kidsMode && (
+          <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-1.5 text-[11px] text-slate-700 dark:text-[var(--text-secondary)]">
+            <span className="font-semibold text-emerald-800 dark:text-emerald-300">Domino Chain: </span>
+            <span className="font-mono font-medium">
+              Actor / Anchor → Action Vector → Target → Place / Time Frame
+            </span>
+            {showRussian && (
+              <p className="text-[11px] text-slate-500 dark:text-[var(--text-muted)] mt-0.5 italic">
+                Цепочка домино: Актёр / Опора → Вектор действия → Цель → Место / Время
+              </p>
+            )}
+          </div>
+        )}
 
         <div
           aria-label="Assembled sentence tray"
@@ -241,7 +269,9 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
         >
           {selectedWords.length === 0 ? (
             <span className="text-xs text-slate-400 dark:text-[var(--text-subtle)]">
-              Tap scattered 3D word cubes on stage or tiles below in order...
+              {kidsMode
+                ? t('lesson.kids.tapWordsOrder')
+                : 'Tap scattered 3D word cubes on stage or tiles below in order...'}
             </span>
           ) : (
             selectedTokenIndices.map((tokenIdx, posIdx) => (
@@ -274,10 +304,15 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 key={`bank-${idx}-${tok}`}
                 type="button"
                 disabled={used || feedback !== 'idle'}
-                onClick={() =>
-                  onChangeTokenIndices([...selectedTokenIndices, idx])
-                }
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                onClick={() => {
+                  onChangeTokenIndices([...selectedTokenIndices, idx]);
+                  if (kidsMode && onAutoSpeak) {
+                    onAutoSpeak(tok);
+                  }
+                }}
+                className={`px-4 rounded-xl border font-semibold transition-colors ${
+                  kidsMode ? 'min-h-[52px] py-2.5 text-base' : 'min-h-[44px] py-2 text-xs'
+                } ${
                   used
                     ? 'bg-slate-100 dark:bg-[var(--surface-muted)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-400 dark:text-[var(--text-subtle)]'
                     : 'bg-white dark:bg-[var(--surface-card)] border-slate-300 dark:border-[var(--border-strong)] text-slate-900 dark:text-[var(--text-primary)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
@@ -335,27 +370,33 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
     return (
       <div className="space-y-3">
         {/* Draggable Cat Token Bar */}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
-          <div
-            draggable={feedback === 'idle'}
-            onDragStart={() => setDraggingCat(true)}
-            onDragEnd={() => setDraggingCat(false)}
-            tabIndex={0}
-            onKeyDown={handleKeyMove}
-            aria-label="Draggable cat position token. Use Left/Right arrows or tap a target zone below."
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-grab active:cursor-grabbing select-none focus-visible:outline-2 focus-visible:outline-emerald-600 ${
-              draggingCat
-                ? 'bg-emerald-600 text-white border-emerald-700'
-                : 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] border-slate-300 dark:border-[var(--border-strong)]'
-            }`}
-          >
-            <GripHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-            Drag Cat Token
+        {kidsMode ? (
+          <p className="text-sm font-semibold text-slate-600 dark:text-[var(--text-muted)]">
+            {t('lesson.kids.pickSpot')}
+          </p>
+        ) : (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] px-3.5 py-2.5">
+            <div
+              draggable={feedback === 'idle'}
+              onDragStart={() => setDraggingCat(true)}
+              onDragEnd={() => setDraggingCat(false)}
+              tabIndex={0}
+              onKeyDown={handleKeyMove}
+              aria-label="Draggable cat position token. Use Left/Right arrows or tap a target zone below."
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-grab active:cursor-grabbing select-none focus-visible:outline-2 focus-visible:outline-emerald-600 ${
+                draggingCat
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-white dark:bg-[var(--surface-card)] text-slate-900 dark:text-[var(--text-primary)] border-slate-300 dark:border-[var(--border-strong)]'
+              }`}
+            >
+              <GripHorizontal className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+              Drag Cat Token
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
+              Drag, tap, or use ← / → keys
+            </span>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
-            Drag, tap, or use ← / → keys
-          </span>
-        </div>
+        )}
 
         {/* Target Drop Zones */}
         <div
@@ -458,7 +499,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
           })}
         </div>
 
-        {activeCompare && (
+        {activeCompare && !kidsMode && (
           <div className="rounded-xl bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] px-3.5 py-2.5">
             <p className="text-xs font-semibold text-slate-900 dark:text-[var(--text-primary)]">
               <InteractiveText as="span" text={activeCompare.exampleSentence} />

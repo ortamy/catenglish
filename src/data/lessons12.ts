@@ -18,6 +18,11 @@ export const LESSONS_12: Lesson[] = [
       'See how [a] Object Packaging isolates a static tool (a brush) while [to →] launches an action vector (to brush)',
     ],
     reviewTags: ['word-order', 'svo', 'intransitive'],
+    trackNotes: {
+      kids: 'Put WHO first, then WHAT they do: The cat eats fish!',
+      teens: 'Keep the actor first, then the verb, then the target object.',
+      adults: 'English relies on fixed SVO word order to show who acts on whom.',
+    },
     defaultScene: {
       sceneId: 'fish-meal',
       action: 'eatFish',
@@ -442,6 +447,11 @@ export const LESSONS_12: Lesson[] = [
       'Understand that animals can be he/she when named, and a toy uses it',
     ],
     reviewTags: ['pronouns', 'we-vs-they', 'it-toy'],
+    trackNotes: {
+      kids: 'We = you and me together! They = friends over there.',
+      teens: 'Use we when you are inside the group, and they when you are outside.',
+      adults: 'Distinguish inclusive speaker groups (we) from third-person groups (they).',
+    },
     defaultScene: {
       sceneId: 'studio-neutral',
       action: 'speakTo',
@@ -834,6 +844,11 @@ export const LESSONS_12: Lesson[] = [
       'See how subject changes affect the 3D expression and character count',
     ],
     reviewTags: ['be-verb', 'agreement'],
+    trackNotes: {
+      kids: 'I am · One cat is · Many friends are!',
+      teens: 'Match I with am, singular subjects with is, and plural/you with are.',
+      adults: 'Pair subject number and person cleanly with am, is, or are.',
+    },
     defaultScene: {
       sceneId: 'studio-neutral',
       action: 'smileHappy',
@@ -1094,6 +1109,11 @@ export const LESSONS_12: Lesson[] = [
       'Connect months (in June), days (on Monday), and clock times (at eight o’clock) to calendar and clock props',
     ],
     reviewTags: ['in-on-at-place', 'in-on-at-time'],
+    trackNotes: {
+      kids: 'IN a box, ON a table, AT the door!',
+      teens: 'Zoom in: in (container/month) → on (surface/day) → at (point/time).',
+      adults: 'Apply the same spatial metaphor across place and time expressions.',
+    },
     defaultScene: {
       sceneId: 'box-place',
       action: 'sitInside',

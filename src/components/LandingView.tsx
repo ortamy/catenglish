@@ -228,7 +228,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
     >
       {/* ═══ HERO (100dvh, strictly single focus + live 3D Meowland parade) ═══ */}
       <section className="relative min-h-[100dvh] flex flex-col justify-between bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
-        {/* Brand and compact public links; the hero retains its single learning CTA. */}
+        {/* Brand, official public links and compact support shortcut for the full course. */}
         <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2.5">
             <CatBrandMark className="w-7 h-7 shrink-0" />
@@ -236,32 +236,91 @@ export const LandingView: React.FC<LandingViewProps> = ({
               Catenglish
             </span>
           </div>
-          <OfficialSocialLinks placement="landing-header" />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <OfficialSocialLinks placement="landing-header" />
+            {/* Compact SOL crypto support button with Solana logo and subtle glow */}
+          <button
+            type="button"
+            id="crypto-support-sol-btn"
+            title="SOL — 2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV"
+            aria-label="SOL crypto support address: 2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV. Click to copy."
+            onClick={async () => {
+              const solAddr = '2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV';
+              try {
+                if (navigator.clipboard?.writeText) {
+                  await navigator.clipboard.writeText(solAddr);
+                } else {
+                  const ta = document.createElement('textarea');
+                  ta.value = solAddr;
+                  ta.style.position = 'fixed';
+                  ta.style.opacity = '0';
+                  document.body.appendChild(ta);
+                  ta.focus();
+                  ta.select();
+                  document.execCommand('copy');
+                  document.body.removeChild(ta);
+                }
+              } catch {
+                // fallback ignored
+              }
+              const btn = document.getElementById('crypto-support-sol-btn');
+              if (btn) {
+                const innerContainer = btn.querySelector('.sol-btn-content');
+                if (innerContainer) {
+                  innerContainer.innerHTML = `
+                    <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <span class="font-medium text-slate-900 dark:text-slate-100">Copied</span>
+                  `;
+                  setTimeout(() => {
+                    innerContainer.innerHTML = `
+                      <svg class="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" viewBox="0 0 391.5 315.8" fill="currentColor">
+                        <path d="M58.4 251.5c-4.4 4.4-4.4 11.5 0 15.9l36.3 36.3c4.4 4.4 11.5 4.4 15.9 0l239.5-239.5c4.4-4.4 4.4-11.5 0-15.9L313.8 32c-4.4-4.4-11.5-4.4-15.9 0L58.4 251.5z"/>
+                        <path d="M58.4 148.5c-4.4 4.4-4.4 11.5 0 15.9l121.2 121.2c4.4 4.4 11.5 4.4 15.9 0l36.3-36.3c4.4-4.4 4.4-11.5 0-15.9L110.6 96.3c-4.4-4.4-11.5-4.4-15.9 0L58.4 148.5z"/>
+                        <path d="M333.1 64.3c-4.4-4.4-11.5-4.4-15.9 0L196 185.6c-4.4 4.4-4.4 11.5 0 15.9l36.3 36.3c4.4 4.4 11.5 4.4 15.9 0l121.2-121.2c4.4-4.4 4.4-11.5 0-15.9l-36.3-36.3z"/>
+                      </svg>
+                      <span class="font-mono tabular-nums text-slate-800 dark:text-slate-200">2xDKi...hdRV</span>
+                      <svg class="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    `;
+                  }, 1800);
+                }
+              }
+            }}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border border-emerald-300/60 dark:border-emerald-700/50 bg-white/90 dark:bg-[var(--surface-card)] hover:bg-emerald-50/50 dark:hover:bg-[var(--surface-hover)] text-xs font-medium text-slate-800 dark:text-slate-100 tracking-tight transition-all shadow-[0_0_15px_rgba(16,185,129,0.18)] hover:shadow-[0_0_20px_rgba(16,185,129,0.32)] cursor-pointer select-none whitespace-nowrap shrink-0"
+          >
+            <span className="sol-btn-content inline-flex items-center gap-2">
+              <svg className="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" role="img" viewBox="0 0 24 24" fill="currentColor">
+                <path d="m23.876 18.031l-3.962 4.14a.9.9 0 0 1-.306.21a.9.9 0 0 1-.367.074H.46a.47.47 0 0 1-.252-.073a.45.45 0 0 1-.17-.196a.44.44 0 0 1-.031-.255a.44.44 0 0 1 .117-.23l3.965-4.139a.9.9 0 0 1 .305-.21a.9.9 0 0 1 .366-.075h18.78a.47.47 0 0 1 .252.074a.45.45 0 0 1 .17.196a.44.44 0 0 1 .031.255a.44.44 0 0 1-.117.23m-3.962-8.335a.9.9 0 0 0-.306-.21a.9.9 0 0 0-.367-.075H.46a.47.47 0 0 0-.252.073a.45.45 0 0 0-.17.197a.44.44 0 0 0-.031.254a.44.44 0 0 0 .117.23l3.965 4.14a.9.9 0 0 0 .305.21a.9.9 0 0 0 .366.074h18.78a.47.47 0 0 0 .252-.073a.45.45 0 0 0 .17-.196a.44.44 0 0 0 .031-.255a.44.44 0 0 0-.117-.23zM.46 6.723h18.782a.9.9 0 0 0 .367-.075a.9.9 0 0 0 .306-.21l3.962-4.14a.44.44 0 0 0 .117-.23a.44.44 0 0 0-.032-.254a.45.45 0 0 0-.17-.196a.47.47 0 0 0-.252-.073H4.76a.9.9 0 0 0-.366.074a.9.9 0 0 0-.305.21L.125 5.97a.44.44 0 0 0-.117.23a.44.44 0 0 0 .03.254a.45.45 0 0 0 .17.196a.47.47 0 0 0 .252.074z"/>
+              </svg>
+              <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">2xDKi...hdRV</span>
+              <svg className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+              </svg>
+            </span>
+          </button>
+          </div>
         </header>
 
         {/* Single-focus center statement */}
         <div className="relative z-10 w-full max-w-3xl mx-auto px-5 sm:px-8 py-10 sm:py-12 text-center my-auto">
           <h1 className="font-display font-bold text-slate-900 dark:text-slate-50 tracking-tight text-balance leading-[1.06] text-[clamp(2.35rem,5.2vw,4rem)]">
-            English you can see.
-            <br />
-            Words you can use.
+            Learn English through 3D cat scenes.
           </h1>
 
-          <div className="mt-8 sm:mt-10 flex justify-center">
+          <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 tracking-normal">
+            Master real-world vocabulary in 5 minutes a day · No sign-up required
+          </p>
+
+          <div className="mt-6 sm:mt-7 flex justify-center">
             <button
               type="button"
               data-testid="landing-hero-cta"
               onClick={handleHeroCta}
               className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <span>{isReturning ? dashboardCtaLabel : t('landing.tryWarmup')}</span>
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isReturning ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
             </button>
           </div>
-
-          <p className="mt-5 text-sm text-slate-600 dark:text-slate-400 tracking-normal">
-            311 lessons · A1 to C2 · 5 minutes a day
-          </p>
         </div>
 
         {/* Bottom 3D Meowland cat parade reusing canonical Catenglish 3D rigs */}

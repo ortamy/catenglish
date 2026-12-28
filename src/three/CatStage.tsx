@@ -102,6 +102,7 @@ interface CatStageProps {
   hideActionLabel?: boolean;
   hideTopLabel?: boolean;
   hideBottomCaption?: boolean;
+  hideSlowMo?: boolean;
   playbackRate?: SlowMoPlaybackRate;
   slowMoActive?: boolean;
   physicsOverride?: StagePhysicsOverride;
@@ -217,6 +218,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   hideActionLabel = false,
   hideTopLabel = false,
   hideBottomCaption = false,
+  hideSlowMo = false,
   playbackRate: controlledRate,
   slowMoActive: controlledSlowMoActive,
   physicsOverride,
@@ -2683,7 +2685,7 @@ export const CatStage: React.FC<CatStageProps> = ({
               <span className="hidden sm:inline">Meow</span>
             </button>
           )}
-          {!effectiveStaticMode && (
+          {!effectiveStaticMode && !hideSlowMo && (
             <button
               type="button"
               data-testid="stage-slowmo-toggle"

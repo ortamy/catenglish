@@ -164,6 +164,12 @@ export function solveSleuthpawyPracticeRoomInProgress(
   };
 }
 
+export function clampAudioVolume(value: unknown, fallback = 1.0): number {
+  const num = typeof value === 'number' ? value : Number.NaN;
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(2, Math.round(num * 100) / 100));
+}
+
 export function createInitialProgress(
   track: AgeTrack = 'teens',
   todayIso = getTodayIso()
@@ -180,6 +186,9 @@ export function createInitialProgress(
     todayXp: 0,
     soundEnabled: true,
     voiceEnabled: true,
+    catMeowVolume: 1.0,
+    uiChirpVolume: 1.0,
+    speechVolume: 1.0,
     professorAccessories: false,
     uiLocale: 'en',
     scaffoldingMode: 'guided',

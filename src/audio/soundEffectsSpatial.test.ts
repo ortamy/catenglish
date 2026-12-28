@@ -3,8 +3,14 @@ import test from 'node:test';
 
 import {
   computeSpatialMix,
+  getAudioMixVolumes,
+  playCatChirp,
+  playCatMeow,
+  playCorrectSound,
   playSpatialBoatSplash,
   playSpatialChestOpenChime,
+  playWrongSound,
+  setAudioMixVolumes,
   stopSpatialBoatEnginePurr,
   updateSpatialBoatEnginePurr,
 } from './soundEffects.ts';
@@ -24,11 +30,15 @@ function withFakeAudioContext<T>(fn: (stats: { oscs: number; buffers: number; pa
     },
   });
 
+  let createdCtx: FakeAudioContext | null = null;
   class FakeAudioContext {
     state = 'running';
     currentTime = 0;
     sampleRate = 44100;
     destination = {};
+    constructor() {
+      createdCtx = this;
+    }
     resume() {
       return Promise.resolve();
     }
@@ -88,6 +98,9 @@ function withFakeAudioContext<T>(fn: (stats: { oscs: number; buffers: number; pa
     return fn(stats);
   } finally {
     stopSpatialBoatEnginePurr();
+    if (createdCtx) {
+      (createdCtx as { state: string }).state = 'closed';
+    }
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;
     } else {
@@ -148,4 +161,37 @@ test('spatial boat splash, engine purr lifecycle, and chest chimes route through
     playSpatialChestOpenChime(true, 'rare', { pan: 0.5, gainScale: 0.9, distance: 3.5 });
     assert.ok(stats.oscs - oscBeforeChime >= 10, 'rare chest chime should layer latch, arpeggio, and coin clinks');
   });
+});
+
+test('setAudioMixVolumes clamps values and scales/mutes cat meow and UI chirp playback', () => {
+  try {
+    setAudioMixVolumes({ catMeow: 2.8, uiChirp: -0.5 });
+    assert.deepEqual(getAudioMixVolumes(), { catMeow: 2, uiChirp: 0 });
+
+    setAudioMixVolumes({ catMeow: NaN, uiChirp: 0.65 });
+    assert.deepEqual(getAudioMixVolumes(), { catMeow: 1, uiChirp: 0.65 });
+
+    withFakeAudioContext((stats) => {
+      // Muted channel produces zero oscillators
+      setAudioMixVolumes({ catMeow: 0, uiChirp: 0 });
+      playCatMeow(true, 'happy');
+      playCatChirp(true);
+      playCorrectSound(true);
+      playWrongSound(true);
+      assert.equal(stats.oscs, 0, 'zero mix volume should skip oscillator creation');
+
+      // Active channels create oscillators when volume > 0
+      setAudioMixVolumes({ catMeow: 0.5, uiChirp: 1.25 });
+      playCatMeow(true, 'friendly');
+      assert.equal(stats.oscs, 2, 'cat meow creates fundamental + harmonic oscillators');
+      playCatChirp(true);
+      assert.equal(stats.oscs, 3, 'cat chirp creates one oscillator');
+      playCorrectSound(true);
+      assert.equal(stats.oscs, 6, 'correct sound creates 3 oscillators');
+      playWrongSound(true);
+      assert.equal(stats.oscs, 8, 'wrong sound creates 2 oscillators');
+    });
+  } finally {
+    setAudioMixVolumes({ catMeow: 1, uiChirp: 1 });
+  }
 });

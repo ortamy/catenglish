@@ -6,6 +6,32 @@ export type { SpeakOptions };
 
 let audioCtx: AudioContext | null = null;
 
+const audioMixVolumes = {
+  catMeow: 1.0,
+  uiChirp: 1.0,
+};
+
+function clampMixVolume(v: number): number {
+  if (!Number.isFinite(v)) return 1.0;
+  return Math.max(0, Math.min(2, v));
+}
+
+export function setAudioMixVolumes(patch: {
+  catMeow?: number;
+  uiChirp?: number;
+}): void {
+  if (typeof patch.catMeow === 'number') {
+    audioMixVolumes.catMeow = clampMixVolume(patch.catMeow);
+  }
+  if (typeof patch.uiChirp === 'number') {
+    audioMixVolumes.uiChirp = clampMixVolume(patch.uiChirp);
+  }
+}
+
+export function getAudioMixVolumes(): { catMeow: number; uiChirp: number } {
+  return { ...audioMixVolumes };
+}
+
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (audioCtx && audioCtx.state === 'closed') {
@@ -70,10 +96,11 @@ export function playTone(
   durationSec: number,
   type: OscillatorType = 'sine',
   gainPeak = 0.08,
-  delaySec = 0
+  delaySec = 0,
+  volume = 1.0
 ): void {
   const ctx = getAudioContext();
-  if (!ctx) return;
+  if (!ctx || volume <= 0) return;
 
   try {
     const now = ctx.currentTime + delaySec;
@@ -83,8 +110,9 @@ export function playTone(
     osc.type = type;
     osc.frequency.setValueAtTime(frequency, now);
 
+    const effectivePeak = gainPeak * Math.max(0, Math.min(2, volume));
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(effectivePeak, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
     osc.connect(gain);
@@ -97,21 +125,24 @@ export function playTone(
   }
 }
 
-export function playCorrectSound(enabled: boolean): void {
-  if (!enabled) return;
-  playTone(523.25, 0.14, 'triangle', 0.09, 0); // C5
-  playTone(659.25, 0.18, 'triangle', 0.09, 0.08); // E5
-  playTone(783.99, 0.24, 'triangle', 0.09, 0.16); // G5
+export function playCorrectSound(enabled: boolean, volume?: number): void {
+  const effectiveVolume = clampMixVolume(volume ?? audioMixVolumes.uiChirp);
+  if (!enabled || effectiveVolume <= 0) return;
+  playTone(523.25, 0.14, 'triangle', 0.09, 0, effectiveVolume); // C5
+  playTone(659.25, 0.18, 'triangle', 0.09, 0.08, effectiveVolume); // E5
+  playTone(783.99, 0.24, 'triangle', 0.09, 0.16, effectiveVolume); // G5
 }
 
-export function playWrongSound(enabled: boolean): void {
-  if (!enabled) return;
-  playTone(260, 0.15, 'sine', 0.06, 0);
-  playTone(215, 0.22, 'sine', 0.06, 0.09);
+export function playWrongSound(enabled: boolean, volume?: number): void {
+  const effectiveVolume = clampMixVolume(volume ?? audioMixVolumes.uiChirp);
+  if (!enabled || effectiveVolume <= 0) return;
+  playTone(260, 0.15, 'sine', 0.06, 0, effectiveVolume);
+  playTone(215, 0.22, 'sine', 0.06, 0.09, effectiveVolume);
 }
 
-export function playCatChirp(enabled: boolean): void {
-  if (!enabled) return;
+export function playCatChirp(enabled: boolean, volume?: number): void {
+  const effectiveVolume = clampMixVolume(volume ?? audioMixVolumes.uiChirp);
+  if (!enabled || effectiveVolume <= 0) return;
   const ctx = getAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -122,8 +153,9 @@ export function playCatChirp(enabled: boolean): void {
   osc.frequency.exponentialRampToValueAtTime(840, now + 0.09);
   osc.frequency.exponentialRampToValueAtTime(660, now + 0.18);
 
+  const peak = 0.07 * effectiveVolume;
   gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(0.07, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
 
   osc.connect(gain);
@@ -134,9 +166,11 @@ export function playCatChirp(enabled: boolean): void {
 
 export function playCatMeow(
   enabled: boolean,
-  mood: 'friendly' | 'happy' | 'curious' | 'sleepy' = 'friendly'
+  mood: 'friendly' | 'happy' | 'curious' | 'sleepy' = 'friendly',
+  volume?: number
 ): void {
-  if (!enabled) return;
+  const effectiveVolume = clampMixVolume(volume ?? audioMixVolumes.catMeow);
+  if (!enabled || effectiveVolume <= 0) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -167,9 +201,10 @@ export function playCatMeow(
   filter.frequency.exponentialRampToValueAtTime(760, now + duration);
   filter.Q.value = 1.8;
 
+  const v = effectiveVolume;
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.095, now + 0.045);
-  gain.gain.exponentialRampToValueAtTime(0.06, now + duration * 0.65);
+  gain.gain.exponentialRampToValueAtTime(0.095 * v, now + 0.045);
+  gain.gain.exponentialRampToValueAtTime(0.06 * v, now + duration * 0.65);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(filter);
@@ -184,26 +219,29 @@ export function playCatMeow(
 }
 
 export function playCelebrateSound(enabled: boolean): void {
-  if (!enabled) return;
+  const v = audioMixVolumes.uiChirp;
+  if (!enabled || v <= 0) return;
   const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((n, idx) => {
-    playTone(n, 0.24, 'triangle', 0.08, idx * 0.08);
+    playTone(n, 0.24, 'triangle', 0.08, idx * 0.08, v);
   });
 }
 
 const CUBE_SCALE_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 export function playCubeTapPop(enabled: boolean, noteIndex = 0): void {
-  if (!enabled) return;
+  const v = audioMixVolumes.uiChirp;
+  if (!enabled || v <= 0) return;
   const freq = CUBE_SCALE_NOTES[Math.abs(noteIndex) % CUBE_SCALE_NOTES.length];
-  playTone(freq, 0.14, 'triangle', 0.1, 0);
-  playTone(freq * 1.5, 0.12, 'sine', 0.045, 0.045);
+  playTone(freq, 0.14, 'triangle', 0.1, 0, v);
+  playTone(freq * 1.5, 0.12, 'sine', 0.045, 0.045, v);
 }
 
 export function playCubePushSlide(enabled: boolean): void {
-  if (!enabled) return;
-  playTone(280, 0.12, 'sine', 0.06, 0);
-  playTone(392, 0.16, 'triangle', 0.07, 0.08);
+  const v = audioMixVolumes.uiChirp;
+  if (!enabled || v <= 0) return;
+  playTone(280, 0.12, 'sine', 0.06, 0, v);
+  playTone(392, 0.16, 'triangle', 0.07, 0.08, v);
 }
 
 export const PHRASE_NORMAL_SPEED = 1.0;
@@ -242,6 +280,7 @@ export async function speakEnglishPhrase(
     slow?: boolean;
     rate?: number;
     pitch?: number;
+    volume?: number;
     onUnavailable?: () => void;
   }
 ): Promise<boolean> {
@@ -253,6 +292,7 @@ export async function speakEnglishPhrase(
   const played = await neuralTts.speak(text, enabled, {
     rate,
     pitch: options?.pitch,
+    volume: options?.volume,
   });
   if (!played) {
     options?.onUnavailable?.();
@@ -326,14 +366,15 @@ export function playMorphemeBlockClick(
   kind: MorphemeClickKind = 'root',
   activating = true
 ): void {
-  if (!enabled) return;
+  const v = audioMixVolumes.uiChirp;
+  if (!enabled || v <= 0) return;
   const tones = MORPHEME_CLICK_TONES[kind] ?? MORPHEME_CLICK_TONES.root;
   if (activating) {
-    playTone(tones.base, 0.095, 'triangle', 0.065, 0);
-    playTone(tones.overtone, 0.13, 'sine', 0.034, 0.024);
+    playTone(tones.base, 0.095, 'triangle', 0.065, 0, v);
+    playTone(tones.overtone, 0.13, 'sine', 0.034, 0.024, v);
   } else {
-    playTone(tones.base, 0.08, 'sine', 0.045, 0);
-    playTone(tones.base * 0.85, 0.1, 'sine', 0.03, 0.024);
+    playTone(tones.base, 0.08, 'sine', 0.045, 0, v);
+    playTone(tones.base * 0.85, 0.1, 'sine', 0.03, 0.024, v);
   }
 }
 
@@ -344,25 +385,26 @@ export function playDictionaryFilterToggle(
   kind: DictionaryFilterSoundKind = 'cefr',
   activating = true
 ): void {
-  if (!enabled) return;
+  const v = audioMixVolumes.uiChirp;
+  if (!enabled || v <= 0) return;
   if (kind === 'family') {
     if (activating) {
-      playTone(440, 0.065, 'triangle', 0.038, 0); // A4 warm root anchor
-      playTone(659.25, 0.085, 'sine', 0.026, 0.02); // E5 gentle lift
+      playTone(440, 0.065, 'triangle', 0.038, 0, v); // A4 warm root anchor
+      playTone(659.25, 0.085, 'sine', 0.026, 0.02, v); // E5 gentle lift
     } else {
-      playTone(523.25, 0.06, 'sine', 0.028, 0); // C5
-      playTone(392.0, 0.075, 'sine', 0.022, 0.02); // G4 settle
+      playTone(523.25, 0.06, 'sine', 0.028, 0, v); // C5
+      playTone(392.0, 0.075, 'sine', 0.022, 0.02, v); // G4 settle
     }
     return;
   }
 
   // 'cefr' filter toggle: ultra-light crystalline tap
   if (activating) {
-    playTone(587.33, 0.06, 'sine', 0.036, 0); // D5
-    playTone(783.99, 0.07, 'sine', 0.022, 0.018); // G5
+    playTone(587.33, 0.06, 'sine', 0.036, 0, v); // D5
+    playTone(783.99, 0.07, 'sine', 0.022, 0.018, v); // G5
   } else {
-    playTone(659.25, 0.055, 'sine', 0.028, 0); // E5
-    playTone(523.25, 0.065, 'sine', 0.02, 0.018); // C5 settle
+    playTone(659.25, 0.055, 'sine', 0.028, 0, v); // E5
+    playTone(523.25, 0.065, 'sine', 0.02, 0.018, v); // C5 settle
   }
 }
 
