@@ -73,7 +73,7 @@ export function StudioProduct({data,tr,live,onOpenAnalytics,onOpenPayments}:{dat
   ] as const;
   const priorities = [
     {level:'P0',title:tr('Safe release','Безопасный выпуск'),status:tr('Release gate','Условие выпуска'),
-      why:tr('Verify legacy accounts, permissions and production smoke tests before rollout.','До выпуска проверить резервную копию и импорт аккаунтов, роли и smoke-тест production.')},
+      why:tr('Verify durable storage, owner permissions and production smoke tests before rollout.','До выпуска проверить постоянную БД, права владельца и работу production.')},
     {level:'P0',title:tr('First 5 minutes','Первые 5 минут'),status:tr('Measure','Измерить'),
       why:tr('One clear mission, a scene and friendly practice. Check first-session lesson completion.','Одна понятная миссия, сцена и дружелюбная практика. Проверить завершение урока в первой сессии.')},
     {level:'P1',title:tr('Ten flagship scenes','10 лучших сцен'),status:tr('Validate learning','Проверить знания'),
