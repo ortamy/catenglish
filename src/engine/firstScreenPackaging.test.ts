@@ -204,9 +204,9 @@ test('UI source contracts: single-focus 3D-only landing, referral gating, age ou
     'utf8'
   );
   // Single-focus landing with canonical 3D scenes (zero 2D world/character SVG illustrations)
-  assert.ok(landingSrc.includes('English you can see.'));
-  assert.ok(landingSrc.includes('Words you can use.'));
-  assert.ok(landingSrc.includes('311 lessons · A1 to C2 · 5 minutes a day'));
+  // AI Studio main updated the hero copy; preserve the explicit visual promise and free start.
+  assert.ok(landingSrc.includes('Learn English through 3D cat scenes.'));
+  assert.ok(landingSrc.includes('Master real-world vocabulary in 5 minutes a day · No sign-up required'));
   assert.ok(landingSrc.includes('data-testid="landing-hero-cta"'));
   assert.ok(landingSrc.includes('<MeowlandCatParade3D'));
   assert.ok(landingSrc.includes('<FinalCtaCatSketch3D'));
