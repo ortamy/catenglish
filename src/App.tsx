@@ -55,6 +55,9 @@ import {
 } from './engine/dashboardBannerEngine';
 import { First60sExperience } from './components/First60sExperience';
 import { CatStage } from './three/CatStage';
+import { recordKidsAdventure } from './data/kidsAdventures';
+import { isKidsRestrictedTrack } from './engine/dashboardBannerEngine';
+const KidsExperience = lazy(() => import('./components/KidsExperience'));
 import { lazyWithRetry } from './utils/lazyWithRetry';
 
 const AccountSyncModal = lazyWithRetry(() =>
@@ -757,6 +760,9 @@ export default function App() {
     }
   }, []);
 
+  const restrictedKids = isKidsRestrictedTrack(progress);
+  const freshKidsEntry = showLanding && !linkedAccount && !hasSavedUserProfile(progress) && new URLSearchParams(window.location.search).get('landing') !== '1';
+  const kidsExperience = restrictedKids || freshKidsEntry;
   const activeUiLocale = resolveUiLocale(progress);
   const activeScaffoldingMode = resolveScaffoldingMode(progress);
 
@@ -946,6 +952,7 @@ export default function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (isKidsRestrictedTrack(latestProgressRef.current)) return;
     if (params.get('multiplayer') === '1') {
       setActiveTab('multiplayer');
       setEnteredModePlay(true);
@@ -1015,7 +1022,7 @@ export default function App() {
 
     const refParam = params.get('ref');
     const isGiftParam = params.get('gift') === '1';
-    if (refParam || isGiftParam) {
+    if ((refParam || isGiftParam) && !kidsExperience && !isKidsRestrictedTrack(latestProgressRef.current)) {
       const dropOutcome = runProgressMutation((prev) => {
         const res = applyReferralGiftDropInProgress(prev, {
           refCode: refParam,
@@ -2715,7 +2722,37 @@ export default function App() {
         }}
       >
         <Suspense fallback={<ViewLoadingFallback />}>
-          {showLanding ? (
+          {kidsExperience ? (
+            <KidsExperience
+              key={guestProfile.playerId}
+              progress={progress}
+              isLinked={Boolean(linkedAccount)}
+              onActivate={() => {
+                markLandingVisited();
+                setShowLanding(false);
+                if (latestProgressRef.current.track !== 'kids' || latestProgressRef.current.learnerFor !== 'child' || !latestProgressRef.current.onboardingConfirmed) updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
+              }}
+              onComplete={(id)=>updateProgress(p=>recordKidsAdventure(p,id))}
+              onSpeak={handleSpeak}
+              onStop={stopSpeaking}
+              onToggleVoice={()=>updateProgress(p=>({...p,voiceEnabled:!p.voiceEnabled}))}
+              onLocale={handleSelectUiLocale}
+              onToggleReducedMotion={()=>updateProgress(p=>({...p,reducedMotion:!p.reducedMotion}))}
+              onAccount={()=>handleOpenAccountSyncWithCode(undefined,linkedAccount?'link':'login')}
+              onLegal={()=>setLegalModalTab('privacy')}
+              onAdult={()=>{
+                stopSpeaking();
+                markLandingVisited();
+                setShowLanding(false);
+                setActiveTab('dashboard');
+                setActiveLesson(null);
+                setShowVocabDeck(false);
+                setShowSettingsModal(false);
+                setShowQuickSetupSheet(false);
+                updateProgress(p=>({...p,track:'teens',learnerFor:'self',onboardingConfirmed:true}));
+              }}
+            />
+          ) : showLanding ? (
             <>
               <SeasonalOverlay
                 season={activeSeason}
@@ -3643,6 +3680,30 @@ export default function App() {
         </Suspense>
       )}
 
+      {!isAnyGameFullscreen && (
+        <SiteFooter
+          variant="app"
+          showMascot={
+            !activeLesson &&
+            !showVocabDeck &&
+            activeTab !== 'dashboard' &&
+            activeTab !== 'learn' &&
+            activeTab !== 'profile' &&
+            activeTab !== 'talk' &&
+            activeTab !== 'detective'
+          }
+          reducedMotion={progress.reducedMotion}
+          staticSceneMode={progress.staticSceneMode}
+          onOpenLegalDoc={setLegalModalTab}
+          onOpenTariffs={handleOpenRubTariffs}
+          onOpenLanding={handleOpenLanding}
+          onNavigate={handleFooterNavigate}
+        />
+      )}
+            </div>
+          )}
+        </Suspense>
+
       {(showAccountSyncModal || accountSyncEverOpened) && (
         <Suspense fallback={null}>
           <AccountSyncModal
@@ -3699,31 +3760,8 @@ export default function App() {
           />
         </Suspense>
       )}
-      {!isAnyGameFullscreen && (
-        <SiteFooter
-          variant="app"
-          showMascot={
-            !activeLesson &&
-            !showVocabDeck &&
-            activeTab !== 'dashboard' &&
-            activeTab !== 'learn' &&
-            activeTab !== 'profile' &&
-            activeTab !== 'talk' &&
-            activeTab !== 'detective'
-          }
-          reducedMotion={progress.reducedMotion}
-          staticSceneMode={progress.staticSceneMode}
-          onOpenLegalDoc={setLegalModalTab}
-          onOpenTariffs={handleOpenRubTariffs}
-          onOpenLanding={handleOpenLanding}
-          onNavigate={handleFooterNavigate}
-        />
-      )}
-            </div>
-          )}
-        </Suspense>
 
-        {showQuickSetupSheet && (
+        {showQuickSetupSheet && !kidsExperience && (
           <Suspense fallback={null}>
             <QuickSetupFlow
               isOpen={showQuickSetupSheet}
@@ -3781,7 +3819,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {showFirst60sReplay && (
+        {showFirst60sReplay && !kidsExperience && (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
             <div
               aria-hidden="true"
@@ -3814,7 +3852,7 @@ export default function App() {
         onClose={() => setLegalModalTab(null)}
       />
 
-      {progress.voiceEnabled &&
+      {!kidsExperience && progress.voiceEnabled &&
         ttsStatus.state === 'loading' &&
         !dismissedVoiceNotice && (
           <div

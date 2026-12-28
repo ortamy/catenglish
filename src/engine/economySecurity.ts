@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import type { CryptoItemId } from '../types/cryptoStore.ts';
 import type {
   ArchipelagoIslandId,
@@ -414,6 +415,7 @@ export function reconcileSyncedProgressWithServer(params: {
     equippedCryptoLoadout,
     claimedRewardIds,
     completedMiniSceneIds,
+    kidsAdventureCompletedIds: mergeKidsAdventureIds(serverProgress.kidsAdventureCompletedIds, clientProgress.kidsAdventureCompletedIds),
     dailyMicroChallenge,
     quickSessionsCompleted: Math.max(
       serverProgress.quickSessionsCompleted ?? 0,

@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import type { CryptoItemId, CryptoLoadout } from '../types/cryptoStore.ts';
 import type { MysteryDropRecord, SocialClaimRecord, SocialGrowthState } from '../types/growth.ts';
 import type {
@@ -798,6 +799,7 @@ export function mergeUserProgress(
           }
         : undefined,
     claimedRewardIds: unionStrings(local.claimedRewardIds, cloud.claimedRewardIds),
+    kidsAdventureCompletedIds: mergeKidsAdventureIds(local.kidsAdventureCompletedIds, cloud.kidsAdventureCompletedIds),
     completedMiniSceneIds: unionStrings(
       local.completedMiniSceneIds,
       cloud.completedMiniSceneIds

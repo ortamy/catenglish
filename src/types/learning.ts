@@ -969,6 +969,7 @@ export interface UserProgress {
     lastCorrect?: boolean;
   };
   completedMiniSceneIds?: string[];
+  kidsAdventureCompletedIds?: string[];
 }
 
 export interface LevelInfo {

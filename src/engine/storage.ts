@@ -1,3 +1,4 @@
+import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import {
   isValidCatDecorId,
   isValidCatEmoteId,
@@ -79,6 +80,7 @@ export function loadProgress(scope?: string): UserProgress {
       ...base,
       ...parsed,
       lessonRecords: migratedRecords,
+      kidsAdventureCompletedIds: mergeKidsAdventureIds(parsed.kidsAdventureCompletedIds),
       solvedDetectiveIds: Array.isArray(parsed.solvedDetectiveIds)
         ? parsed.solvedDetectiveIds
         : [],
