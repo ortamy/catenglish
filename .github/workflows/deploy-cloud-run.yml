@@ -22,7 +22,9 @@ jobs:
     env:
       HAS_GCP_KEY: ${{ secrets.GCP_SA_KEY != '' }}
       HAS_GCP_WIF: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER != '' }}
-      DEPLOY_ENABLED: ${{ vars.CATENGLISH_AUTO_DEPLOY == '1' }}
+      # Merges verify the release but MUST NOT restart the legacy file-backed service.
+      # Explicit manual release is allowed only after a verified account import.
+      DEPLOY_ENABLED: ${{ github.event_name == 'workflow_dispatch' && vars.CATENGLISH_AUTO_DEPLOY == '1' && vars.CATENGLISH_LEGACY_MIGRATION_VERIFIED == '1' }}
 
     steps:
       - name: Guard main branch only
