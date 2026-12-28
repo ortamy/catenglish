@@ -450,7 +450,9 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   private readonly baseUrl: string;
   private readonly serviceKey: string;
   private readonly revisions = new WeakMap<StoredAccountFile, number>();
-  constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch }) {
+  private readonly minimumImportedAccounts: number | undefined;
+  constructor(config: { url: string; serviceKey: string; fetcher?: typeof fetch;
+    importGate?: { projectRef: string; minimumAccounts: number } }) {
     const url = new URL(config.url);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
         url.pathname !== '/' || !/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname) || url.port) {
@@ -465,6 +467,14 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
       } catch { /* reject malformed JWT */ }
     }
     if (!validRole) throw new Error('CATENGLISH_SUPABASE_SERVICE_ROLE_KEY requires a server-only service key.');
+    if (config.importGate) {
+      const { projectRef, minimumAccounts } = config.importGate;
+      if (!/^[a-z0-9-]+$/.test(projectRef) || url.hostname !== `${projectRef}.supabase.co` ||
+          !Number.isSafeInteger(minimumAccounts) || minimumAccounts < 1) {
+        throw new Error('Invalid Catenglish imported-store project or expected account count.');
+      }
+      this.minimumImportedAccounts = minimumAccounts;
+    }
     this.baseUrl = url.origin;
     this.serviceKey = key;
     this.fetcher = config.fetcher ?? fetch;
@@ -514,6 +524,18 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     return snapshot;
   }
 
+  // Verify a new deployment cannot begin serving against an empty, wrong or
+  // unreachable database. A count floor is checked on startup, not on every
+  // successful account save. It supplements (never replaces) full import readback.
+  async verifyStorageReady(): Promise<void> {
+    const snapshot = await this.load();
+    const revision = this.revisions.get(snapshot);
+    if (this.minimumImportedAccounts !== undefined &&
+        ((revision ?? 0) < 1 || Object.keys(snapshot.accounts).length < this.minimumImportedAccounts)) {
+      throw new Error('Catenglish imported-store readiness check failed; do not switch production.');
+    }
+  }
+
   async save(data: StoredAccountFile): Promise<void> {
     const revision = this.revisions.get(data);
     if (revision === undefined) throw new Error('Account storage write requires its own fresh loaded snapshot.');
@@ -532,7 +554,16 @@ export function createAccountPersistenceAdapterFromEnv(
   const driver = (process.env.AUTH_STORAGE_DRIVER || 'auto').trim().toLowerCase();
 
   if (driver === 'supabase') {
+    const projectRef = process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF?.trim() || '';
+    const count = process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS?.trim() || '';
+    const requireImportGate = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE) ||
+      process.env.SERVE_DIST === 'true';
+    if ((requireImportGate || projectRef || count) &&
+        (!projectRef || !/^[1-9][0-9]*$/.test(count) || !Number.isSafeInteger(Number(count)))) {
+      throw new Error('Production Supabase requires the verified migration project ref and a positive imported account count.');
+    }
     return new SupabaseAccountPersistenceAdapter({
+      importGate: projectRef && count ? { projectRef, minimumAccounts: Number(count) } : undefined,
       url: process.env.CATENGLISH_SUPABASE_URL?.trim() || '',
       serviceKey: process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY?.trim() || '',
     });

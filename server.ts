@@ -345,6 +345,11 @@ async function startServer() {
     }
   })();
   const accountAdapter = createAccountPersistenceAdapterFromEnv(fallbackDataDir);
+  // Production Supabase is only eligible to listen after the authorized import
+  // has passed the configured project/count gate; no fallback to local state.
+  if (accountAdapter instanceof SupabaseAccountPersistenceAdapter) {
+    await accountAdapter.verifyStorageReady();
+  }
   const accountStore = new ServerAccountStore(accountAdapter);
 
   // Express 4 does not automatically forward async rejections. Storage outages

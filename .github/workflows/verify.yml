@@ -28,6 +28,8 @@ jobs:
       - name: All source fixtures
         run: find src -name '*.test.ts' -print0 | xargs -0 node --import tsx --test
       - name: Isolated real PostgreSQL migration fixture
-        run: node --test supabase/tests/*.test.mjs
+        run: node --test supabase/tests/*.test.mjs scripts/import-legacy-accounts.test.mjs
       - name: Build
         run: npm run build
+      - name: Production entry and migration safety smoke
+        run: node --test scripts/account-entry.test.mjs

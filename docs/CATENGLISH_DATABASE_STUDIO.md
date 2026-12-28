@@ -71,20 +71,23 @@ server-verified event attribution are not measured by this SQL stage.
 
 ## Setup and release gate
 
-1. Verify a separate, dedicated Catenglish project is available within the
-   owner's no-cost quota. Do not touch MONO or portfolio. If unavailable,
-   keep the release in staging and the existing storage driver unchanged.
+1. The owner's dedicated free CatEnglish project `mluwgjadsvbzxtwoisia`
+   was provisioned separately from MONO. The previous portfolio project was
+   removed by explicit owner choice. Do not use or change MONO. Keep production
+   file storage unchanged until account preservation is proven.
 2. Before any Cloud Run storage switch, obtain a consistent, encrypted,
    server-only export of current state (existing file/other driver) and
    confirm preservation of accounts, sessions, progress and reward claims.
    Plan a write-quiesced cutover and a reversible restore. Do not initialize
    an empty store in place of existing accounts or publish any backup/keys.
-3. On a new isolated database, apply 001 then import the trusted state with
-   the original CAS RPC, verify complete equality against the export, then
-   apply 002 transactionally. For an already initialized 001 database,
-   the backfill is automatic. Verify row counts and revision and exact
-   snapshot round-trip under a secure admin connection. Keep the frozen 001
-   backup only until the validated retention/restore plan allows deletion.
+3. The dedicated target was initialized with 001 and 002, and verified empty
+   at revision 0. See [legacy import runbook](../scripts/LEGACY_MIGRATION.md).
+   Import the complete trusted snapshot only with the reviewed CLI: exact
+   destination, nonempty source, verified SHA-256 and independent account count,
+   pristine target CAS, exact readback and no automatic uncertain-write replay.
+   The 002 RPC supports this directly; do not reapply 001 to a live database.
+   Verify row counts and revision under a secure admin connection. Preserve
+   the encrypted source export until the validated rollback plan permits removal.
 4. No admin is created by migration. Have the owner create/sign into a
    controlled account, verify account ownership separately (legacy email
    claims alone are unverified), identify its immutable DB-issued UUID in
@@ -105,7 +108,16 @@ server-verified event attribution are not measured by this SQL stage.
    concurrent registration/sync, guest/user isolation, reused sessions,
    normal/expired/ordinary-user/admin access, logout, progress preservation,
    real page rendering and temporary DB failure recovery. Apply the
-   dedicated URL and service key only in server secret settings.
+   dedicated URL and service key only in server secret settings. Production or
+   Cloud Run with explicit `AUTH_STORAGE_DRIVER=supabase` must also set
+   `CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF=mluwgjadsvbzxtwoisia` and
+   `CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS` to the independently verified
+   positive imported account count. At startup the app checks the configured
+   URL matches the project ref, reads the snapshot without writing, and aborts
+   if the store is unavailable, revision is zero or account count is below
+   that floor. This supplements (does not prove) exact migration readback.
+   If legitimate future account deletions lower the count, revise the floor
+   only after verification of account deletion and preservation; never guess.
 6. Roll back application code against the **current** DB snapshot API
    (it remains compatible). Do not restore the frozen 001 row or replay 001
    over live data; for a required provider rollback, pause writes, securely
@@ -115,5 +127,13 @@ server-verified event attribution are not measured by this SQL stage.
 Verify locally:
 
 ```sh
-node --test supabase/tests/account_store.test.mjs supabase/tests/relational_studio.test.mjs
+node --test supabase/tests/account_store.test.mjs supabase/tests/relational_studio.test.mjs scripts/import-legacy-accounts.test.mjs
+npm run build && node --test scripts/account-entry.test.mjs
 ```
+
+The entry smoke runs the production server with a local synthetic imported
+account and actual PGlite schema/RPC implementation. No external network or
+credentials are used. It confirms an empty target cannot begin listening,
+and verifies `/studio`, previous-password login, cross-account rejection,
+progress sync/reload, ordinary-user admin denial, and session logout. It
+is not a visual browser or live production test.
