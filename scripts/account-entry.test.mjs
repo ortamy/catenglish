@@ -8,7 +8,7 @@ import test from 'node:test';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/account-entry-preload.mjs', import.meta.url));
-async function launch(empty) {
+async function launch(empty, fresh = false) {
   const reservation = createServer();
   reservation.listen(0, '127.0.0.1');
   await once(reservation, 'listening');
@@ -18,8 +18,9 @@ async function launch(empty) {
     PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', PORT: String(port),
     AUTH_STORAGE_DRIVER: 'supabase', CATENGLISH_SUPABASE_URL: 'https://catenglish-fixture.supabase.co',
     CATENGLISH_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture_not_real',
-    CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF: 'catenglish-fixture',
-    CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS: '1', CATENGLISH_TEST_EMPTY_STORE: empty ? '1' : '0',
+    ...(fresh ? { CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: 'catenglish-fixture' } : {
+      CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF: 'catenglish-fixture', CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS: '1',
+    }), CATENGLISH_TEST_EMPTY_STORE: empty ? '1' : '0',
   };
   const child = spawn(process.execPath, ['--import', 'tsx', '--import', fixture, 'server.ts'], {
     cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'],
@@ -93,4 +94,18 @@ test('production HTTP entry point serves migrated login, isolated sync, admin de
     assert.equal((await server.request('/api/auth/logout', json({}, account.token))).status, 200);
     assert.equal((await server.request('/api/auth/me', auth(account.token))).status, 401);
   } finally { await server.close(); }
+});
+
+// Fresh start is a deliberate alternative, not a bypass of the imported-account gate.
+test('production entry accepts a deliberately selected fresh empty database without granting admin', {timeout:25000}, async()=>{
+  const server=await launch(true,true);
+  try {
+    const health=await server.ready();
+    assert.equal(health.status,200);
+    assert.equal((await health.json()).authStorage,'supabase');
+    assert.equal((await server.request('/api/auth/me')).status,401);
+    assert.equal((await server.request('/api/admin/studio')).status,401);
+    const status=await server.request('/api/platega/status');
+    assert.equal((await status.json()).livePaymentsAvailable,false);
+  } finally {await server.close();}
 });

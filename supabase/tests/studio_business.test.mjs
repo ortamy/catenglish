@@ -18,7 +18,7 @@ test('Studio financial metrics count each provider-confirmed order once, preserv
   p.sessions[hash]={emailNormalized:email,playerId:'one',tokenHashHex:hash,expiresAt:Date.now()+3600000};
   p.sessions[otherHash]={emailNormalized:other,playerId:'two',tokenHashHex:otherHash,expiresAt:Date.now()+3600000};
   assert.equal(await v('select public.catenglish_account_store_write($1,$2::jsonb) v',[0,JSON.stringify(p)]),true);
-  for(const m of ['002_catenglish_relational_studio.sql','003_catenglish_platega.sql','004_catenglish_audience_counts.sql','005_catenglish_studio_business.sql','006_catenglish_visit_learning_counts.sql'])await db.exec(migration(m));
+  for(const m of ['002_catenglish_relational_studio.sql','003_catenglish_platega.sql','004_catenglish_audience_counts.sql','005_catenglish_studio_business.sql','006_catenglish_visit_learning_counts.sql','007_catenglish_practice_counts.sql'])await db.exec(migration(m));
   const admin=await v('select id v from catenglish_private.accounts where account_key=$1',[email]);
   await db.query("insert into catenglish_private.user_roles(account_id,role) values($1,'admin')",[admin]);
   await db.exec('set role anon');await assert.rejects(business(hash));await db.exec('reset role;set role authenticated');await assert.rejects(business(hash));
@@ -30,7 +30,7 @@ test('Studio financial metrics count each provider-confirmed order once, preserv
   const apply=(status,key)=>v('select public.catenglish_platega_apply($1,$2,$3,$4,$5,$6) v',[o.orderId,provider,149,'RUB',status,key]);
   await apply('CONFIRMED','one');await apply('CONFIRMED','duplicate');await apply('PARTIALLY_REFUNDED','partial');
   await v('select public.catenglish_platega_start($1,$2,$3) v',[otherHash,'33333333-3333-4333-8333-333333333333','starter-coin-pouch']);
-  for(const evt of ['visit_started','landing_viewed','kids_adventure_started','kids_adventure_completed'])assert.equal(await v('select public.catenglish_record_product_event($1) v',[evt]),true);
+  for(const evt of ['visit_started','landing_viewed','kids_adventure_started','kids_adventure_completed','kids_practice_started','kids_practice_completed'])assert.equal(await v('select public.catenglish_record_product_event($1) v',[evt]),true);
   assert.equal(await v('select public.catenglish_record_product_event($1) v',['unknown_visit_id']),false);
   const b=await business(hash,7);
   assert.equal(b.confirmedGrossRub,149);

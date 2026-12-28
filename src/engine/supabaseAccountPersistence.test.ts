@@ -196,7 +196,7 @@ test('startup migration gate rejects empty, incomplete or wrong-project stores w
 test('production Supabase env requires independently checked project and positive imported count', () => {
   const names = ['NODE_ENV', 'K_SERVICE', 'AUTH_STORAGE_DRIVER', 'CATENGLISH_SUPABASE_URL',
     'CATENGLISH_SUPABASE_SERVICE_ROLE_KEY', 'CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF',
-    'CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS'] as const;
+    'CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS', 'CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF'] as const;
   const previous = new Map(names.map(n => [n, process.env[n]]));
   try {
     process.env.NODE_ENV = 'production';
@@ -205,6 +205,7 @@ test('production Supabase env requires independently checked project and positiv
     process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_fixture_not_real';
     delete process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF;
     delete process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS;
+    delete process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF;
     const create = () => createAccountPersistenceAdapterFromEnv('unused-file-location');
     assert.throws(create, /requires the verified migration/);
     process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF = 'wrong-project';
@@ -216,6 +217,14 @@ test('production Supabase env requires independently checked project and positiv
       assert.throws(create, /requires the verified migration/);
     }
     process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = '2';
+    assert.equal(create().driver, 'supabase');
+    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'catenglish-fixture';
+    assert.throws(create, /Choose either fresh start/);
+    delete process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF;
+    delete process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS;
+    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'other-project';
+    assert.throws(create, /Fresh start requires/);
+    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'catenglish-fixture';
     assert.equal(create().driver, 'supabase');
   } finally {
     for (const [name, value] of previous) {

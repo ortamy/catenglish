@@ -11,7 +11,7 @@ import { inspect, transfer } from '../import-legacy-accounts.mjs';
 
 const pg = new PGlite();
 await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql']) {
+for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql','007_catenglish_practice_counts.sql']) {
   await pg.exec(await readFile(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 await pg.exec('set role service_role');
