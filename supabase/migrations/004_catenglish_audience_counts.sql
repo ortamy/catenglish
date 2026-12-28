@@ -12,7 +12,7 @@ begin
     'nudge_used','blast_used','absorb_done','promotion_chosen','boss_result','session_length',
     'purchase','hero_cta_click','scroll_to_demo','demo_start','demo_phrase_completed',
     'resident_pass_viewed','resident_pass_shared',
-    'audience_age_kids',
+    'landing_viewed', 'audience_setup_started', 'audience_age_kids',
     'audience_age_teens',
     'audience_age_adults',
     'audience_for_self',

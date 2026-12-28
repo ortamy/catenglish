@@ -28,7 +28,7 @@ export const ONBOARDING_TRACK_OPTIONS: {
     id: 'teens',
     label: 'Teens · 12–17',
     hint: 'Quests and visual lessons',
-    outcome: 'Level-based lessons and 3D adventures.',
+    outcome: 'Level-based lessons and Meowland 3D adventures.',
   },
   {
     id: 'adults',
@@ -145,7 +145,9 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
   onSkip,
   onClose,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const localized=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
+  const tracks={kids:[localized('Kids · 6–11','Дети · 6–11','Niños · 6–11'),localized('Scenes, games and stars','Сцены, игры и звёзды','Escenas, juegos y estrellas')],teens:[localized('Teens · 12–17','Подростки · 12–17','Adolescentes · 12–17'),localized('Lessons and Meowland quests','Уроки и Meowland','Lecciones y aventuras Meowland')],adults:[localized('Adults · 18+','Взрослые · 18+','Adultos · 18+'),localized('Real-life English','Английский для жизни','Inglés para la vida')]};
   const [step, setStep] = useState<SetupStep>(1);
   const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(initialTrack);
   const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(initialLevel);
@@ -164,6 +166,8 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
     setSelectedLearnerFor(initialLearnerFor ?? 'skipped');
     setSelectedGoal(initialMainLearningGoal ?? 'skipped');
   }, [isOpen, initialTrack, initialLevel, initialLearnerFor, initialMainLearningGoal]);
+
+  useEffect(()=>{if(isOpen)trackProductEvent('audience_setup_started');},[isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -318,12 +322,12 @@ export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
                   }`}
                 >
                   <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{opt.label}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{tracks[opt.id][0]}</p>
                     <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mt-0.5">
-                      {opt.hint}
+                      {tracks[opt.id][1]}
                     </p>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] leading-snug">{opt.outcome}</p>
+
                 </button>
               );
             })}

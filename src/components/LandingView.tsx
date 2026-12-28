@@ -120,6 +120,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
   const demoSectionRef = useRef<HTMLElement | null>(null);
   const scrollTrackedRef = useRef(false);
 
+  useEffect(()=>{trackProductEvent('landing_viewed');},[]);
   const [hasListened, setHasListened] = useState(false);
   const [phraseInput, setPhraseInput] = useState('');
   const [phraseCompleted, setPhraseCompleted] = useState(false);

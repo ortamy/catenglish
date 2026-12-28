@@ -38,6 +38,8 @@ export type FunnelAnalyticsEventName =
   | 'demo_phrase_completed'
   | 'resident_pass_viewed'
   | 'resident_pass_shared'
+  | 'landing_viewed'
+  | 'audience_setup_started'
   | 'audience_age_kids'
   | 'audience_age_teens'
   | 'audience_age_adults'
