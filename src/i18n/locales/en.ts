@@ -93,6 +93,8 @@ export const EN_TRANSLATIONS = {
   'legal.directSupportIntro':
     'For receipt inquiries, refund requests, account sync help, or technical issues, contact Catenglish direct support directly via email:',
   'legal.telegramChannel': 'Telegram channel',
+  'legal.youtubeChannel': 'YouTube channel',
+  'legal.officialChannels': 'Official channels',
   'legal.copyEmail': 'Copy email',
   'legal.copied': 'Copied',
   'legal.billingHeading': 'What to include for billing inquiries',
