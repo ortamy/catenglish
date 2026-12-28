@@ -897,6 +897,9 @@ export interface UserProgress {
   todayXp: number;
   soundEnabled: boolean;
   voiceEnabled: boolean;
+  catMeowVolume?: number;
+  uiChirpVolume?: number;
+  speechVolume?: number;
   professorAccessories: boolean;
   activeCatPersona: CatPersonaId;
   ownedOutfitIds: CatOutfitId[];

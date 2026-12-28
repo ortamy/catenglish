@@ -23,6 +23,7 @@ import { neuralTts } from './audio/neuralTtsService';
 import {
   playCatChirp,
   playCatMeow,
+  setAudioMixVolumes,
   speakEnglish,
   stopSpeaking,
   warmupVoiceEngine,
@@ -597,6 +598,13 @@ export default function App() {
   useEffect(() => {
     applyUiThemeToDocument(uiTheme);
   }, [uiTheme]);
+  useEffect(() => {
+    setAudioMixVolumes({
+      catMeow: progress.catMeowVolume ?? 1.0,
+      uiChirp: progress.uiChirpVolume ?? 1.0,
+    });
+    neuralTts.setSpeechVolume(progress.speechVolume ?? 1.0);
+  }, [progress.catMeowVolume, progress.uiChirpVolume, progress.speechVolume]);
   useEffect(() => {
     if (showSettingsModal) setSettingsEverOpened(true);
   }, [showSettingsModal]);
@@ -3462,6 +3470,7 @@ export default function App() {
                   onChangePlaybackRate={handleChangePlaybackRate}
                   reducedMotion={progress.reducedMotion}
                   staticSceneMode={progress.staticSceneMode}
+                  hideSlowMo={progress.track === 'kids' && Boolean(activeLesson)}
                   onReplay={handleReplayScene}
                   onCatTap={handleCatTap}
                 />
@@ -3600,6 +3609,18 @@ export default function App() {
             onSelectTalkDifficulty={(talkDifficultyPreference: TalkDifficultyPreference) =>
               updateProgress((p) => ({ ...p, talkDifficultyPreference }))
             }
+            onChangeCatMeowVolume={(catMeowVolume) => {
+              setAudioMixVolumes({ catMeow: catMeowVolume });
+              updateProgress((p) => ({ ...p, catMeowVolume }));
+            }}
+            onChangeUiChirpVolume={(uiChirpVolume) => {
+              setAudioMixVolumes({ uiChirp: uiChirpVolume });
+              updateProgress((p) => ({ ...p, uiChirpVolume }));
+            }}
+            onChangeSpeechVolume={(speechVolume) => {
+              neuralTts.setSpeechVolume(speechVolume);
+              updateProgress((p) => ({ ...p, speechVolume }));
+            }}
             onOpenAccountSync={() => setShowAccountSyncModal(true)}
             onResetProgress={() => {
               const cleared = clearProgress();

@@ -168,6 +168,12 @@ export const EN_TRANSLATIONS = {
   'settings.slowClarityTitle': 'Slow Word Clarity (0.8× on single-word taps)',
   'settings.slowClarityDesc':
     'Pronounces individual word popovers clearly while keeping sentences at 1.0×',
+  'settings.volumeStudioTitle': 'Volume Mix',
+  'settings.volumeStudioDesc':
+    'Adjust cat meows, UI chirps, and speech pronunciation separately.',
+  'settings.volumeCatMeows': 'Cat Meows',
+  'settings.volumeUiChirps': 'UI Chirps',
+  'settings.volumeSpeech': 'Speech',
   'settings.mascotTitle': 'Teacher Mascot',
   'settings.mascotDesc':
     'Applied across lessons, Meowlab, Meowbloxy, Arcade, and Meowland',
@@ -459,6 +465,22 @@ export const EN_TRANSLATIONS = {
   'lesson.backToLessons': 'Back to Lessons',
   'lesson.englishImmersionNotice':
     'English tasks & prompts stay in English for natural immersion.',
+  'lesson.kids.watch': 'Watch',
+  'lesson.kids.pick': 'Pick',
+  'lesson.kids.build': 'Build',
+  'lesson.kids.tapToWatch': 'Tap to see the cat!',
+  'lesson.kids.groupLabel': 'Set {current}/{total}',
+  'lesson.kids.play': 'Play',
+  'lesson.kids.hint': 'Hint',
+  'lesson.kids.greatJob': 'Yay!',
+  'lesson.kids.tryAgainShort': 'Try again!',
+  'lesson.kids.check': 'Check',
+  'lesson.kids.next': 'Next',
+  'lesson.kids.prevSet': 'Prev',
+  'lesson.kids.nextSet': 'More',
+  'lesson.kids.done': 'Done',
+  'lesson.kids.tapWordsOrder': 'Tap words in order:',
+  'lesson.kids.pickSpot': 'Pick a spot:',
 
   // Word Detective
   'detective.scannerTitle': 'Word Clue Scanner',

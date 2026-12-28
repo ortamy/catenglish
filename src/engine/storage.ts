@@ -11,7 +11,7 @@ import {
 import { isValidCatOutfitId } from './catOutfitShopEngine';
 import type { GrandWorldDistrictId } from './catTownWorld';
 import { isValidCryptoItemId } from './cryptoStoreEngine';
-import { createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG, getTodayIso } from './progressEngine';
+import { clampAudioVolume, createInitialProgress, DEFAULT_AI_PROVIDER_CONFIG, getTodayIso } from './progressEngine';
 import { sanitizeSocialGrowthState } from './socialGrowthEngine';
 import {
   computeShowRussianFlag,
@@ -70,6 +70,9 @@ export function loadProgress(): UserProgress {
     return {
       ...base,
       ...parsed,
+      catMeowVolume: clampAudioVolume(parsed.catMeowVolume, 1.0),
+      uiChirpVolume: clampAudioVolume(parsed.uiChirpVolume, 1.0),
+      speechVolume: clampAudioVolume(parsed.speechVolume, 1.0),
       lessonRecords: migratedRecords,
       solvedDetectiveIds: Array.isArray(parsed.solvedDetectiveIds)
         ? parsed.solvedDetectiveIds

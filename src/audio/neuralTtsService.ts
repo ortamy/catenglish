@@ -51,10 +51,21 @@ class NeuralTtsService {
   private playbackCtx: AudioContext | null = null;
   private activeSource: AudioBufferSourceNode | null = null;
   private playbackUnlocked = false;
+  private speechVolume = 1.0;
 
   public getStatus = (): NeuralTtsStatusSnapshot => this.status;
 
   public getSettings = (): TtsSettings => this.settings;
+
+  public getSpeechVolume = (): number => this.speechVolume;
+
+  public setSpeechVolume = (volume: number): void => {
+    if (!Number.isFinite(volume)) {
+      this.speechVolume = 1.0;
+      return;
+    }
+    this.speechVolume = Math.max(0, Math.min(2, volume));
+  };
 
   public isPlaybackUnlocked = (): boolean => this.playbackUnlocked;
 
@@ -216,11 +227,16 @@ class NeuralTtsService {
     const target = resolveSpeakTarget(cleaned, options, this.settings);
     const cacheKey = buildTtsCacheKey(cleaned, target.voiceId, target.speed);
 
+    const speechVol =
+      typeof options?.volume === 'number' && Number.isFinite(options.volume)
+        ? Math.max(0, Math.min(2, options.volume))
+        : this.speechVolume;
+
     // 1. Check in-memory / IndexedDB cache first (plays immediately even before worker warms up)
     const cached = await getPersistedCachedClip(cacheKey);
     if (myToken !== this.activePlayToken) return true;
     if (cached) {
-      const played = await this.playPcmClip(cached, myToken);
+      const played = await this.playPcmClip(cached, myToken, speechVol);
       if (played) return true;
     }
 
@@ -234,7 +250,8 @@ class NeuralTtsService {
         cleaned,
         target.speechLang,
         target.speed,
-        target.fallbackPitch
+        target.fallbackPitch,
+        speechVol
       );
     }
 
@@ -247,7 +264,8 @@ class NeuralTtsService {
         cleaned,
         target.speechLang,
         target.speed,
-        target.fallbackPitch
+        target.fallbackPitch,
+        speechVol
       );
     }
 
@@ -260,13 +278,14 @@ class NeuralTtsService {
       );
       if (myToken !== this.activePlayToken) return true;
       void persistCachedClip(cacheKey, clip);
-      const played = await this.playPcmClip(clip, myToken);
+      const played = await this.playPcmClip(clip, myToken, speechVol);
       if (!played && myToken === this.activePlayToken) {
         return this.speakFallbackBrowser(
           cleaned,
           target.speechLang,
           target.speed,
-          target.fallbackPitch
+          target.fallbackPitch,
+          speechVol
         );
       }
       return played;
@@ -276,7 +295,8 @@ class NeuralTtsService {
         cleaned,
         target.speechLang,
         target.speed,
-        target.fallbackPitch
+        target.fallbackPitch,
+        speechVol
       );
     }
   }
@@ -517,9 +537,9 @@ class NeuralTtsService {
     return this.playbackCtx;
   }
 
-  private async playPcmClip(clip: CachedAudioClip, token: number): Promise<boolean> {
+  private async playPcmClip(clip: CachedAudioClip, token: number, volume = 1.0): Promise<boolean> {
     const ctx = this.getPlaybackContext();
-    if (!ctx) return false;
+    if (!ctx || volume <= 0) return false;
 
     try {
       if (ctx.state === 'suspended') {
@@ -532,7 +552,13 @@ class NeuralTtsService {
 
       const source = ctx.createBufferSource();
       source.buffer = audioBuffer;
-      source.connect(ctx.destination);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.max(0, Math.min(2, volume)), ctx.currentTime);
+
+      source.connect(gain);
+      gain.connect(ctx.destination);
+
       source.onended = () => {
         if (this.activeSource === source) {
           this.activeSource = null;
@@ -551,7 +577,8 @@ class NeuralTtsService {
     text: string,
     lang: 'en-US' | 'en-GB',
     speed: number,
-    pitch: number
+    pitch: number,
+    volume = 1.0
   ): boolean {
     if (
       typeof window === 'undefined' ||
@@ -566,6 +593,7 @@ class NeuralTtsService {
       utterance.lang = lang;
       utterance.rate = Math.max(0.7, Math.min(1.25, speed * 0.94));
       utterance.pitch = pitch;
+      utterance.volume = Math.max(0, Math.min(1, volume));
       window.speechSynthesis.speak(utterance);
       return true;
     } catch {

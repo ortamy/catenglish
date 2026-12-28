@@ -16,6 +16,7 @@ import {
   type OpenSeaPickupSpec,
 } from '../engine/openSeaEngine.ts';
 import type { OpenSeaProgressState, OpenSeaRematchMarker } from '../types/learning.ts';
+import { createCustomShip, type CustomShipHandle } from './customShipsBuilder.ts';
 import { createOuterMountainRing } from './outerMountainRingProps.ts';
 
 export type OpenSeaInteractiveKind =
@@ -47,6 +48,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const shipHandles: CustomShipHandle[] = [];
   const interactiveMeshes: THREE.Object3D[] = [];
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -69,17 +71,8 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
   const hullOakMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.78, metalness: 0.08 })
   );
-  const hullDarkMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x2f2533, roughness: 0.72, metalness: 0.16 })
-  );
-  const hullWeatheredMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c5b52, roughness: 0.9, metalness: 0.04 })
-  );
   const trimGoldMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.38, metalness: 0.55 })
-  );
-  const mastMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x4e301d, roughness: 0.85, metalness: 0.05 })
   );
   const sailCreamMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -88,19 +81,6 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
       metalness: 0.02,
       side: THREE.DoubleSide,
     })
-  );
-  const sailTornMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x9ca3af,
-      roughness: 0.92,
-      side: THREE.DoubleSide,
-    })
-  );
-  const catFurOrange = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.65 })
-  );
-  const catFurCharcoal = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
   );
   const lanternGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -170,104 +150,26 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
     return mesh;
   }
 
-  // Mini stylized cat silhouette for decks
-  function buildDeckCat(
-    furMat: THREE.Material,
-    hatColor: number,
-    hatStyle: 'merchant' | 'bandana' | 'tricorne'
-  ): THREE.Group {
-    const cat = new THREE.Group();
-    const body = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.45, 0.7, 6, 10)), furMat);
-    body.position.y = 0.85;
-    cat.add(body);
-    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.48, 12, 10)), furMat);
-    head.position.y = 1.65;
-    cat.add(head);
-    const earGeo = trackGeo(new THREE.ConeGeometry(0.18, 0.36, 4));
-    const earL = new THREE.Mesh(earGeo, furMat);
-    earL.position.set(-0.28, 2.08, 0);
-    earL.rotation.z = 0.28;
-    const earR = new THREE.Mesh(earGeo, furMat);
-    earR.position.set(0.28, 2.08, 0);
-    earR.rotation.z = -0.28;
-    cat.add(earL, earR);
-
-    const hatMat = trackMat(new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.6 }));
-    if (hatStyle === 'merchant') {
-      const brim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.75, 0.78, 0.1, 14)), hatMat);
-      brim.position.y = 2.05;
-      const dome = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.38, 0.45, 0.35, 12)), hatMat);
-      dome.position.y = 2.25;
-      cat.add(brim, dome);
-    } else if (hatStyle === 'bandana') {
-      const band = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.46, 0.11, 8, 16)), hatMat);
-      band.position.y = 1.9;
-      band.rotation.x = Math.PI / 2;
-      cat.add(band);
-    } else {
-      const brim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.88, 0.56, 0.36, 3)), hatMat);
-      brim.position.y = 2.15;
-      brim.rotation.y = Math.PI / 6;
-      cat.add(brim);
-    }
-    return cat;
-  }
-
-  // 1. Merchants
-  const merchantGroups: Array<{ cfg: SeaMerchantConfig; group: THREE.Group; phase: number }> = [];
+  // 1. Merchants (custom composite brigs)
+  const merchantGroups: Array<{
+    cfg: SeaMerchantConfig;
+    group: THREE.Group;
+    handle: CustomShipHandle;
+    phase: number;
+  }> = [];
   for (let i = 0; i < SEA_MERCHANTS.length; i += 1) {
     const cfg = SEA_MERCHANTS[i];
     const g = new THREE.Group();
     g.name = `sea-merchant-${cfg.id}`;
 
-    // Hull & deck
-    const hull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 1.5, 9.6)), hullOakMat);
-    hull.position.y = 0.75;
-    g.add(hull);
-    const bow = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.9, 3.6, 4)), hullOakMat);
-    bow.rotation.x = Math.PI / 2;
-    bow.rotation.y = Math.PI / 4;
-    bow.position.set(0, 0.85, 6.2);
-    g.add(bow);
-    const gunwale = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.5, 0.35, 9.8)), trimGoldMat);
-    gunwale.position.y = 1.55;
-    g.add(gunwale);
-
-    // Mast & warm sail
-    const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.3, 8.2, 8)), mastMat);
-    mast.position.set(0, 5.2, 0.2);
-    g.add(mast);
-    const sailAccentMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(cfg.accentHex),
-        roughness: 0.7,
-        side: THREE.DoubleSide,
-      })
-    );
-    const mainSail = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 4.8)), sailCreamMat);
-    mainSail.position.set(0, 6.2, 0.65);
-    g.add(mainSail);
-    const stripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.65, 1.1)), sailAccentMat);
-    stripe.position.set(0, 6.2, 0.7);
-    g.add(stripe);
-
-    // Cargo & lanterns
-    const c1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.4, 1.2, 1.4)), crateMat);
-    c1.position.set(-1.1, 2.0, -2.0);
-    const c2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.2, 1.0, 1.2)), crateMat);
-    c2.position.set(1.0, 1.9, -2.6);
-    g.add(c1, c2);
-
-    const lanternGeo = trackGeo(new THREE.SphereGeometry(0.45, 10, 8));
-    const bowLantern = new THREE.Mesh(lanternGeo, lanternGlowMat);
-    bowLantern.position.set(0, 2.6, 5.0);
-    const sternLantern = new THREE.Mesh(lanternGeo, lanternGlowMat);
-    sternLantern.position.set(0, 3.0, -4.5);
-    g.add(bowLantern, sternLantern);
-
-    const captain = buildDeckCat(catFurOrange, 0xb45309, 'merchant');
-    captain.position.set(0, 1.4, 2.1);
-    g.add(captain);
+    const handle = createCustomShip({
+      archetype: 'brig',
+      scale: 1.48,
+      accentColor: new THREE.Color(cfg.accentHex).getHex(),
+      name: `sea-merchant-hull-${cfg.id}`,
+    });
+    shipHandles.push(handle);
+    g.add(handle.group);
 
     // Subtle friendly docking ring
     const ringMat = trackMat(
@@ -285,13 +187,14 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
 
     attachHitCylinder(g, 'merchant', cfg.id, 6.8, 8.5);
     root.add(g);
-    merchantGroups.push({ cfg, group: g, phase: i * 1.9 });
+    merchantGroups.push({ cfg, group: g, handle, phase: i * 1.9 });
   }
 
-  // 2. Pirate & Sailor Ships
+  // 2. Pirate & Sailor Ships (custom composite caravels)
   const pirateGroups: Array<{
     cfg: SeaPirateConfig;
     group: THREE.Group;
+    handle: CustomShipHandle;
     aggroRing: THREE.Mesh;
     shieldAura?: THREE.Mesh;
     phase: number;
@@ -304,61 +207,15 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
     g.name = `sea-pirate-${cfg.id}`;
     g.scale.setScalar(scale);
 
-    const hull = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(4.0, 1.6, 9.2)),
-      isCap ? hullDarkMat : hullOakMat
-    );
-    hull.position.y = 0.8;
-    g.add(hull);
-    const bow = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(2.8, 3.8, 4)),
-      isCap ? hullDarkMat : hullOakMat
-    );
-    bow.rotation.x = Math.PI / 2;
-    bow.rotation.y = Math.PI / 4;
-    bow.position.set(0, 0.9, 6.1);
-    g.add(bow);
-
-    const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.3, 8.8, 8)), mastMat);
-    mast.position.set(0, 5.4, 0.2);
-    g.add(mast);
-
-    const sailMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: isCap ? 0x3b0764 : 0xfff8e7,
-        roughness: 0.78,
-        side: THREE.DoubleSide,
-      })
-    );
-    const sail = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.6, 5.0)), sailMat);
-    sail.position.set(0, 6.2, 0.6);
-    g.add(sail);
-
-    const stripeMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(cfg.accentHex),
-        roughness: 0.65,
-        side: THREE.DoubleSide,
-      })
-    );
-    const stripeA = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.64, 0.95)), stripeMat);
-    stripeA.position.set(0, 7.1, 0.65);
-    const stripeB = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.64, 0.95)), stripeMat);
-    stripeB.position.set(0, 5.1, 0.65);
-    g.add(stripeA, stripeB);
-
-    const pennant = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.45, 2.2, 3)), stripeMat);
-    pennant.rotation.z = -Math.PI / 2;
-    pennant.position.set(1.0, 9.7, 0.2);
-    g.add(pennant);
-
-    const pirateCat = buildDeckCat(
-      catFurCharcoal,
-      isCap ? 0x1e1b4b : 0xef4444,
-      isCap ? 'tricorne' : 'bandana'
-    );
-    pirateCat.position.set(0, 1.5, 2.0);
-    g.add(pirateCat);
+    const handle = createCustomShip({
+      archetype: 'caravel',
+      scale: 1.22,
+      sailColor: isCap ? 0x2e1065 : 0x3f2e3e,
+      accentColor: new THREE.Color(cfg.accentHex).getHex(),
+      name: `sea-pirate-hull-${cfg.id}`,
+    });
+    shipHandles.push(handle);
+    g.add(handle.group);
 
     const aggroMat = trackMat(
       new THREE.MeshBasicMaterial({
@@ -400,34 +257,29 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
 
     attachHitCylinder(g, 'pirate', cfg.id, 6.4, 9.5);
     root.add(g);
-    pirateGroups.push({ cfg, group: g, aggroRing, shieldAura, phase: i * 2.1 });
+    pirateGroups.push({ cfg, group: g, handle, aggroRing, shieldAura, phase: i * 2.1 });
   }
 
-  // 3. Derelict Ships
-  const derelictGroups: Array<{ id: string; group: THREE.Group }> = [];
-  for (const der of SEA_DERELICTS) {
+  // 3. Derelict Ships (custom weathered wrecks)
+  const derelictGroups: Array<{ id: string; group: THREE.Group; handle: CustomShipHandle; phase: number }> = [];
+  for (let i = 0; i < SEA_DERELICTS.length; i += 1) {
+    const der = SEA_DERELICTS[i];
     const g = new THREE.Group();
+    g.name = `sea-derelict-${der.id}`;
     g.position.set(der.pos.x, SEA_WATER_Y + 0.15, der.pos.z);
     g.rotation.set(0.08, der.yaw, -0.14);
 
-    const hull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.8, 1.35, 8.8)), hullWeatheredMat);
-    hull.position.y = 0.6;
-    g.add(hull);
-    const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.28, 6.4, 8)), mastMat);
-    mast.position.set(0.2, 3.8, 0.4);
-    mast.rotation.z = 0.24;
-    g.add(mast);
-    const torn = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.6, 3.2)), sailTornMat);
-    torn.position.set(0.4, 4.4, 0.9);
-    torn.rotation.z = 0.22;
-    g.add(torn);
-    const lamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.42, 10, 8)), lanternGlowMat);
-    lamp.position.set(0, 2.3, -3.5);
-    g.add(lamp);
+    const handle = createCustomShip({
+      archetype: 'derelict',
+      scale: 1.32,
+      name: `sea-derelict-hull-${der.id}`,
+    });
+    shipHandles.push(handle);
+    g.add(handle.group);
 
     attachHitCylinder(g, 'derelict', der.id, 7.2, 7.5);
     root.add(g);
-    derelictGroups.push({ id: der.id, group: g });
+    derelictGroups.push({ id: der.id, group: g, handle, phase: i * 1.4 });
   }
 
   // 4. Micro-Islands
@@ -648,6 +500,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
         const roll = reducedMotion ? 0 : Math.sin(elapsedSec * 1.4 + m.phase) * 0.04;
         m.group.position.set(pos.x, SEA_WATER_Y + bob, pos.z);
         m.group.rotation.set(0, pos.yaw, roll);
+        m.handle.updateAnimation(elapsedSec + m.phase, reducedMotion, true);
       }
 
       // Pirates patrol
@@ -659,6 +512,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
         const bob = reducedMotion ? 0 : Math.sin(elapsedSec * 2.1 + p.phase) * 0.24;
         p.group.position.set(pos.x, SEA_WATER_Y + bob, pos.z);
         p.group.rotation.set(0, pos.yaw, 0);
+        p.handle.updateAnimation(elapsedSec + p.phase, reducedMotion, true);
         if (p.shieldAura && !reducedMotion) {
           p.shieldAura.rotation.z = elapsedSec * 0.9;
         }
@@ -667,6 +521,9 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
       // Derelicts
       for (const d of derelictGroups) {
         d.group.visible = !cleared.includes(d.id);
+        if (d.group.visible) {
+          d.handle.updateAnimation(elapsedSec + d.phase, reducedMotion, false);
+        }
       }
 
       // Micro-island beacons
@@ -702,6 +559,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
     dispose() {
       outerMountainRing.dispose();
       parentScene.remove(root);
+      for (const h of shipHandles) h.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       interactiveMeshes.length = 0;

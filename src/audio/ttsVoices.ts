@@ -31,6 +31,7 @@ export interface SpeakOptions {
   rate?: number;
   isSingleWord?: boolean;
   pitch?: number;
+  volume?: number;
 }
 
 export interface VoicePresetDefinition {

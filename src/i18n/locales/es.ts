@@ -170,6 +170,12 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'settings.slowClarityTitle': 'Claridad lenta por palabra (0.8× al tocar)',
   'settings.slowClarityDesc':
     'Pronuncia palabras individuales con calma manteniendo las oraciones a 1.0×',
+  'settings.volumeStudioTitle': 'Mezcla de volumen',
+  'settings.volumeStudioDesc':
+    'Ajusta los maullidos, los sonidos de la interfaz y la voz por separado.',
+  'settings.volumeCatMeows': 'Maullidos',
+  'settings.volumeUiChirps': 'Sonidos UI',
+  'settings.volumeSpeech': 'Voz',
   'settings.mascotTitle': 'Gato profesor',
   'settings.mascotDesc':
     'Se aplica en lecciones, Meowlab, Meowbloxy, Arcade y Meowland',
@@ -461,6 +467,22 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
   'lesson.backToLessons': 'Volver a lecciones',
   'lesson.englishImmersionNotice':
     'Las consignas y oraciones de práctica permanecen en inglés para una inmersión natural.',
+  'lesson.kids.watch': 'Mira',
+  'lesson.kids.pick': 'Elige',
+  'lesson.kids.build': 'Arma',
+  'lesson.kids.tapToWatch': '¡Toca y mira!',
+  'lesson.kids.groupLabel': 'Grupo {current}/{total}',
+  'lesson.kids.play': 'Jugar',
+  'lesson.kids.hint': 'Pista',
+  'lesson.kids.greatJob': '¡Bien!',
+  'lesson.kids.tryAgainShort': '¡Otra vez!',
+  'lesson.kids.check': 'Listo',
+  'lesson.kids.next': 'Sigue',
+  'lesson.kids.prevSet': 'Atrás',
+  'lesson.kids.nextSet': 'Más',
+  'lesson.kids.done': 'Fin',
+  'lesson.kids.tapWordsOrder': 'Toca las palabras en orden:',
+  'lesson.kids.pickSpot': 'Elige un lugar:',
 
   // Word Detective
   'detective.scannerTitle': 'Escáner de pistas de palabras',

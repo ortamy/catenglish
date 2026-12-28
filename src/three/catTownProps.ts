@@ -28,6 +28,7 @@ import {
 } from './archipelagoIslandProps';
 import { TUNNEL_DIMENSIONS } from './catEnergyState';
 import { CatMaterialLibrary } from './catMaterials';
+import { createCustomShip, type CustomShipHandle } from './customShipsBuilder';
 import { MAINLAND_TERRAIN_HALF_EXTENT, MAINLAND_TERRAIN_SEGMENTS, mainlandTerrainCoordinate, mainlandTerrainTint } from './meowlandTerrainMesh';
 
 export interface TownHotspotVisual {
@@ -334,7 +335,13 @@ export function buildCatTownEnvironment(
   let groundMesh: THREE.Mesh;
   const terrainHitMeshes: THREE.Object3D[] = [];
   const oceanTimeUniform = { value: 0 };
-  const floatingBoats: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  const floatingBoats: {
+    group: THREE.Group;
+    baseY: number;
+    phase: number;
+    handle?: CustomShipHandle;
+  }[] = [];
+  const customShipHandles: CustomShipHandle[] = [];
   const flameMeshes: { mesh: THREE.Mesh; baseScaleY: number; phase: number }[] = [];
   const waterfallPlumes: { mesh: THREE.Mesh; baseY: number; phase: number }[] = [];
   const cloudDriftGroups: { mesh: THREE.Mesh; baseX: number; speed: number }[] = [];
@@ -344,6 +351,7 @@ export function buildCatTownEnvironment(
   const archipelagoFerryHitMeshes: THREE.Object3D[] = [];
   let archipelagoManager: ArchipelagoIslandManager | null = null;
   let archipelagoFerryGroup: THREE.Group | null = null;
+  let archipelagoFerryHandle: CustomShipHandle | null = null;
   const archipelagoWakePool: {
     mesh: THREE.Mesh;
     mat: THREE.MeshBasicMaterial;
@@ -1331,36 +1339,104 @@ export function buildCatTownEnvironment(
     oceanMesh.receiveShadow = true;
     root.add(harborCobble, quayWallWest, quayWallMid, oceanMesh);
 
-    // Four colorful sailboats bobbing gently in the open bay & past Emerald Cove
-    [
-      [-26.5, 29.5, 0.25, 1.0],
-      [-12.2, 28.4, -0.32, 1.05],
-      [11.5, 39.5, 0.45, 1.18],
-      [34.0, 42.0, -0.5, 1.22],
-    ].forEach(([bx, bz, rot, bScale], idx) => {
-      const boat = new THREE.Group();
-      boat.position.set(bx, GRAND_WORLD_WATER_LEVEL + 0.04, bz);
-      boat.rotation.y = rot;
-      boat.scale.setScalar(bScale);
-      const hull = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(2.1, 0.42, 0.88)),
-        idx % 2 === 0 ? mats.woodWarm : awningCoralMat
-      );
-      hull.position.y = 0.16;
-      hull.castShadow = true;
-      const cabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.85, 0.26, 0.6)), mats.creamPorcelain);
-      cabin.position.set(-0.2, 0.44, 0);
-      const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.055, 2.25, 8)), mats.woodDark);
-      mast.position.y = 1.3;
-      const sail = new THREE.Mesh(
-        trackGeo(new THREE.ConeGeometry(0.75, 1.7, 3)),
-        idx % 2 === 0 ? mats.creamPorcelain : mats.mintPrimary
-      );
-      sail.position.set(0.24, 1.38, 0);
-      sail.scale.set(0.14, 1, 1);
-      boat.add(hull, cabin, mast, sail);
-      floatingBoats.push({ group: boat, baseY: GRAND_WORLD_WATER_LEVEL + 0.05, phase: idx * 1.4 });
-      root.add(boat);
+    // Six custom-built ships bobbing in deep water clear of pier & player ferry dock
+    const harborShipSpecs: Array<{
+      x: number;
+      z: number;
+      yaw: number;
+      archetype: 'skiff' | 'brig' | 'caravel';
+      scale: number;
+      name: string;
+      hullColor?: number;
+      sailColor?: number;
+      accentColor?: number;
+    }> = [
+      {
+        x: -28.5,
+        z: 31.5,
+        yaw: 0.25,
+        archetype: 'skiff',
+        scale: 1.15,
+        name: 'harbor-skiff-west',
+        hullColor: 0xb45309,
+        sailColor: 0xecfdf5,
+        accentColor: 0x10b981,
+      },
+      {
+        x: -7.2,
+        z: 32.8,
+        yaw: -0.35,
+        archetype: 'skiff',
+        scale: 1.1,
+        name: 'harbor-skiff-east',
+        hullColor: 0xc2410c,
+        sailColor: 0xfff7ed,
+        accentColor: 0xf97316,
+      },
+      {
+        x: 13.5,
+        z: 42.5,
+        yaw: 0.45,
+        archetype: 'brig',
+        scale: 1.25,
+        name: 'bay-merchant-brig',
+        hullColor: 0x8b5a2b,
+        sailColor: 0xfffbeb,
+        accentColor: 0x0ea5e9,
+      },
+      {
+        x: 37.0,
+        z: 49.0,
+        yaw: -0.55,
+        archetype: 'caravel',
+        scale: 1.32,
+        name: 'offshore-pirate-caravel',
+        hullColor: 0x2c1e16,
+        sailColor: 0x271e35,
+        accentColor: 0xe11d48,
+      },
+      {
+        x: -39.5,
+        z: 51.0,
+        yaw: 0.9,
+        archetype: 'brig',
+        scale: 1.22,
+        name: 'west-headland-schooner',
+        hullColor: 0x6d4c3d,
+        sailColor: 0xf0fdf4,
+        accentColor: 0x10b981,
+      },
+      {
+        x: 24.5,
+        z: 36.0,
+        yaw: -0.8,
+        archetype: 'skiff',
+        scale: 1.08,
+        name: 'outer-cove-skiff',
+        hullColor: 0x92400e,
+        sailColor: 0xfefce8,
+        accentColor: 0xf59e0b,
+      },
+    ];
+    harborShipSpecs.forEach((spec, idx) => {
+      const handle = createCustomShip({
+        archetype: spec.archetype,
+        name: spec.name,
+        scale: spec.scale,
+        hullColor: spec.hullColor,
+        sailColor: spec.sailColor,
+        accentColor: spec.accentColor,
+      });
+      handle.group.position.set(spec.x, GRAND_WORLD_WATER_LEVEL + 0.04, spec.z);
+      handle.group.rotation.y = spec.yaw;
+      customShipHandles.push(handle);
+      floatingBoats.push({
+        group: handle.group,
+        baseY: GRAND_WORLD_WATER_LEVEL + 0.04,
+        phase: idx * 1.35,
+        handle,
+      });
+      root.add(handle.group);
     });
 
     // District 5: Library & Clocktower Mosaic Terrace (North / Northeast Wing)
@@ -2566,8 +2642,9 @@ export function buildCatTownEnvironment(
     gangplank.castShadow = true;
     root.add(cleatPost, cleatCross, gangplank);
 
-    // Build Composite Ferry / Sailboat moored at Lighthouse Port
+    // Build Custom Composite Ferry moored at Lighthouse Port (clear player cockpit at (0, 0.58, -0.35))
     archipelagoFerryGroup = new THREE.Group();
+    archipelagoFerryGroup.name = 'archipelago-ferry-root';
     archipelagoFerryGroup.position.set(
       hubSpec.boatDockPos.x,
       hubSpec.boatDockPos.y,
@@ -2575,62 +2652,12 @@ export function buildCatTownEnvironment(
     );
     archipelagoFerryGroup.rotation.y = hubSpec.boatDockYaw;
 
-    const ferryHullMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.52, metalness: 0.08 })
-    );
-    const ferryTrimMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 })
-    );
-    const ferrySailMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 0.65,
-        side: THREE.DoubleSide,
-      })
-    );
-    const ferryHull = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.85, 0.52, 3.55)), ferryHullMat);
-    ferryHull.position.y = 0.2;
-    ferryHull.castShadow = true;
-    ferryHull.receiveShadow = true;
-    const ferryBow = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(0.92, 1.25, 4)),
-      ferryHullMat
-    );
-    ferryBow.rotation.x = Math.PI / 2;
-    ferryBow.rotation.y = Math.PI / 4;
-    ferryBow.scale.set(1.0, 1.0, 0.48);
-    ferryBow.position.set(0, 0.22, 2.15);
-    ferryBow.castShadow = true;
-
-    const ferryDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.62, 0.1, 3.25)), mats.woodWarm);
-    ferryDeck.position.y = 0.46;
-    ferryDeck.receiveShadow = true;
-    const ferryGunwale = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.94, 0.12, 3.62)), ferryTrimMat);
-    ferryGunwale.position.y = 0.47;
-
-    const ferryCabin = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.66, 1.1)), mats.creamPorcelain);
-    ferryCabin.position.set(0, 0.82, -0.78);
-    ferryCabin.castShadow = true;
-    const ferryRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.32, 0.12, 1.26)), awningCoralMat);
-    ferryRoof.position.set(0, 1.18, -0.78);
-    ferryRoof.castShadow = true;
-
-    const ferryMast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.08, 2.75, 10)), mats.woodDark);
-    ferryMast.position.set(0, 1.82, 0.45);
-    ferryMast.castShadow = true;
-    const ferrySail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(1.12, 1.95, 3)), ferrySailMat);
-    ferrySail.scale.set(0.06, 1.0, 0.92);
-    ferrySail.position.set(0, 2.05, 0.95);
-    ferrySail.castShadow = true;
-    const ferryPennant = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.06, 0.22, 0.56)), awningCoralMat);
-    ferryPennant.position.set(0, 3.15, 0.22);
-
-    const ferryLantern = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.16, 10, 8)),
-      warmLampGlowMat
-    );
-    ferryLantern.position.set(0, 0.82, 1.75);
-    lanternGlows.push(ferryLantern);
+    archipelagoFerryHandle = createCustomShip({
+      archetype: 'ferry',
+      name: 'archipelago-player-ferry',
+      scale: 1.08,
+      playerCockpit: true,
+    });
 
     const ferryHitMesh = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(2.4, 2.6, 4.4)),
@@ -2640,19 +2667,7 @@ export function buildCatTownEnvironment(
     ferryHitMesh.userData.archipelagoFerry = true;
     archipelagoFerryHitMeshes.push(ferryHitMesh);
 
-    archipelagoFerryGroup.add(
-      ferryHull,
-      ferryBow,
-      ferryGunwale,
-      ferryDeck,
-      ferryCabin,
-      ferryRoof,
-      ferryMast,
-      ferrySail,
-      ferryPennant,
-      ferryLantern,
-      ferryHitMesh
-    );
+    archipelagoFerryGroup.add(archipelagoFerryHandle.group, ferryHitMesh);
     root.add(archipelagoFerryGroup);
 
     // Pre-allocated Wake Ring Pool (4 reusable rings, zero per-frame allocations)
@@ -2830,6 +2845,7 @@ export function buildCatTownEnvironment(
     if (!archipelagoFerryGroup) return;
     archipelagoFerryGroup.position.set(pose.x, pose.y, pose.z);
     archipelagoFerryGroup.rotation.set(pose.pitchRad, pose.yaw, pose.rollRad);
+    archipelagoFerryHandle?.updateAnimation(elapsedTime, reduced, pose.wakeActive);
 
     const sinY = Math.sin(pose.yaw);
     const cosZ = Math.cos(pose.yaw);
@@ -2865,6 +2881,8 @@ export function buildCatTownEnvironment(
     floatingBoats.forEach((b) => {
       b.group.position.y = b.baseY + Math.sin(elapsed * 1.45 + b.phase) * 0.06;
       b.group.rotation.z = Math.sin(elapsed * 1.15 + b.phase) * 0.045;
+      b.group.rotation.x = Math.sin(elapsed * 0.9 + b.phase * 1.3) * 0.024;
+      b.handle?.updateAnimation(elapsed + b.phase, reduced, false);
     });
 
     flameMeshes.forEach((f) => {
@@ -2942,6 +2960,8 @@ export function buildCatTownEnvironment(
     updateIdle,
     dispose: () => {
       archipelagoManager?.dispose();
+      archipelagoFerryHandle?.dispose();
+      customShipHandles.forEach((h) => h.dispose());
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },
