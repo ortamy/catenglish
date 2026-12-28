@@ -17,7 +17,6 @@ import {
 import {
   PLATEGA_MAX_TRANSACTION_RUB,
   PLATEGA_TARIFFS,
-  buildPreModerationStubResponse,
   formatRubAmount,
   normalizePayerEmail,
   resolveLocalizedPlategaStatusMessage,
@@ -59,7 +58,7 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   const showRu = locale === 'ru' || (locale === 'en' && Boolean(progress.showRussian));
   const effectiveNoticeLocale = showRu ? 'ru' : locale;
   const [selectedTariffId, setSelectedTariffId] = useState<PlategaTariffId>(
-    'scholar-wardrobe-pass'
+    'mini-coin-pouch'
   );
   const [emailInput, setEmailInput] = useState<string>(linkedAccount?.email ?? '');
   const lastAutoFilledEmailRef = useRef<string>(linkedAccount?.email ?? '');
@@ -69,6 +68,44 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
   const [gatewayStatus, setGatewayStatus] = useState<PlategaGatewayStatus>('pre_moderation');
   const [moderationCode, setModerationCode] = useState<string | null>(PLATEGA_MODERATION_CODE);
   const [submitTimedOut, setSubmitTimedOut] = useState(false);
+  const requestIds = useRef(new Map<string,string>());
+  const [orderId, setOrderId] = useState(() => typeof window==='undefined' ? '' : new URLSearchParams(window.location.search).get('order') ?? '');
+  const [orderNotice, setOrderNotice] = useState('');
+  const [refreshNonce,setRefreshNonce] = useState(0);
+  const translated = (en:string,ru:string,es:string) => showRu ? ru : locale==='es' ? es : en;
+  useEffect(() => {
+    if (!orderId || !linkedAccount?.email || !/^[0-9a-f-]{36}$/i.test(orderId)) return;
+    const controller = new AbortController();
+    let timer:ReturnType<typeof setTimeout>|undefined, attempts=0;
+    const check=async()=>{
+      attempts++;
+      try{
+        const response=await fetch('/api/platega/order/'+encodeURIComponent(orderId),{credentials:'same-origin',signal:controller.signal});
+        if(!response.ok) throw new Error('status unavailable');
+        const result=await response.json();
+        if(controller.signal.aborted)return;
+        if(result.state==='confirmed' && result.granted===true){
+          requestIds.current.clear();
+          setOrderNotice(translated('Payment confirmed. Coins credited to your account.','Оплата подтверждена. Монеты начислены на аккаунт.','Pago confirmado. Monedas acreditadas.'));
+          window.dispatchEvent(new Event('catenglish:payment-confirmed'));
+          return;
+        }
+        if(['canceled','chargebacked','partially_refunded','disputed','review_required'].includes(result.state)){
+          if(result.state==='canceled') requestIds.current.clear();
+          setOrderNotice(translated('Payment status: '+result.state+'. Contact support if needed.','Статус платежа: '+result.state+'. При необходимости обратитесь в поддержку.','Estado: '+result.state+'. Contacta con soporte.'));
+          return;
+        }
+        setOrderNotice(translated('Waiting for payment confirmation.','Ожидаем подтверждения оплаты.','Esperando confirmación del pago.'));
+      }catch{
+        if(controller.signal.aborted)return;
+        setOrderNotice(translated('Status unavailable. Check again; do not pay twice.','Статус временно недоступен. Проверьте снова; не оплачивайте повторно.','Estado no disponible. Comprueba de nuevo; no pagues dos veces.'));
+      }
+      if(attempts<10&&!controller.signal.aborted)timer=setTimeout(check,6000);
+    };
+    void check();
+    return()=>{controller.abort();if(timer)clearTimeout(timer);};
+  },[orderId,linkedAccount?.email,refreshNonce,locale,showRu]);
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -147,6 +184,14 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
       return;
     }
 
+    if(gatewayStatus==='live'&&!linkedAccount?.email){
+      onOpenAccountSync?.();
+      setEmailError(translated('Sign in before purchasing coins.','Войдите в аккаунт перед покупкой.','Inicia sesión antes de comprar.'));
+      return;
+    }
+    const requestKey=linkedAccount?.email+':'+selectedTariff.id;
+    let requestId=requestIds.current.get(requestKey);
+    if(!requestId){requestId=crypto.randomUUID();requestIds.current.set(requestKey,requestId);}
     setIsSubmitting(true);
     setSubmitTimedOut(false);
     const submitController = new AbortController();
@@ -160,8 +205,10 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         typeof window !== 'undefined' ? window.location.origin : 'https://catenglish.app';
       const response = await fetch('/api/platega/create-payment', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'CatenglishApp' },
+        credentials:'same-origin',
         body: JSON.stringify({
+          requestId,
           tariffId: validation.tariff.id,
           email: validation.email,
           playerId,
@@ -177,7 +224,15 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
 
       const data = (await response.json()) as Partial<PlategaCreatePaymentResponse> & {
         error?: string;
+        orderId?: string;
       };
+      if(data.orderId) setOrderId(data.orderId);
+      if(response.ok && data.status==='ready_for_redirect' && typeof data.paymentUrl==='string'){
+        const url=new URL(data.paymentUrl);
+        if(url.protocol!=='https:'||url.username||url.password)throw new Error('Invalid checkout link');
+        window.location.assign(url.href);
+        return;
+      }
       if ((!response.ok && response.status !== 503) || !data.transactionPayload) {
         if (data.error) {
           setEmailError(data.error);
@@ -214,20 +269,8 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
         paymentUrl: data.paymentUrl,
       });
     } catch {
-      const originUrl =
-        typeof window !== 'undefined' ? window.location.origin : 'https://catenglish.app';
-      const fallbackStub = buildPreModerationStubResponse({
-        tariff: validation.tariff,
-        email: validation.email,
-        playerId,
-        originUrl,
-        moderationCode,
-      });
-      if (didTimeOut) {
-        setSubmitTimedOut(true);
-      }
-      setGatewayStatus('pre_moderation');
-      setStubResult(fallbackStub);
+      if (didTimeOut) setSubmitTimedOut(true);
+      setEmailError(translated('Payment status uncertain. Check again before paying twice.','Статус платежа неизвестен. Не повторяйте оплату; проверьте статус.','Estado incierto. No repitas el pago.'));
     } finally {
       window.clearTimeout(submitTimeoutId);
       setIsSubmitting(false);
@@ -564,6 +607,12 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
             .
           </p>
 
+          {orderNotice && <div role="status" className="rounded-xl border border-slate-300 dark:border-slate-600 p-3 text-sm">
+            <p>{orderNotice}</p>
+            <button type="button" onClick={()=>setRefreshNonce(n=>n+1)} className="mt-2 text-emerald-700 dark:text-emerald-300 font-semibold">
+              {translated('Check status','Проверить статус','Comprobar estado')}
+            </button>
+          </div>}
           {/* Pre-Moderation / Activation Notice & Sanitized Transaction Payload Preview */}
           {stubResult && (
             <div
@@ -585,10 +634,10 @@ export const PlategaTariffsSection: React.FC<PlategaTariffsSectionProps> = ({
                       className="text-[11px] font-semibold text-rose-700 dark:text-rose-300"
                     >
                       {showRu
-                        ? 'Сервер оплаты не ответил вовремя (12 с) — показан безопасный локальный статус. Оплата не списана.'
+                        ? 'Сервер оплаты не ответил вовремя (12 с). Проверьте статус перед повторной оплатой.'
                         : locale === 'es'
-                          ? 'El servidor de pago tardó demasiado (12 s): se muestra el estado local seguro. No se realizó ningún cobro.'
-                          : 'Payment server timed out (12s) — showing fail-closed local status. No charge was made.'}
+                          ? 'El servidor no respondió (12 s). Comprueba el estado antes de volver a pagar.'
+                          : 'Payment server timed out (12s). Check the status before paying again.'}
                     </p>
                   )}
                   <p className="leading-relaxed text-amber-900 dark:text-amber-300">

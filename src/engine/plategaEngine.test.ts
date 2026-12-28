@@ -220,7 +220,8 @@ test('server, UI components, and env config uphold Platega pre-moderation, statu
   assert.match(serverSource, /gateway_not_activated/);
   assert.match(serverSource, /verificationStatus/);
   assert.match(serverSource, /plategaRateLimiter/);
-  assert.match(serverSource, /timingSafeEqual/);
+  assert.match(serverSource, /authenticCallback/);
+  assert.match(fs.readFileSync(path.join(root, 'src/engine/plategaGateway.ts'), 'utf8'), /timingSafeEqual/);
 
   // Footer persistent accessibility on mobile + desktop (localized with RU legal labels preserved)
   const ruTranslationsSource = fs.readFileSync(
@@ -252,5 +253,7 @@ test('server, UI components, and env config uphold Platega pre-moderation, statu
   assert.match(envExampleSource, /VITE_PLATEGA_MODERATION_CODE="OPLAT"/);
   assert.match(envExampleSource, /PLATEGA_MERCHANT_ID=""/);
   assert.match(envExampleSource, /PLATEGA_SECRET=""/);
-  assert.match(envExampleSource, /PLATEGA_WEBHOOK_SECRET=""/);
+  assert.match(envExampleSource, /PLATEGA_MERCHANT_APPROVED="false"/);
+  assert.equal(getPlategaTariffById('mini-coin-pouch')?.priceRub, 149);
+  assert.equal(getPlategaTariffById('mini-coin-pouch')?.coinsGranted, 100);
 });
