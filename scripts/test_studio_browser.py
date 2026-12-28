@@ -23,11 +23,11 @@ with sync_playwright() as p:
  assert 'Actual percentages unavailable' in product.inner_text()
  assert 'Private Child' not in product.inner_text()
  page.screenshot(path=str(root/'product-desktop.png'),full_page=True)
- page.get_by_role('button',name='Payments',exact=True).click();page.get_by_test_id('studio-payments').wait_for();assert page.get_by_text('Confirmed',exact=True).count()>0;assert page.get_by_text('Mini',exact=True).is_visible()
+ page.get_by_role('navigation',name='Studio').get_by_role('button',name='Payments',exact=True).click();page.get_by_test_id('studio-payments').wait_for();assert page.get_by_text('Confirmed',exact=True).count()>0;assert page.get_by_text('Mini',exact=True).is_visible()
  page.screenshot(path=str(root/'payments-desktop.png'),full_page=True)
- page.get_by_role('button',name='Analytics',exact=True).click();page.get_by_test_id('studio-audience').wait_for()
- page.get_by_role('button',name='Users',exact=True).click();assert page.get_by_text('Test Owner',exact=False).count()>0
- page.set_viewport_size({'width':390,'height':844});page.get_by_role('button',name='Overview',exact=True).click();page.get_by_test_id('studio-business-overview').wait_for()
+ page.get_by_role('navigation',name='Studio').get_by_role('button',name='Analytics',exact=True).click();page.get_by_test_id('studio-audience').wait_for()
+ page.get_by_role('navigation',name='Studio').get_by_role('button',name='Users',exact=True).click();assert page.get_by_text('Test Owner',exact=False).count()>0
+ page.set_viewport_size({'width':390,'height':844});page.get_by_role('navigation',name='Studio').get_by_role('button',name='Overview',exact=True).click();page.get_by_test_id('studio-business-overview').wait_for()
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'overview-mobile.png'),full_page=True)
  page.get_by_role('navigation',name='Studio').get_by_role('button',name='Product',exact=True).click();page.get_by_test_id('studio-product').wait_for()
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'product-mobile.png'),full_page=True)
