@@ -26,3 +26,6 @@ Validated: 375×812, 390×844, 1440×900; first lesson including incorrect answe
 - Branch off draft account PR #2 only; no production DB/auth/payment migration or deployment. Keep prior account backup requirement.
 - Before publishing, run tests against actual verified staging account and ensure 5-child supervised usability evaluation, at least four completing the first lesson unaided. Measure learning separately; stars are completion counts, not mastery.
 - Only then expand the visual course (30–50 lessons); do not replace or delete the 311 existing lessons. Do not confuse the payment candidate with this change set.
+
+## Integration with AI Studio main
+The newer A1 simplified grammar engine from upstream main is retained and available as **Grammar lessons** inside the parent area. It renders the existing Watch/Pick/Build lesson player and canonical 3D stage inside a child-safe shell, without mounting adult commerce/navigation. Legacy lesson progress still writes to its canonical records. The ten vocabulary adventures remain the default experience.

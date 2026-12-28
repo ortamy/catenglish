@@ -57,6 +57,7 @@ import {
 import { First60sExperience } from './components/First60sExperience';
 import { CatStage } from './three/CatStage';
 import { recordKidsAdventure } from './data/kidsAdventures';
+import { KIDS_LESSON_OVERRIDES } from './data/kidsLessonOverrides';
 import { isKidsRestrictedTrack } from './engine/dashboardBannerEngine';
 const KidsExperience = lazy(() => import('./components/KidsExperience'));
 import { lazyWithRetry } from './utils/lazyWithRetry';
@@ -536,6 +537,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
   const [showVocabDeck, setShowVocabDeck] = useState(false);
   const [activeLesson, setActiveLesson] = useState<Lesson | null>(null);
+  const [kidsGrammarOpen, setKidsGrammarOpen] = useState(false);
   const [lessonSessionKey, setLessonSessionKey] = useState(0);
   const [requestedLearnFilter, setRequestedLearnFilter] = useState<{
     filter: CatalogFilter;
@@ -2742,7 +2744,32 @@ export default function App() {
         }}
       >
         <Suspense fallback={<ViewLoadingFallback />}>
-          {kidsExperience ? (
+          {kidsExperience && kidsGrammarOpen ? (
+            <div className="ce-kids" data-testid="kids-grammar">
+              <main className="ce-kids-main">
+                <button className="ce-kids-button mb-4" onClick={()=>{
+                  stopSpeaking(); setCompletionSummary(null); setActiveLesson(null);
+                  setLessonWordAssembly(undefined); setStageScene(DEFAULT_HOME_SCENE); setKidsGrammarOpen(false);
+                }}><ArrowLeft size={20}/>{activeUiLocale==='ru'?'Назад':activeUiLocale==='es'?'Atrás':'Back'}</button>
+                {completionSummary ? (
+                  <section className="ce-kids-done">
+                    <h1>{activeUiLocale==='ru'?'Молодец!':activeUiLocale==='es'?'¡Muy bien!':'Great job!'}</h1>
+                    <button className="ce-kids-button ce-kids-primary" onClick={()=>{setCompletionSummary(null);setActiveLesson(null);setLessonWordAssembly(undefined);setStageScene(DEFAULT_HOME_SCENE);}}>{activeUiLocale==='ru'?'Ещё урок':activeUiLocale==='es'?'Otra lección':'More lessons'}</button>
+                  </section>
+                ) : isLoadingCurriculum ? <ViewLoadingFallback/> : activeLesson ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                    <div className="ce-kids-scene"><CatStage scene={stageScene} catPersona={activeCatPersona} reactionNonce={reactionNonce} reactionType={reactionType} replayNonce={replayNonce} wordAssembly={activeWordAssembly} groundedInitialFrame hideStatusDecor hideSlowMo reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} onReplay={handleReplayScene} onCatTap={handleCatTap} /></div>
+                    <LessonPlayer key={`${activeLesson.id}-${lessonSessionKey}`} lesson={activeLesson} track="kids" soundEnabled={progress.soundEnabled} showRussian={progress.showRussian} reducedMotion={progress.reducedMotion} slowMoEnabled={false} onToggleSlowMo={()=>{}} onToggleRussian={handleToggleRussianHints} onSyncStage={handleSyncStage} onSyncWordAssembly={setLessonWordAssembly} onEnqueueStumbleItem={handleEnqueueStumbleItem} onSpeak={handleSpeak} onComplete={handleLessonComplete} onExit={()=>{setCompletionSummary(null);setActiveLesson(null);setLessonWordAssembly(undefined);setStageScene(DEFAULT_HOME_SCENE);}} />
+                  </div>
+                ) : <>
+                  <h1>{activeUiLocale==='ru'?'Уроки грамматики':activeUiLocale==='es'?'Gramática':'Grammar lessons'}</h1>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">{Object.entries(KIDS_LESSON_OVERRIDES).map(([id,lesson])=>(
+                    <button key={id} className="ce-kids-button justify-between whitespace-normal text-left" onClick={()=>handleOpenLessonById(id)}>{lesson.title??lesson.subtitle}<span aria-hidden="true">→</span></button>
+                  ))}</div>
+                </>}
+              </main>
+            </div>
+          ) : kidsExperience ? (
             <KidsExperience
               key={guestProfile.playerId}
               progress={progress}
@@ -2760,6 +2787,12 @@ export default function App() {
               onToggleReducedMotion={()=>updateProgress(p=>({...p,reducedMotion:!p.reducedMotion}))}
               onAccount={()=>handleOpenAccountSyncWithCode(undefined,linkedAccount?'link':'login')}
               onLegal={()=>setLegalModalTab('privacy')}
+              onGrammar={()=>{
+                stopSpeaking(); markLandingVisited(); setShowLanding(false);
+                setCompletionSummary(null); setActiveLesson(null); setShowVocabDeck(false); setLessonWordAssembly(undefined);
+                setActiveTab('learn'); setStageScene(DEFAULT_HOME_SCENE); setKidsGrammarOpen(true);
+                if (latestProgressRef.current.track!=='kids'||latestProgressRef.current.learnerFor!=='child') updateProgress(p=>({...p,track:'kids',learnerFor:'child',onboardingConfirmed:true,preferredCefrLevel:'A1'}));
+              }}
               onAdult={()=>{
                 stopSpeaking();
                 markLandingVisited();

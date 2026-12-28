@@ -21,6 +21,7 @@ interface Props {
   onToggleReducedMotion: ()=>void;
   onAccount: ()=>void;
   onAdult: ()=>void;
+  onGrammar: ()=>void;
   onLegal: ()=>void;
 }
 const button = 'ce-kids-button';
@@ -32,7 +33,7 @@ const randomOptions=(letter:string,step:number)=> {
   return choices.map((_,i)=>choices[(i+step+1)%3]);
 };
 
-export default function KidsExperience({progress,isLinked,onActivate,onComplete,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onLegal}:Props) {
+export default function KidsExperience({progress,isLinked,onActivate,onComplete,onSpeak,onStop,onToggleVoice,onLocale,onToggleReducedMotion,onAccount,onAdult,onGrammar,onLegal}:Props) {
   const {locale}=useI18n();
   const tr=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
   const [page,setPage]=useState<Page>('home');
@@ -113,6 +114,7 @@ export default function KidsExperience({progress,isLinked,onActivate,onComplete,
           <button className={button} onClick={onToggleReducedMotion}>{tr('Animation','Анимация','Animación')}: {progress.reducedMotion?tr('Less','Меньше','Menos'):tr('Full','Все','Completa')}</button>
           <button className={button} onClick={()=>{closeParent();onAccount();}}>{isLinked?tr('Account','Аккаунт','Cuenta'):tr('Sign in','Войти','Entrar')}</button>
           <button className={button} onClick={()=>{closeParent();onLegal();}}>{tr('Privacy','Конфиденциальность','Privacidad')}</button>
+          <button className={button} onClick={()=>{closeParent();onGrammar();}}><BookOpen size={20}/>{tr('Grammar lessons','Уроки грамматики','Gramática')}</button>
           <button className={button} onClick={()=>{closeParent();onAdult();}}><Settings2 size={20}/>{tr('Full course','Взрослый курс','Curso completo')}</button>
         </>}
       </section>

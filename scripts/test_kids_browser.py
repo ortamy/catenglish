@@ -54,7 +54,16 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':390,'height':844});assert_fit(page)
  page.locator('nav').get_by_role('button',name='Adventures',exact=True).click();page.screenshot(path=str(root/'map-mobile.png'),full_page=True);assert page.locator('.ce-kids-map-card').count()==10;assert_fit(page)
  page.set_viewport_size({'width':1440,'height':900});page.locator('nav').get_by_role('button',name='Home',exact=True).click();page.wait_for_timeout(900);assert_fit(page);page.screenshot(path=str(root/'home-desktop.png'))
+ page.get_by_role('button',name='Parents',exact=True).click()
+ nums=page.locator('label[for=parent-answer]').inner_text().split();page.locator('#parent-answer').fill(str(int(nums[0])+int(nums[2])));page.get_by_role('button',name='Continue',exact=True).click()
+ page.get_by_role('button',name='Grammar lessons',exact=True).click()
+ page.get_by_test_id('kids-grammar').wait_for(timeout=20000)
+ page.get_by_role('button',name='Who + Action').click()
+ page.locator('[data-kids-mode=true]').wait_for(timeout=30000)
+ assert page.get_by_test_id('kids-grammar').is_visible();assert page.locator('nav').count()==0
+ page.get_by_role('button',name='Back',exact=True).first.click();page.get_by_test_id('kids-experience').wait_for()
  assert not errors,errors
+ print('PASS upstream child grammar route inside safe shell',flush=True)
  print('PASS mobile 375/390, desktop 1440, lesson, wrong-answer retry, persistence, three games, parent gate, child deep links; no uncaught JS errors',flush=True)
  b.close()
  b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),headless=True,args=['--no-sandbox','--disable-webgl','--disable-dev-shm-usage'])
