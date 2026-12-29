@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Coins, FlaskConical, Search, Shirt } from 'lucide-react';
+import { ArrowLeft, Check, Coins, FlaskConical, Search, ShieldCheck, Shirt } from 'lucide-react';
 import { QA_CATALOG, qaCatalogKey } from '../engine/ownerQaCatalog';
 import { Interactive3DItemPreview } from './Interactive3DItemPreview';
+import OwnerArchitectPreview3D from './OwnerArchitectPreview3D';
 import { useI18n } from '../context/I18nContext';
 import type { CatPersonaId } from '../types/learning';
 
@@ -44,22 +45,23 @@ export default function OwnerWardrobeView({onBack,onRealStore,reducedMotion,fitt
         </div>
         <div className="max-h-[42vh] overflow-auto rounded-xl border border-slate-200 divide-y divide-slate-100" data-testid="owner-wardrobe-catalog">
           {filtered.map(e=><button key={qaCatalogKey(e)} className={'w-full text-left flex items-center gap-2 p-3 text-sm '+(item&&qaCatalogKey(item)===qaCatalogKey(e)?'bg-emerald-50':'hover:bg-slate-50')} onClick={()=>setSelected(qaCatalogKey(e))}>
-            <span className="min-w-0 flex-1">{name(e)}</span><span className="inline-flex gap-1 items-center whitespace-nowrap text-emerald-700 text-xs font-semibold"><Check size={14}/>{e.crypto?tr('Preview','Превью','Vista'):tr('Unlocked','Доступно','Disponible')}</span>
+            <span className="min-w-0 flex-1">{name(e)}</span><span className="inline-flex gap-1 items-center whitespace-nowrap text-emerald-700 text-xs font-semibold">{e.ownerOnly?<ShieldCheck size={14}/>:<Check size={14}/>}{e.ownerOnly?'ADMIN ∞':e.crypto?tr('Preview','Превью','Vista'):tr('Unlocked','Доступно','Disponible')}</span>
           </button>)}
           {!filtered.length&&<p className="p-3 text-sm">{tr('No matches','Нет совпадений','Sin resultados')}</p>}
         </div>
       </div>
       <div className="min-w-0 space-y-3">
         {item&&<>
-          <div className="h-56 sm:h-64 w-full overflow-hidden bg-slate-50 rounded-2xl"><Interactive3DItemPreview descriptor={item.descriptor} persona={persona} accentHex={item.accentHex} ariaLabel={name(item)} reducedMotion={reducedMotion} className="w-full h-full"/></div>
+          <div className="h-56 sm:h-64 w-full overflow-hidden bg-slate-50 rounded-2xl">{item.ownerOnly ? fittingStatus!=='denied' && <OwnerArchitectPreview3D persona={persona} reducedMotion={reducedMotion}/> : <Interactive3DItemPreview descriptor={item.descriptor} persona={persona} accentHex={item.accentHex} ariaLabel={name(item)} reducedMotion={reducedMotion} className="w-full h-full"/>}</div>
           <h2 className="font-display font-bold">{name(item)}</h2>
+          {item.ownerOnly && <p className="text-xs text-slate-600">{tr('Exclusive admin regalia · animated crown, mantle and mint aura. Equip only after server confirmation; not for sale.','Эксклюзив владельца · живая корона, мантия и мятная аура. Надевается после подтверждения сервера; не продаётся.','Insignia exclusiva del administrador · corona, capa y aura animadas. Requiere confirmación del servidor; no está a la venta.')}</p>}
           <div className="flex flex-wrap gap-2">
             <button data-testid="owner-wardrobe-equip" className="inline-flex h-9 sm:h-10 items-center gap-2 bg-emerald-600 text-white font-semibold px-3 rounded-xl whitespace-nowrap" disabled={busy} onClick={()=>onFit(equipped===qaCatalogKey(item)?null:item.descriptor)}><Shirt size={16}/>{equipped===qaCatalogKey(item)?tr('Remove','Снять','Quitar'):item.crypto?tr('Preview','Примерить','Probar'):tr('Equip','Надеть','Equipar')}</button>
             <select className={button} aria-label={tr('Persona','Персонаж','Personaje')} value={persona} onChange={e=>setPersona(e.target.value as CatPersonaId)}><option value="classic">Classic</option><option value="pink-teacher">Pink teacher</option></select>
           </div>
         </>}
         <p data-testid="owner-fitting-status" role="status" className="text-xs text-slate-600">{fittingStatus==='saved'?tr('Preference synced','Примерка синхронизирована','Preferencia sincronizada'):fittingStatus==='local'?tr('Sync unavailable; session only','Синхронизация недоступна; только сессия','Solo sesión; sincronización no disponible'):fittingStatus==='saving'?tr('Saving…','Сохранение…','Guardando…'):fittingStatus==='denied'?tr('Access denied','Нет доступа','Acceso denegado'):tr('Loading preference…','Загрузка примерки…','Cargando preferencia…')}</p>
-        {equippedItem&&<p data-testid="owner-wardrobe-equipped" className="text-xs text-emerald-800 rounded-xl bg-emerald-50 px-3 py-2">{tr('Test fitting','Тестовая примерка','Prueba')}: {name(equippedItem)}</p>}
+        {equippedItem&&(!equippedItem.ownerOnly||fittingStatus==='saved')&&<p data-testid="owner-wardrobe-equipped" className="text-xs text-emerald-800 rounded-xl bg-emerald-50 px-3 py-2">{tr('Test fitting','Тестовая примерка','Prueba')}: {name(equippedItem)}</p>}
       </div>
     </div>
     <button className={button} onClick={onRealStore}>{tr('Real store','Обычный магазин','Tienda real')}</button>

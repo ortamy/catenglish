@@ -1,3 +1,4 @@
+import { OWNER_ARCHITECT_ID, isOwnerArchitectActive } from './engine/ownerArchitect';
 import { redactCloudProgress, preserveDeviceAiConfig } from './engine/cloudProgressPrivacy';
 import React, {
   Suspense,
@@ -607,8 +608,9 @@ export default function App() {
   const ownerQaEnabled = ownerQaAccess === 'allowed' && Boolean(linkedAccount);
   const [ownerRealShopSession, setOwnerRealShopSession] = useState('');
   const ownerSessionKey = linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '';
-  const showOwnerWardrobe = ownerQaEnabled && ownerRealShopSession !== ownerSessionKey;
   const ownerFitting = useOwnerFittingPreference(ownerQaEnabled, ownerSessionKey, authToken);
+  const verifiedOwner = ownerQaEnabled && ownerFitting.status !== 'denied';
+  const showOwnerWardrobe = verifiedOwner && ownerRealShopSession !== ownerSessionKey;
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
   const [accountSyncEverOpened, setAccountSyncEverOpened] = useState(false);
@@ -701,9 +703,10 @@ export default function App() {
   );
 
   // Render-only owner fitting. Never pass a derived inventory to sync or economy.
-  const qaOutfits = ownerQaEnabled && ownerRealShopSession !== ownerSessionKey && ownerFitting.descriptor
+  const architectEquipped = isOwnerArchitectActive(verifiedOwner && ownerRealShopSession !== ownerSessionKey, ownerFitting.status, ownerFitting.descriptor);
+  const qaOutfits = verifiedOwner && ownerRealShopSession !== ownerSessionKey && ownerFitting.descriptor
     ? resolveQaFittingOutfits(ownerFitting.descriptor) : null;
-  const equippedOutfits = qaOutfits ?? resolveEffectiveEquippedOutfits(progress);
+  const equippedOutfits = (qaOutfits?.includes(OWNER_ARCHITECT_ID) && !architectEquipped ? null : qaOutfits) ?? resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
   const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
   const activeWordAssembly = activeLesson
@@ -2899,7 +2902,7 @@ export default function App() {
           onSelectTab={handleTabSelect}
           xp={progress.xp}
           coins={progress.coins ?? 60}
-          ownerQaEnabled={ownerQaEnabled}
+          ownerQaEnabled={verifiedOwner}
           streakDays={progress.streakDays}
           hasFirstAction={hasCompletedFirstLearningAction(progress)}
           linkedAccount={linkedAccount}
@@ -3061,6 +3064,8 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'profile' ? (
           <ProfileView
             progress={progress}
+            ownerVerified={verifiedOwner}
+            architectEquipped={architectEquipped}
             guestNickname={guestProfile.nickname}
             linkedAccount={linkedAccount}
             authSyncBusy={authSyncBusy}
@@ -3095,6 +3100,7 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'town' ? (
           <CatTownView
             progress={progress}
+            architectEquipped={architectEquipped}
             guestNickname={guestProfile.nickname}
             initialTarget={townTarget}
             onSpeak={handleSpeak}
@@ -3136,7 +3142,7 @@ export default function App() {
             onBack={() => handleTabSelect('dashboard')} onRealStore={() => setOwnerRealShopSession(ownerSessionKey)}
             fitting={ownerFitting.descriptor} fittingStatus={ownerFitting.status} onFit={ownerFitting.save} />
           ) : <>
-          {ownerQaEnabled && <button type="button" onClick={() => setOwnerRealShopSession('')} data-testid="shop-owner-qa-preview"
+          {verifiedOwner && <button type="button" onClick={() => setOwnerRealShopSession('')} data-testid="shop-owner-qa-preview"
             className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-xl bg-emerald-100 text-emerald-900 px-3 font-semibold text-sm whitespace-nowrap mb-3">
             ∞ · {activeUiLocale==='ru'?'Тестовая примерка':activeUiLocale==='es'?'Prueba de objetos':'Test fittings'}
           </button>}
@@ -3971,7 +3977,7 @@ export default function App() {
             </button>
           </div>
         )}
-      {linkedAccount && !isAnyGameFullscreen && <OwnerQaLauncher access={ownerQaAccess} locale={activeUiLocale} />}
+      {linkedAccount && !isAnyGameFullscreen && <OwnerQaLauncher access={verifiedOwner ? ownerQaAccess : 'denied'} locale={activeUiLocale} />}
       </WordLookupProvider>
     </I18nProvider>
       </LazyMotion>
