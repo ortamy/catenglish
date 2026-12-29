@@ -1,3 +1,7 @@
+import {OWNER_ARCHITECT_ID} from '../engine/ownerArchitect';
+import {RoomJailCages} from './RoomJailCages';
+import {isJailed,visibleRoomOutfits} from '../engine/roomModerationClient';
+import {VerifiedAdminBadge} from '../components/RoomModerationPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -86,6 +90,7 @@ interface RemoteRigSlot {
   rig: CatRig;
   shadow: THREE.Mesh;
   appearanceKey: string;
+  architectRig:boolean;
   currentPos: Vec3Town;
   targetPos: Vec3Town;
   currentYaw: number;
@@ -232,6 +237,12 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     const s = stateRef.current;
     s.locationId = locationId;
     s.themeId = themeId;
+    if(s.selfPlayerId!==selfPlayerId){
+      const authoritative=players.find(p=>p.playerId===selfPlayerId);
+      if(authoritative&&/^mp_[a-f0-9]{36}$/.test(selfPlayerId)){
+        s.physicsBody=createCatPhysicsBody(authoritative.pos);s.catPos={...authoritative.pos};s.catYaw=authoritative.yaw;s.clickTarget=null;s.jumpQueued=false;
+      }
+    }
     s.selfPlayerId = selfPlayerId;
     s.selfPersona = selfPersona;
     s.selfOutfits = selfOutfits;
@@ -470,6 +481,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
 
     // Remote Player Rigs Map
     const remoteSlots = new Map<string, RemoteRigSlot>();
+    const jailCages=new RoomJailCages(threeScene);
     const variants: CatVariant[] = ['primary', 'companionA', 'companionB'];
 
     const syncSelfAppearance = () => {
@@ -491,19 +503,22 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         if (p.playerId === s.selfPlayerId) continue;
         activeRemoteIds.add(p.playerId);
 
-        const appKey = `${p.catPersona}|${p.professorAccessories ? '1' : '0'}|${p.equippedOutfits.join(',')}`;
+        const verifiedOutfits=visibleRoomOutfits(p);
+        const architectRig=verifiedOutfits.includes(OWNER_ARCHITECT_ID);
+        const appKey = `${p.catPersona}|${p.professorAccessories ? '1' : '0'}|${verifiedOutfits.join(',')}`;
         let slot = remoteSlots.get(p.playerId);
+        if(slot&&slot.architectRig!==architectRig){threeScene.remove(slot.rig.root,slot.shadow);slot.rig.dispose();remoteSlots.delete(p.playerId);slot=undefined;}
 
         if (!slot) {
           const hash = p.playerId
             .split('')
             .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
           const variant =
-            p.catPersona === 'pink-teacher' ? 'primary' : variants[hash % variants.length];
+            architectRig || p.catPersona === 'pink-teacher' ? 'primary' : variants[hash % variants.length];
           const rig = buildCatRig(mats, variant);
           rig.applyAppearance({
             persona: p.catPersona,
-            equippedOutfits: p.equippedOutfits,
+            equippedOutfits: verifiedOutfits,
             sceneProfessorMode: p.professorAccessories,
           });
           rig.root.position.set(p.pos.x, p.pos.y, p.pos.z);
@@ -519,6 +534,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
             rig,
             shadow,
             appearanceKey: appKey,
+            architectRig,
             currentPos: { ...p.pos },
             targetPos: { ...p.pos },
             currentYaw: p.yaw,
@@ -530,6 +546,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
           remoteSlots.set(p.playerId, slot);
         } else {
           slot.targetPos = { ...p.pos };
+          if(isJailed(p))slot.currentPos={...p.pos};
           slot.targetYaw = p.yaw;
           slot.action = p.action;
           slot.emoteUntilMs = p.emoteUntilMs;
@@ -537,7 +554,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
             slot.appearanceKey = appKey;
             slot.rig.applyAppearance({
               persona: p.catPersona,
-              equippedOutfits: p.equippedOutfits,
+              equippedOutfits: verifiedOutfits,
               sceneProfessorMode: p.professorAccessories,
             });
           }
@@ -602,6 +619,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if(isJailed(stateRef.current.players.find(p=>p.playerId===stateRef.current.selfPlayerId)))return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const key = e.key.toLowerCase();
@@ -635,11 +653,13 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
     let downY = 0;
 
     const onPointerDown = (e: PointerEvent) => {
+      if(isJailed(stateRef.current.players.find(p=>p.playerId===stateRef.current.selfPlayerId)))return;
       downX = e.clientX;
       downY = e.clientY;
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if(isJailed(stateRef.current.players.find(p=>p.playerId===stateRef.current.selfPlayerId)))return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
       const rect = renderer.domElement.getBoundingClientRect();
       _rayNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -764,6 +784,13 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       elapsed += dt;
 
       const s = stateRef.current;
+      const serverSelf=s.players.find(p=>p.playerId===s.selfPlayerId);
+      const jailed=isJailed(serverSelf,wallNow);
+      if(jailed&&serverSelf){
+        s.keys.clear();s.clickTarget=null;s.jumpQueued=false;s.localAction='idle';s.emoteUntilMs=0;
+        s.physicsBody.pos.x=serverSelf.pos.x;s.physicsBody.pos.y=serverSelf.pos.y;s.physicsBody.pos.z=serverSelf.pos.z;
+        s.physicsBody.velY=0;s.physicsBody.grounded=true;s.physicsBody.jumpBuffered=false;s.catYaw=serverSelf.yaw;
+      }
       syncRemoteColliderPool();
 
       let inputX = 0;
@@ -779,6 +806,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         inputZ += touchVec.z;
       }
 
+      if(jailed){inputX=0;inputZ=0;}
       if (inputX !== 0 || inputZ !== 0) {
         s.clickTarget = null;
         if (s.localAction === 'sit' || s.localAction === 'dance' || s.localAction === 'wave') {
@@ -792,7 +820,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       const jumpReq = s.jumpQueued;
       s.jumpQueued = false;
 
-      if (inputX !== 0 || inputZ !== 0) {
+      if (jailed) { /* exact server anchor, no collision or gravity integration */ } else if (inputX !== 0 || inputZ !== 0) {
         const len = Math.hypot(inputX, inputZ) || 1;
         const nx = inputX / len;
         const nz = inputZ / len;
@@ -884,12 +912,17 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       }
 
       playerCat.root.position.set(s.catPos.x, s.catPos.y, s.catPos.z);
+      if(jailed){
+        const coord=[s.catPos.x,s.catPos.y,s.catPos.z].map(v=>v.toFixed(2)).join(',');
+        if(container.dataset.localJailAnchor!==coord)container.dataset.localJailAnchor=coord;
+      } else if(container.dataset.localJailAnchor)delete container.dataset.localJailAnchor;
       playerCat.root.rotation.y = s.catYaw;
       const supportY = resolveSupportSurface(s.catPos, physicsLayout).y;
       contactShadow.position.set(s.catPos.x, Math.max(0.018, supportY + 0.018), s.catPos.z);
       const lift = Math.max(0, s.catPos.y - supportY);
       contactShadow.scale.setScalar(Math.max(0.55, 1 - lift * 0.28));
       applyRigPose(playerCat, currentAction, s.walkCycle, elapsed);
+      playerCat.updateOwnerArchitectMotion(elapsed,dt,isMoving,s.reducedMotion);
 
       // Animate AI Co-Host cats (gentle idle / wave when speaking)
       for (let idx = 0; idx < aiHostSlots.length; idx++) {
@@ -933,17 +966,17 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
       );
       const yChanged = Math.abs(s.catPos.y - s.lastEmittedPos.y) > 0.05;
       const actionChanged = currentAction !== s.lastEmittedAction;
-      if (
+      if (!jailed && (
         (now - s.lastEmitMs >= 60 && (distSinceEmit > 0.03 || yChanged || actionChanged)) ||
         (actionChanged && currentAction === 'idle')
-      ) {
+      )) {
         s.lastEmitMs = now;
         s.lastEmittedPos = { ...s.catPos };
         s.lastEmittedAction = currentAction;
         s.onEmitMove({ ...s.catPos }, s.catYaw, currentAction);
       }
 
-      if (s.gatherSpot && s.gatherSpot.locationId === locationId) {
+      if (!jailed && s.gatherSpot && s.gatherSpot.locationId === locationId) {
         beaconGroup.visible = true;
         beaconGroup.position.set(s.gatherSpot.targetPos.x, 0, s.gatherSpot.targetPos.z);
         const pulse = 1 + Math.sin(elapsed * 4.5) * 0.08;
@@ -993,8 +1026,10 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
 
         const rAction: MultiplayerActionState = movingRemote ? 'walk' : slot.action;
         applyRigPose(slot.rig, rAction, slot.walkPhase, elapsed);
+        slot.rig.updateOwnerArchitectMotion(elapsed,dt,movingRemote,s.reducedMotion);
       }
 
+      jailCages.sync(s.players,null,wallNow,now,s.reducedMotion);
       roomEnvObj.updateIdle(elapsed, s.reducedMotion);
       renderer.render(threeScene, camera);
 
@@ -1071,6 +1106,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
         slot.rig.dispose();
       }
       remoteSlots.clear();
+      jailCages.dispose();
       contactShadowGeo.dispose();
       beaconRingGeo.dispose();
       beaconRingMat.dispose();
@@ -1144,7 +1180,7 @@ export const CatMultiplayerStage: React.FC<CatMultiplayerStageProps> = ({
                       : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                 }`}
               >
-                <span>{displayName}</span>
+                <span>{displayName}</span><VerifiedAdminBadge player={p}/>
                 {isSelf && <span className="opacity-85">(You)</span>}
               </div>
             </div>

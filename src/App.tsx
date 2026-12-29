@@ -3468,6 +3468,7 @@ export default function App() {
             ) : activeTab === 'multiplayer' ? (
               <Suspense fallback={<ViewLoadingFallback labelKey="common.loading3d" />}>
                 <MultiplayerView
+                  architectEquipped={architectEquipped}
                   progress={progress}
                   guestPlayerId={guestProfile.playerId}
                   guestNickname={guestProfile.nickname}

@@ -1,3 +1,7 @@
+import {OWNER_ARCHITECT_ID} from '../engine/ownerArchitect';
+import {RoomJailCages} from './RoomJailCages';
+import {isJailed,visibleRoomOutfits} from '../engine/roomModerationClient';
+import {VerifiedAdminBadge} from '../components/RoomModerationPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -186,6 +190,7 @@ interface CatTownStageProps {
   onExitWorld?: () => void;
   focusDestination?: { pos: Vec3Town; yaw?: number; nonce: number } | null;
   remotePlayers?: MultiplayerPlayerState[];
+  selfModeration?: MultiplayerPlayerState;
   chatBubblesByPlayer?: Record<
     string,
     { text: string; kind: 'chat' | 'emote' | 'system'; expiresAt: number }
@@ -347,6 +352,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onExitWorld,
   focusDestination = null,
   remotePlayers = [],
+  selfModeration,
   chatBubblesByPlayer = {},
   gatherSpot = null,
   gatherArrived = false,
@@ -492,6 +498,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     lastEmittedAction: 'idle' as MultiplayerActionState,
     lastGatherEmitMs: 0,
     remotePlayers,
+    selfModeration,
     chatBubblesByPlayer,
     gatherSpot,
     gatherArrived,
@@ -585,6 +592,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.activeHotspotId = activeHotspotId;
     s.touchVectorRef = touchVectorRef;
     s.remotePlayers = remotePlayers;
+    s.selfModeration=selfModeration;
     s.chatBubblesByPlayer = chatBubblesByPlayer;
     s.gatherSpot = gatherSpot;
     s.gatherArrived = gatherArrived;
@@ -633,6 +641,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       s.jumpQueued = false;
       s.physicsBody.jumpBuffered = false;
       s.clickTarget = null;
+    }
+    if(isJailed(s.selfModeration)){
+      s.keys.clear();s.clickTarget=null;s.jumpQueued=false;s.physicsBody.jumpBuffered=false;
+      s.scriptedCommand=null;s.voicePlan=null;s.voiceRuntime=null;s.voiceVerification=null;s.activeVoyage=null;s.boatHopRuntime=null;s.boatState='on_foot';s.activeSocialAnim=null;
+      s.lastCommandNonce=commandRequest?.nonce??s.lastCommandNonce;s.lastVoiceNonce=voiceCommandRequest?.nonce??s.lastVoiceNonce;
+      s.lastJumpNonce=jumpNonce;s.lastResetNonce=resetNonce;s.lastFocusDestNonce=focusDestination?.nonce??s.lastFocusDestNonce;s.lastVoyageNonce=voyageRequest?.nonce??s.lastVoyageNonce;
+      s.syncAppearanceNow?.();s.syncRemotePlayersNow?.();s.syncMeowlandDynamicNow?.();s.refreshRenderModeNow?.();
+      return;
     }
     if (helmMode === 'free-sail' && s.lastHelmMode !== 'free-sail') {
       if (s.activeVoyage) {
@@ -858,6 +874,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     activeHotspotId,
     focusDestination,
     remotePlayers,
+    selfModeration,
     chatBubblesByPlayer,
     gatherSpot,
     gatherArrived,
@@ -1214,12 +1231,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       walkPhase: number;
       persona: CatPersonaId;
       outfitsKey: string;
+      architectRig:boolean;
       professorAccessories: boolean;
       equippedItemId: MeowlandItemId | null;
       socialWaveUntil: number;
       activeSocialAnim: ActiveSocialAnim | null;
     }
     const remoteSlots = new Map<string, RemoteFriendSlot>();
+    const jailCages=new RoomJailCages(threeScene);
 
     // Dynamic Meowland Layer (pickups, placed props, 3D interaction FX bursts & exchanges)
     const dynamicLayer: MeowlandDynamicLayer | null =
@@ -1499,15 +1518,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       }
 
       for (const p of incoming) {
-        const outfitsKey = p.equippedOutfits.join(',');
+        const verifiedOutfits=visibleRoomOutfits(p);
+        const architectRig=verifiedOutfits.includes(OWNER_ARCHITECT_ID);
+        const outfitsKey = verifiedOutfits.join(',');
         const itemId = p.equippedItemId ?? null;
-        const existing = remoteSlots.get(p.playerId);
+        let existing = remoteSlots.get(p.playerId);
+        if(existing&&existing.architectRig!==architectRig){threeScene.remove(existing.rig.root,existing.shadow);existing.heldAttachment.dispose();existing.rig.dispose();remoteSlots.delete(p.playerId);existing=undefined;}
         if (!existing) {
-          const rig = buildCatRig(mats, 'companionB');
+          const rig = buildCatRig(mats, architectRig?'primary':'companionB');
           rig.root.scale.setScalar(0.92);
           rig.applyAppearance({
             persona: p.catPersona,
-            equippedOutfits: p.equippedOutfits,
+            equippedOutfits: verifiedOutfits,
             sceneProfessorMode: p.professorAccessories,
           });
           const heldAttachment = createHeldItemAttachment();
@@ -1533,6 +1555,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             walkPhase: 0,
             persona: p.catPersona,
             outfitsKey,
+            architectRig,
             professorAccessories: p.professorAccessories,
             equippedItemId: itemId,
             socialWaveUntil: 0,
@@ -1543,8 +1566,9 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           existing.targetPos.x = p.pos.x;
           existing.targetPos.y = p.pos.y;
           existing.targetPos.z = p.pos.z;
+          if(isJailed(p)){existing.currentPos.x=p.pos.x;existing.currentPos.y=p.pos.y;existing.currentPos.z=p.pos.z;existing.action='idle';existing.activeSocialAnim=null;}
           existing.targetYaw = p.yaw;
-          existing.action = p.action;
+          existing.action = isJailed(p)?'idle':p.action;
           if (existing.equippedItemId !== itemId) {
             existing.equippedItemId = itemId;
             existing.heldAttachment.setEquippedItem(itemId);
@@ -1559,7 +1583,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             existing.professorAccessories = p.professorAccessories;
             existing.rig.applyAppearance({
               persona: p.catPersona,
-              equippedOutfits: p.equippedOutfits,
+              equippedOutfits: verifiedOutfits,
               sceneProfessorMode: p.professorAccessories,
             });
           }
@@ -1585,7 +1609,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     // Keyboard Controls (WASD / Arrow keys / Spacebar jump / [E] social interact; release on window blur)
     const onKeyDown = (e: KeyboardEvent) => {
-      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
+      if (isJailed(stateRef.current.selfModeration)||stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       const key = e.key.toLowerCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
@@ -1645,13 +1669,13 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     let downY = 0;
 
     const onPointerDown = (e: PointerEvent) => {
-      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
+      if (isJailed(stateRef.current.selfModeration)||stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       downX = e.clientX;
       downY = e.clientY;
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
+      if (isJailed(stateRef.current.selfModeration)||stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return;
       const rect = renderer.domElement.getBoundingClientRect();
       _rayNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2251,7 +2275,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
     const triggerBoatToggle = () => {
       const st = stateRef.current;
-      if (locationId !== 'grand-world' || st.activeVoyage || st.inputLocked) return;
+      if (isJailed(st.selfModeration)||locationId !== 'grand-world' || st.activeVoyage || st.inputLocked) return;
       if (st.boatState === 'boarding' || st.boatState === 'dismounting') return;
 
       const dockSpec = getArchipelagoIslandSpec(st.activeIslandId);
@@ -2336,6 +2360,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       if (disposed || contextLost || pausedForHidden || pausedForOffscreen) return;
       const now = performance.now();
       const s = stateRef.current;
+      const jailed=isJailed(s.selfModeration);
       const rawDt = Math.min(isSoftwareGl ? 0.1 : 0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const dt = rawDt * (s.reducedMotion ? 1 : s.playbackRate);
@@ -2401,7 +2426,14 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       let catHopScaleXZ = 1;
       let catHopScaleY = 1;
 
-      if (locationId === 'grand-world' && s.boatState === 'boarding' && s.boatHopRuntime) {
+      if(jailed&&s.selfModeration){
+        const anchor=s.selfModeration.pos;
+        s.keys.clear();s.clickTarget=null;s.jumpQueued=false;s.physicsBody.jumpBuffered=false;
+        s.scriptedCommand=null;s.voicePlan=null;s.voiceRuntime=null;s.voiceVerification=null;s.activeVoyage=null;s.boatHopRuntime=null;s.boatState='on_foot';s.activeSocialAnim=null;
+        s.catPos.x=anchor.x;s.catPos.y=anchor.y;s.catPos.z=anchor.z;
+        s.physicsBody.pos.x=anchor.x;s.physicsBody.pos.y=anchor.y;s.physicsBody.pos.z=anchor.z;s.physicsBody.velY=0;s.physicsBody.grounded=true;
+        s.catYaw=s.selfModeration.yaw;latestPhysics.grounded=true;latestPhysics.airborne=false;
+      } else if (locationId === 'grand-world' && s.boatState === 'boarding' && s.boatHopRuntime) {
         const hop = s.boatHopRuntime;
         hop.elapsedSec += rawDt;
         const tNorm = Math.min(1, hop.elapsedSec / Math.max(0.01, hop.durationSec));
@@ -3041,7 +3073,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           s.helmMode === 'free-sail' ||
           s.helmMode === 'paused-event');
 
-      if (!isSeatedOrInBoat) {
+      if (jailed) { /* server anchor must not be moved by terrain watchdog */ } else if (!isSeatedOrInBoat) {
         const terrainY = isFiniteVec3(s.catPos)
           ? sampleCurrentTerrainHeight(s.catPos.x, s.catPos.z)
           : NaN;
@@ -3417,7 +3449,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.lastSampleMs = now;
         const nowWallMs = Date.now();
 
-        if (dynamicLayer && s.onCollectPickup) {
+        if (!jailed && dynamicLayer && s.onCollectPickup) {
           dynamicLayer.syncPickupCooldowns(s.pickupCooldownUntil ?? {}, nowWallMs);
           for (const node of MEOWLAND_WORLD_PICKUPS) {
             const readyAt = s.pickupCooldownUntil?.[node.id] ?? 0;
@@ -3436,7 +3468,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           dynamicLayer.syncChests(s.openedChestIds ?? []);
           dynamicLayer.syncTrials(s.completedTrialIds ?? []);
           townEnv.setCompletedTrials(s.completedTrialIds ?? []);
-          if (s.onCollectTrinket) {
+          if (!jailed && s.onCollectTrinket) {
             const nearTrinket = findNearestUnfoundTrinket(
               s.catPos,
               s.foundTrinketIds ?? [],
@@ -3446,7 +3478,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
               s.onCollectTrinket(nearTrinket.id);
             }
           }
-          if (s.onOpenChest && !s.activeVoyage && s.activeIslandId === 'lighthouse-port') {
+          if (!jailed && s.onOpenChest && !s.activeVoyage && s.activeIslandId === 'lighthouse-port') {
             const openedSet = new Set(s.openedChestIds ?? []);
             for (const chest of MEOWLAND_CHEST_SPAWNS) {
               if (openedSet.has(chest.id)) continue;
@@ -3505,7 +3537,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           });
         }
         const nearInteract = findNearestInteractableCat(s.catPos, npcTargets, friendTargets, 2.75);
-        const nearTarget = nearInteract?.target ?? null;
+        const nearTarget = jailed?null:nearInteract?.target ?? null;
         s.currentNearInteractTarget = nearTarget;
         const nearTargetId = nearTarget?.id ?? null;
         if (nearTargetId !== s.lastNearInteractTargetId) {
@@ -3647,6 +3679,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
 
+      for(const rSlot of remoteSlots.values())rSlot.rig.updateOwnerArchitectMotion(elapsed,dt,rSlot.action==='walk',s.reducedMotion||s.staticSceneMode);
+
       const currentMpAction: MultiplayerActionState = !latestPhysics.grounded
         ? 'jump'
         : isMoving
@@ -3657,7 +3691,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.catPos.z - s.lastEmittedPos.z
       );
       if (
-        s.onEmitMultiplayerMove &&
+        !jailed && s.onEmitMultiplayerMove &&
         ((now - s.lastMoveEmitMs >= 60 &&
           (movedSinceEmit > 0.04 ||
             Math.abs(s.catPos.y - s.lastEmittedPos.y) > 0.05 ||
@@ -3670,7 +3704,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         s.onEmitMultiplayerMove({ ...s.catPos }, s.catYaw, currentMpAction);
       }
 
-      if (s.gatherSpot && s.gatherSpot.locationId === locationId) {
+      if (!jailed && s.gatherSpot && s.gatherSpot.locationId === locationId) {
         const beaconY =
           locationId === 'grand-world'
             ? s.activeIslandId !== 'lighthouse-port'
@@ -3720,6 +3754,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           camera.position.y = minCamY;
         }
       }
+      jailCages.sync(s.remotePlayers,s.selfModeration,Date.now(),now,s.reducedMotion);
       renderer.render(threeScene, camera);
 
       if (remoteSlots.size > 0) {
@@ -3830,6 +3865,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         rSlot.rig.dispose();
       }
       remoteSlots.clear();
+      jailCages.dispose();
       playerHeldItem.dispose();
       playerCat.dispose();
       npcSlots.forEach((n) => {
@@ -3915,7 +3951,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
                       : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-900 dark:text-[var(--text-primary)] border-slate-200 dark:border-[var(--border-hairline)]'
                   }`}
                 >
-                  {rp.nickname}
+                  {rp.nickname}<VerifiedAdminBadge player={rp}/>
                 </div>
               </div>
             );

@@ -1,3 +1,4 @@
+import {VerifiedAdminBadge} from './RoomModerationPanel';
 import React from 'react';
 import {
   Anchor,
@@ -1270,7 +1271,7 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
                       >
                         <div className="min-w-0">
                           <p className="text-[11px] font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
-                            {rp.nickname}
+                            {rp.nickname} <VerifiedAdminBadge player={rp}/>
                             {heldSpec ? ` · ${heldSpec.icon}` : ''}
                             {rp.equippedOutfits.length > 0
                               ? ` · ${rp.equippedOutfits.length} outfit${rp.equippedOutfits.length > 1 ? 's' : ''}`

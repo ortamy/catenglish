@@ -1,3 +1,4 @@
+import {OWNER_ARCHITECT_ID} from './src/engine/ownerArchitect.ts';
 import { parseQaFittingDescriptor } from './src/engine/ownerQaCatalog.ts';
 import 'dotenv/config';
 import { execSync } from 'node:child_process';
@@ -26,6 +27,7 @@ import {
 } from './src/engine/plategaEngine.ts';
 import { authenticCallback, isPaymentUuid, PlategaGateway, readPlategaConfig, reconcilePlatega, tokenHash, type PaymentOrder } from './src/engine/plategaGateway.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
+import { ADMIN_REFRESH_MS, createSocketPlayerId, hashSameOriginSession, parseRoomModeration, verifyRoomAdmin } from './src/engine/multiplayerAuthority.ts';
 import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
 import type { EconomyRewardKind } from './src/engine/economySecurity.ts';
 import { sanitizeDiagnosticPayload } from './src/engine/errorDiagnostics.ts';
@@ -326,7 +328,18 @@ async function startServer() {
     return parts.join('; ');
   };
 
+  // Session replacement/logout closes local room privileges immediately; the
+  // DB-backed capability is revalidated independently on all privileged actions.
+  let invalidateMultiplayerSession = (_hash: string) => {};
+  const invalidateSocketCookie = (req: express.Request, newToken?: string) => {
+    const previous = parseCookieValue(req.headers.cookie, SESSION_COOKIE_NAME);
+    if (previous && previous !== newToken) invalidateMultiplayerSession(crypto.createHash('sha256').update(previous).digest('hex'));
+    const bearer = extractSessionToken(req).token;
+    if (bearer && bearer !== newToken) invalidateMultiplayerSession(crypto.createHash('sha256').update(bearer).digest('hex'));
+  };
+
   const setSessionCookie = (req: express.Request, res: express.Response, token: string) => {
+    invalidateSocketCookie(req, token);
     res.setHeader(
       'Set-Cookie',
       buildSessionCookieHeader(req, token, Math.floor(SESSION_TTL_MS / 1000))
@@ -334,6 +347,7 @@ async function startServer() {
   };
 
   const clearSessionCookie = (req: express.Request, res: express.Response) => {
+    invalidateSocketCookie(req);
     res.setHeader('Set-Cookie', buildSessionCookieHeader(req, '', 0));
   };
 
@@ -1580,8 +1594,17 @@ async function startServer() {
     ws: WebSocket;
     roomId: string | null;
     playerId: string | null;
+    readonly presenceId: string;
+    sessionHash: string | null;
+    admin: boolean;
+    busy: boolean;
+    jailUntilMs: number;
+    muteUntilMs: number;
+    nextModerationAt: number;
+    refreshPending: boolean;
   }
 
+  const allSockets = new Set<SocketSessionMeta>();
   const socketsByRoom = new Map<string, Set<SocketSessionMeta>>();
 
   const sendToSocket = (ws: WebSocket, event: ServerToClientEvent) => {
@@ -1635,12 +1658,114 @@ async function startServer() {
 
     meta.roomId = null;
     meta.playerId = null;
+    meta.jailUntilMs = 0;
+    meta.muteUntilMs = 0;
   };
 
-  wss.on('connection', (ws) => {
-    const meta: SocketSessionMeta = { ws, roomId: null, playerId: null };
+  const updateAdmin = (meta: SocketSessionMeta, value: boolean) => {
+    meta.admin = value;
+    if (!meta.roomId || !meta.playerId) return;
+    const ev = roomManager.setVerifiedAdmin(meta.roomId, meta.playerId, value);
+    if (ev) broadcastToRoom(meta.roomId, ev);
+  };
+  const verifyAdmin = async (meta: SocketSessionMeta): Promise<boolean> => {
+    const hash = meta.sessionHash;
+    const verified = await verifyRoomAdmin(hash, (h) => accountAdapter.readOwnerQaCapability(h));
+    return verified && hash === meta.sessionHash && meta.ws.readyState === WebSocket.OPEN;
+  };
 
-    ws.on('message', (rawData) => {
+  const verifyArchitectFitting = async (meta:SocketSessionMeta):Promise<boolean> => {
+    const hash=meta.sessionHash;
+    if(!meta.admin||!hash)return false;
+    try{
+      const result=await accountAdapter.readOwnerFitting(hash) as {authorized?:unknown;descriptor?:unknown};
+      const descriptor=parseQaFittingDescriptor(result?.descriptor);
+      return result?.authorized===true&&descriptor?.kind==='outfit'&&descriptor.id===OWNER_ARCHITECT_ID&&hash===meta.sessionHash&&meta.admin&&meta.ws.readyState===WebSocket.OPEN;
+    }catch{return false;}
+  };
+  invalidateMultiplayerSession = (hash) => {
+    for (const meta of allSockets) {
+      if (meta.sessionHash !== hash) continue;
+      meta.sessionHash = null;
+      updateAdmin(meta, false);
+      // Fresh authentication requires a fresh handshake, not a client role claim.
+      meta.ws.close(4001, 'Session changed');
+    }
+  };
+  const roleTicker = setInterval(() => {
+    for (const meta of allSockets) {
+      if (!meta.admin || !meta.roomId || meta.refreshPending) continue;
+      meta.refreshPending = true;
+      void verifyAdmin(meta).then((verified) => {
+        if (!verified) updateAdmin(meta, false);
+      }).finally(() => { meta.refreshPending = false; });
+    }
+  }, ADMIN_REFRESH_MS);
+  roleTicker.unref();
+
+  // Transient effects belong only to the active server-issued presence. They
+  // never touch accounts, data, purchases or entitlements. A server restart or
+  // reconnect ends them; account bans require separate durable design.
+  const moderationAudit: Array<{ atMs: number; roomId: string; actorId: string; targetId: string; action: string; reason: string; durationSeconds?: number }> = [];
+  const applyRoomModeration = async (meta: SocketSessionMeta, raw: unknown) => {
+    const request = parseRoomModeration(raw);
+    if (!request) { sendToSocket(meta.ws, { type: 'moderation:error', code: 'INVALID' }); return; }
+    const roomId = meta.roomId;
+    if (!roomId || !meta.playerId || Date.now() < meta.nextModerationAt) {
+      sendToSocket(meta.ws, { type: 'moderation:error', code: 'FORBIDDEN' }); return;
+    }
+    meta.nextModerationAt = Date.now() + 1_000;
+    // No cached authority can approve a privileged action.
+    if (!(await verifyAdmin(meta))) {
+      updateAdmin(meta, false);
+      sendToSocket(meta.ws, { type: 'moderation:error', code: 'FORBIDDEN' }); return;
+    }
+    if (meta.roomId !== roomId || !meta.playerId) return;
+    const target = Array.from(socketsByRoom.get(roomId) ?? []).find(p => p.playerId === request.targetPlayerId);
+    if (!target || target === meta || target.admin || target.ws.readyState !== WebSocket.OPEN) {
+      sendToSocket(meta.ws, { type: 'moderation:error', code: 'TARGET_UNAVAILABLE' }); return;
+    }
+    const now = Date.now();
+    const untilMs = request.durationSeconds === undefined ? undefined : now + request.durationSeconds * 1000;
+    moderationAudit.push({atMs: now, roomId, actorId: meta.playerId, targetId: request.targetPlayerId, action: request.action, reason: request.reason, durationSeconds: request.durationSeconds});
+    if (moderationAudit.length > 256) moderationAudit.shift();
+    if (request.action === 'jail' || request.action === 'unjail' || request.action === 'mute' || request.action === 'unmute') {
+      const effect = request.action === 'jail' || request.action === 'unjail' ? 'jail' : 'mute';
+      if (effect === 'jail') target.jailUntilMs = untilMs ?? 0;
+      else target.muteUntilMs = untilMs ?? 0;
+      const event = roomManager.setModerationEffect(roomId, request.targetPlayerId, effect, untilMs ?? null);
+      if (event) broadcastToRoom(roomId, event);
+      if (untilMs) {
+        const expectedUntil = untilMs;
+        const timer = setTimeout(() => {
+          if (target.roomId !== roomId || target.playerId !== request.targetPlayerId ||
+              (effect === 'jail' ? target.jailUntilMs : target.muteUntilMs) !== expectedUntil) return;
+          if (effect === 'jail') target.jailUntilMs = 0; else target.muteUntilMs = 0;
+          const ended = roomManager.setModerationEffect(roomId, request.targetPlayerId, effect, null);
+          if (ended) broadcastToRoom(roomId, ended);
+        }, Math.max(0, untilMs - Date.now()));
+        timer.unref();
+      }
+    }
+    sendToSocket(target.ws, { type: 'moderation:notice', action: request.action, reason: request.reason, untilMs });
+    sendToSocket(meta.ws, { type: 'moderation:applied', action: request.action, targetPlayerId: request.targetPlayerId, reason: request.reason, atMs: now, untilMs });
+    if (request.action === 'kick') {
+      detachFromCurrentRoom(target);
+      target.ws.close(4003, 'Removed from room');
+    }
+  };
+
+  wss.on('connection', (ws, req) => {
+    const meta: SocketSessionMeta = {
+      ws, roomId: null, playerId: null, presenceId: createSocketPlayerId(),
+      sessionHash: hashSameOriginSession(req.headers, parseCookieValue,
+        isProd && Boolean(process.env.K_SERVICE) || req.headers['x-forwarded-proto'] === 'https' ? 'https:' : 'http:'),
+      admin: false, busy: false, jailUntilMs: 0, muteUntilMs: 0, nextModerationAt: 0, refreshPending: false,
+    };
+    allSockets.add(meta);
+
+    ws.on('message', async (rawData) => {
+      try {
       let msg: ClientToServerEvent | null = null;
       try {
         const text = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
@@ -1654,13 +1779,23 @@ async function startServer() {
         return;
       }
 
-      if (!msg || typeof msg.type !== 'string') return;
+      if (!msg || typeof msg.type !== 'string' || meta.busy) return;
 
       if (msg.type === 'room:join') {
-        if (meta.roomId && meta.roomId !== msg.roomId) {
-          detachFromCurrentRoom(meta);
-        }
-        const joined = roomManager.joinRoom(msg);
+        // Re-joins to the same room must not reset sanctions, roles or score.
+        if (meta.roomId) return;
+        meta.busy = true;
+        let admin = false;
+        try { admin = await verifyAdmin(meta); } finally { meta.busy = false; }
+        if (ws.readyState !== WebSocket.OPEN) return;
+        meta.admin = admin;
+        meta.busy=true;
+        let architect=false;
+        try{architect=Array.isArray(msg.equippedOutfits)&&msg.equippedOutfits.includes(OWNER_ARCHITECT_ID)&&await verifyArchitectFitting(meta);}finally{meta.busy=false;}
+        if(ws.readyState!==WebSocket.OPEN)return;
+        const joined = roomManager.joinRoom({
+          ...msg, playerId: meta.presenceId, isAccountLinked: false,
+        }, Date.now(), meta.admin, architect);
         if (!joined.ok) {
           sendToSocket(ws, joined.error);
           return;
@@ -1692,6 +1827,16 @@ async function startServer() {
 
       if (!meta.roomId || !meta.playerId) return;
 
+      if (msg.type === 'moderation:apply') {
+        meta.busy = true;
+        try { await applyRoomModeration(meta, msg); }
+        catch { sendToSocket(ws, { type: 'moderation:error', code: 'INVALID' }); }
+        finally { meta.busy = false; }
+        return;
+      }
+      if (meta.muteUntilMs > Date.now() && ['chat:send', 'player:emote', 'social:interact', 'topic:nudge_ai'].includes(msg.type)) return;
+      if (meta.jailUntilMs > Date.now() && !['player:move', 'chat:send', 'chat:report', 'player:appearance'].includes(msg.type)) return;
+
       switch (msg.type) {
         case 'player:move': {
           const moved = roomManager.handleMove(meta.roomId, meta.playerId, msg);
@@ -1704,7 +1849,14 @@ async function startServer() {
           break;
         }
         case 'player:appearance': {
-          const updated = roomManager.handleUpdateAppearance(meta.roomId, meta.playerId, msg);
+          const roomId=meta.roomId,playerId=meta.playerId;
+          let architect=false;
+          if(Array.isArray(msg.equippedOutfits)&&msg.equippedOutfits.includes(OWNER_ARCHITECT_ID)&&meta.admin){
+            meta.busy=true;
+            try{architect=await verifyArchitectFitting(meta);}finally{meta.busy=false;}
+          }
+          if(meta.roomId!==roomId||meta.playerId!==playerId||ws.readyState!==WebSocket.OPEN)break;
+          const updated = roomManager.handleUpdateAppearance(roomId, playerId, { ...msg, isAccountLinked: false },architect);
           if (updated) {
             broadcastToRoom(meta.roomId, updated);
           }
@@ -1899,9 +2051,15 @@ async function startServer() {
           break;
         }
       }
+      } catch {
+        sendToSocket(ws, { type: 'room:error', code: 'INVALID_PAYLOAD', message: 'Invalid multiplayer message.' });
+      }
     });
 
+    ws.on('error', () => { /* connection errors are not process-fatal */ });
     ws.on('close', () => {
+      meta.sessionHash = null;
+      allSockets.delete(meta);
       detachFromCurrentRoom(meta);
     });
   });

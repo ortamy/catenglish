@@ -1,3 +1,7 @@
+import {OWNER_ARCHITECT_ID} from '../engine/ownerArchitect';
+import {RoomModerationPanel,VerifiedAdminBadge} from './RoomModerationPanel';
+import {useModerationJournal} from '../engine/useModerationJournal';
+import {applyModerationState,maySendRoomEvent,isJailed,isRoomMuted,visibleRoomOutfits} from '../engine/roomModerationClient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -253,6 +257,7 @@ interface MultiplayerViewProps {
   guestPlayerId: string;
   guestNickname: string;
   linkedAccount: LinkedAccountSummary | null;
+  architectEquipped?:boolean;
   launchIntent?: { mode: 'quick-join' | 'clubs' | 'host'; nonce: number } | null;
   immersiveShell?: boolean;
   onBackToHub?: () => void;
@@ -270,6 +275,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   guestPlayerId,
   guestNickname,
   linkedAccount,
+  architectEquipped=false,
   launchIntent,
   immersiveShell = false,
   onBackToHub,
@@ -310,6 +316,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [speakingRoundToast, setSpeakingRoundToast] = useState<string | null>(null);
   const [selfPlayerId, setSelfPlayerId] = useState<string>(guestPlayerId);
   const [players, setPlayers] = useState<MultiplayerPlayerState[]>([]);
+  const playersRef=useRef(players); playersRef.current=players;
+  const selfPresenceRef=useRef(selfPlayerId); selfPresenceRef.current=selfPlayerId;
+  const moderation=useModerationJournal();
+  const {receive:receiveModeration,reset:resetModeration}=moderation;
   const [chatHistory, setChatHistory] = useState<MultiplayerChatMessage[]>([]);
   const [activity, setActivity] = useState<MultiplayerActivityState | null>(null);
   const [connectionState, setConnectionState] = useState<
@@ -388,11 +398,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   onChangeGuestNicknameRef.current = onChangeGuestNickname;
 
   const equippedOutfits = useMemo(
-    () => resolveEffectiveEquippedOutfits(progress),
-    [progress]
+    () => architectEquipped?[OWNER_ARCHITECT_ID]:resolveEffectiveEquippedOutfits(progress),
+    [progress,architectEquipped]
   );
   const equippedOutfitsRef = useRef(equippedOutfits);
   equippedOutfitsRef.current = equippedOutfits;
+  const confirmedOutfits=connectionState==='connected'?visibleRoomOutfits(players.find(p=>p.playerId===selfPlayerId)):resolveEffectiveEquippedOutfits(progress);
   const catPersona = progress.activeCatPersona ?? 'classic';
   const catPersonaRef = useRef(catPersona);
   catPersonaRef.current = catPersona;
@@ -477,7 +488,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   const sendWs = useCallback((event: ClientToServerEvent) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    const self=playersRef.current.find(p=>p.playerId===selfPresenceRef.current);
+    if (ws && ws.readyState === WebSocket.OPEN && maySendRoomEvent(self,event)) {
       ws.send(JSON.stringify(event));
     }
   }, []);
@@ -506,13 +518,19 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   const handleServerEvent = useCallback(
     (event: ServerToClientEvent) => {
+      receiveModeration(event);
       switch (event.type) {
+        case 'moderation:state': setPlayers(prev=>applyModerationState(prev,event)); break;
+        case 'moderation:notice':
+        case 'moderation:applied':
+        case 'moderation:error': break;
         case 'room:welcome': {
           const isSameRoom = activeWelcomeRoomIdRef.current === event.room.roomId;
           activeWelcomeRoomIdRef.current = event.room.roomId;
           reconnectAttemptRef.current = 0;
           setRoomError(null);
           setConnectionState('connected');
+          selfPresenceRef.current=event.selfPlayerId;
           setSelfPlayerId(event.selfPlayerId);
           setActiveRoom(event.room);
           setPlayers(event.players);
@@ -613,7 +631,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             prev ? { ...prev, activeMode: event.activity.mode } : prev
           );
           if (event.activity.mode === 'quiz-relay' && event.activity.quiz) {
-            if (!event.activity.quiz.answeredPlayerIds.includes(guestPlayerId)) {
+            if (!event.activity.quiz.answeredPlayerIds.includes(selfPresenceRef.current)) {
               setSelectedQuizOption(null);
             }
           }
@@ -626,7 +644,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             event.newlyCompletedRound &&
             event.topic.roundCompletedCount > 0 &&
             !rewardedSpeakingRoundsRef.current.has(event.topic.roundCompletedCount) &&
-            (!event.rewardedPlayerIds || event.rewardedPlayerIds.includes(guestPlayerId))
+            (!event.rewardedPlayerIds || event.rewardedPlayerIds.includes(selfPresenceRef.current))
           ) {
             rewardedSpeakingRoundsRef.current.add(event.topic.roundCompletedCount);
             onAwardMultiplayerReward(SPEAKING_ROUND_XP_REWARD, SPEAKING_ROUND_COIN_REWARD);
@@ -647,7 +665,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         }
       }
     },
-    [guestPlayerId, onAwardMultiplayerReward, t]
+    [guestPlayerId, onAwardMultiplayerReward, t, receiveModeration]
   );
 
   const detachSocket = useCallback((socket: WebSocket | null) => {
@@ -697,6 +715,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       onChangeGuestNicknameRef.current(cleanName);
       setNicknameInput(cleanName);
       setRoomError(null);
+      resetModeration();
       intentionalLeaveRef.current = false;
       pendingRoomTargetRef.current = target;
 
@@ -728,9 +747,6 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         setChatHistory([]);
       }
       setPlayers((prev) => {
-        if (!switchedRoom && prev.length > 0 && connectionStateRef.current === 'connected') {
-          return prev;
-        }
         return [
           buildOptimisticSelfPlayer({
             playerId,
@@ -789,11 +805,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (wsRef.current !== ws) return;
         wsRef.current = null;
         wsRoomIdRef.current = null;
         wsPlayerIdRef.current = null;
+        setPlayers([]);
+        setLocalBotActive(false); setMatchmakingTimedOut(false);
+        if(event.code===4003){
+          intentionalLeaveRef.current=true;pendingRoomTargetRef.current=null;activeWelcomeRoomIdRef.current=null;
+          if(reconnectTimerRef.current!==null)window.clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current=null;setActiveRoom(null);setConnectionState('idle');setRoomError('Removed from room. Automatic reconnect stopped.');return;
+        }
         if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
           setConnectionState('reconnecting');
           if (reconnectTimerRef.current !== null) {
@@ -812,7 +835,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         }
       };
     },
-    [detachSocket, handleServerEvent]
+    [detachSocket, handleServerEvent, resetModeration]
   );
 
   // Execute Meowhub Cinema Hall launch intent once per screening doorway transition
@@ -941,6 +964,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       wsPlayerIdRef.current = null;
       detachSocket(stale);
     }
+    resetModeration();
     setActiveRoom(null);
     setTopicState(null);
     setSpeakingRoundToast(null);
@@ -951,7 +975,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     setLocalBotActive(false);
     setConnectionState('idle');
     fetchRooms();
-  }, [detachSocket, sendWs, fetchRooms]);
+  }, [detachSocket, sendWs, fetchRooms, resetModeration]);
 
   const realPlayerCount = useMemo(
     () => players.filter((p) => p.playerId !== LOCAL_AI_BOT_PLAYER_ID).length,
@@ -1072,6 +1096,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   const handleTriggerEmote = useCallback(
     (emote: MultiplayerActionState) => {
+      const self=playersRef.current.find(p=>p.playerId===selfPresenceRef.current);
+      if(isJailed(self)||isRoomMuted(self))return;
       setLocalEmoteRequest((prev) => ({ emote, nonce: (prev?.nonce ?? 0) + 1 }));
       sendWs({ type: 'player:emote', emote });
       if (emote === 'meow') {
@@ -1084,7 +1110,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = chatInput.trim();
-    if (!clean) return;
+    if (!clean||isRoomMuted(playersRef.current.find(p=>p.playerId===selfPresenceRef.current))) return;
     sendWs({ type: 'chat:send', text: clean });
     setChatInput('');
   };
@@ -1125,7 +1151,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           data-testid="meowhub-room-entering"
           className="relative flex-1 min-h-0 flex items-center justify-center bg-[#090D16] text-slate-200 text-sm font-semibold"
         >
-          Entering 3D club room...
+          {roomError ? <div className="p-5 space-y-3"><p role="status">{roomError}</p><button className="px-3 py-2 rounded-lg bg-white text-slate-900" onClick={onBackToHub}>Back</button></div> : 'Entering 3D club room...'}
+          <RoomModerationPanel players={players} selfId={selfPlayerId} connected={false} journal={moderation} send={sendWs}/>
         </div>
       );
     }
@@ -1141,7 +1168,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         : t('meowhub.personaClassic');
 
     return (
-      <div className="space-y-6" data-testid="multiplayer-lobby">
+      <div className="relative space-y-6" data-testid="multiplayer-lobby">
+        <RoomModerationPanel players={players} selfId={selfPlayerId} connected={false} journal={moderation} send={sendWs}/>
         {/* Clean Full-Width Hero Header */}
         <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-start justify-between gap-4 lg:gap-8">
           <div className="flex-1 min-w-0 max-w-3xl space-y-2">
@@ -1648,7 +1676,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             themeId={activeThemeId}
             selfPlayerId={selfPlayerId}
             selfPersona={catPersona}
-            selfOutfits={equippedOutfits}
+            selfOutfits={confirmedOutfits}
             selfProfessorAccessories={professorAccessories}
             players={players}
             mutedPlayerIds={mutedPlayerIds}
@@ -1669,6 +1697,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             className="rounded-none border-0"
           />
 
+          <RoomModerationPanel players={players} selfId={selfPlayerId} connected={connectionState==='connected'} journal={moderation} send={sendWs}/>
           {/* Matchmaking Wait Timeout / AI Companion Bot Prompt */}
           {(matchmakingTimedOut || localBotActive) && (
             <div
@@ -2664,7 +2693,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 themeId={activeThemeId}
                 selfPlayerId={selfPlayerId}
                 selfPersona={catPersona}
-                selfOutfits={equippedOutfits}
+                selfOutfits={confirmedOutfits}
                 selfProfessorAccessories={professorAccessories}
                 players={players}
                 mutedPlayerIds={mutedPlayerIds}
@@ -2683,6 +2712,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 }}
               />
 
+              <RoomModerationPanel players={players} selfId={selfPlayerId} connected={connectionState==='connected'} journal={moderation} send={sendWs}/>
               {connectionState === 'reconnecting' && (
                 <div className="absolute top-3 left-3 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/45 border border-amber-300 dark:border-amber-700/70 text-xs font-bold text-amber-900 dark:text-amber-300">
                   {t('meowhub.reconnecting')}
@@ -3317,7 +3347,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{pName}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-[var(--text-primary)]">{pName}</span><VerifiedAdminBadge player={p}/>
                         {isSelf && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">
                             {t('meowhub.youBadge')}
