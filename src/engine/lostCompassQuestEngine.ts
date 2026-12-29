@@ -16,6 +16,14 @@ export type LostCompassPhase =
   | 'REWARD_REVEAL'
   | 'COMPLETED';
 
+export type LostCompassStageEvent =
+  | { type: 'enter-follow' }
+  | { type: 'light-stone'; stoneIndex: number }
+  | { type: 'off-path' }
+  | { type: 'activate-push' }
+  | { type: 'activate-open' }
+  | { type: 'finish-reveal' };
+
 export interface LostCompassQuestState {
   started: boolean;
   phase: LostCompassPhase;
@@ -509,6 +517,51 @@ export function isPointNearLostCompassTrail(
     prevZ = p.dz;
   }
   return false;
+}
+
+/**
+ * Resolve the next spatial quest action from the real on-foot position. Stage
+ * callers must gate this on the active Compass island, grounded/not jailed,
+ * unlocked input and no voyage. A targeted E/tap is never a remote activation.
+ * Quest mutations and rewards remain in the existing state transition layer.
+ */
+export function resolveLostCompassSpatialEvent(
+  state: LostCompassQuestState,
+  pos: { x: number; y: number; z: number },
+  center: { x: number; z: number },
+  terrainHeightAt: (x: number, z: number) => number,
+  requestedStep?: LostCompassStepId
+): LostCompassStageEvent | null {
+  if (![pos.x, pos.y, pos.z].every(Number.isFinite)) return null;
+  const near = (offset: { dx: number; dz: number }, radius: number, onBridge = false) => {
+    const x = center.x + offset.dx, z = center.z + offset.dz;
+    if (Math.hypot(pos.x - x, pos.z - z) > radius) return false;
+    const supportY = onBridge
+      ? computeCompassAtollBridgeDeckY(center, terrainHeightAt).deckY
+      : terrainHeightAt(x, z);
+    return Number.isFinite(supportY) && Math.abs(pos.y - supportY) <= 1.65;
+  };
+  if (state.phase === 'IDLE' && (!requestedStep || requestedStep === 'follow')
+    && near(COMPASS_ATOLL_SETPIECE.pedestal, LOST_COMPASS_TRIGGER_RADII.pedestalStart)) {
+    return { type: 'enter-follow' };
+  }
+  if (state.phase === 'FOLLOW_ACTIVE' && !requestedStep) {
+    const next = state.litStoneCount;
+    // Never advance farther than the transition engine permits, even with a fast frame.
+    for (let index = next; index <= Math.min(next + 1, LOST_COMPASS_FOLLOW_TRAIL_OFFSETS.length - 1); index++) {
+      const stone = LOST_COMPASS_FOLLOW_TRAIL_OFFSETS[index];
+      if (stone && near(stone, LOST_COMPASS_TRIGGER_RADII.stoneStep, stone.onBridge)) return { type: 'light-stone', stoneIndex: index };
+    }
+  }
+  if (state.phase === 'PUSH_ACTIVE' && (!requestedStep || requestedStep === 'push')
+    && near(COMPASS_ATOLL_SETPIECE.pressurePlate, LOST_COMPASS_TRIGGER_RADII.pressurePlate)) {
+    return { type: 'activate-push' };
+  }
+  if (state.phase === 'OPEN_ACTIVE' && (!requestedStep || requestedStep === 'open')
+    && near(COMPASS_ATOLL_SETPIECE.chest, LOST_COMPASS_TRIGGER_RADII.chestOpen)) {
+    return { type: 'activate-open' };
+  }
+  return null;
 }
 
 export function advanceLostCompassStep(

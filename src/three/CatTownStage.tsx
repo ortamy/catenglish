@@ -53,7 +53,8 @@ import {
 } from '../engine/catBoatAndRecovery';
 import type { MeowlandQualityTier } from '../engine/meowlandQualityEngine';
 import type { IslandPuzzleSpec } from '../engine/meowlandPuzzlesEngine';
-import type { LostCompassQuestState } from '../engine/lostCompassQuestEngine';
+import { resolveLostCompassSpatialEvent, type LostCompassQuestState, type LostCompassStepId, type LostCompassStageEvent } from '../engine/lostCompassQuestEngine';
+export type { LostCompassStageEvent } from '../engine/lostCompassQuestEngine';
 import {
   computeSpatialMix,
   playSpatialBoatSplash,
@@ -152,14 +153,6 @@ import {
   resolveNpcModularPreset,
   type AttachedNpcModularOutfit,
 } from './npcModularOutfits';
-
-export type LostCompassStageEvent =
-  | { type: 'enter-follow' }
-  | { type: 'light-stone'; stoneIndex: number }
-  | { type: 'off-path' }
-  | { type: 'activate-push' }
-  | { type: 'activate-open' }
-  | { type: 'finish-reveal' };
 
 export interface CatTownStageSample {
   pos: Vec3Town;
@@ -398,6 +391,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   onOpenSeaObjectClick,
   onRequestBoardBoat,
   onRequestExitBoat,
+  lostCompassState,
+  onLostCompassEvent,
   soundEnabled = true,
   inputLocked = false,
   className = '',
@@ -551,6 +546,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onOpenSeaObjectClick,
     onRequestBoardBoat,
     onRequestExitBoat,
+    lostCompassState,
+    onLostCompassEvent,
     soundEnabled,
     inputLocked,
     freeSailBody: {
@@ -638,6 +635,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.onOpenSeaObjectClick = onOpenSeaObjectClick;
     s.onRequestBoardBoat = onRequestBoardBoat;
     s.onRequestExitBoat = onRequestExitBoat;
+    s.lostCompassState = lostCompassState;
+    s.onLostCompassEvent = onLostCompassEvent;
     s.soundEnabled = soundEnabled;
     s.inputLocked = inputLocked;
     if (inputLocked) {
@@ -746,7 +745,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         }
       }
       const baseLayout = onOffshoreDest
-        ? getArchipelagoIslandPhysicsLayout(s.activeIslandId)
+        ? getArchipelagoIslandPhysicsLayout(s.activeIslandId, { lostCompassGateOpen: s.lostCompassState?.completedSteps.includes('push') })
         : getLocationPhysicsLayout(locationId);
       const layout =
         locationId === 'grand-world' && !onOffshoreDest && placedProps.length > 0
@@ -927,6 +926,8 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     onOpenSeaObjectClick,
     onRequestBoardBoat,
     onRequestExitBoat,
+    lostCompassState,
+    onLostCompassEvent,
     soundEnabled,
     inputLocked,
   ]);
@@ -1383,10 +1384,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       rebuildAllOtherCatsPool();
     };
 
+    let lastCompassVisualKey: string | null = null;
     const syncMeowlandDynamic = () => {
       const s = stateRef.current;
       playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
       if (locationId === 'grand-world') {
+        if (s.lostCompassState) {
+          const q = s.lostCompassState;
+          const key = `${q.phase}:${q.litStoneCount}:${q.completedSteps.join(',')}`;
+          if (key !== lastCompassVisualKey) {
+            lastCompassVisualKey = key;
+            townEnv.setLostCompassQuestState(q);
+          }
+        }
         if (!s.activeVoyage) {
           const lodRes = townEnv.syncArchipelagoLod(s.activeIslandId, null, 1);
           if (lodRes.changed) {
@@ -1396,7 +1406,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         townEnv.setLitArchipelagoBeacons(s.litBeaconIslandIds ?? []);
         townEnv.setCompletedTrials(s.completedTrialIds ?? []);
         if (s.activeIslandId !== 'lighthouse-port') {
-          activePhysicsLayout = getArchipelagoIslandPhysicsLayout(s.activeIslandId);
+          activePhysicsLayout = getArchipelagoIslandPhysicsLayout(s.activeIslandId, { lostCompassGateOpen: s.lostCompassState?.completedSteps.includes('push') });
         } else {
           const placedList = s.placedProps ?? [];
           activePhysicsLayout =
@@ -1613,6 +1623,38 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     stateRef.current.syncRemotePlayersNow = syncRemotePlayers;
     syncRemotePlayers();
 
+    let lastLostCompassActionKey: string | null = null;
+    let revealElapsed = 0;
+
+    const compassInputAllowed = () => {
+      const st = stateRef.current;
+      return locationId === 'grand-world' && st.activeIslandId === 'compass-atoll'
+        && st.boatState === 'on_foot' && st.helmMode === 'land' && !st.activeVoyage
+        && !st.inputLocked && !isJailed(st.selfModeration) && st.physicsBody.grounded;
+    };
+    const emitCompassAction = (action: LostCompassStageEvent) => {
+      const st = stateRef.current;
+      if (!st.lostCompassState || !st.onLostCompassEvent || !compassInputAllowed()) return false;
+      // Parent owns quest state; avoid replaying callbacks while React has not yet
+      // delivered the next state, including repeated taps and animation frames.
+      const key = `${st.lostCompassState.phase}:${st.lostCompassState.litStoneCount}:${action.type}`;
+      if (lastLostCompassActionKey === key) return false;
+      lastLostCompassActionKey = key;
+      st.onLostCompassEvent(action);
+      return true;
+    };
+    const tryCompassAction = (requestedStep?: LostCompassStepId) => {
+      const st = stateRef.current;
+      if (!compassInputAllowed() || !st.lostCompassState || !st.onLostCompassEvent) return false;
+      const center = getArchipelagoIslandSpec('compass-atoll').center;
+      const action = resolveLostCompassSpatialEvent(
+        st.lostCompassState, st.catPos, center,
+        (x, z) => getArchipelagoIslandTerrainHeight('compass-atoll', x, z),
+        requestedStep
+      );
+      return action ? emitCompassAction(action) : false;
+    };
+
     // Keyboard Controls (WASD / Arrow keys / Spacebar jump / [E] social interact; release on window blur)
     const onKeyDown = (e: KeyboardEvent) => {
       if (isJailed(stateRef.current.selfModeration)||stateRef.current.inputLocked || stateRef.current.helmMode === 'paused-event') return;
@@ -1634,6 +1676,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             return;
           }
         }
+        if (tryCompassAction()) { e.preventDefault(); return; }
         if (st.currentNearInteractTarget && st.onInteractRequested) {
           e.preventDefault();
           st.onInteractRequested(st.currentNearInteractTarget);
@@ -1838,6 +1881,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       const archHitMeshes =
         locationId === 'grand-world' ? townEnv.getArchipelagoHitMeshes() : null;
+      if (archHitMeshes && compassInputAllowed()) {
+        const hits = raycaster.intersectObjects(archHitMeshes.lostCompassHitMeshes, false);
+        const step = hits[0]?.object.userData.lostCompassStep;
+        if ((step === 'follow' || step === 'push' || step === 'open') && tryCompassAction(step)) return;
+      }
       if (archHitMeshes && archHitMeshes.trialHitMeshes.length > 0) {
         const trialHits = raycaster.intersectObjects(archHitMeshes.trialHitMeshes, false);
         if (trialHits.length > 0) {
@@ -3135,6 +3183,19 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           s.boatState = 'on_foot';
           s.boatHopRuntime = null;
         }
+      }
+
+      if (compassInputAllowed() && s.lostCompassState) {
+        if (s.lostCompassState.phase === 'REWARD_REVEAL') {
+          revealElapsed += rawDt;
+          if (revealElapsed >= (s.reducedMotion ? 0.1 : 1.2)) emitCompassAction({ type: 'finish-reveal' });
+        } else {
+          revealElapsed = 0;
+          tryCompassAction();
+        }
+      } else {
+        revealElapsed = 0;
+        lastLostCompassActionKey = null;
       }
 
       // Silence continuous boat engine purr whenever player is on foot or paused in event modal
