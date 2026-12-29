@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
 import { GameModePortrait3D } from './GameModePortrait3D';
+import { GameTeaserCarousel } from './GameTeaserCarousel';
+import { GAME_TEASERS } from '../config/gameTeasers';
 import {
   ALL_TOWN_HOTSPOTS,
   countSolvedTownHotspots,
@@ -237,24 +239,27 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
 
         {/* 3D City Showcase Preview */}
         <div className="lg:col-span-5 relative aspect-[16/10] lg:aspect-auto lg:min-h-[290px] bg-[#eef5f1] dark:bg-[var(--stage-backdrop)] border-t lg:border-t-0 lg:border-l border-slate-100 dark:border-[var(--border-subtle)] overflow-hidden">
-          {grandThumb ? (
-            <img
-              src={grandThumb}
-              alt="Meowland Grand Open World 3D diorama preview"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
-              <Compass className="w-9 h-9 text-emerald-600 mb-2" />
-              <span className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
-                Meowland Grand Open World 3D City
-              </span>
-            </div>
-          )}
+          <GameTeaserCarousel
+            clips={GAME_TEASERS.town ?? []}
+            reducedMotion={reducedMotion}
+            fallbackPoster={grandThumb}
+            fallback={
+              grandThumb ? (
+                <img src={grandThumb} alt="Meowland Grand Open World 3D diorama preview" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+                  <Compass className="w-9 h-9 text-emerald-600 mb-2" />
+                  <span className="text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)]">
+                    Meowland Grand Open World 3D City
+                  </span>
+                </div>
+              )
+            }
+          />
 
           <span
             data-testid="town-grand-world-progress"
-            className={`absolute top-3.5 right-3.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
+            className={`absolute z-10 top-3.5 right-3.5 px-2.5 py-1 rounded-lg text-[11px] font-bold tabular-nums inline-flex items-center gap-1 ${
               grandAllDone
                 ? 'bg-emerald-600 text-white'
                 : 'bg-white/95 dark:bg-[var(--stage-control-bg)] text-slate-800 dark:text-[var(--text-primary)] border border-slate-200 dark:border-[var(--border-hairline)]'
