@@ -115,3 +115,36 @@ test('production entry accepts a deliberately selected fresh empty database with
     assert.equal((await status.json()).livePaymentsAvailable,false);
   } finally {await server.close();}
 });
+
+test('owner fitting HTTP entry persists separately across sessions; denies guests and normal users', {timeout:55000}, async()=>{
+  const server=await launch(false);
+  const login=(email,password)=>server.request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  const get=token=>server.request('/api/admin/owner-fitting',{headers:{Authorization:`Bearer ${token}`}});
+  const put=(token,body)=>server.request('/api/admin/owner-fitting',{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  try{
+    await server.ready();
+    assert.equal((await server.request('/api/admin/owner-fitting')).status,401);
+    const ordinary=await (await login('legacy@example.invalid','fixture-password-only')).json();
+    const owner=await (await login('owner@example.invalid','fixture-admin-password-only')).json();
+    assert.equal((await get(ordinary.token)).status,403);
+    assert.equal((await put(ordinary.token,{descriptor:{kind:'outfit',id:'professor-set'}})).status,403);
+    assert.deepEqual(await (await get(owner.token)).json(),{authorized:true,descriptor:null});
+    assert.equal((await put(owner.token,{descriptor:{kind:'crypto',id:'fake',paid:true}})).status,400);
+    assert.equal((await put(owner.token,{descriptor:{kind:'outfit',id:'professor-set'},accountId:'other'})).status,400);
+    const fitted=await put(owner.token,{descriptor:{kind:'outfit',id:'professor-set'}});
+    assert.equal(fitted.status,200);assert.match(fitted.headers.get('cache-control'),/no-store/);
+    assert.deepEqual(await fitted.json(),{authorized:true,descriptor:{kind:'outfit',id:'professor-set'}});
+    const nextSession=await (await login('owner@example.invalid','fixture-admin-password-only')).json();
+    assert.deepEqual(await (await get(nextSession.token)).json(),{authorized:true,descriptor:{kind:'outfit',id:'professor-set'}});
+    assert.equal(nextSession.progress.coins,owner.progress.coins);
+    assert.deepEqual(nextSession.progress.ownedOutfitIds,owner.progress.ownedOutfitIds);
+    assert.deepEqual(nextSession.progress.ownedCryptoItemIds,owner.progress.ownedCryptoItemIds);
+    const cookie=await login('owner@example.invalid','fixture-admin-password-only');
+    const cookieHeader=cookie.headers.get('set-cookie').split(';')[0];
+    const cross=await server.request('/api/admin/owner-fitting',{method:'PUT',headers:{Cookie:cookieHeader,Origin:'https://evil.example.invalid','Content-Type':'application/json'},body:JSON.stringify({descriptor:null})});
+    assert.equal(cross.status,403);
+    assert.deepEqual(await (await put(nextSession.token,{descriptor:null})).json(),{authorized:true,descriptor:null});
+    await server.request('/api/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${nextSession.token}`,'Content-Type':'application/json'},body:'{}'});
+    assert.equal((await get(nextSession.token)).status,403);
+  }finally{await server.close();}
+});

@@ -1,3 +1,4 @@
+import { parseQaFittingDescriptor } from './src/engine/ownerQaCatalog.ts';
 import 'dotenv/config';
 import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -394,6 +395,33 @@ async function startServer() {
     }
     const authorized = await accountAdapter.readOwnerQaCapability(crypto.createHash('sha256').update(token).digest('hex'));
     res.status(authorized ? 200 : 403).json({ authorized });
+  }));
+
+  // Preferences are entirely separate from purchased items, balances, and progress sync.
+  app.get('/api/admin/owner-fitting', accountApi(async (req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    if (!enforceIpRateLimit(ownerQaRateLimiter,req,res)) return;
+    const {token}=extractSessionToken(req);
+    if(!token){res.status(401).json({authorized:false});return;}
+    if(!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)){res.status(503).json({authorized:false});return;}
+    const result=await accountAdapter.readOwnerFitting(crypto.createHash('sha256').update(token).digest('hex')) as {authorized?:unknown;descriptor?:unknown};
+    if(result?.authorized!==true){res.status(403).json({authorized:false});return;}
+    res.json({authorized:true,descriptor:parseQaFittingDescriptor(result.descriptor)});
+  }));
+  app.put('/api/admin/owner-fitting',accountApi(async(req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    if(!enforceIpRateLimit(ownerQaRateLimiter,req,res))return;
+    const {token,viaCookie}=extractSessionToken(req);
+    if(!token){res.status(401).json({authorized:false});return;}
+    if(viaCookie&&!verifyCookieCsrf(req,res))return;
+    if(!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)){res.status(503).json({authorized:false});return;}
+    if(!req.body||typeof req.body!=='object'||Array.isArray(req.body)||Object.keys(req.body).length!==1||!Object.hasOwn(req.body,'descriptor')){res.status(400).json({error:'Invalid fitting.'});return;}
+    const descriptor=parseQaFittingDescriptor(req.body.descriptor);
+    if(req.body.descriptor!==null&&!descriptor){res.status(400).json({error:'Unknown catalog item.'});return;}
+    const result=await accountAdapter.writeOwnerFitting(crypto.createHash('sha256').update(token).digest('hex'),descriptor) as {authorized?:unknown;descriptor?:unknown;invalid?:unknown};
+    if(result?.authorized!==true){res.status(403).json({authorized:false});return;}
+    if(result.invalid===true){res.status(400).json({error:'Invalid fitting.'});return;}
+    res.json({authorized:true,descriptor:parseQaFittingDescriptor(result.descriptor)});
   }));
 
   app.get('/api/admin/studio', accountApi(async (req, res) => {

@@ -41,3 +41,12 @@ export function resolveQaFittingOutfits(descriptor: ShopPreviewDescriptor): CatO
   }
   return null;
 }
+
+/** Exact current-catalog allowlist; rejects unknown, malformed, or retired entries. */
+export function parseQaFittingDescriptor(value: unknown): ShopPreviewDescriptor | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const input = value as { kind?: unknown; id?: unknown };
+  if (typeof input.kind !== 'string' || typeof input.id !== 'string' || Object.keys(input).length !== 2) return null;
+  const entry = QA_CATALOG.find(e => e.descriptor.kind === input.kind && e.descriptor.id === input.id);
+  return entry ? { ...entry.descriptor } : null;
+}

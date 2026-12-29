@@ -44,6 +44,8 @@ import {
   resolveMotionConfigMode,
 } from './engine/quietMotion';
 import { OwnerQaLauncher, useQaAccess } from './components/OwnerQaLauncher';
+import { useOwnerFittingPreference } from './components/useOwnerFittingPreference';
+import { resolveQaFittingOutfits } from './engine/ownerQaCatalog';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
 import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
 import {
@@ -606,10 +608,7 @@ export default function App() {
   const [ownerRealShopSession, setOwnerRealShopSession] = useState('');
   const ownerSessionKey = linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '';
   const showOwnerWardrobe = ownerQaEnabled && ownerRealShopSession !== ownerSessionKey;
-  const [ownerFitting, setOwnerFitting] = useState<{ sessionKey: string; ids: CatOutfitId[] } | null>(null);
-  useEffect(() => {
-    if (!ownerQaEnabled) setOwnerFitting(null);
-  }, [ownerQaEnabled, ownerSessionKey]);
+  const ownerFitting = useOwnerFittingPreference(ownerQaEnabled, ownerSessionKey, authToken);
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
   const [accountSyncEverOpened, setAccountSyncEverOpened] = useState(false);
@@ -702,8 +701,9 @@ export default function App() {
   );
 
   // Render-only owner fitting. Never pass a derived inventory to sync or economy.
-  const equippedOutfits = ownerQaEnabled && ownerFitting?.sessionKey === ownerSessionKey
-    ? ownerFitting.ids : resolveEffectiveEquippedOutfits(progress);
+  const qaOutfits = ownerQaEnabled && ownerRealShopSession !== ownerSessionKey && ownerFitting.descriptor
+    ? resolveQaFittingOutfits(ownerFitting.descriptor) : null;
+  const equippedOutfits = qaOutfits ?? resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
   const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
   const activeWordAssembly = activeLesson
@@ -3133,8 +3133,8 @@ export default function App() {
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
           showOwnerWardrobe ? (
           <OwnerWardrobeView key={ownerSessionKey} reducedMotion={progress.reducedMotion}
-            onBack={() => handleTabSelect('dashboard')} onRealStore={() => {setOwnerFitting(null);setOwnerRealShopSession(ownerSessionKey);}}
-            onFitOutfits={ids => setOwnerFitting(ids ? {sessionKey:ownerSessionKey,ids} : null)} />
+            onBack={() => handleTabSelect('dashboard')} onRealStore={() => setOwnerRealShopSession(ownerSessionKey)}
+            fitting={ownerFitting.descriptor} fittingStatus={ownerFitting.status} onFit={ownerFitting.save} />
           ) : <>
           {ownerQaEnabled && <button type="button" onClick={() => setOwnerRealShopSession('')} data-testid="shop-owner-qa-preview"
             className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-xl bg-emerald-100 text-emerald-900 px-3 font-semibold text-sm whitespace-nowrap mb-3">
