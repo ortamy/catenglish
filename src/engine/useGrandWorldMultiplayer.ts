@@ -467,10 +467,10 @@ export function useGrandWorldMultiplayer({
       ws.onclose = (event) => {
         if(wsRef.current!==ws)return;
         wsRef.current=null;setServerPlayers([]);setDemoBuddyActive(false);
-        if(event.code===4003){
+        if(event.code===4003||event.code===4004){
           intentionalLeaveRef.current=true;targetRoomRef.current=null;
           if(reconnectTimerRef.current!==null)window.clearTimeout(reconnectTimerRef.current);
-          reconnectTimerRef.current=null;setActiveRoomId(null);setActivity(null);setCoopQuests(null);setLocalActivity(null);setPlacedProps(loadLocalPlacedProps());setConnectionState('idle');setRoomError('Removed from room. Automatic reconnect stopped.');return;
+          reconnectTimerRef.current=null;setActiveRoomId(null);setActivity(null);setCoopQuests(null);setLocalActivity(null);setPlacedProps(loadLocalPlacedProps());setConnectionState('idle');setRoomError(event.code===4004?'Multiplayer account restricted. Learning access is unchanged.':'Removed from room. Automatic reconnect stopped.');return;
         }
         if (!intentionalLeaveRef.current && targetRoomRef.current) {
           setConnectionState('reconnecting');

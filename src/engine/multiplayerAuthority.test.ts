@@ -65,3 +65,21 @@ test('exclusive architect appearance requires server role AND verified saved fit
  manager.handleUpdateAppearance('architect-fixture',id,{...payload,type:'player:appearance'},true);
  assert.deepEqual(manager.setVerifiedAdmin('architect-fixture',id,false)?.player.equippedOutfits,[]);
 });
+
+test('account ban request requires exact server presence and explicit finite or permanent choice',async()=>{
+ const {parseAccountBan,parseMultiplayerStatus}=await import('./multiplayerAuthority.ts');
+ const input={type:'ban:apply',targetPlayerId:'mp_'+'a'.repeat(36),reason:'Synthetic reason',permanent:true};
+ assert.deepEqual(parseAccountBan(input),input);
+ assert.equal(parseAccountBan({...input,permanent:undefined}),null);
+ assert.equal(parseAccountBan({...input,durationSeconds:60}),null);
+ assert.equal(parseAccountBan({...input,targetPlayerId:'caller-selected-account'}),null);
+ assert.equal(parseAccountBan({...input,reason:'\u0000bad'}),null);
+ assert.equal(parseAccountBan({...input,permanent:false,durationSeconds:59}),null);
+ assert.equal(parseAccountBan({...input,permanent:false,durationSeconds:2592001}),null);
+ assert.deepEqual(parseAccountBan({...input,permanent:false,durationSeconds:60}),{...input,permanent:false,durationSeconds:60});
+ assert.equal(parseAccountBan({type:'ban:revoke',banId:'fake',reason:'Release'}),null);
+ assert.throws(()=>parseMultiplayerStatus({accountId:null,admin:true,ban:null}));
+ assert.throws(()=>parseMultiplayerStatus({accountId:'fake',admin:false,ban:null}));
+ assert.throws(()=>parseMultiplayerStatus({accountId:null,admin:false,ban:{reason:'fake',untilMs:null}}));
+ assert.deepEqual(parseMultiplayerStatus({accountId:null,admin:false,ban:null}),{accountId:null,admin:false,ban:null});
+});

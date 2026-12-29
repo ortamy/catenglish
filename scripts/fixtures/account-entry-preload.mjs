@@ -2,7 +2,7 @@
 // PostgreSQL. No production credentials, network or backing store are used.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { MemoryAccountPersistenceAdapter } from '../../src/engine/accountPersistenceTestFixtures.ts';
 import { ServerAccountStore } from '../../src/engine/serverAccountStore.ts';
@@ -11,7 +11,7 @@ import { inspect, transfer } from '../import-legacy-accounts.mjs';
 
 const pg = new PGlite();
 await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql','007_catenglish_practice_counts.sql','008_catenglish_owner_fitting.sql','009_catenglish_owner_loadout.sql']) {
+for (const migration of (await readdir(new URL('../../supabase/migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort()) {
   await pg.exec(await readFile(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 await pg.exec('set role service_role');
@@ -24,6 +24,9 @@ const queries = {
   catenglish_owner_loadout_write: ['select public.catenglish_owner_loadout_write($1,$2::jsonb) as result', b=>[b.p_token_hash,JSON.stringify(b.p_loadout)]],
   catenglish_owner_fitting_read: ['select public.catenglish_owner_fitting_read($1) as result', b=>[b.p_token_hash]],
   catenglish_owner_fitting_write: ['select public.catenglish_owner_fitting_write($1,$2,$3) as result', b=>[b.p_token_hash,b.p_kind,b.p_item_id]],
+  catenglish_multiplayer_status: ['select public.catenglish_multiplayer_status($1) as result',b=>[b.p_hash]],
+  catenglish_multiplayer_bans_list: ['select public.catenglish_multiplayer_bans_list($1) as result',b=>[b.p_hash]],
+  catenglish_multiplayer_ban_write: ['select public.catenglish_multiplayer_ban_write($1,$2,$3,$4,$5,$6,$7) as result',b=>[b.p_hash,b.p_target_hash,b.p_ban_id,b.p_reason,b.p_duration_seconds,b.p_permanent,b.p_unban]],
   catenglish_record_product_event: ['select public.catenglish_record_product_event($1) as result', b => [b.p_name]],
 };
 const rpc = async (name, body = {}) => {
@@ -54,6 +57,18 @@ if (process.env.CATENGLISH_TEST_EMPTY_STORE !== '1') {
     assert.equal(paid.granted,true);
     for(const name of ['visit_started','landing_viewed','audience_age_adults','audience_setup_started','quicksetup_completed','first_lesson_completed'])await rpc('catenglish_record_product_event',{p_name:name});
   }
+}
+// Test process only: SIGUSR2 is enabled explicitly by the local browser
+// harness to revoke the synthetic owner role while its cookie stays valid.
+// Never add a production HTTP endpoint or inspect real accounts for this.
+if (process.env.CATENGLISH_TEST_ALLOW_ROLE_REVOKE === '1') {
+  process.on('SIGUSR2', () => {
+    void pg.transaction(async tx => {
+      await tx.exec('reset role');
+      await tx.query("delete from catenglish_private.user_roles where account_id=(select id from catenglish_private.accounts where account_key=$1)",['owner@example.invalid']);
+      await tx.exec('set role service_role');
+    }).catch(error => { console.error('Synthetic role revoke failed',error.message); process.exitCode=1; });
+  });
 }
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
