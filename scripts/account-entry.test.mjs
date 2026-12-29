@@ -128,6 +128,7 @@ test('owner fitting HTTP entry persists separately across sessions; denies guest
     const owner=await (await login('owner@example.invalid','fixture-admin-password-only')).json();
     assert.equal((await get(ordinary.token)).status,403);
     assert.equal((await put(ordinary.token,{descriptor:{kind:'outfit',id:'professor-set'}})).status,403);
+    assert.equal((await put(ordinary.token,{descriptor:{kind:'outfit',id:'owner-architect'}})).status,403);
     assert.deepEqual(await (await get(owner.token)).json(),{authorized:true,descriptor:null});
     assert.equal((await put(owner.token,{descriptor:{kind:'crypto',id:'fake',paid:true}})).status,400);
     assert.equal((await put(owner.token,{descriptor:{kind:'outfit',id:'professor-set'},accountId:'other'})).status,400);
@@ -143,6 +144,9 @@ test('owner fitting HTTP entry persists separately across sessions; denies guest
     const cookieHeader=cookie.headers.get('set-cookie').split(';')[0];
     const cross=await server.request('/api/admin/owner-fitting',{method:'PUT',headers:{Cookie:cookieHeader,Origin:'https://evil.example.invalid','Content-Type':'application/json'},body:JSON.stringify({descriptor:null})});
     assert.equal(cross.status,403);
+    const architect={kind:'outfit',id:'owner-architect'};
+    assert.deepEqual(await (await put(nextSession.token,{descriptor:architect})).json(),{authorized:true,descriptor:architect});
+    assert.deepEqual(await (await get(nextSession.token)).json(),{authorized:true,descriptor:architect});
     assert.deepEqual(await (await put(nextSession.token,{descriptor:null})).json(),{authorized:true,descriptor:null});
     await server.request('/api/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${nextSession.token}`,'Content-Type':'application/json'},body:'{}'});
     assert.equal((await get(nextSession.token)).status,403);

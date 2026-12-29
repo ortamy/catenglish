@@ -2080,6 +2080,7 @@ export const CatStage: React.FC<CatStageProps> = ({
         isWalkingMotion || s.jumpTimer > 0,
         reduced
       );
+      primaryCat.updateOwnerArchitectMotion(elapsed, dt, isWalkingMotion || s.jumpTimer > 0, reduced);
 
       const blinkCycle = elapsed % 4.2;
       const isBlinking = !reduced && blinkCycle > 4.02;

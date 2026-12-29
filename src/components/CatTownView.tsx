@@ -49,6 +49,7 @@ import {
   requestFullscreenSync,
   subscribeFullscreenChange,
 } from '../engine/fullscreenHelper';
+import { OWNER_ARCHITECT_ID } from '../engine/ownerArchitect';
 import { resolveEffectiveEquippedOutfits, RARITY_META } from '../engine/catOutfitShopEngine';
 import { CatPhysicsEvents } from '../engine/catPhysicsEngine';
 import {
@@ -233,6 +234,7 @@ type ChatMessageItem = MeowlandChatMessageItem;
 
 interface CatTownViewProps {
   progress: UserProgress;
+  architectEquipped?: boolean;
   guestNickname?: string;
   initialTarget?: {
     districtId?: GrandWorldDistrictId;
@@ -311,6 +313,7 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 
 export const CatTownView: React.FC<CatTownViewProps> = ({
   progress,
+  architectEquipped = false,
   guestNickname,
   initialTarget,
   onSpeak,
@@ -667,6 +670,8 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [progress]
   );
 
+  // Local role-only render; normal multiplayer payload below stays unchanged.
+  const renderedOutfits = useMemo(() => architectEquipped ? [OWNER_ARCHITECT_ID] : equippedOutfits,[architectEquipped,equippedOutfits]);
   const mp = useGrandWorldMultiplayer({
     enabled: selectedLocationId === 'grand-world',
     nickname: guestNickname ?? 'CatExplorer',
@@ -2918,11 +2923,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     : 'relative h-[320px] sm:h-[440px] lg:h-[580px]'
                 }
               >
+                {architectEquipped && <span data-testid="owner-architect-world-badge" className="pointer-events-none absolute z-10 left-3 top-3 inline-flex h-8 items-center gap-1 rounded-full bg-slate-900 px-3 text-xs font-bold text-emerald-100">ADMIN ∞</span>}
                 <CatTownStage
                   key={activeLocationSpec.id}
                   locationId={activeLocationSpec.id}
                   catPersona={progress.activeCatPersona ?? 'classic'}
-                  equippedOutfits={equippedOutfits}
+                  equippedOutfits={renderedOutfits}
                   professorAccessories={progress.professorAccessories}
                   reducedMotion={progress.reducedMotion}
                   staticSceneMode={progress.staticSceneMode}

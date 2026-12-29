@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { OWNER_ARCHITECT_ID } from '../engine/ownerArchitect';
+import { buildOwnerArchitectParts, updateOwnerArchitectAnimation, type OwnerArchitectParts } from './ownerArchitectRig';
 import { shouldShowPinkSignatureBow } from '../engine/catOutfitShopEngine';
 import { CatOutfitId, CatPersonaId } from '../types/learning';
 import { CatMaterialLibrary } from './catMaterials';
@@ -104,6 +106,7 @@ export interface CatRig {
   lowBatteryGroup: THREE.Group;
   lowBatteryBar: THREE.Mesh;
   applyAppearance: (opts: CatAppearanceOptions) => void;
+  updateOwnerArchitectMotion: (elapsed:number,dt:number,moving:boolean,reduced:boolean)=>void;
   dispose: () => void;
 }
 
@@ -2818,6 +2821,7 @@ export function buildCatRig(
     },
   });
 
+  let ownerArchitect: OwnerArchitectParts | null = null;
   let activePersonaCache: CatPersonaId = 'classic';
   const applyAppearance = (opts: CatAppearanceOptions) => {
     const targetPersona: CatPersonaId =
@@ -2842,14 +2846,17 @@ export function buildCatRig(
     rightEyeLashes.visible = isPinkTeacher;
     eyelashGroup.visible = isPinkTeacher;
 
-    const equipped = opts.equippedOutfits ?? [];
+    const ownerEnabled = variant === 'primary' && Boolean(opts.equippedOutfits?.includes(OWNER_ARCHITECT_ID));
+    if (ownerEnabled && !ownerArchitect) ownerArchitect = buildOwnerArchitectParts(headGroup, bodyPivot, root);
+    ownerArchitect?.setVisible(ownerEnabled);
+    const equipped = ownerEnabled ? [] : opts.equippedOutfits ?? [];
     const equippedSet = new Set(equipped);
     const showProf = Boolean(
-      opts.sceneProfessorMode || equippedSet.has('professor-set')
+      !ownerEnabled && (opts.sceneProfessorMode || equippedSet.has('professor-set'))
     );
-    const showHat = Boolean(opts.sceneHat || equippedSet.has('beret'));
+    const showHat = Boolean(!ownerEnabled && (opts.sceneHat || equippedSet.has('beret')));
     const showHeadphones = Boolean(
-      opts.sceneHeadphones || equippedSet.has('headphones')
+      !ownerEnabled && (opts.sceneHeadphones || equippedSet.has('headphones'))
     );
     const hasCustomNeckwear =
       variant === 'primary' &&
@@ -2873,7 +2880,7 @@ export function buildCatRig(
 
     pinkBowGroup.visible =
       variant === 'primary' &&
-      shouldShowPinkSignatureBow(targetPersona, equipped);
+      !ownerEnabled && shouldShowPinkSignatureBow(targetPersona, equipped);
 
     profProxy.visible = showProf;
     if (hasCustomNeckwear) {
@@ -3219,7 +3226,9 @@ export function buildCatRig(
     lowBatteryGroup,
     lowBatteryBar,
     applyAppearance,
+    updateOwnerArchitectMotion: (elapsed,dt,moving,reduced) => { if(ownerArchitect) updateOwnerArchitectAnimation(ownerArchitect,elapsed,dt,moving,reduced); },
     dispose: () => {
+      ownerArchitect?.dispose(); ownerArchitect=null;
       geometries.forEach((g) => g.dispose());
       newSetParts.animated?.lilyRippleBaseMats.forEach((m) => m.dispose());
       wave2SetParts.dispose();

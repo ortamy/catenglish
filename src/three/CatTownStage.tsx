@@ -3256,6 +3256,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         isMoving || !latestPhysics.grounded,
         s.reducedMotion
       );
+      playerCat.updateOwnerArchitectMotion(elapsed, dt, isMoving || !latestPhysics.grounded, s.reducedMotion || s.staticSceneMode);
 
       townEnv.updateIdle(elapsed, s.reducedMotion);
       dynamicLayer?.update(elapsed, now, s.reducedMotion || s.staticSceneMode);

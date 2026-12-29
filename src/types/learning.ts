@@ -602,6 +602,7 @@ export interface PendingMilestoneChest {
 }
 
 export type CatOutfitId =
+  | 'owner-architect' // role-derived visual only, not an inventory entitlement
   | 'beret'
   | 'navy-beret'
   | 'sailor-hat'

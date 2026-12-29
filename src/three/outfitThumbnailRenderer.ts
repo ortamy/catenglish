@@ -34,7 +34,7 @@ export interface PersonaThumbnailSpec {
   fitPadding: number;
 }
 
-export const OUTFIT_THUMBNAIL_SPECS: Record<CatOutfitId, OutfitThumbnailSpec> = {
+export const OUTFIT_THUMBNAIL_SPECS: Partial<Record<CatOutfitId, OutfitThumbnailSpec>> = {
   'star-crown': { id: 'star-crown', yaw: 0.36, pitch: 0.28, fitPadding: 1.18 },
   'wizard-hat': { id: 'wizard-hat', yaw: 0.44, pitch: 0.18, fitPadding: 1.14 },
   'astro-helmet': { id: 'astro-helmet', yaw: 0.48, pitch: 0.14, fitPadding: 1.14 },
@@ -282,6 +282,7 @@ export function buildIsolatedOutfitObject(
 ): { object: THREE.Object3D; dispose: () => void } {
   const rig = buildCatRig(mats, 'primary');
   rig.applyAppearance({ persona: 'classic', equippedOutfits: [id] });
+  if (id === 'owner-architect') return { object: rig.root, dispose: () => rig.dispose() };
   updateLegendaryOutfitAnimations(rig.newSetParts, 0, false, true);
   updateWave2OutfitAnimations(rig.wave2SetParts, 0, false, true);
 
@@ -611,6 +612,7 @@ export function getShopThumbnailSet(): ShopThumbnailSet {
     // 3. Render All Individual Outfit 3D Showcase Models
     for (const item of CAT_OUTFIT_CATALOG) {
       const spec = OUTFIT_THUMBNAIL_SPECS[item.id];
+      if (!spec) continue; // public catalog coverage asserted in tests
       const built = buildIsolatedOutfitObject(item.id, mats);
       result.outfits[item.id] = frameAndRenderObject(
         renderer,

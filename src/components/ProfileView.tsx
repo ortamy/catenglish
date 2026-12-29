@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Layers,
   Search,
+  ShieldCheck,
   Cloud,
   Coins,
   Flame,
@@ -59,12 +60,15 @@ import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
+import OwnerArchitectPreview3D from './OwnerArchitectPreview3D';
 import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
 import { AppTab } from './TopNav';
 
 interface ProfileViewProps {
   progress: UserProgress;
+  ownerVerified?: boolean;
+  architectEquipped?: boolean;
   guestNickname: string;
   linkedAccount?: LinkedAccountSummary | null;
   authSyncBusy?: boolean;
@@ -87,6 +91,8 @@ interface ProfileViewProps {
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   progress,
+  ownerVerified = false,
+  architectEquipped = false,
   guestNickname,
   linkedAccount = null,
   authSyncBusy = false,
@@ -328,14 +334,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Interactive 3D Cat Avatar Preview */}
           <div className="lg:col-span-4 space-y-2.5">
-            <ProfileCatAvatar3D
+            {ownerVerified && architectEquipped ? <div className="h-64 sm:h-72"><OwnerArchitectPreview3D persona={activePersona} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/></div> : <ProfileCatAvatar3D
               persona={activePersona}
               equippedOutfits={equippedOutfits}
               professorAccessories={progress.professorAccessories}
               reducedMotion={progress.reducedMotion}
               staticSceneMode={progress.staticSceneMode}
               onCatTap={onCatTap}
-            />
+            />}
+            {ownerVerified && <span data-testid="verified-owner-profile-badge" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-bold text-emerald-100"><ShieldCheck size={14}/> ADMIN ∞</span>}
 
             <div className="flex items-center justify-between gap-2 px-0.5">
               <span className="text-[11px] text-slate-500 dark:text-[var(--text-muted)]">
