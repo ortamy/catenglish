@@ -24,7 +24,7 @@ import {
 } from './src/engine/plategaEngine.ts';
 import { authenticCallback, isPaymentUuid, PlategaGateway, readPlategaConfig, reconcilePlatega, tokenHash, type PaymentOrder } from './src/engine/plategaGateway.ts';
 import { MultiplayerRoomManager } from './src/engine/multiplayerRoomManager.ts';
-import { ADMIN_REFRESH_MS, createSocketPlayerId, hashSameOriginSession, parseRoomModeration, verifyRoomAdmin } from './src/engine/multiplayerAuthority.ts';
+import { ADMIN_REFRESH_MS, parseAccountBan, parseMultiplayerStatus, isBanId, createSocketPlayerId, hashSameOriginSession, parseRoomModeration, verifyRoomAdmin } from './src/engine/multiplayerAuthority.ts';
 import { isValidCatOutfitId } from './src/engine/catOutfitShopEngine.ts';
 import type { EconomyRewardKind } from './src/engine/economySecurity.ts';
 import { sanitizeDiagnosticPayload } from './src/engine/errorDiagnostics.ts';
@@ -1492,6 +1492,7 @@ async function startServer() {
     readonly presenceId: string;
     sessionHash: string | null;
     admin: boolean;
+    accountId: string | null;
     busy: boolean;
     jailUntilMs: number;
     muteUntilMs: number;
@@ -1582,17 +1583,36 @@ async function startServer() {
     for (const meta of allSockets) {
       if (meta.sessionHash !== hash) continue;
       meta.sessionHash = null;
+      meta.accountId = null;
       updateAdmin(meta, false);
       // Fresh authentication requires a fresh handshake, not a client role claim.
       meta.ws.close(4001, 'Session changed');
     }
   };
+  const rejectBanned = (meta:SocketSessionMeta, ban:{reason:string;untilMs:number|null})=>{
+    sendToSocket(meta.ws,{type:'ban:notice',...ban});
+    detachFromCurrentRoom(meta);
+    meta.ws.close(4004,'Multiplayer account restricted');
+  };
+  const refreshAccountStatus=async(meta:SocketSessionMeta)=>{
+    const hash=meta.sessionHash;
+    if(!hash) return true;
+    const status=parseMultiplayerStatus(await accountAdapter.multiplayerStatus(hash));
+    if(hash!==meta.sessionHash||meta.ws.readyState!==WebSocket.OPEN)return false;
+    meta.accountId=status.accountId;
+    if(meta.admin!==status.admin)updateAdmin(meta,status.admin);
+    if(status.ban){rejectBanned(meta,status.ban);return false;}
+    return true;
+  };
   const roleTicker = setInterval(() => {
     for (const meta of allSockets) {
-      if (!meta.admin || !meta.roomId || meta.refreshPending) continue;
+      if (!meta.sessionHash || !meta.roomId || meta.refreshPending) continue;
       meta.refreshPending = true;
-      void verifyAdmin(meta).then((verified) => {
-        if (!verified) updateAdmin(meta, false);
+      void refreshAccountStatus(meta).catch(()=>{
+        // No false ban, but no continued authenticated room access when the
+        // authoritative store can no longer confirm status.
+        updateAdmin(meta,false);detachFromCurrentRoom(meta);
+        meta.ws.close(1013,'Account status temporarily unavailable');
       }).finally(() => { meta.refreshPending = false; });
     }
   }, ADMIN_REFRESH_MS);
@@ -1650,12 +1670,55 @@ async function startServer() {
     }
   };
 
+  const sendBanList=async(meta:SocketSessionMeta)=>{
+    const hash=meta.sessionHash;
+    if(!hash)return;
+    const result=await accountAdapter.multiplayerBans(hash) as {authorized?:unknown;items?:unknown};
+    if(hash!==meta.sessionHash||meta.ws.readyState!==WebSocket.OPEN)return;
+    if(result?.authorized!==true){updateAdmin(meta,false);sendToSocket(meta.ws,{type:'ban:error',code:'FORBIDDEN'});return;}
+    if(!Array.isArray(result.items))throw new Error('Ban list unavailable');
+    const items=result.items.slice(0,100).filter(x=>x&&isBanId(x.banId)&&typeof x.nickname==='string'&&typeof x.reason==='string'&&typeof x.atMs==='number'&&(x.untilMs===null||typeof x.untilMs==='number')).map(x=>({banId:x.banId,nickname:x.nickname.slice(0,48),reason:x.reason.slice(0,160),atMs:x.atMs,untilMs:x.untilMs}));
+    sendToSocket(meta.ws,{type:'ban:list',items});
+  };
+  const applyAccountBan=async(meta:SocketSessionMeta,raw:unknown)=>{
+    const request=parseAccountBan(raw),hash=meta.sessionHash,roomId=meta.roomId;
+    if(!request){sendToSocket(meta.ws,{type:'ban:error',code:'INVALID'});return;}
+    if(!hash||!roomId||!meta.playerId||Date.now()<meta.nextModerationAt){
+      sendToSocket(meta.ws,{type:'ban:error',code:'FORBIDDEN'});return;
+    }
+    if(!await verifyAdmin(meta)){
+      updateAdmin(meta,false);
+      sendToSocket(meta.ws,{type:'ban:error',code:'FORBIDDEN'});return;
+    }
+    if(meta.roomId!==roomId||meta.sessionHash!==hash)return;
+    meta.nextModerationAt=Date.now()+1000;
+    if(request.type==='ban:list'){await sendBanList(meta);return;}
+    const target=request.type==='ban:apply'?Array.from(socketsByRoom.get(roomId)??[]).find(p=>p.playerId===request.targetPlayerId):undefined;
+    if(request.type==='ban:apply'&&(!target||target===meta||target.admin||!target.accountId||!target.sessionHash||target.ws.readyState!==WebSocket.OPEN)){
+      sendToSocket(meta.ws,{type:'ban:error',code:'TARGET_UNAVAILABLE'});return;
+    }
+    const unban=request.type==='ban:revoke';
+    const result=await accountAdapter.multiplayerBanWrite(hash,target?.sessionHash??null,unban?request.banId:null,request.reason,request.type==='ban:apply'?request.durationSeconds??null:null,request.type==='ban:apply'&&request.permanent,unban) as {authorized?:unknown;ok?:unknown;accountId?:unknown;banId?:unknown;untilMs?:unknown};
+    if(result?.authorized!==true){updateAdmin(meta,false);sendToSocket(meta.ws,{type:'ban:error',code:'FORBIDDEN'});return;}
+    if(result.ok!==true||!isBanId(result.accountId)||!isBanId(result.banId)||(result.untilMs!==null&&typeof result.untilMs!=='number')){
+      sendToSocket(meta.ws,{type:'ban:error',code:'TARGET_UNAVAILABLE'});return;
+    }
+    if(!unban){
+      // Evict every same-instance session identified by the DB transaction,
+      // not just the selected socket. Other instances recheck on the ticker.
+      for(const peer of allSockets)if(peer.accountId===result.accountId)rejectBanned(peer,{reason:request.reason,untilMs:result.untilMs as number|null});
+    }
+    if(meta.sessionHash!==hash||meta.ws.readyState!==WebSocket.OPEN)return;
+    sendToSocket(meta.ws,{type:'ban:applied',action:unban?'unban':'ban',banId:result.banId,atMs:Date.now()});
+    await sendBanList(meta);
+  };
+
   wss.on('connection', (ws, req) => {
     const meta: SocketSessionMeta = {
       ws, roomId: null, playerId: null, presenceId: createSocketPlayerId(),
       sessionHash: hashSameOriginSession(req.headers, parseCookieValue,
         isProd && Boolean(process.env.K_SERVICE) || req.headers['x-forwarded-proto'] === 'https' ? 'https:' : 'http:'),
-      admin: false, busy: false, jailUntilMs: 0, muteUntilMs: 0, nextModerationAt: 0, refreshPending: false,
+      admin: false, accountId:null, busy: false, jailUntilMs: 0, muteUntilMs: 0, nextModerationAt: 0, refreshPending: false,
     };
     allSockets.add(meta);
 
@@ -1680,16 +1743,19 @@ async function startServer() {
         // Re-joins to the same room must not reset sanctions, roles or score.
         if (meta.roomId) return;
         meta.busy = true;
-        let admin = false;
-        try { admin = await verifyAdmin(meta); } finally { meta.busy = false; }
-        if (ws.readyState !== WebSocket.OPEN) return;
-        meta.admin = admin;
+        try{
+          if(!await refreshAccountStatus(meta))return;
+        }catch{
+          sendToSocket(ws,{type:'ban:error',code:'UNAVAILABLE'});
+          ws.close(1013,'Account status temporarily unavailable');return;
+        }finally{meta.busy=false;}
+        if(ws.readyState!==WebSocket.OPEN)return;
         meta.busy=true;
         let architect=false;
         try{architect=Array.isArray(msg.equippedOutfits)&&msg.equippedOutfits.includes(OWNER_ARCHITECT_ID)&&await verifyArchitectFitting(meta);}finally{meta.busy=false;}
         if(ws.readyState!==WebSocket.OPEN)return;
         const joined = roomManager.joinRoom({
-          ...msg, playerId: meta.presenceId, isAccountLinked: false,
+          ...msg, playerId: meta.presenceId, isAccountLinked: Boolean(meta.accountId),
         }, Date.now(), meta.admin, architect);
         if (!joined.ok) {
           sendToSocket(ws, joined.error);
@@ -1722,6 +1788,13 @@ async function startServer() {
 
       if (!meta.roomId || !meta.playerId) return;
 
+      if (msg.type === 'ban:list'||msg.type==='ban:apply'||msg.type==='ban:revoke'){
+        meta.busy=true;
+        try{await applyAccountBan(meta,msg);}
+        catch{sendToSocket(ws,{type:'ban:error',code:'UNAVAILABLE'});}
+        finally{meta.busy=false;}
+        return;
+      }
       if (msg.type === 'moderation:apply') {
         meta.busy = true;
         try { await applyRoomModeration(meta, msg); }
@@ -1751,7 +1824,7 @@ async function startServer() {
             try{architect=await verifyArchitectFitting(meta);}finally{meta.busy=false;}
           }
           if(meta.roomId!==roomId||meta.playerId!==playerId||ws.readyState!==WebSocket.OPEN)break;
-          const updated = roomManager.handleUpdateAppearance(roomId, playerId, { ...msg, isAccountLinked: false },architect);
+          const updated = roomManager.handleUpdateAppearance(roomId, playerId, { ...msg, isAccountLinked: Boolean(meta.accountId) },architect);
           if (updated) {
             broadcastToRoom(meta.roomId, updated);
           }

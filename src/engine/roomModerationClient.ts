@@ -21,7 +21,7 @@ export function applyModerationState(players:MultiplayerPlayerState[],event:Mode
     : {...p,muteUntilMs:event.untilMs??undefined});
 }
 export function maySendRoomEvent(player:MultiplayerPlayerState|undefined|null,event:ClientToServerEvent,now=Date.now()):boolean{
-  if(event.type==='moderation:apply')return isVerifiedRoomAdmin(player);
+  if(event.type==='moderation:apply'||event.type==='ban:list'||event.type==='ban:apply'||event.type==='ban:revoke')return isVerifiedRoomAdmin(player);
   if(event.type==='room:leave'||event.type==='room:join')return true;
   if(isRoomMuted(player,now)&&['chat:send','player:emote','social:interact','topic:nudge_ai'].includes(event.type))return false;
   if(isJailed(player,now)&&!['chat:send','chat:report','player:appearance'].includes(event.type))return false;

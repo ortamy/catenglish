@@ -287,3 +287,48 @@ test('owner loadout HTTP: real multi-slot persistence, legacy compatibility, rol
     assert.equal((await get(next.token)).status,403);
   }finally{await server.close();}
 });
+
+test('signed-in multiplayer account ban persists through fresh login; private revocation restores rooms without changing learning or guests', {timeout:65000}, async()=>{
+ const server=await launch(false),peers=[];
+ const login=async(owner=false)=>{const r=await server.request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(owner?{email:'owner@example.invalid',password:'fixture-admin-password-only'}:{email:'legacy@example.invalid',password:'fixture-password-only'})});assert.equal(r.status,200);return r.json();};
+ async function connect(token,roomId='ban-fixture',expectBan=false){
+  const ws=new WebSocket(server.base.replace('http:','ws:')+'/ws/multiplayer',{headers:{Origin:server.base,...(token?{Cookie:'catenglish_session='+encodeURIComponent(token)}:{})}});
+  const events=[];peers.push(ws);const closed=once(ws,'close');ws.on('message',e=>events.push(JSON.parse(String(e))));
+  await once(ws,'open');const send=m=>ws.send(JSON.stringify(m));
+  const take=async predicate=>{const until=Date.now()+8000;while(Date.now()<until){const i=events.findIndex(predicate);if(i>=0)return events.splice(i,1)[0];await delay(15);}throw Error('Missing event: '+events.map(e=>e.type));};
+  send({type:'room:join',roomId,playerId:'caller-forged',nickname:'FixtureCat',catPersona:'classic',equippedOutfits:[],professorAccessories:false,isAccountLinked:true});
+  if(expectBan){const notice=await take(e=>e.type==='ban:notice');assert.equal((await closed)[0],4004);assert.ok(!events.some(e=>e.type==='room:welcome'));return {notice};}
+  const welcome=await take(e=>e.type==='room:welcome');
+  return {ws,send,take,closed,id:welcome.selfPlayerId,self:welcome.players.find(p=>p.playerId===welcome.selfPlayerId),events};
+ }
+ try{
+  await server.ready();
+  const admin=await login(true),ordinary=await login(),fresh=await login();
+  const owner=await connect(admin.token),target=await connect(ordinary.token),second=await connect(fresh.token,'ban-other-room'),guest=await connect();
+  assert.equal(target.self.isAccountLinked,true);assert.equal(guest.self.isAccountLinked,false);
+  const ban={type:'ban:apply',targetPlayerId:target.id,reason:'Synthetic moderation test',permanent:true};
+  guest.send(ban);assert.equal((await guest.take(e=>e.type==='ban:error')).code,'FORBIDDEN');
+  target.send(ban);assert.equal((await target.take(e=>e.type==='ban:error')).code,'FORBIDDEN');
+  owner.send({...ban,targetPlayerId:guest.id});assert.equal((await owner.take(e=>e.type==='ban:error')).code,'TARGET_UNAVAILABLE');
+  await delay(1050);
+  owner.send({...ban,targetPlayerId:owner.id});assert.equal((await owner.take(e=>e.type==='ban:error')).code,'TARGET_UNAVAILABLE');
+  await delay(1050);
+  owner.send(ban);const receipt=await owner.take(e=>e.type==='ban:applied');assert.equal(receipt.action,'ban');
+  const listed=await owner.take(e=>e.type==='ban:list');assert.equal(listed.items.length,1);assert.equal(listed.items[0].banId,receipt.banId);assert.equal(listed.items[0].untilMs,null);
+  for(const p of [target,second]){assert.equal((await p.take(e=>e.type==='ban:notice')).reason,ban.reason);assert.equal((await p.closed)[0],4004);}
+  assert.ok(!guest.events.some(e=>e.type.startsWith('ban:')));
+  const loggedAgain=await login();
+  const blocked=await connect(loggedAgain.token,'another-room',true);assert.deepEqual(blocked.notice,{type:'ban:notice',reason:ban.reason,untilMs:null});
+  const me=await server.request('/api/auth/me',{headers:{Authorization:'Bearer '+loggedAgain.token}});assert.equal(me.status,200);assert.equal((await me.json()).progress.xp,321);
+  await delay(1050);
+  guest.send({type:'ban:revoke',banId:receipt.banId,reason:'Unauthorized'});assert.equal((await guest.take(e=>e.type==='ban:error')).code,'FORBIDDEN');
+  owner.send({type:'ban:revoke',banId:receipt.banId,reason:'Fixture release'});
+  assert.equal((await owner.take(e=>e.type==='ban:applied')).action,'unban');
+  assert.deepEqual((await owner.take(e=>e.type==='ban:list')).items,[]);
+  const restored=await connect(loggedAgain.token,'another-room');assert.equal(restored.self.isAccountLinked,true);
+  // No account details, email, or private reasons appear in ordinary players.
+  assert.ok(!JSON.stringify(restored.self).includes('legacy@example.invalid'));
+  assert.equal((await server.request('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+admin.token,'Content-Type':'application/json'},body:'{}'})).status,200);
+  assert.equal((await owner.closed)[0],4001);
+ }finally{for(const p of peers)p.terminate();await server.close();}
+});

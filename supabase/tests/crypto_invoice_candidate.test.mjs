@@ -27,6 +27,12 @@ test('candidate durability: service-only account-bound invoice, unique recipient
   // The parallel moderation PR may not yet be in this draft's base; test it whenever present.
   if(existsSync(new URL('../migrations/010_catenglish_multiplayer_bans.sql',import.meta.url))) await db.exec(migration('010_catenglish_multiplayer_bans.sql'));
   await db.exec(migration('011_catenglish_crypto_invoice_candidate.sql'));
+  // Frozen SQL quote cannot silently diverge from catalog prices.
+  const catalogSource=readFileSync(new URL('../../src/engine/cryptoStoreEngine.ts',import.meta.url),'utf8');
+  const catalogSection=catalogSource.split('export const CRYPTO_DROP_CATALOG:')[1].split('const VALID_CRYPTO_IDS')[0];
+  const quotes=[...catalogSection.matchAll(/id: '([^']+)'[\s\S]*?priceUsdt: ([0-9.]+),/g)];
+  assert.equal(quotes.length,10);
+  for(const quote of quotes) assert.equal(String(await v('select catenglish_private.crypto_quote_units($1) v',[quote[1]])),String(Math.round(Number(quote[2])*1_000_000)));
   const start=(h,r,item='ember-step')=>v('select public.catenglish_crypto_start($1,$2,$3) v',[h,r,item]);
   const get=(h,id)=>v('select public.catenglish_crypto_read($1,$2) v',[h,id]);
   const bind=(h,id,invoice,address)=>v('select public.catenglish_crypto_bind($1,$2,$3,$4) v',[h,id,invoice,address]);
