@@ -64,6 +64,18 @@ cd catenglish
 # 2. Install dependencies
 npm install
 
-# 3. Run the development server
+# 3. Configure the three required server-only Supabase values from .env.example
+# Use a dedicated authorized test project; do not test accounts against production.
+# 4. Run the development server
 npm run dev
 ```
+
+
+Account registration, login, sessions, progress, economy and Studio use the
+single dedicated Supabase database. The server fails before listening if its
+approved project configuration is missing, mismatched or unreachable. See
+[database and release notes](docs/CATENGLISH_DATABASE_STUDIO.md). No database
+is reset on startup. For UI-only local development without an account store,
+use `npx vite --host 127.0.0.1`; server APIs will be unavailable and guest
+progress remains device-local. The test suite uses isolated fixtures, never
+production credentials.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { MemoryAccountPersistenceAdapter } from './accountPersistenceAdapter.ts';
+import { MemoryAccountPersistenceAdapter } from './accountPersistenceTestFixtures.ts';
 import {
   FIRST_60S_CLAIM_ID,
   FIRST_60S_WELCOME_REWARD_COINS,

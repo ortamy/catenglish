@@ -3,7 +3,6 @@ import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -338,21 +337,10 @@ async function startServer() {
   };
 
   const roomManager = new MultiplayerRoomManager();
-  const fallbackDataDir = (() => {
-    const localDir = path.resolve(__dirname, '.catenglish-data');
-    try {
-      fs.mkdirSync(localDir, { recursive: true });
-      return localDir;
-    } catch {
-      return path.join(os.tmpdir(), 'catenglish-data');
-    }
-  })();
-  const accountAdapter = createAccountPersistenceAdapterFromEnv(fallbackDataDir);
-  // Production Supabase is only eligible to listen after the authorized import
-  // has passed the configured project/count gate; no fallback to local state.
-  if (accountAdapter instanceof SupabaseAccountPersistenceAdapter) {
-    await accountAdapter.verifyStorageReady();
-  }
+  const accountAdapter = createAccountPersistenceAdapterFromEnv();
+  // Never serve authentication/payment traffic backed by ephemeral state.
+  // This read verifies the selected durable database before listening.
+  await accountAdapter.verifyStorageReady();
   const accountStore = new ServerAccountStore(accountAdapter);
 
   // Express 4 does not automatically forward async rejections. Storage outages

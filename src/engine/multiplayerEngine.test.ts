@@ -1,3 +1,4 @@
+import { FileAccountPersistenceAdapter } from './accountPersistenceTestFixtures.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -403,7 +404,7 @@ test('Grand Open World supports multiplayer friend rooms across 64x52m bounds, p
 test('ServerAccountStore optionally links, authenticates, and syncs guest progress across devices', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catenglish-acct-test-'));
   try {
-    const store = new ServerAccountStore(tmpDir);
+    const store = new ServerAccountStore(new FileAccountPersistenceAdapter(tmpDir));
     const initial = createInitialProgress('teens');
     initial.xp = 240;
     initial.coins = 175;
