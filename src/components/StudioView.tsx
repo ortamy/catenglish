@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Cat, ChartNoAxesCombined, ChevronLeft, ChevronRight, CircleHelp, CreditCard, Database, LayoutDashboard, LockKeyhole, RefreshCw, Search, Settings, Target, Users } from 'lucide-react';
 
+import { OwnerCommandCenter } from './OwnerCommandCenter';
+import { ownerStudioTabFromSearch } from '../engine/ownerCommandRoutes';
 import { StudioOverview, StudioPayments, StudioProduct, type StudioData, sumEvents } from './StudioMetrics';
 
 const tabs = [
@@ -16,7 +18,7 @@ const fmt = (value: string | null) => value ? value.slice(0, 10) : '—';
 export default function StudioView() {
   const [ru, setRu] = useState(() => navigator.language.startsWith('ru'));
   const tr = (en: string, russian: string) => ru ? russian : en;
-  const [tab, setTab] = useState<typeof tabs[number]['id']>('overview');
+  const [tab, setTab] = useState<typeof tabs[number]['id']>(()=>ownerStudioTabFromSearch(window.location.search));
   const [days, setDays] = useState(30);
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
@@ -43,6 +45,15 @@ export default function StudioView() {
       }).catch(() => { if (!controller.signal.aborted) setStatus('unavailable'); });
     return () => controller.abort();
   }, [days,page,rev]);
+
+  useEffect(() => {
+    // Revalidate the server role when returning to this cabinet; clear stale data immediately.
+    const check = () => { if (document.visibilityState === 'visible') setRev(v=>v+1); };
+    window.addEventListener('focus',check);
+    document.addEventListener('visibilitychange',check);
+    const timer=window.setInterval(check,60000);
+    return () => { window.removeEventListener('focus',check); document.removeEventListener('visibilitychange',check); window.clearInterval(timer); };
+  }, []);
 
   useEffect(()=>{
     if(status!=='ready')return;
@@ -95,6 +106,7 @@ export default function StudioView() {
         <div className="flex items-center justify-between gap-3 flex-wrap"><h1 className="font-display font-bold text-2xl">{ru?tabs.find(t=>t.id===tab)?.ru:tabs.find(t=>t.id===tab)?.en}</h1><div className="flex items-center gap-2"><select aria-label={tr('Period','Период')} className={button} value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(d=><option key={d} value={d}>{d} {tr('days','дн.')}</option>)}</select><button className={button} onClick={()=>setRev(v=>v+1)} aria-label={tr('Refresh','Обновить')}><RefreshCw size={16}/></button></div></div>
         {error&&<p role="alert" className="text-sm text-rose-600">{error}</p>}
         {tab==='overview'&&<StudioOverview data={data} tr={tr} onOpenPayments={()=>setTab('payments')} onOpenAnalytics={()=>setTab('analytics')} onOpenProduct={()=>setTab('product')}/>}
+        {tab==='overview'&&<OwnerCommandCenter locale={ru?'ru':'en'} studio/>}
         {tab==='product'&&<StudioProduct data={data} tr={tr} live={livePayments} onOpenAnalytics={()=>setTab('analytics')} onOpenPayments={()=>setTab('payments')}/>}
         {tab==='payments'&&<StudioPayments business={data.business} tr={tr} live={livePayments}/>}
         {tab==='users'&&<section className={card}><div className="flex items-center gap-2 mb-3"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr('Search this page','Поиск на странице')} className="w-full h-10 outline-none bg-transparent text-sm"/></div><div className="overflow-x-auto"><table className="w-full text-sm text-left whitespace-nowrap"><thead className="text-xs text-slate-500 border-b border-slate-200"><tr><th className="py-3">{tr('Name','Имя')}</th><th className="px-3">{tr('Joined','Дата регистрации')}</th><th className="px-3">{tr('Last sync','Синхронизация')}</th><th>{tr('Lessons','Уроки')}</th></tr></thead><tbody>{visibleUsers.map(u=><tr key={u.id} className="border-b border-slate-100"><td className="py-3 pr-3 font-semibold">{u.nickname}<small className="block text-slate-500 font-normal">{u.id.slice(0,8)}</small></td><td className="px-3">{fmt(u.createdAt)}</td><td className="px-3">{fmt(u.lastActive)}</td><td>{u.lessons}</td></tr>)}</tbody></table>{!visibleUsers.length&&<p className="text-sm text-slate-500 py-6">{tr('No accounts on this page.','На этой странице нет аккаунтов.')}</p>}</div><footer className="flex justify-between items-center gap-2 mt-3"><span className="text-xs text-slate-500">{data.totalUserRows} {tr('accounts','аккаунтов')}</span><div className="flex gap-2"><button className={button} disabled={page===0} onClick={()=>setPage(v=>v-1)} aria-label={tr('Previous','Назад')}><ChevronLeft size={16}/></button><button className={button} disabled={(page+1)*50>=data.totalUserRows} onClick={()=>setPage(v=>v+1)} aria-label={tr('Next','Далее')}><ChevronRight size={16}/></button></div></footer></section>}

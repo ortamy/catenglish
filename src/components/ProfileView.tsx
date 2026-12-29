@@ -61,6 +61,7 @@ import { extractVocabularyDeck } from '../engine/vocabDeckEngine';
 import { GrammarRadarChart } from './GrammarRadarChart';
 import { ProfileCatAvatar3D } from './ProfileCatAvatar3D';
 import OwnerArchitectPreview3D from './OwnerArchitectPreview3D';
+import { OwnerCommandCenter } from './OwnerCommandCenter';
 import { OfficialSocialLinks } from './OfficialSocialLinks';
 import { ShareCatCardPanel } from './ShareCatCardPanel';
 import { AppTab } from './TopNav';
@@ -114,7 +115,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onSetDailyGoal,
   onOpenVocabDeck,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const todayIso = getTodayIso();
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [nicknameInput, setNicknameInput] = useState(guestNickname);
@@ -222,6 +223,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
         <OfficialSocialLinks placement="profile-header" />
       </div>
+
+      {ownerVerified && linkedAccount && <OwnerCommandCenter locale={locale} account={linkedAccount} onShop={onOpenOutfitShop} onWorld={()=>onSelectTab('town')} onRooms={()=>onSelectTab('multiplayer')}/>}
 
       {/* Account & Cloud Sync Card (Guest-first migration or active session controls) */}
       {(onOpenAccountSync || linkedAccount) && (
