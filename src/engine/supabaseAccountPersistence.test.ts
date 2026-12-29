@@ -233,3 +233,20 @@ test('production Supabase env requires independently checked project and positiv
     }
   }
 });
+
+test('owner QA capability only accepts the durable hashed-session role response', async () => {
+  const seen: unknown[] = [];
+  let response: unknown = {authorized:false};
+  const adapter = new SupabaseAccountPersistenceAdapter({
+    url:'https://catenglish-fixture.supabase.co',serviceKey:'sb_secret_fixture_not_real',
+    fetcher: async (_url,init) => { seen.push(JSON.parse(String(init?.body))); return Response.json(response); },
+  });
+  assert.equal(await adapter.readOwnerQaCapability('invalid'),false);
+  assert.equal(seen.length,0);
+  assert.equal(await adapter.readOwnerQaCapability('a'.repeat(64)),false);
+  response={authorized:'true'};
+  assert.equal(await adapter.readOwnerQaCapability('a'.repeat(64)),false);
+  response={authorized:true,users:[{secret:'not returned'}]};
+  assert.equal(await adapter.readOwnerQaCapability('a'.repeat(64)),true);
+  assert.deepEqual(seen[0],{p_token_hash:'a'.repeat(64),p_days:7,p_limit:1,p_offset:0});
+});

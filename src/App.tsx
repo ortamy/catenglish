@@ -46,6 +46,7 @@ import {
 import { CatTownView } from './components/CatTownView';
 import { DashboardView } from './components/DashboardView';
 import { LandingView } from './components/LandingView';
+import { OwnerQaLauncher } from './components/OwnerQaLauncher';
 import { GamesHubView } from './components/GamesHubView';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
 import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
@@ -3936,6 +3937,7 @@ export default function App() {
             </button>
           </div>
         )}
+      {linkedAccount && !isAnyGameFullscreen && <OwnerQaLauncher key={linkedAccount.playerId} authToken={authToken} locale={activeUiLocale} />}
       </WordLookupProvider>
     </I18nProvider>
       </LazyMotion>

@@ -224,6 +224,7 @@ async function startServer() {
   const growthRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 40 });
   const economyRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 80 });
   const diagnosticsRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 80 });
+  const ownerQaRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
   const authRegisterRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 30 });
   const authLoginRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 60 });
   const authSyncRateLimiter = createIpRateLimiter({ windowMs: 60_000, maxRequests: 180 });
@@ -395,6 +396,18 @@ async function startServer() {
 
   // No admin authority is accepted from email, nickname, request body or frontend.
   // The private SQL RPC rechecks a hashed, unexpired session and DB-managed role.
+  app.get('/api/admin/qa-capability', accountApi(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!enforceIpRateLimit(ownerQaRateLimiter, req, res)) return;
+    const { token } = extractSessionToken(req);
+    if (!token) { res.status(401).json({ authorized: false }); return; }
+    if (!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)) {
+      res.status(503).json({ authorized: false }); return;
+    }
+    const authorized = await accountAdapter.readOwnerQaCapability(crypto.createHash('sha256').update(token).digest('hex'));
+    res.status(authorized ? 200 : 403).json({ authorized });
+  }));
+
   app.get('/api/admin/studio', accountApi(async (req, res) => {
     if (!enforceIpRateLimit(diagnosticsRateLimiter, req, res)) return;
     const { token } = extractSessionToken(req);

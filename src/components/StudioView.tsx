@@ -80,7 +80,7 @@ export default function StudioView() {
     <header className="border-b border-slate-200 bg-white sticky top-0 z-10">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
         <a href="/?landing=0" className="inline-flex items-center gap-2 font-display font-bold text-lg whitespace-nowrap"><Cat className="h-6 w-6 text-emerald-600"/>CatEnglish <span className="text-xs font-semibold text-slate-500">Studio</span></a>
-        <div className="flex gap-2 items-center"><button className={button} onClick={()=>setRu(!ru)}>{ru?'EN':'RU'}</button><a className={button} href="/"><ArrowLeft size={15}/>{tr('App','Приложение')}</a>{status==='ready'||status==='denied'?<button className={button} disabled={busy} onClick={logout}>{tr('Exit','Выйти')}</button>:null}</div>
+        <div className="flex gap-2 items-center">{status==='ready'&&<a href="/owner-qa" className={button}>QA</a>}<button className={button} onClick={()=>setRu(!ru)}>{ru?'EN':'RU'}</button><a className={button} href="/"><ArrowLeft size={15}/>{tr('App','Приложение')}</a>{status==='ready'||status==='denied'?<button className={button} disabled={busy} onClick={logout}>{tr('Exit','Выйти')}</button>:null}</div>
       </div>
     </header>
     {status!=='ready'||!data ? <main className="max-w-md mx-auto px-4 py-16"><section className={card}>
