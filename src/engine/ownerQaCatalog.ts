@@ -1,0 +1,29 @@
+import { CAT_OUTFIT_CATALOG, CAT_OUTFIT_SETS, CAT_PERSONA_CATALOG } from './catOutfitShopEngine.ts';
+import { CAT_DECOR_CATALOG, CAT_EMOTE_CATALOG, CAT_STATE_CATALOG, CAT_TOY_CATALOG, CAT_WISH_CATALOG } from './catCareAndCatalogEngine.ts';
+import { CRYPTO_DROP_CATALOG } from './cryptoStoreEngine.ts';
+import type { ShopPreviewDescriptor } from '../three/shopInteractive3D';
+
+export interface QaCatalogEntry {
+  descriptor: ShopPreviewDescriptor;
+  name: string;
+  ruName?: string;
+  esName?: string;
+  accentHex: string;
+  price?: number;
+  crypto: boolean;
+}
+type CatalogSource = { id: string; name: string; ruName?: string; esName?: string; accentHex?: string; price?: number };
+function entries(kind: ShopPreviewDescriptor['kind'], source: readonly CatalogSource[]): QaCatalogEntry[] {
+  return source.map(item => ({
+    descriptor: { kind, id: item.id }, name: item.name, ruName: item.ruName, esName: item.esName,
+    accentHex: item.accentHex ?? '#6ED3A7', price: item.price, crypto: kind === 'crypto',
+  }));
+}
+export const QA_CATALOG: QaCatalogEntry[] = [
+  ...entries('set', CAT_OUTFIT_SETS), ...entries('outfit', CAT_OUTFIT_CATALOG),
+  ...entries('persona', CAT_PERSONA_CATALOG), ...entries('toy', CAT_TOY_CATALOG),
+  ...entries('emote', CAT_EMOTE_CATALOG), ...entries('decor', CAT_DECOR_CATALOG),
+  ...entries('wish', CAT_WISH_CATALOG), ...entries('state', CAT_STATE_CATALOG),
+  ...entries('crypto', CRYPTO_DROP_CATALOG),
+];
+export const qaCatalogKey = (entry: QaCatalogEntry) => entry.descriptor.kind + ':' + entry.descriptor.id;

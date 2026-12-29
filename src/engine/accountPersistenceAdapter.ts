@@ -519,6 +519,15 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
     return this.rpc('catenglish_platega_apply',{p_order:v.orderId,p_provider:v.providerId,p_amount:v.amount,p_currency:v.currency,p_status:v.status,p_event_key:eventKey});
   }
 
+  // Reuse the deployed server-authoritative Studio role check, without exposing its user rows.
+  async readOwnerQaCapability(tokenHash: string): Promise<boolean> {
+    if (!/^[a-f0-9]{64}$/.test(tokenHash)) return false;
+    const result = await this.rpc('catenglish_studio_read', {
+      p_token_hash: tokenHash, p_days: 7, p_limit: 1, p_offset: 0,
+    });
+    return !!result && typeof result === 'object' && (result as { authorized?: unknown }).authorized === true;
+  }
+
   async readStudio(tokenHash: string, days: number, offset: number): Promise<unknown> {
     if (!/^[a-f0-9]{64}$/.test(tokenHash)) return { authorized: false };
     const base = await this.rpc('catenglish_studio_read', {
