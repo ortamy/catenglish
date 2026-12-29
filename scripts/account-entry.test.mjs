@@ -5,6 +5,7 @@ import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { WebSocket } from 'ws';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/account-entry-preload.mjs', import.meta.url));
@@ -42,7 +43,7 @@ async function launch(empty, overrides = {}) {
     throw Error('Fixture server did not become ready: ' + diagnostic);
   };
   const request = (url, options = {}) => fetch(base + url, { ...options, signal: AbortSignal.timeout(5000) });
-  return { request, ready, exit, close, diagnostic: () => diagnostic };
+  return { base, request, ready, exit, close, diagnostic: () => diagnostic };
 }
 
 for (const [name, overrides, diagnosticPattern] of [
@@ -147,4 +148,92 @@ test('owner fitting HTTP entry persists separately across sessions; denies guest
     await server.request('/api/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${nextSession.token}`,'Content-Type':'application/json'},body:'{}'});
     assert.equal((await get(nextSession.token)).status,403);
   }finally{await server.close();}
+});
+
+test('real multiplayer websocket uses server identities and DB roles; forged claims, guest access and session replacement fail closed', {timeout: 60000}, async () => {
+  const server = await launch(false);
+  const peers = [];
+  const json=(body,headers={})=>({method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+  const join = {type:'room:join',roomId:'auth-fixture',playerId:'caller-chosen-admin-id',nickname:'FixtureCat',catPersona:'classic',equippedOutfits:[],professorAccessories:false,isVerifiedAdmin:true,isAccountLinked:true};
+  async function connect(token, origin=server.base) {
+    const ws = new WebSocket(server.base.replace('http:', 'ws:')+'/ws/multiplayer',{headers:{Origin:origin,...(token?{Cookie:'catenglish_session='+encodeURIComponent(token)}:{})}});
+    peers.push(ws);
+    const queue=[];
+    ws.on('message', data => queue.push(JSON.parse(String(data))));
+    await once(ws,'open');
+    const send = value => ws.send(JSON.stringify(value));
+    const take = async (predicate) => {
+      const until = Date.now()+5000;
+      while(Date.now()<until) {
+        const i = queue.findIndex(predicate);
+        if(i>=0) return queue.splice(i,1)[0];
+        await delay(15);
+      }
+      throw Error('Expected multiplayer event not received');
+    };
+    send(join);
+    const welcome = await take(x=>x.type==='room:welcome');
+    return {ws,send,take,welcome,id:welcome.selfPlayerId,self:welcome.players.find(p=>p.playerId===welcome.selfPlayerId)};
+  }
+  try {
+    assert.equal((await server.ready()).status,200);
+    const login = await server.request('/api/auth/login',json({email:'owner@example.invalid',password:'fixture-admin-password-only'}));
+    assert.equal(login.status,200); const admin=(await login.json()).token;
+    const otherLogin = await server.request('/api/auth/login',json({email:'legacy@example.invalid',password:'fixture-password-only'}));
+    assert.equal(otherLogin.status,200); const other=(await otherLogin.json()).token;
+    const owner = await connect(admin);
+    const guest = await connect();
+    const ordinary = await connect(other);
+    const cross = await connect(admin,'http://unrelated.invalid');
+    assert.equal(owner.self.isVerifiedAdmin,true);
+    for(const p of [guest,ordinary,cross]) {
+      assert.equal(p.self.isVerifiedAdmin,false);
+      assert.notEqual(p.id,owner.id);
+      assert.notEqual(p.id,join.playerId);
+      assert.ok(!JSON.stringify(p.welcome).includes(admin));
+    }
+    assert.equal(new Set([owner.id,guest.id,ordinary.id,cross.id]).size,4);
+    guest.send({type:'player:appearance',nickname:'FakeAdmin',catPersona:'classic',equippedOutfits:[],professorAccessories:false,isVerifiedAdmin:true});
+    assert.equal((await guest.take(e=>e.type==='player:updated'&&e.player.playerId===guest.id)).player.isVerifiedAdmin,false);
+    const command = {type:'moderation:apply',action:'jail',targetPlayerId:guest.id,reason:'Fixture moderation',durationSeconds:5};
+    guest.send({...command,targetPlayerId:ordinary.id});
+    assert.equal((await guest.take(e=>e.type==='moderation:error')).code,'FORBIDDEN');
+    owner.send(command);
+    const effect=await guest.take(e=>e.type==='moderation:state'&&e.playerId===guest.id&&e.effect==='jail');
+    assert.ok(effect.untilMs > Date.now());
+    assert.deepEqual(effect.anchor,guest.self.pos);
+    assert.equal((await owner.take(e=>e.type==='moderation:applied')).targetPlayerId,guest.id);
+    assert.equal((await guest.take(e=>e.type==='moderation:notice')).action,'jail');
+    guest.send({type:'player:move',pos:{x:999,y:999,z:999},yaw:0,action:'walk'});
+    await delay(100);
+    const anchored=await owner.take(e=>e.type==='player:moved'&&e.playerId===guest.id);
+    assert.deepEqual(anchored.pos,guest.self.pos);
+    await delay(1050);
+    owner.send({...command,action:'unjail',durationSeconds:undefined});
+    assert.equal((await guest.take(e=>e.type==='moderation:state'&&e.effect==='jail'&&e.untilMs===null)).untilMs,null);
+    await delay(1050);
+    owner.send({...command,action:'mute'});
+    await guest.take(e=>e.type==='moderation:state'&&e.effect==='mute');
+    guest.send({type:'chat:send',text:'muted fixture chat'});
+    await delay(1050);
+    owner.send({...command,action:'unmute',durationSeconds:undefined});
+    await guest.take(e=>e.type==='moderation:state'&&e.effect==='mute'&&e.untilMs===null);
+    guest.send({type:'chat:send',text:'unmuted fixture chat'});
+    assert.equal((await owner.take(e=>e.type==='chat:message'&&e.message.text==='unmuted fixture chat')).message.playerId,guest.id);
+    await delay(1100);
+    const guestClosed=once(guest.ws,'close');
+    owner.send({...command,action:'kick',durationSeconds:undefined});
+    assert.equal((await guestClosed)[0],4003);
+    const oldClosed = once(owner.ws,'close');
+    // Successful account switching in this browser invalidates the active room socket.
+    const switchAccount = await server.request('/api/auth/login',json({email:'legacy@example.invalid',password:'fixture-password-only'},{Cookie:'catenglish_session='+encodeURIComponent(admin)}));
+    assert.equal(switchAccount.status,200);
+    assert.equal((await oldClosed)[0],4001);
+    const switched = await connect((await switchAccount.json()).token);
+    assert.equal(switched.self.isVerifiedAdmin,false);
+    const logout = await server.request('/api/auth/logout',json({}, {Authorization:'Bearer '+admin}));
+    assert.equal(logout.status,200);
+    const revoked = await connect(admin);
+    assert.equal(revoked.self.isVerifiedAdmin,false);
+  } finally { for(const socket of peers) socket.terminate(); await server.close(); }
 });

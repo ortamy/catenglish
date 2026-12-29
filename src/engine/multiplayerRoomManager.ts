@@ -339,7 +339,8 @@ export class MultiplayerRoomManager {
 
   joinRoom(
     payload: Extract<ClientToServerEvent, { type: 'room:join' }>,
-    now = Date.now()
+    now = Date.now(),
+    verifiedAdmin = false
   ):
     | {
         ok: true;
@@ -466,6 +467,7 @@ export class MultiplayerRoomManager {
       score: existingPlayer?.score ?? 0,
       joinedAt: existingPlayer?.joinedAt ?? now,
       isAccountLinked: Boolean(payload.isAccountLinked),
+      isVerifiedAdmin: verifiedAdmin === true,
     };
 
     room.players.set(rawPlayerId, player);
@@ -634,6 +636,9 @@ export class MultiplayerRoomManager {
       return null;
     }
     room.lastMoveAtByPlayer.set(playerId, now);
+    if ((player.jailUntilMs ?? 0) > now) {
+      return { type: 'player:moved', playerId, pos: player.pos, yaw: player.yaw, action: 'idle' };
+    }
 
     const rawPos = payload.pos;
     if (
@@ -673,6 +678,23 @@ export class MultiplayerRoomManager {
       yaw,
       action,
     };
+  }
+
+  setVerifiedAdmin(roomId: string, playerId: string, isVerifiedAdmin: boolean): Extract<ServerToClientEvent, { type: 'player:updated' }> | null {
+    const player = this.rooms.get(roomId)?.players.get(playerId);
+    if (!player || player.isVerifiedAdmin === isVerifiedAdmin) return null;
+    player.isVerifiedAdmin = isVerifiedAdmin;
+    return { type: 'player:updated', player };
+  }
+
+  setModerationEffect(roomId: string, playerId: string, effect: 'jail' | 'mute', untilMs: number | null): Extract<ServerToClientEvent, { type: 'moderation:state' }> | null {
+    const player = this.rooms.get(roomId)?.players.get(playerId);
+    if (!player) return null;
+    if (effect === 'jail') {
+      player.jailUntilMs = untilMs ?? undefined;
+      if (untilMs !== null) player.action = 'idle';
+    } else player.muteUntilMs = untilMs ?? undefined;
+    return { type: 'moderation:state', playerId, effect, untilMs, ...(effect === 'jail' && untilMs !== null ? {anchor: {...player.pos}} : {}) };
   }
 
   handleUpdateAppearance(
