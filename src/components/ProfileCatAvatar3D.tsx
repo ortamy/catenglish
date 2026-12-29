@@ -13,6 +13,7 @@ import { CatHeadAvatar } from './CatHeadAvatar';
 
 interface ProfileCatAvatar3DProps {
   persona: CatPersonaId;
+  ownerAuraId?:import("../types/cryptoStore").CryptoItemId|null;
   equippedOutfits: CatOutfitId[];
   professorAccessories?: boolean;
   reducedMotion?: boolean;
@@ -22,6 +23,7 @@ interface ProfileCatAvatar3DProps {
 
 export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
   persona,
+  ownerAuraId=null,
   equippedOutfits,
   professorAccessories = false,
   reducedMotion = false,
@@ -91,7 +93,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     scene.add(hemiLight, keyLight, fillLight, rimLight);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);
-    camera.position.set(0.24, 1.34, 2.08);
+    camera.position.set(0.24, 1.34, ownerAuraId?3.5:2.08);
     camera.lookAt(0, 1.16, 0.03);
 
     const mats = createCatMaterialLibrary(
@@ -108,6 +110,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
     rig.pointerStick.visible = false;
     rig.applyAppearance({
       persona,
+      ownerAuraId,
       equippedOutfits,
       sceneProfessorMode: professorAccessories,
     });
@@ -195,6 +198,7 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
         pointerTargetRef.current.active = false;
       },
       onTick: (dt, elapsed) => {
+        rig.updateOwnerArchitectMotion(elapsed,dt,false,reducedMotionRef.current||staticSceneModeRef.current||isSoftwareGl);
         renderFrame(dt, elapsed);
       },
     });
@@ -215,19 +219,20 @@ export const ProfileCatAvatar3D: React.FC<ProfileCatAvatar3DProps> = ({
       envTex.dispose();
       renderer?.dispose();
     };
-  }, [webglUnavailable, contextLost, staticSceneMode]);
+  }, [webglUnavailable, contextLost, staticSceneMode,ownerAuraId]);
 
   useEffect(() => {
     const rig = rigRef.current;
     if (!rig) return;
     rig.applyAppearance({
       persona,
+      ownerAuraId,
       equippedOutfits,
       sceneProfessorMode: professorAccessories,
     });
     rig.pointerStick.visible = false;
     renderOnceRef.current?.();
-  }, [persona, equippedOutfits, professorAccessories]);
+  }, [persona, equippedOutfits, professorAccessories,ownerAuraId]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

@@ -237,6 +237,7 @@ type ChatMessageItem = MeowlandChatMessageItem;
 interface CatTownViewProps {
   progress: UserProgress;
   architectEquipped?: boolean;
+  ownerAppearance?: {persona:NonNullable<UserProgress["activeCatPersona"]>;outfits:NonNullable<UserProgress["equippedOutfitIds"]>;auraId?:import("../types/cryptoStore").CryptoItemId|null};
   guestNickname?: string;
   initialTarget?: {
     districtId?: GrandWorldDistrictId;
@@ -316,6 +317,7 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 export const CatTownView: React.FC<CatTownViewProps> = ({
   progress,
   architectEquipped = false,
+  ownerAppearance,
   guestNickname,
   initialTarget,
   onSpeak,
@@ -672,13 +674,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [progress]
   );
 
-  // A requested exclusive fitting is shown online only after the server verifies the role and saved fitting.
-  const renderedOutfits = useMemo(() => architectEquipped ? [OWNER_ARCHITECT_ID] : equippedOutfits,[architectEquipped,equippedOutfits]);
+  // Local role-only render; normal multiplayer payload below stays unchanged.
+  const renderedOutfits = useMemo(() => ownerAppearance?.outfits??(architectEquipped ? [OWNER_ARCHITECT_ID] : equippedOutfits),[ownerAppearance,architectEquipped,equippedOutfits]);
   const mp = useGrandWorldMultiplayer({
     enabled: selectedLocationId === 'grand-world',
     nickname: guestNickname ?? 'CatExplorer',
     catPersona: progress.activeCatPersona ?? 'classic',
-    equippedOutfits:renderedOutfits,
+    equippedOutfits:architectEquipped?[OWNER_ARCHITECT_ID]:equippedOutfits,
     professorAccessories: Boolean(progress.professorAccessories),
     equippedItemId: selectedLocationId === 'grand-world' ? inventoryState.equippedItemId : null,
     onAwardMultiplayerReward: (xp, coinsReward) => {
@@ -734,7 +736,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     },
   });
 
-  const liveRoomOutfits=mp.connectionState==='connected'?visibleRoomOutfits(mp.selfServerPlayer):mp.activeRoomId||mp.connectionState==='connecting'||mp.connectionState==='reconnecting'?equippedOutfits:renderedOutfits;
+  const roomConnected=mp.connectionState==='connected';
+  const roomPending=Boolean(mp.activeRoomId)||mp.connectionState==='connecting'||mp.connectionState==='reconnecting';
+  const roomVerified=roomConnected&&isVerifiedRoomAdmin(mp.selfServerPlayer);
+  const localOwnerAppearance=(!roomConnected&&!roomPending||roomVerified)?ownerAppearance:undefined;
+  const serverOutfits=visibleRoomOutfits(mp.selfServerPlayer);
+  // Exclusive regalia remains server-attested online; other owner visuals are local only.
+  const liveRoomOutfits=roomConnected?(localOwnerAppearance&&roomVerified&&!architectEquipped?localOwnerAppearance.outfits:serverOutfits):roomPending?equippedOutfits:renderedOutfits;
   const showArchitectBadge=mp.connectionState==='connected'?isVerifiedRoomAdmin(mp.selfServerPlayer)&&liveRoomOutfits.includes(OWNER_ARCHITECT_ID):architectEquipped&&!mp.activeRoomId;
   const selfModerationRef=useRef(mp.selfServerPlayer);selfModerationRef.current=mp.selfServerPlayer;
   const roomJailedNow=useCallback(()=>isJailed(selfModerationRef.current),[]);
@@ -2988,8 +2996,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                 <CatTownStage
                   key={activeLocationSpec.id}
                   locationId={activeLocationSpec.id}
-                  catPersona={progress.activeCatPersona ?? 'classic'}
+                  catPersona={localOwnerAppearance?.persona??progress.activeCatPersona??'classic'}
                   equippedOutfits={liveRoomOutfits}
+                  ownerAuraId={localOwnerAppearance?.auraId}
                   professorAccessories={progress.professorAccessories}
                   reducedMotion={progress.reducedMotion}
                   staticSceneMode={progress.staticSceneMode}

@@ -21,6 +21,10 @@ import {
   ToyBrick,
   X,
 } from 'lucide-react';
+import { OWNER_ARCHITECT_ID } from '../engine/ownerArchitect';
+import OwnerArchitectPreview3D from './OwnerArchitectPreview3D';
+import type { ShopPreviewDescriptor } from '../three/shopInteractive3D';
+import type { CatOutfitItem } from '../engine/catOutfitShopEngine';
 import { isKidsRestrictedTrack } from '../engine/dashboardBannerEngine';
 import { PromoBannerStack, PromoCountdownBar, useDailyPromoBanner } from './PromoBanner';
 import {
@@ -129,8 +133,11 @@ const SLOT_FILTERS: {
   { id: 'face', labelKey: 'shop.filter.face' },
 ];
 
+const ARCHITECT_SHOP_ITEM:CatOutfitItem={id:OWNER_ARCHITECT_ID,name:'Catenglish Architect',ruName:'Catenglish Architect',esName:'Catenglish Architect',slot:'top',rarity:'legendary',source:'starter',price:0,description:'Exclusive animated admin regalia',ruDescription:'Эксклюзивный анимированный костюм администратора',esDescription:'Traje animado exclusivo del administrador',accentHex:'#6ED3A7',keepsPinkBowVisible:false};
 interface CatOutfitShopViewProps {
   progress: UserProgress;
+  accountProgress?: UserProgress;
+  ownerAccess?: {busy:boolean;equippedArchitect:boolean;onEquip:(descriptor:ShopPreviewDescriptor)=>void};
   linkedAccount?: LinkedAccountSummary | null;
   authToken?: string | null;
   playerId?: string;
@@ -224,6 +231,8 @@ interface CatOutfitShopViewProps {
 
 export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   progress,
+  accountProgress=progress,
+  ownerAccess,
   linkedAccount,
   playerId = 'guest',
   requestedSection,
@@ -339,14 +348,15 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   const activePersona = progress.activeCatPersona ?? 'classic';
   const ownedOutfitSet = useMemo(() => {
     const s = new Set<CatOutfitId>(progress.ownedOutfitIds ?? []);
+    if(ownerAccess)s.add(OWNER_ARCHITECT_ID);
     if (progress.professorAccessories) {
       s.add('professor-set');
     }
     return s;
-  }, [progress.ownedOutfitIds, progress.professorAccessories]);
+  }, [progress.ownedOutfitIds, progress.professorAccessories, ownerAccess]);
 
   const effectiveEquipped = resolveEffectiveEquippedOutfits(progress);
-  const equippedOutfitSet = useMemo(() => new Set<CatOutfitId>(effectiveEquipped), [effectiveEquipped]);
+  const equippedOutfitSet = useMemo(() => new Set<CatOutfitId>(ownerAccess?.equippedArchitect?[OWNER_ARCHITECT_ID]:effectiveEquipped), [effectiveEquipped,ownerAccess?.equippedArchitect]);
 
   const ownedToyIds = useMemo(() => resolveOwnedToyIds(progress), [progress.ownedToyIds]);
   const ownedEmoteIds = useMemo(() => resolveOwnedEmoteIds(progress), [progress.ownedEmoteIds]);
@@ -366,7 +376,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       ? progress.activeStateId
       : STARTER_STATE_ID;
 
-  const careStatus = useMemo(() => computeCareStatus(progress), [progress]);
+  const careStatus = useMemo(() => computeCareStatus(accountProgress), [accountProgress]);
   const activeStory = useMemo(
     () => pickNextLostToyStory(careStatus.care),
     [careStatus.care]
@@ -440,12 +450,12 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
   const filteredOutfits = useMemo(
     () =>
       filterShopOutfits({
-        catalog: CAT_OUTFIT_CATALOG,
+        catalog: ownerAccess?[ARCHITECT_SHOP_ITEM,...CAT_OUTFIT_CATALOG]:CAT_OUTFIT_CATALOG,
         criteria: filterCriteria,
         ownedOutfitSet,
         progress,
       }),
-    [filterCriteria, ownedOutfitSet, progress]
+    [filterCriteria, ownedOutfitSet, progress,ownerAccess]
   );
 
   const setQuotes = useMemo(
@@ -616,6 +626,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
 
   return (
     <div data-testid="cat-outfit-shop-view" className="w-full space-y-5">
+      {ownerAccess&&<div data-testid="owner-unified-access" role="status" className="flex items-center gap-2 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200 p-3 text-xs font-semibold">
+        <Crown size={16} className="shrink-0"/> ADMIN ∞ · {ownerAccess.busy?(locale==='ru'?'Сохранение…':locale==='es'?'Guardando…':'Saving…'):(locale==='ru'?'Все предметы доступны. Экипировка без списаний.':locale==='es'?'Todos los objetos disponibles. Equipa sin cargos.':'All items available. Equip without charges.')}
+      </div>}
       {/* Decluttered Full-Width Page Header (Buttons inline with title/subtitle on sm+, stacked below on <sm) */}
       <div className="bg-white dark:bg-[var(--surface-card)] rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
         <div className="min-w-0 flex-1">
@@ -788,8 +801,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
       {/* Companion Persona Switcher (Classic Cat / Pink Teacher Cat) */}
       <ShopPersonaSwitcher
         activePersona={activePersona}
-        onSelectPersona={onSelectPersona}
+        onSelectPersona={persona=>ownerAccess?ownerAccess.onEquip({kind:'persona',id:persona}):onSelectPersona(persona)}
         onPersonaChanged={(nextPersona) => {
+          if(ownerAccess)return;
           onMeow?.();
           setFeedback({
             message:
@@ -1380,8 +1394,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                               <button
                                 type="button"
                                 data-testid={`shop-set-action-btn-${set.id}`}
-                                disabled={!isFullyOwned && !canBuyRemainingShop}
+                                disabled={ownerAccess?.busy||(!isFullyOwned && !canBuyRemainingShop)}
                                 onClick={() => {
+                                  if(ownerAccess){ownerAccess.onEquip({kind:'set',id:set.id});return;}
                                   const res = onPurchaseOrToggleOutfitSet(set.id);
                                   if (res.purchased) {
                                     onMeow?.();
@@ -1522,7 +1537,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                     >
                       <div className="space-y-3">
                         <div className="relative h-44 rounded-xl border border-slate-200 dark:border-white/10 bg-gradient-to-b from-[#e2ebe5] via-[#eef4f0] to-[#d8e7de] dark:from-[#1b252d] dark:via-[#161e24] dark:to-[#11171c] overflow-hidden">
-                          <Interactive3DItemPreview
+                          {item.id===OWNER_ARCHITECT_ID&&ownerAccess?<OwnerArchitectPreview3D persona={activePersona} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/>:<Interactive3DItemPreview
                             descriptor={{ kind: 'outfit', id: item.id }}
                             accentHex={item.accentHex}
                             reducedMotion={progress.reducedMotion}
@@ -1530,7 +1545,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                             testId={`shop-item-3d-preview-${item.id}`}
                             fallbackTestId={`shop-item-3d-preview-fallback-${item.id}`}
                             ariaLabel={`${item.name} 3D model`}
-                          />
+                          />}
                         </div>
 
                         <div>
@@ -1598,8 +1613,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         <button
                           type="button"
                           data-testid={`shop-outfit-btn-${item.id}`}
-                          disabled={!canTrigger}
+                          disabled={ownerAccess?.busy||!canTrigger}
                           onClick={() => {
+                            if(ownerAccess){ownerAccess.onEquip({kind:'outfit',id:item.id});return;}
                             const res = onPurchaseOrToggleOutfit(item.id);
                             if (res.purchased) {
                               onMeow?.();
@@ -1740,8 +1756,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <button
                             type="button"
                             data-testid={`shop-toy-btn-${toy.id}`}
-                            disabled={!canTrigger}
+                            disabled={ownerAccess?.busy||!canTrigger}
                             onClick={() => {
+                              if(ownerAccess){ownerAccess.onEquip({kind:'toy',id:toy.id});return;}
                               const res = onPurchaseOrToggleToy(toy.id);
                               if (res.purchased || res.equipped) {
                                 onMeow?.();
@@ -1875,7 +1892,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                         <button
                           type="button"
                           data-testid={`shop-emote-btn-${emote.id}`}
-                          disabled={!canTrigger}
+                          disabled={ownerAccess?.busy||!canTrigger}
                           onClick={() => {
                             if (isOwned) {
                               onMeow?.();
@@ -2010,8 +2027,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <button
                             type="button"
                             data-testid={`shop-wish-btn-${wish.id}`}
-                            disabled={!canTrigger}
+                            disabled={ownerAccess?.busy||!canTrigger}
                             onClick={() => {
+                              if(ownerAccess){ownerAccess.onEquip({kind:'wish',id:wish.id});return;}
                               const res = onPurchaseOrToggleWish(wish.id);
                               if (res.purchased || res.activated) {
                                 onMeow?.();
@@ -2158,8 +2176,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <button
                             type="button"
                             data-testid={`shop-state-btn-${st.id}`}
-                            disabled={!canTrigger}
+                            disabled={ownerAccess?.busy||!canTrigger}
                             onClick={() => {
+                              if(ownerAccess){ownerAccess.onEquip({kind:'state',id:st.id});return;}
                               const res = onPurchaseOrToggleState(st.id);
                               if (res.purchased || res.activated) {
                                 onMeow?.();
@@ -2308,8 +2327,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <button
                             type="button"
                             data-testid={`shop-decor-btn-${decor.id}`}
-                            disabled={!canTrigger}
+                            disabled={ownerAccess?.busy||!canTrigger}
                             onClick={() => {
+                              if(ownerAccess){ownerAccess.onEquip({kind:'decor',id:decor.id});return;}
                               const res = onPurchaseOrToggleDecor(decor.id);
                               if (res.purchased || res.equipped) {
                                 onMeow?.();
@@ -2430,6 +2450,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1 leading-relaxed">
                             {item.tagline}
                           </p>
+                          {ownerAccess&&<p className="text-xs text-emerald-800 dark:text-emerald-300 mt-1" data-testid={`owner-crypto-support-${item.id}`}>{item.category==='accessories-auras'?(locale==='ru'?'Видно на коте':locale==='es'?'Visible en el gato':'Visible on cat'):(locale==='ru'?'Слот сохранён · визуал только в превью':locale==='es'?'Selección guardada · solo vista previa':'Saved slot · preview visuals only')}</p>}
                         </div>
                       </div>
 
@@ -2460,7 +2481,9 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                           <button
                             type="button"
                             data-testid={`crypto-equip-btn-${item.id}`}
+                            disabled={ownerAccess?.busy}
                             onClick={() => {
+                              if(ownerAccess){ownerAccess.onEquip({kind:'crypto',id:item.id});return;}
                               onToggleEquipCryptoItem?.(item.id);
                               onMeow?.();
                               setFeedback({
@@ -2476,7 +2499,7 @@ export const CatOutfitShopView: React.FC<CatOutfitShopViewProps> = ({
                                 : 'border border-emerald-500 text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/45 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
                             }`}
                           >
-                            {isEquipped ? t('shop.equipped') : t('shop.equip')}
+                            {ownerAccess&&item.category!=='accessories-auras'?(isEquipped?(locale==='ru'?'Выбрано':locale==='es'?'Elegido':'Selected'):(locale==='ru'?'Выбрать':locale==='es'?'Elegir':'Select')):(isEquipped?t('shop.equipped'):t('shop.equip'))}
                           </button>
                         ) : (
                           <button

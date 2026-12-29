@@ -90,6 +90,7 @@ interface CatStageProps {
   professorAccessories?: boolean;
   catPersona?: CatPersonaId;
   equippedOutfits?: CatOutfitId[];
+  ownerAuraId?:import("../types/cryptoStore").CryptoItemId|null;
   activeToyId?: CatToyId | null;
   equippedDecorIds?: CatDecorId[];
   reactionNonce?: number;
@@ -206,6 +207,7 @@ export const CatStage: React.FC<CatStageProps> = ({
   professorAccessories = false,
   catPersona = 'classic',
   equippedOutfits = [],
+  ownerAuraId=null,
   activeToyId = null,
   equippedDecorIds = [],
   reactionNonce = 0,
@@ -348,6 +350,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     professorAccessories,
     catPersona,
     equippedOutfits,
+    ownerAuraId,
     activeToyId,
     equippedDecorIds,
     reducedMotion: effectiveReducedMotion,
@@ -434,6 +437,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.professorAccessories = professorAccessories;
     stateRef.current.catPersona = catPersona;
     stateRef.current.equippedOutfits = equippedOutfits;
+    stateRef.current.ownerAuraId=ownerAuraId;
     stateRef.current.activeToyId = activeToyId;
     stateRef.current.equippedDecorIds = equippedDecorIds;
     stateRef.current.reducedMotion = effectiveReducedMotion;
@@ -450,7 +454,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     stateRef.current.cameraAngle = cameraAngle;
     stateRef.current.thinkingBubble = thinkingBubble;
 
-    const nextAppearanceKey = `${catPersona}|${Boolean(professorAccessories)}|${equippedOutfits.join(',')}`;
+    const nextAppearanceKey = `${catPersona}|${Boolean(professorAccessories)}|${equippedOutfits.join(',')}|${ownerAuraId??''}`;
     if (stateRef.current.lastAppearanceKey !== nextAppearanceKey) {
       stateRef.current.lastAppearanceKey = nextAppearanceKey;
       forceRenderFrameRef.current?.();
@@ -575,6 +579,7 @@ export const CatStage: React.FC<CatStageProps> = ({
     professorAccessories,
     catPersona,
     equippedOutfits,
+    ownerAuraId,
     activeToyId,
     equippedDecorIds,
     reactionNonce,
@@ -1345,6 +1350,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       primaryCat.applyAppearance({
         persona: s.catPersona,
         equippedOutfits: s.equippedOutfits,
+        ownerAuraId:s.ownerAuraId,
         sceneProfessorMode: Boolean(spec.professorMode || s.professorAccessories),
         sceneHat: !activeWordPlan && spec.propItem === 'hat',
         sceneHeadphones: Boolean(spec.showHeadphones),
@@ -2248,6 +2254,7 @@ export const CatStage: React.FC<CatStageProps> = ({
       primaryCat.applyAppearance({
         persona: s.catPersona,
         equippedOutfits: s.equippedOutfits,
+        ownerAuraId:s.ownerAuraId,
         sceneProfessorMode: Boolean(spec.professorMode || s.professorAccessories),
         sceneHat: !activeWordPlan && spec.propItem === 'hat',
         sceneHeadphones: Boolean(spec.showHeadphones),

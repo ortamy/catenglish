@@ -191,7 +191,7 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_studio_business_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply' | 'catenglish_owner_fitting_read' | 'catenglish_owner_fitting_write', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_studio_business_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply' | 'catenglish_owner_fitting_read' | 'catenglish_owner_fitting_write' | 'catenglish_owner_loadout_read' | 'catenglish_owner_loadout_write', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -231,6 +231,15 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   writeOwnerFitting(tokenHash: string, descriptor:{kind:string;id:string}|null): Promise<unknown> {
     if (!/^[a-f0-9]{64}$/.test(tokenHash)) return Promise.resolve({authorized:false});
     return this.rpc('catenglish_owner_fitting_write',{p_token_hash:tokenHash,p_kind:descriptor?.kind??null,p_item_id:descriptor?.id??null});
+  }
+
+  readOwnerLoadout(tokenHash:string):Promise<unknown>{
+    if(!/^[a-f0-9]{64}$/.test(tokenHash))return Promise.resolve({authorized:false});
+    return this.rpc('catenglish_owner_loadout_read',{p_token_hash:tokenHash});
+  }
+  writeOwnerLoadout(tokenHash:string,loadout:{kind:string;id:string}[]):Promise<unknown>{
+    if(!/^[a-f0-9]{64}$/.test(tokenHash))return Promise.resolve({authorized:false});
+    return this.rpc('catenglish_owner_loadout_write',{p_token_hash:tokenHash,p_loadout:loadout});
   }
 
   // Reuse the deployed server-authoritative Studio role check, without exposing its user rows.

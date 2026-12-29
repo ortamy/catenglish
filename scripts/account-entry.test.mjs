@@ -249,3 +249,41 @@ test('real multiplayer websocket uses server identities and DB roles; forged cla
     assert.ok(!revoked.self.equippedOutfits.includes('owner-architect'));
   } finally { for(const socket of peers) socket.terminate(); await server.close(); }
 });
+
+test('owner loadout HTTP: real multi-slot persistence, legacy compatibility, role denial and no purchased ownership', {timeout:55000}, async()=>{
+  const server=await launch(false);
+  const login=(email,password)=>server.request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  const auth=token=>({headers:{Authorization:`Bearer ${token}`}});
+  const get=token=>server.request('/api/admin/owner-loadout',auth(token));
+  const put=(token,loadout)=>server.request('/api/admin/owner-loadout',{method:'PUT',headers:{...auth(token).headers,'Content-Type':'application/json'},body:JSON.stringify({loadout})});
+  try{
+    await server.ready();
+    assert.equal((await server.request('/api/admin/owner-loadout')).status,401);
+    const ordinary=await(await login('legacy@example.invalid','fixture-password-only')).json();
+    const owner=await(await login('owner@example.invalid','fixture-admin-password-only')).json();
+    const arch={kind:'outfit',id:'owner-architect'},aura={kind:'crypto',id:'aurora-halo-ring'};
+    const loadout=[arch,aura,{kind:'crypto',id:'starlight-pawprints'}];
+    assert.equal((await get(ordinary.token)).status,403);
+    assert.equal((await put(ordinary.token,loadout)).status,403);
+    const legacy=await server.request('/api/admin/owner-fitting',{method:'PUT',headers:{...auth(owner.token).headers,'Content-Type':'application/json'},body:JSON.stringify({descriptor:arch})});
+    assert.equal(legacy.status,200);
+    assert.deepEqual(await(await get(owner.token)).json(),{authorized:true,loadout:[arch]});
+    assert.equal((await put(owner.token,[{kind:'crypto',id:'made-up'}])).status,400);
+    assert.equal((await put(owner.token,[aura,aura])).status,400);
+    assert.deepEqual(await(await put(owner.token,loadout)).json(),{authorized:true,loadout});
+    assert.equal((await server.request('/api/admin/owner-fitting',{method:'PUT',headers:{...auth(owner.token).headers,'Content-Type':'application/json'},body:JSON.stringify({descriptor:null})})).status,400);
+    const next=await(await login('owner@example.invalid','fixture-admin-password-only')).json();
+    assert.deepEqual(await(await get(next.token)).json(),{authorized:true,loadout});
+    assert.deepEqual(await(await server.request('/api/admin/owner-fitting',auth(next.token))).json(),{authorized:true,descriptor:arch});
+    assert.equal(next.progress.coins,owner.progress.coins);
+    assert.deepEqual(next.progress.ownedOutfitIds,owner.progress.ownedOutfitIds);
+    assert.deepEqual(next.progress.ownedCryptoItemIds,owner.progress.ownedCryptoItemIds);
+    const cookie=await login('owner@example.invalid','fixture-admin-password-only');
+    const cross=await server.request('/api/admin/owner-loadout',{method:'PUT',headers:{Cookie:cookie.headers.get('set-cookie').split(';')[0],Origin:'https://evil.example.invalid','Content-Type':'application/json'},body:JSON.stringify({loadout:[]})});
+    assert.equal(cross.status,403);
+    assert.deepEqual(await(await put(next.token,[aura])).json(),{authorized:true,loadout:[aura]});
+    assert.deepEqual(await(await server.request('/api/admin/owner-fitting',auth(next.token))).json(),{authorized:true,descriptor:null});
+    await server.request('/api/auth/logout',{method:'POST',headers:{...auth(next.token).headers,'Content-Type':'application/json'},body:'{}'});
+    assert.equal((await get(next.token)).status,403);
+  }finally{await server.close();}
+});

@@ -174,6 +174,7 @@ interface CatTownStageProps {
   locationId: TownLocationId;
   catPersona: CatPersonaId;
   equippedOutfits: CatOutfitId[];
+  ownerAuraId?:import("../types/cryptoStore").CryptoItemId|null;
   professorAccessories?: boolean;
   reducedMotion?: boolean;
   staticSceneMode?: boolean;
@@ -336,6 +337,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
   locationId,
   catPersona,
   equippedOutfits,
+  ownerAuraId=null,
   professorAccessories = false,
   reducedMotion = false,
   staticSceneMode = false,
@@ -450,6 +452,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     locationId,
     catPersona,
     equippedOutfits,
+    ownerAuraId,
     professorAccessories,
     reducedMotion,
     staticSceneMode,
@@ -581,6 +584,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     s.locationId = locationId;
     s.catPersona = catPersona;
     s.equippedOutfits = equippedOutfits;
+    s.ownerAuraId=ownerAuraId;
     s.professorAccessories = professorAccessories;
     s.reducedMotion = reducedMotion;
     if (reducedMotion) {
@@ -867,6 +871,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
     locationId,
     catPersona,
     equippedOutfits,
+    ownerAuraId,
     professorAccessories,
     reducedMotion,
     staticSceneMode,
@@ -1495,6 +1500,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       playerCat.applyAppearance({
         persona: s.catPersona,
         equippedOutfits: s.equippedOutfits,
+        ownerAuraId:s.ownerAuraId,
         sceneProfessorMode: s.professorAccessories,
       });
       playerHeldItem.setEquippedItem(s.equippedItemId ?? null);
