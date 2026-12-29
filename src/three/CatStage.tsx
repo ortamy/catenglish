@@ -1,3 +1,4 @@
+import { createEatFishSample, createEatFishPoseRenderer, sampleEatFishDoubleTake, isFirstLessonFishDoubleTake } from './eatFishDoubleTake';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../context/I18nContext';
 import * as THREE from 'three';
@@ -743,6 +744,9 @@ export const CatStage: React.FC<CatStageProps> = ({
 
     const maxAniso = isSoftwareGl ? 1 : renderer.capabilities.getMaxAnisotropy();
     const mats = createCatMaterialLibrary(maxAniso);
+    const eatFishSample = createEatFishSample();
+    let fishPoseActive = false;
+    const applyEatFishPose = createEatFishPoseRenderer();
     const primaryCat = buildCatRig(mats, 'primary');
     const companionA = buildCatRig(mats, 'companionA');
     const companionB = buildCatRig(mats, 'companionB');
@@ -1328,7 +1332,8 @@ export const CatStage: React.FC<CatStageProps> = ({
 
       const catPose = motion.catAtProgress(p, _targetCatPos);
 
-      if (reduced || s.paused) {
+      const fishPose = !activeWordPlan && isFirstLessonFishDoubleTake(spec);
+      if (reduced || s.paused || fishPose) {
         primaryCat.root.position.copy(_targetCatPos);
         primaryCat.root.rotation.y = catPose.rotY;
         primaryCat.root.scale.setScalar(catPose.scale);
@@ -2130,6 +2135,10 @@ export const CatStage: React.FC<CatStageProps> = ({
       primaryCat.leftEar.rotation.z = baseEarAngle + earWiggle;
       primaryCat.rightEar.rotation.z = -baseEarAngle - earWiggle;
 
+      if (fishPose) {
+        applyEatFishPose(primaryCat, diorama.toyFishGroup, sampleEatFishDoubleTake(p, reduced, eatFishSample));
+      }
+      fishPoseActive = fishPose;
       controls.update();
       renderer.render(threeScene, camera);
 
@@ -2266,6 +2275,20 @@ export const CatStage: React.FC<CatStageProps> = ({
           (spec.sceneId === 'two-cats-exchange' && spec.action === 'giveObject'));
       primaryCat.pawBrushGroup.visible = isBrushingWithPaw;
       companionA.hatGroup.visible = false;
+      const forceFishPose = !activeWordPlan && isFirstLessonFishDoubleTake(spec);
+      if (fishPoseActive && !forceFishPose) {
+        // Static/paused transition out of the opt-in shot: don't retain the
+        // bowed/eating expression on a different lesson scene.
+        primaryCat.bodyPivot.rotation.set(0, 0, 0);
+        primaryCat.headGroup.rotation.set(pose.pitch ?? 0, 0, pose.roll ?? 0);
+        primaryCat.leftEye.scale.y = primaryCat.rightEye.scale.y = 1;
+        primaryCat.leftEar.rotation.z = .28;
+        primaryCat.rightEar.rotation.z = -.28;
+        primaryCat.leftArm.rotation.set(0, 0, -.1);
+        primaryCat.rightArm.rotation.set(0, 0, .1);
+        primaryCat.tailPivot.rotation.set(0, 0, 0);
+      }
+      fishPoseActive = forceFishPose;
       const forcedTired = activeWordPlan
         ? computeTiredPosture({ ...spec, action: 'idle', mood: 'idle' }, 0)
         : computeTiredPosture(spec, p);
@@ -2377,7 +2400,9 @@ export const CatStage: React.FC<CatStageProps> = ({
           (spec.sceneId === 'fish-meal' && !isEmptyFishMeal) ||
           (Boolean(spec.showToyItem) && !spec.propItem));
       // Static learning previews use the same anchored prop transforms as the live loop.
-      if (groundedInitialFrame && spec.sceneId === 'fish-meal' && diorama.toyFishGroup.visible) {
+      if (forceFishPose) {
+        applyEatFishPose(primaryCat, diorama.toyFishGroup, sampleEatFishDoubleTake(p, s.reducedMotion, eatFishSample));
+      } else if (groundedInitialFrame && spec.sceneId === 'fish-meal' && diorama.toyFishGroup.visible) {
         diorama.toyFishGroup.position.set(0.68, 0.25, 0.45);
         diorama.toyFishGroup.rotation.set(0, 0.4, 0);
         diorama.toyFishGroup.scale.setScalar(0.95);
