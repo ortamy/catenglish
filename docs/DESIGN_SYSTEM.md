@@ -29,3 +29,6 @@ This document defines the canonical design tokens, typography hierarchy, compone
 
 ## Kids-first layout
 The child shell keeps brand mint, white cards and rounded forms with high contrast. Lesson scenes fill the largest region; one instruction at a time, three choices, minimum 48px touch targets, four navigation items, positive retry feedback, and no time-pressure or economy. Parent controls expose language, voice and reduced motion. Render existing Three.js first, or use an equivalent static 3D frame on unavailable WebGL. Do not add long rule paragraphs, telemetry, or additional visible actions to the lesson player.
+
+## Landing header
+Three equal-side grid tracks on desktop keep the wordmark centered independently of the social and support controls. The five official social links stay left; the existing SOL support address stays right. Narrow layouts center the wordmark on its own row and wrap the two action groups without clipping. The support pill keeps the full original SOL glyph and abbreviated wallet address unchanged across idle, copied and failed states. Only the fixed-size trailing icon changes, with an accessible localized status; copying never initiates a payment. Regression: `scripts/test_landing_header_browser.py` (local preview only).

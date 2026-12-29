@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   Volume2,
@@ -51,6 +52,10 @@ interface LandingViewProps {
   onMeow: (mood?: 'friendly' | 'happy' | 'curious') => void;
   onSpeak: (text: string) => void;
 }
+
+// Public support address only; copying it never starts a payment.
+const SOL_SUPPORT_ADDRESS = '2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV';
+const SOL_SUPPORT_SHORT = '2xDKi...hdRV';
 
 const DEMO_PHRASE = 'The cat is in the box';
 const DEMO_CAT_IN_BOX_SCENE = FIRST_60S_PROMPTS_BY_LEVEL.A1[0].scene;
@@ -128,6 +133,55 @@ export const LandingView: React.FC<LandingViewProps> = ({
   const [stageReplayNonce, setStageReplayNonce] = useState(0);
   const [stageReactionNonce, setStageReactionNonce] = useState(0);
   const [hoveredCardId, setHoveredCardId] = useState<AppTab | null>(null);
+  const [solCopyStatus, setSolCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const solCopyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const solCopyAttempt = useRef(0);
+
+  useEffect(() => () => {
+    solCopyAttempt.current += 1;
+    if (solCopyTimer.current !== null) clearTimeout(solCopyTimer.current);
+  }, []);
+
+  const handleCopySol = async () => {
+    const attempt = ++solCopyAttempt.current;
+    if (solCopyTimer.current !== null) clearTimeout(solCopyTimer.current);
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(SOL_SUPPORT_ADDRESS);
+        copied = true;
+      }
+    } catch {
+      // If permission is denied, try the legacy clipboard method below.
+    }
+    if (attempt !== solCopyAttempt.current) return;
+    if (!copied) {
+      const previousFocus = document.activeElement;
+      const ta = document.createElement('textarea');
+      ta.value = SOL_SUPPORT_ADDRESS;
+      ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      try {
+        ta.focus({ preventScroll: true });
+        ta.select();
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        ta.remove();
+        if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+      }
+    }
+    setSolCopyStatus(copied ? 'copied' : 'failed');
+    solCopyTimer.current = setTimeout(() => {
+      setSolCopyStatus('idle');
+      solCopyTimer.current = null;
+    }, 1800);
+  };
+  const solCopyError = locale === 'ru' ? 'Не удалось скопировать' : locale === 'es' ? 'No se pudo copiar' : 'Could not copy';
+  const solCopyLabel = locale === 'ru' ? 'Скопировать адрес Solana' : locale === 'es' ? 'Copiar dirección Solana' : 'Copy Solana address';
+
 
   const isReturning =
     progress.xp > 0 ||
@@ -240,75 +294,45 @@ export const LandingView: React.FC<LandingViewProps> = ({
       {/* ═══ HERO (100dvh, strictly single focus + live 3D Meowland parade) ═══ */}
       <section className="relative min-h-[100dvh] flex flex-col justify-between bg-[#f8faf9] dark:bg-[var(--surface-canvas)]">
         {/* Brand, official public links and compact support shortcut for the full course. */}
-        <header className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2.5">
+        <header data-testid="landing-header" className="relative z-10 w-full max-w-6xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <div data-testid="landing-brand" className="col-span-full sm:col-span-1 sm:col-start-2 sm:row-start-1 justify-self-center inline-flex items-center gap-2.5">
             <CatBrandMark className="w-7 h-7 shrink-0" />
             <span className="font-display font-semibold text-base sm:text-lg tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Catenglish
             </span>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="justify-self-center min-[400px]:justify-self-start sm:col-start-1 sm:row-start-1">
             <OfficialSocialLinks placement="landing-header" />
-            {/* Compact SOL crypto support button with Solana logo and subtle glow */}
-          <button
-            type="button"
-            id="crypto-support-sol-btn"
-            title="SOL — 2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV"
-            aria-label="SOL crypto support address: 2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV. Click to copy."
-            onClick={async () => {
-              const solAddr = '2xDKi2QdqGfsGEA76B57F1skKkDjpqT5rAxk8AeWhdRV';
-              try {
-                if (navigator.clipboard?.writeText) {
-                  await navigator.clipboard.writeText(solAddr);
-                } else {
-                  const ta = document.createElement('textarea');
-                  ta.value = solAddr;
-                  ta.style.position = 'fixed';
-                  ta.style.opacity = '0';
-                  document.body.appendChild(ta);
-                  ta.focus();
-                  ta.select();
-                  document.execCommand('copy');
-                  document.body.removeChild(ta);
-                }
-              } catch {
-                // fallback ignored
-              }
-              const btn = document.getElementById('crypto-support-sol-btn');
-              if (btn) {
-                const innerContainer = btn.querySelector('.sol-btn-content');
-                if (innerContainer) {
-                  innerContainer.innerHTML = `
-                    <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                    <span class="font-medium text-slate-900 dark:text-slate-100">Copied</span>
-                  `;
-                  setTimeout(() => {
-                    innerContainer.innerHTML = `
-                      <svg class="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" viewBox="0 0 391.5 315.8" fill="currentColor">
-                        <path d="M58.4 251.5c-4.4 4.4-4.4 11.5 0 15.9l36.3 36.3c4.4 4.4 11.5 4.4 15.9 0l239.5-239.5c4.4-4.4 4.4-11.5 0-15.9L313.8 32c-4.4-4.4-11.5-4.4-15.9 0L58.4 251.5z"/>
-                        <path d="M58.4 148.5c-4.4 4.4-4.4 11.5 0 15.9l121.2 121.2c4.4 4.4 11.5 4.4 15.9 0l36.3-36.3c4.4-4.4 4.4-11.5 0-15.9L110.6 96.3c-4.4-4.4-11.5-4.4-15.9 0L58.4 148.5z"/>
-                        <path d="M333.1 64.3c-4.4-4.4-11.5-4.4-15.9 0L196 185.6c-4.4 4.4-4.4 11.5 0 15.9l36.3 36.3c4.4 4.4 11.5 4.4 15.9 0l121.2-121.2c4.4-4.4 4.4-11.5 0-15.9l-36.3-36.3z"/>
-                      </svg>
-                      <span class="font-mono tabular-nums text-slate-800 dark:text-slate-200">2xDKi...hdRV</span>
-                      <svg class="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    `;
-                  }, 1800);
-                }
-              }
-            }}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border border-emerald-300/60 dark:border-emerald-700/50 bg-white/90 dark:bg-[var(--surface-card)] hover:bg-emerald-50/50 dark:hover:bg-[var(--surface-hover)] text-xs font-medium text-slate-800 dark:text-slate-100 tracking-tight transition-all shadow-[0_0_15px_rgba(16,185,129,0.18)] hover:shadow-[0_0_20px_rgba(16,185,129,0.32)] cursor-pointer select-none whitespace-nowrap shrink-0"
-          >
-            <span className="sol-btn-content inline-flex items-center gap-2">
-              <svg className="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" role="img" viewBox="0 0 24 24" fill="currentColor">
+          </div>
+          <div className="justify-self-center min-[400px]:justify-self-end sm:col-start-3 sm:row-start-1">
+            <button
+              type="button"
+              id="crypto-support-sol-btn"
+              title={`SOL — ${SOL_SUPPORT_ADDRESS}`}
+              aria-label={`${solCopyLabel}: ${SOL_SUPPORT_ADDRESS}`}
+              data-copy-status={solCopyStatus}
+              onClick={handleCopySol}
+              className="inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-3.5 rounded-full border border-emerald-300/60 dark:border-emerald-700/50 bg-white/90 dark:bg-[var(--surface-card)] hover:bg-emerald-50/50 dark:hover:bg-[var(--surface-hover)] text-xs font-medium text-slate-800 dark:text-slate-100 tracking-tight transition-colors shadow-[0_0_15px_rgba(16,185,129,0.18)] hover:shadow-[0_0_20px_rgba(16,185,129,0.32)] cursor-pointer select-none whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            >
+              <svg className="w-4 h-4 shrink-0 text-slate-900 dark:text-slate-100" aria-hidden="true" data-testid="landing-sol-symbol" viewBox="0 0 24 24" fill="currentColor">
                 <path d="m23.876 18.031l-3.962 4.14a.9.9 0 0 1-.306.21a.9.9 0 0 1-.367.074H.46a.47.47 0 0 1-.252-.073a.45.45 0 0 1-.17-.196a.44.44 0 0 1-.031-.255a.44.44 0 0 1 .117-.23l3.965-4.139a.9.9 0 0 1 .305-.21a.9.9 0 0 1 .366-.075h18.78a.47.47 0 0 1 .252.074a.45.45 0 0 1 .17.196a.44.44 0 0 1 .031.255a.44.44 0 0 1-.117.23m-3.962-8.335a.9.9 0 0 0-.306-.21a.9.9 0 0 0-.367-.075H.46a.47.47 0 0 0-.252.073a.45.45 0 0 0-.17.197a.44.44 0 0 0-.031.254a.44.44 0 0 0 .117.23l3.965 4.14a.9.9 0 0 0 .305.21a.9.9 0 0 0 .366.074h18.78a.47.47 0 0 0 .252-.073a.45.45 0 0 0 .17-.196a.44.44 0 0 0 .031-.255a.44.44 0 0 0-.117-.23zM.46 6.723h18.782a.9.9 0 0 0 .367-.075a.9.9 0 0 0 .306-.21l3.962-4.14a.44.44 0 0 0 .117-.23a.44.44 0 0 0-.032-.254a.45.45 0 0 0-.17-.196a.47.47 0 0 0-.252-.073H4.76a.9.9 0 0 0-.366.074a.9.9 0 0 0-.305.21L.125 5.97a.44.44 0 0 0-.117.23a.44.44 0 0 0 .03.254a.45.45 0 0 0 .17.196a.47.47 0 0 0 .252.074z"/>
               </svg>
-              <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">2xDKi...hdRV</span>
-              <svg className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+              <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{SOL_SUPPORT_SHORT}</span>
+              {/* Only the fixed-size trailing icon changes. Keep width, label and Solana glyph intact. */}
+              {solCopyStatus === 'copied' ? (
+                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : solCopyStatus === 'failed' ? (
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+              ) : (
+                <svg className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                 <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
                 <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
               </svg>
+              )}
+            </button>
+            <span role="status" aria-live="polite" className="sr-only">
+              {solCopyStatus === 'copied' ? t('social.copied') : solCopyStatus === 'failed' ? solCopyError : ''}
             </span>
-          </button>
           </div>
         </header>
 
