@@ -1,3 +1,4 @@
+import { EAT_FISH_DURATION, EAT_FISH_CAT_BASE_POS, EAT_FISH_CAT_SCALE, EAT_FISH_YAW, isFirstLessonFishDoubleTake } from './eatFishDoubleTake';
 import * as THREE from 'three';
 import {
   evaluateWordAssemblyTimeline,
@@ -534,6 +535,17 @@ function getRawActionMotion(
       };
 
     case 'eatFish':
+      if (isFirstLessonFishDoubleTake(spec)) {
+        return {
+          duration: EAT_FISH_DURATION,
+          camPos: new THREE.Vector3(1.85, 2.08, 4.25),
+          camTarget: new THREE.Vector3(.22, .78, .25),
+          catAtProgress: (_p, out) => {
+            out.set(EAT_FISH_CAT_BASE_POS.x, EAT_FISH_CAT_BASE_POS.y, EAT_FISH_CAT_BASE_POS.z);
+            return { rotY: EAT_FISH_YAW, scale: EAT_FISH_CAT_SCALE, pitch: .22 };
+          },
+        };
+      }
       return {
         duration: 0.9,
         camPos: new THREE.Vector3(2.15, 2.05, 3.65),

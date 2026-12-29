@@ -1,3 +1,4 @@
+import { isFirstLessonFishDoubleTake } from './eatFishDoubleTake';
 import * as THREE from 'three';
 import { SceneSpec } from '../types/learning';
 import { TUNNEL_DIMENSIONS } from './catEnergyState';
@@ -1875,7 +1876,7 @@ export function buildDioramaProps(mats: CatMaterialLibrary): DioramaProps {
     const isEmptyMilk = /\b(empty|finished|run out)\b/i.test(sceneText);
     milkSurface.visible = spec.sceneId === 'fish-meal' && spec.propItem === 'milk' && !isEmptyMilk;
     spillDisc.material = spec.propItem === 'milk' ? mats.creamPorcelain : mats.mintBook;
-    const toyFishMat = /\b(green|mint)\b/i.test(sceneText) ? mats.mintPrimary : mats.coralToy;
+    const toyFishMat = isFirstLessonFishDoubleTake(spec) ? mats.coralToy : /\b(green|mint)\b/i.test(sceneText) ? mats.mintPrimary : mats.coralToy;
     fishBody.material = toyFishMat;
     fishTail.material = toyFishMat;
 

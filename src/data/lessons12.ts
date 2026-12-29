@@ -30,6 +30,7 @@ export const LESSONS_12: Lesson[] = [
       accessibleText: 'The cat sits beside a mint bowl and eats a fish.',
       caption: 'The cat eats fish.',
       showToyItem: true,
+      gagEffect: 'doubleTake',
     },
     exploreOptions: [
       {
@@ -49,6 +50,7 @@ export const LESSONS_12: Lesson[] = [
           accessibleText: 'The cat leans over its bowl and eats fish.',
           caption: 'Actor → Action Vector → Target',
           showToyItem: true,
+          gagEffect: 'doubleTake',
         },
       },
       {
