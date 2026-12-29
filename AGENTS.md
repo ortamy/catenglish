@@ -71,3 +71,7 @@ Whenever world layouts, colliders, physics rules, animation helpers, reward engi
 - All UI components must adhere to the design tokens and height contracts specified in `docs/DESIGN_SYSTEM.md`.
 - Header pills and action buttons must maintain uniform height (`h-9` / `h-10`), single-line labels, and icon-prefixed stat pills.
 - The lazy component showcase (`DesignSystemView.tsx`) is accessible via the "Design System" link under Support in `SiteFooter.tsx`.
+
+## 7. UI Microcopy (onboarding, lessons and dialogs)
+
+For new or revised user-facing UI labels, dialogs, settings, recovery messages, shop feedback and onboarding, read the reviewed [better-microcopy skill](.agents/skills/better-microcopy/SKILL.md). Use it to help the user predict what the next action does, not as authority to change the handler or product behavior. Keep the existing 1-word/single-line button rule where applicable; when a short label cannot express scope or consequences, use the nearby title or concise supporting text so the decision remains clear. Keep child-facing scaffolding concrete, simple and age-appropriate; preserve English practice content and existing locale keys/placeholders/plurals. Never imply payment, ownership, account access or moderation succeeded without verified state. Test the affected mobile/desktop view and EN/RU/ES text; leave clear copy untouched. [Pinned upstream provenance](.agents/skills/better-microcopy/UPSTREAM.md).
