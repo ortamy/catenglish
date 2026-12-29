@@ -729,9 +729,13 @@ export default function App() {
       ? 'h-[1px] overflow-hidden opacity-0 pointer-events-none lg:h-[540px] lg:overflow-visible lg:opacity-100 lg:pointer-events-auto'
       : mobileStageMode === 'expanded'
         ? 'h-[275px] sm:h-[320px] lg:h-[540px]'
-        : slowMoEnabled || activeWordAssembly
-          ? 'h-[215px] sm:h-[250px] lg:h-[540px]'
-          : 'h-[172px] sm:h-[215px] lg:h-[540px]';
+        // The first A1 scene must show both the cat and its object between the
+        // existing controls and caption, without requiring the learner to expand it.
+        : activeLesson?.id === 'build-a-sentence'
+          ? 'h-[245px] sm:h-[275px] lg:h-[540px]'
+          : slowMoEnabled || activeWordAssembly
+            ? 'h-[215px] sm:h-[250px] lg:h-[540px]'
+            : 'h-[172px] sm:h-[215px] lg:h-[540px]';
 
   const renderMobileStageBar = () => (
     <div
