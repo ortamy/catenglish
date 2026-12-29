@@ -43,11 +43,7 @@ import {
   resolveMotionAttribute,
   resolveMotionConfigMode,
 } from './engine/quietMotion';
-import { CatTownView } from './components/CatTownView';
-import { DashboardView } from './components/DashboardView';
-import { LandingView } from './components/LandingView';
 import { OwnerQaLauncher, useQaAccess } from './components/OwnerQaLauncher';
-import { GamesHubView } from './components/GamesHubView';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
 import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
 import {
@@ -63,6 +59,19 @@ import { KIDS_LESSON_OVERRIDES } from './data/kidsLessonOverrides';
 import { isKidsRestrictedTrack } from './engine/dashboardBannerEngine';
 const KidsExperience = lazy(() => import('./components/KidsExperience'));
 import { lazyWithRetry } from './utils/lazyWithRetry';
+
+const CatTownView = lazyWithRetry(() =>
+  import('./components/CatTownView').then((m) => ({ default: m.CatTownView }))
+);
+const DashboardView = lazyWithRetry(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const LandingView = lazyWithRetry(() =>
+  import('./components/LandingView').then((m) => ({ default: m.LandingView }))
+);
+const GamesHubView = lazyWithRetry(() =>
+  import('./components/GamesHubView').then((m) => ({ default: m.GamesHubView }))
+);
 
 const AccountSyncModal = lazyWithRetry(() =>
   import('./components/AccountSyncModal').then((m) => ({ default: m.AccountSyncModal }))
