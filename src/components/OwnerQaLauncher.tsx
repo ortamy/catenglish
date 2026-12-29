@@ -18,8 +18,9 @@ export async function requestQaAccess(signal: AbortSignal, authToken?: string | 
   }
 }
 
-export function useQaAccess(authToken?: string | null, active = true, poll = false): QaAccess {
-  const [access, setAccess] = useState<QaAccess>('checking');
+export function useQaAccess(authToken?: string | null, active = true, poll = false, sessionKey = ''): QaAccess {
+  const [state, setState] = useState<{access: QaAccess; sessionKey: string}>({access: 'checking', sessionKey});
+  const setAccess = (access: QaAccess) => setState({access, sessionKey});
   useEffect(() => {
     if (!active) { setAccess('denied'); return; }
     let controller: AbortController | undefined;
@@ -44,12 +45,11 @@ export function useQaAccess(authToken?: string | null, active = true, poll = fal
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [authToken, active, poll]);
-  return access;
+  }, [authToken, active, poll, sessionKey]);
+  return !active ? 'denied' : state.sessionKey === sessionKey ? state.access : 'checking';
 }
 
-export function OwnerQaLauncher({ authToken, locale }: { authToken: string | null; locale: string }) {
-  const access = useQaAccess(authToken);
+export function OwnerQaLauncher({ access, locale }: { access: QaAccess; locale: string }) {
   if (access !== 'allowed') return null;
   return (
     <a data-testid="owner-qa-launcher" href="/owner-qa"

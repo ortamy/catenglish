@@ -85,6 +85,8 @@ interface TopNavProps {
   onSelectTab: (tab: AppTab) => void;
   xp: number;
   coins: number;
+  /** Display-only server-verified QA affordance; no actual balance change. */
+  ownerQaEnabled?: boolean;
   streakDays: number;
   linkedAccount?: LinkedAccountSummary | null;
   onOpenAccountSync?: (mode?: 'link' | 'login') => void;
@@ -147,6 +149,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSelectTab,
   xp,
   coins,
+  ownerQaEnabled = false,
   streakDays,
   linkedAccount = null,
   onOpenAccountSync,
@@ -162,7 +165,9 @@ export const TopNav: React.FC<TopNavProps> = ({
   reducedMotion = false,
   staticSceneMode = false,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const showQaCoins = ownerQaEnabled && Boolean(linkedAccount);
+  const qaCoinsLabel = locale==='ru'?'Бесконечные тестовые примерки — не реальный баланс':locale==='es'?'Pruebas ilimitadas — no es el saldo real':'Unlimited test fittings — not a real balance';
   const showNumericStats = hasFirstAction ?? (xp > 0 || streakDays > 0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [earnMenuHovered, setEarnMenuHovered] = useState(false);
@@ -313,12 +318,12 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               data-testid="topnav-coins-btn"
               onClick={() => closeAndRun(onOpenOutfitShop)}
-              aria-label={t('nav.coinsTooltip')}
-              title={t('nav.coinsTooltip')}
+              aria-label={showQaCoins ? qaCoinsLabel : t('nav.coinsTooltip')}
+              title={showQaCoins ? qaCoinsLabel : t('nav.coinsTooltip')}
               className="hidden sm:inline-flex h-9 sm:h-10 px-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-300 text-xs font-bold items-center justify-center gap-1.5 leading-none tabular-nums whitespace-nowrap shrink-0 box-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
               <Coins className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <NumberTicker value={coins} durationMs={480} reducedMotion={reducedMotion} />
+              {showQaCoins ? <span data-testid="topnav-qa-infinity" className="text-base leading-none">∞</span> : <NumberTicker value={coins} durationMs={480} reducedMotion={reducedMotion} />}
             </button>
 
             <button
