@@ -354,13 +354,13 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
 
   if (archetype === 'ferry') {
     const hull = markShadow(new THREE.Mesh(trackGeo(createTaperedHullGeo(1.06, 2.05, 0.46, 0.08)), hullMat));
-    hull.position.y = 0.04;
+    hull.position.y = 0.00; // Top 0.540, below gunwale and unchanged deck.
     const keel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.24, 3.6)), hullDarkMat);
     keel.position.set(0, -0.05, 0.1);
     const deck = markShadow(new THREE.Mesh(trackGeo(createTaperedHullGeo(0.92, 1.88, 0.08, 0.02)), deckMat), false);
     deck.position.y = 0.49;
     const gunwale = new THREE.Mesh(trackGeo(createTaperedHullGeo(1.12, 2.09, 0.09, 0.02)), trimMat);
-    gunwale.position.y = 0.48;
+    gunwale.position.y = 0.45; // Top 0.560; separate from hull 0.540 and deck 0.590.
 
     // Stern cabin with pitched coral roof & glowing brass portholes (kept behind player seat at z=-0.35!)
     const cabin = markShadow(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.62, 0.92)), creamMat));
