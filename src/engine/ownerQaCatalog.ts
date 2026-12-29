@@ -1,6 +1,7 @@
 import { CAT_OUTFIT_CATALOG, CAT_OUTFIT_SETS, CAT_PERSONA_CATALOG } from './catOutfitShopEngine.ts';
 import { CAT_DECOR_CATALOG, CAT_EMOTE_CATALOG, CAT_STATE_CATALOG, CAT_TOY_CATALOG, CAT_WISH_CATALOG } from './catCareAndCatalogEngine.ts';
 import { CRYPTO_DROP_CATALOG } from './cryptoStoreEngine.ts';
+import type { CatOutfitId } from '../types/learning.ts';
 import type { ShopPreviewDescriptor } from '../three/shopInteractive3D';
 
 export interface QaCatalogEntry {
@@ -27,3 +28,16 @@ export const QA_CATALOG: QaCatalogEntry[] = [
   ...entries('crypto', CRYPTO_DROP_CATALOG),
 ];
 export const qaCatalogKey = (entry: QaCatalogEntry) => entry.descriptor.kind + ':' + entry.descriptor.id;
+
+/** Role-gated fitting renderer helper, never modifies account progress/ownership. */
+export function resolveQaFittingOutfits(descriptor: ShopPreviewDescriptor): CatOutfitId[] | null {
+  if (descriptor.kind === 'outfit') {
+    const item = CAT_OUTFIT_CATALOG.find(entry => entry.id === descriptor.id);
+    return item ? [item.id] : null;
+  }
+  if (descriptor.kind === 'set') {
+    const set = CAT_OUTFIT_SETS.find(entry => entry.id === descriptor.id);
+    return set ? [...set.itemIds] : null;
+  }
+  return null;
+}

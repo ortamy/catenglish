@@ -46,7 +46,7 @@ import {
 import { CatTownView } from './components/CatTownView';
 import { DashboardView } from './components/DashboardView';
 import { LandingView } from './components/LandingView';
-import { OwnerQaLauncher } from './components/OwnerQaLauncher';
+import { OwnerQaLauncher, useQaAccess } from './components/OwnerQaLauncher';
 import { GamesHubView } from './components/GamesHubView';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
 import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
@@ -82,6 +82,7 @@ const MeowthonFullscreenShell = lazyWithRetry(() =>
     default: m.MeowthonFullscreenShell,
   }))
 );
+const OwnerWardrobeView = lazyWithRetry(() => import('./components/OwnerWardrobeView'));
 const CatOutfitShopView = lazyWithRetry(() =>
   import('./components/CatOutfitShopView').then((m) => ({ default: m.CatOutfitShopView }))
 );
@@ -589,6 +590,17 @@ export default function App() {
   const [linkedAccount, setLinkedAccount] = useState<LinkedAccountSummary | null>(null);
   const authEpochRef = useRef(0);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  // Server-verified capability is only a UI affordance, never economy authority.
+  const ownerQaAccess = useQaAccess(authToken, Boolean(linkedAccount), false,
+    linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '');
+  const ownerQaEnabled = ownerQaAccess === 'allowed' && Boolean(linkedAccount);
+  const [ownerRealShopSession, setOwnerRealShopSession] = useState('');
+  const ownerSessionKey = linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '';
+  const showOwnerWardrobe = ownerQaEnabled && ownerRealShopSession !== ownerSessionKey;
+  const [ownerFitting, setOwnerFitting] = useState<{ sessionKey: string; ids: CatOutfitId[] } | null>(null);
+  useEffect(() => {
+    if (!ownerQaEnabled) setOwnerFitting(null);
+  }, [ownerQaEnabled, ownerSessionKey]);
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
   const [accountSyncEverOpened, setAccountSyncEverOpened] = useState(false);
@@ -680,7 +692,9 @@ export default function App() {
     neuralTts.getStatus
   );
 
-  const equippedOutfits = resolveEffectiveEquippedOutfits(progress);
+  // Render-only owner fitting. Never pass a derived inventory to sync or economy.
+  const equippedOutfits = ownerQaEnabled && ownerFitting?.sessionKey === ownerSessionKey
+    ? ownerFitting.ids : resolveEffectiveEquippedOutfits(progress);
   const activeCatPersona = progress.activeCatPersona ?? 'classic';
   const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
   const activeWordAssembly = activeLesson
@@ -2876,6 +2890,7 @@ export default function App() {
           onSelectTab={handleTabSelect}
           xp={progress.xp}
           coins={progress.coins ?? 60}
+          ownerQaEnabled={ownerQaEnabled}
           streakDays={progress.streakDays}
           hasFirstAction={hasCompletedFirstLearningAction(progress)}
           linkedAccount={linkedAccount}
@@ -3107,6 +3122,15 @@ export default function App() {
             onFullscreenChange={setTownIsFullscreen}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
+          showOwnerWardrobe ? (
+          <OwnerWardrobeView key={ownerSessionKey} reducedMotion={progress.reducedMotion}
+            onBack={() => handleTabSelect('dashboard')} onRealStore={() => {setOwnerFitting(null);setOwnerRealShopSession(ownerSessionKey);}}
+            onFitOutfits={ids => setOwnerFitting(ids ? {sessionKey:ownerSessionKey,ids} : null)} />
+          ) : <>
+          {ownerQaEnabled && <button type="button" onClick={() => setOwnerRealShopSession('')} data-testid="shop-owner-qa-preview"
+            className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-xl bg-emerald-100 text-emerald-900 px-3 font-semibold text-sm whitespace-nowrap mb-3">
+            ∞ · {activeUiLocale==='ru'?'Тестовая примерка':activeUiLocale==='es'?'Prueba de objetos':'Test fittings'}
+          </button>}
           <CatOutfitShopView
             progress={progress}
             linkedAccount={linkedAccount}
@@ -3138,6 +3162,7 @@ export default function App() {
             onOpenLegalDoc={setLegalModalTab}
             onOpenInviteEarn={() => handleTabSelect('invite')}
           />
+          </>
         ) : !activeLesson && !showVocabDeck && activeTab === 'invite' ? (
           <InviteEarnView
             progress={progress}
@@ -3937,7 +3962,7 @@ export default function App() {
             </button>
           </div>
         )}
-      {linkedAccount && !isAnyGameFullscreen && <OwnerQaLauncher key={linkedAccount.playerId} authToken={authToken} locale={activeUiLocale} />}
+      {linkedAccount && !isAnyGameFullscreen && <OwnerQaLauncher access={ownerQaAccess} locale={activeUiLocale} />}
       </WordLookupProvider>
     </I18nProvider>
       </LazyMotion>

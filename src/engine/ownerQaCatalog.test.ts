@@ -13,3 +13,11 @@ test('QA exposes every real catalog entry as a unique visual descriptor, never o
   }
   for(const e of QA_CATALOG)assert.equal(e.crypto,e.descriptor.kind==='crypto');
 });
+
+test('owner cosmetic fitting resolves only canonical outfits and sets; crypto never becomes an outfit entitlement',async()=>{
+  const {resolveQaFittingOutfits}=await import('./ownerQaCatalog.ts');
+  for(const outfit of CAT_OUTFIT_CATALOG)assert.deepEqual(resolveQaFittingOutfits({kind:'outfit',id:outfit.id}),[outfit.id]);
+  for(const set of CAT_OUTFIT_SETS)assert.deepEqual(resolveQaFittingOutfits({kind:'set',id:set.id}),set.itemIds);
+  for(const crypto of CRYPTO_DROP_CATALOG)assert.equal(resolveQaFittingOutfits({kind:'crypto',id:crypto.id}),null);
+  assert.equal(resolveQaFittingOutfits({kind:'outfit',id:'not-valid'}),null);
+});

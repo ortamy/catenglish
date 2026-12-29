@@ -158,3 +158,12 @@ test('TopNav header row elements share uniform fixed h-9 sm:h-10 box-border heig
   assert.equal(footerSrc.includes('bg-gradient-to-r'), false, 'SiteFooter must not use bright gradient brand text');
 });
 
+
+test('admin QA infinity is display-only and requires a linked account plus verified capability', () => {
+  const common = {activeTab:'dashboard' as const, xp:335, coins:210, streakDays:2, onSelectTab:()=>{},onQuickPractice:()=>{},onOpenOutfitShop:()=>{},onOpenSettings:()=>{}};
+  const linked = {email:'example@example.invalid',playerId:'qa-test',nickname:'Test',linkedAt:'',lastSyncedAt:''};
+  const render=(extra:object)=>renderToStaticMarkup(React.createElement(TopNav,{...common,...extra}));
+  assert.doesNotMatch(render({ownerQaEnabled:true}),/topnav-qa-infinity/);
+  assert.doesNotMatch(render({linkedAccount:linked}),/topnav-qa-infinity/);
+  assert.match(render({linkedAccount:linked,ownerQaEnabled:true}),/data-testid="topnav-qa-infinity"[^>]*>∞/);
+});
