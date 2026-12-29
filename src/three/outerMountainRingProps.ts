@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { generateOuterMountainRingSpecs, type OuterMountainRingNode } from '../engine/openSeaEngine.ts';
+import { buildSculptedRidgeArchetypeGeometry } from './archipelagoStorybookArt.ts';
 
 export interface OuterMountainRingHandle {
   group: THREE.Group;
@@ -65,18 +66,16 @@ export function createOuterMountainRing(parentScene: THREE.Scene): OuterMountain
   const nodes = generateOuterMountainRingSpecs();
   const boulders: OuterMountainRingNode[] = [];
   const stacks: OuterMountainRingNode[] = [];
-  const walls: OuterMountainRingNode[] = [];
-  const peaks: OuterMountainRingNode[] = [];
-  const snowPeaks: OuterMountainRingNode[] = [];
+  const ridgeWhalebacks: OuterMountainRingNode[] = [];
+  const ridgeMesas: OuterMountainRingNode[] = [];
 
   for (let i = 0; i < nodes.length; i += 1) {
     const n = nodes[i];
     if (n.layer === 'coastal-boulder') boulders.push(n);
     else if (n.layer === 'sea-stack') stacks.push(n);
-    else if (n.layer === 'cliff-wall') walls.push(n);
-    else if (n.layer === 'alpine-peak') {
-      peaks.push(n);
-      if (n.hasSnowCap) snowPeaks.push(n);
+    else if (n.layer === 'cliff-wall' || n.layer === 'alpine-peak') {
+      if (n.tintMix < 0.52) ridgeWhalebacks.push(n);
+      else ridgeMesas.push(n);
     }
   }
 
@@ -96,28 +95,13 @@ export function createOuterMountainRing(parentScene: THREE.Scene): OuterMountain
       flatShading: true,
     })
   );
-  const wallMat = trackMat(
+  const ridgeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: 0.9,
-      metalness: 0.04,
-      flatShading: true,
-    })
-  );
-  const peakMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.94,
+      vertexColors: true,
+      roughness: 0.92,
       metalness: 0.02,
-      flatShading: true,
-    })
-  );
-  const snowMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9,
-      roughness: 0.78,
-      metalness: 0.03,
-      flatShading: true,
+      fog: true,
     })
   );
   const foamMat = trackMat(
@@ -192,69 +176,35 @@ export function createOuterMountainRing(parentScene: THREE.Scene): OuterMountain
     group.add(sMesh);
   }
 
-  // 3. Continuous Mid-Ring Cliff Wall Buttresses
-  if (walls.length > 0) {
-    const wGeo = trackGeo(buildFacetedRockGeometry(8, 0.42, 1.0));
-    const wMesh = new THREE.InstancedMesh(wGeo, wallMat, walls.length);
-    wMesh.receiveShadow = true;
-    cLow.setHex(0x475569);
-    cHigh.setHex(0x6b7280);
-    for (let i = 0; i < walls.length; i += 1) {
-      const w = walls[i];
-      dummy.position.set(w.x, -2.0, w.z);
-      dummy.rotation.set(0, w.yaw, 0);
-      dummy.scale.set(w.radius * 1.15, w.height, w.radius * 0.78);
+  // 3. Sculpted Distant Ridge Archetypes (whaleback + mesa-bluff, strata baked into vertex colors)
+  const mountRidgeBatch = (list: OuterMountainRingNode[], archetype: 'whaleback' | 'mesa-bluff') => {
+    if (list.length === 0) return;
+    const rGeo = trackGeo(buildSculptedRidgeArchetypeGeometry(archetype, 7, 4));
+    const rMesh = new THREE.InstancedMesh(rGeo, ridgeMat, list.length);
+    rMesh.receiveShadow = false;
+    cLow.setHex(0xd6e1e8);
+    cHigh.setHex(0xf3ebe0);
+    for (let i = 0; i < list.length; i += 1) {
+      const n = list[i];
+      const isPeak = n.layer === 'alpine-peak';
+      // Keep outer ridges terraced and lower than former sharp spikes so playable islands remain focal.
+      const heightScale = isPeak ? n.height * 0.68 : n.height * 0.82;
+      dummy.position.set(n.x, isPeak ? -2.2 : -1.8, n.z);
+      dummy.rotation.set(0, n.yaw, 0);
+      dummy.scale.set(n.radius * 1.24, heightScale, n.radius * 1.08);
       dummy.updateMatrix();
-      wMesh.setMatrixAt(i, dummy.matrix);
-      cOut.copy(cLow).lerp(cHigh, w.tintMix);
-      wMesh.setColorAt(i, cOut);
+      rMesh.setMatrixAt(i, dummy.matrix);
+      cOut.copy(cLow).lerp(cHigh, n.tintMix);
+      rMesh.setColorAt(i, cOut);
     }
-    wMesh.instanceMatrix.needsUpdate = true;
-    if (wMesh.instanceColor) wMesh.instanceColor.needsUpdate = true;
-    wMesh.computeBoundingSphere();
-    group.add(wMesh);
-  }
+    rMesh.instanceMatrix.needsUpdate = true;
+    if (rMesh.instanceColor) rMesh.instanceColor.needsUpdate = true;
+    rMesh.computeBoundingSphere();
+    group.add(rMesh);
+  };
 
-  // 4. Outer Alpine Peaks + Misty Snow Caps
-  if (peaks.length > 0) {
-    const pGeo = trackGeo(buildFacetedRockGeometry(7, 0.08, 1.0));
-    const pMesh = new THREE.InstancedMesh(pGeo, peakMat, peaks.length);
-    cLow.setHex(0x52657a);
-    cHigh.setHex(0x6e8599);
-    for (let i = 0; i < peaks.length; i += 1) {
-      const pk = peaks[i];
-      dummy.position.set(pk.x, -2.5, pk.z);
-      dummy.rotation.set(0, pk.yaw, 0);
-      dummy.scale.set(pk.radius, pk.height, pk.radius * 0.92);
-      dummy.updateMatrix();
-      pMesh.setMatrixAt(i, dummy.matrix);
-      cOut.copy(cLow).lerp(cHigh, pk.tintMix);
-      pMesh.setColorAt(i, cOut);
-    }
-    pMesh.instanceMatrix.needsUpdate = true;
-    if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true;
-    pMesh.computeBoundingSphere();
-    group.add(pMesh);
-  }
-
-  if (snowPeaks.length > 0) {
-    const capGeo = trackGeo(buildFacetedRockGeometry(7, 0.05, 1.0));
-    const capMesh = new THREE.InstancedMesh(capGeo, snowMat, snowPeaks.length);
-    for (let i = 0; i < snowPeaks.length; i += 1) {
-      const pk = snowPeaks[i];
-      const capBaseY = -2.5 + pk.height * 0.68;
-      const capH = pk.height * 0.34;
-      const capR = pk.radius * 0.39;
-      dummy.position.set(pk.x, capBaseY, pk.z);
-      dummy.rotation.set(0, pk.yaw, 0);
-      dummy.scale.set(capR, capH, capR * 0.92);
-      dummy.updateMatrix();
-      capMesh.setMatrixAt(i, dummy.matrix);
-    }
-    capMesh.instanceMatrix.needsUpdate = true;
-    capMesh.computeBoundingSphere();
-    group.add(capMesh);
-  }
+  mountRidgeBatch(ridgeWhalebacks, 'whaleback');
+  mountRidgeBatch(ridgeMesas, 'mesa-bluff');
 
   return {
     group,

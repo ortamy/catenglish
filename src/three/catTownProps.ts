@@ -1291,7 +1291,7 @@ export function buildCatTownEnvironment(
     quayWallMid.receiveShadow = true;
 
     // Animated PBR Open Sea Surface spanning Lighthouse Port out to distant Archipelago Islands
-    const oceanGeo = trackGeo(new THREE.PlaneGeometry(960, 780, 110, 90));
+    const oceanGeo = trackGeo(new THREE.PlaneGeometry(1440, 1040, 112, 92));
     oceanGeo.rotateX(-Math.PI / 2);
     const oceanMat = trackMat(
       new THREE.MeshStandardMaterial({
@@ -1335,7 +1335,7 @@ export function buildCatTownEnvironment(
         );
     };
     const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-    oceanMesh.position.set(0, GRAND_WORLD_WATER_LEVEL, 320);
+    oceanMesh.position.set(10, GRAND_WORLD_WATER_LEVEL, 320);
     oceanMesh.receiveShadow = true;
     root.add(harborCobble, quayWallWest, quayWallMid, oceanMesh);
 

@@ -8,6 +8,7 @@ import {
   getArchipelagoCoastSeed,
   getArchipelagoIslandSpec,
   getArchipelagoIslandTerrainHeight,
+  getArchipelagoShoreRadiusAtAngle,
   getArchipelagoTrialShrineSpec,
 } from '../engine/meowlandArchipelagoEngine';
 import {
@@ -46,6 +47,11 @@ import {
   type IslandPuzzleTrapVisuals,
 } from './islandPuzzleTrapProps';
 import type { IslandPuzzleRuntimeState } from '../engine/meowlandPuzzlesEngine';
+import {
+  buildDownsampledIslandSilhouetteGeometry,
+  buildSculptedRidgeArchetypeGeometry,
+  computeStorybookTerrainVertexColor,
+} from './archipelagoStorybookArt';
 
 interface AnimatedFlameItem {
   mesh: THREE.Mesh;
@@ -167,21 +173,19 @@ export function createArchipelagoIslandManager(
   );
 
   // =========================================================================
-  // 1. LIGHTWEIGHT HORIZON SILHOUETTES (Visible at distance; fog: false haze)
+  // 1. EXACT-HEIGHT DOWNSAMPLED HORIZON SHELLS (Direction A, fog-integrated)
   // =========================================================================
   const silhouettes = new Map<
     Exclude<ArchipelagoIslandId, 'lighthouse-port'>,
     SilhouetteRuntime
   >();
-  const silhouetteBaseGeo = trackSharedGeo(new THREE.CylinderGeometry(0.46, 1.0, 1.0, 18));
-  const silhouetteTerraceGeo = trackSharedGeo(new THREE.CylinderGeometry(0.38, 0.72, 1.0, 14));
-  const silhouettePeakGeo = trackSharedGeo(new THREE.ConeGeometry(0.54, 1.0, 12));
+  const silhouetteRoofGeo = trackSharedGeo(new THREE.ConeGeometry(0.54, 1.0, 8));
   const silhouetteTowerGeo = trackSharedGeo(new THREE.CylinderGeometry(0.38, 0.52, 1.0, 10));
   const silhouetteCupolaGeo = trackSharedGeo(
     new THREE.SphereGeometry(0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5)
   );
   const silhouetteArchGeo = trackSharedGeo(new THREE.BoxGeometry(1, 1, 1));
-  const silhouetteMiniIsletGeo = trackSharedGeo(new THREE.ConeGeometry(0.9, 1.0, 9));
+  const silhouetteMiniIsletGeo = trackSharedGeo(buildSculptedRidgeArchetypeGeometry('whaleback', 6, 3));
   const silhouetteDotGeo = trackSharedGeo(new THREE.SphereGeometry(1.15, 8, 6));
 
   const hexToCssLocal = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
@@ -197,54 +201,47 @@ export function createArchipelagoIslandManager(
   for (const islandId of ARCHIPELAGO_OFFSHORE_IDS) {
     const island = getArchipelagoIslandSpec(islandId);
     const silGroup = new THREE.Group();
-    silGroup.position.set(island.center.x, GRAND_WORLD_WATER_LEVEL - 0.15, island.center.z);
-
-    // Horizon silhouette material bypasses scene fog so silhouettes softly outline on the horizon
-    const silColor = new THREE.Color(island.silhouetteColorHex).lerp(
-      new THREE.Color(0x94a3b8),
-      0.26
+    // Match detailed island elevation exactly (no vertical cone inflation).
+    silGroup.position.set(island.center.x, 0, island.center.z);
+    const silShellGeo = trackSharedGeo(
+      buildDownsampledIslandSilhouetteGeometry({
+        islandId: island.id,
+        centerX: island.center.x,
+        centerZ: island.center.z,
+        radius: island.radius,
+        peakY: island.peakY,
+        sandHex: island.sandColorHex,
+        turfHex: island.turfColorHex,
+        stoneHex: island.stoneColorHex,
+        silhouetteTintHex: island.silhouetteColorHex,
+        sampleHeight: (wx, wz) => getArchipelagoIslandTerrainHeight(island.id, wx, wz),
+        sampleShoreRadius: (dx, dz) => getArchipelagoShoreRadiusAtAngle(island, dx, dz),
+        sectors: 24,
+      })
+    );
+    const silTerrainMat = trackSharedMat(
+      new THREE.MeshLambertMaterial({vertexColors: true, fog: true})
     );
     const silMat = trackSharedMat(
-      new THREE.MeshBasicMaterial({
-        color: silColor,
-        transparent: true,
-        opacity: 0.82,
-        fog: false,
+      new THREE.MeshLambertMaterial({
+        color: new THREE.Color(island.stoneColorHex).lerp(new THREE.Color(island.silhouetteColorHex), 0.3),
+        fog: true,
       })
     );
     const silRoofMat = trackSharedMat(
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(island.roofColorHex).lerp(silColor, 0.35),
-        transparent: true,
-        opacity: 0.85,
-        fog: false,
+      new THREE.MeshLambertMaterial({
+        color: new THREE.Color(island.roofColorHex).lerp(new THREE.Color(island.silhouetteColorHex), 0.2),
+        fog: true,
       })
     );
-
-    const massMesh = new THREE.Mesh(silhouetteBaseGeo, silMat);
-    massMesh.scale.set(island.radius * 0.94, island.peakY * 0.95, island.radius * 0.88);
-    massMesh.position.y = island.peakY * 0.45;
-
-    const terraceMesh = new THREE.Mesh(silhouetteTerraceGeo, silMat);
-    terraceMesh.scale.set(island.radius * 0.62, island.peakY * 0.72, island.radius * 0.58);
-    terraceMesh.position.set(
-      (island.hillCenter.x - island.center.x) * 0.5,
-      island.peakY * 0.82,
-      (island.hillCenter.z - island.center.z) * 0.5
-    );
-
-    const peakMesh = new THREE.Mesh(silhouettePeakGeo, silMat);
-    peakMesh.scale.set(island.radius * 0.46, island.peakY * 1.45, island.radius * 0.44);
-    peakMesh.position.set(
-      island.hillCenter.x - island.center.x,
-      island.peakY * 1.24,
-      island.hillCenter.z - island.center.z
-    );
+    const silTerrainMesh = new THREE.Mesh(silShellGeo, silTerrainMat);
+    silTerrainMesh.receiveShadow = false;
+    silTerrainMesh.castShadow = false;
 
     const landmarkGroup = new THREE.Group();
     const lx = island.beaconPos.x - island.center.x;
     const lz = island.beaconPos.z - island.center.z;
-    const ly = island.peakY + 0.5;
+    const ly = Math.max(0.4, getArchipelagoIslandTerrainHeight(island.id, island.beaconPos.x, island.beaconPos.z)) + 0.2;
     landmarkGroup.position.set(lx, ly, lz);
     if (island.landmarkStyle === 'cloud-observatory') {
       const tower = new THREE.Mesh(silhouetteTowerGeo, silMat);
@@ -269,7 +266,7 @@ export function createArchipelagoIslandManager(
       const cabin = new THREE.Mesh(silhouetteArchGeo, silMat);
       cabin.scale.set(4.8, 2.8, 4.2);
       cabin.position.y = 1.4;
-      const spire = new THREE.Mesh(silhouettePeakGeo, silRoofMat);
+      const spire = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
       spire.scale.set(4.2, 3.2, 4.2);
       spire.position.y = 3.9;
       landmarkGroup.add(cabin, spire);
@@ -277,7 +274,7 @@ export function createArchipelagoIslandManager(
       const col = new THREE.Mesh(silhouetteTowerGeo, silMat);
       col.scale.set(2.8, 3.2, 2.8);
       col.position.y = 1.4;
-      const roof = new THREE.Mesh(silhouettePeakGeo, silRoofMat);
+      const roof = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
       roof.scale.set(4.8, 2.5, 4.8);
       roof.position.y = 3.6;
       landmarkGroup.add(col, roof);
@@ -287,11 +284,11 @@ export function createArchipelagoIslandManager(
     const dressingLayout = buildIslandDressingLayout(island);
     for (let m = 0; m < dressingLayout.horizonIslets.length; m++) {
       const islet = dressingLayout.horizonIslets[m];
-      const miniMesh = new THREE.Mesh(silhouetteMiniIsletGeo, silMat);
-      miniMesh.scale.set(islet.radius * 0.92, Math.max(2.0, islet.height * 0.92), islet.radius * 0.92);
+      const miniMesh = new THREE.Mesh(silhouetteMiniIsletGeo, silTerrainMat);
+      miniMesh.scale.set(islet.radius * 0.92, Math.max(2.0, islet.height * 0.78), islet.radius * 0.92);
       miniMesh.position.set(
         islet.x - island.center.x,
-        Math.max(0.8, islet.height * 0.42),
+        GRAND_WORLD_WATER_LEVEL - 0.1,
         islet.z - island.center.z
       );
       silGroup.add(miniMesh);
@@ -302,17 +299,17 @@ export function createArchipelagoIslandManager(
         color: island.beaconColorHex,
         transparent: true,
         opacity: 0.42,
-        fog: false,
+        fog: true,
       })
     );
     const beaconDot = new THREE.Mesh(silhouetteDotGeo, beaconDotMat);
     beaconDot.position.set(
       island.beaconPos.x - island.center.x,
-      island.peakY + 4.4,
+      ly + 4.2,
       island.beaconPos.z - island.center.z
     );
 
-    silGroup.add(massMesh, terraceMesh, peakMesh, landmarkGroup, beaconDot);
+    silGroup.add(silTerrainMesh, landmarkGroup, beaconDot);
     root.add(silGroup);
     silhouettes.set(islandId, {
       id: islandId,
@@ -910,6 +907,10 @@ export function createArchipelagoIslandManager(
       }
       tPos.setY(i, Number.isFinite(finalY) ? finalY : -1.2);
 
+      if (island.id === 'compass-atoll') {
+        // Normal-based layered cliff colors are computed after normals.
+        continue;
+      }
       // Unified 3-tier elevation vertex coloring tuned per climate
       const hNorm = safeH / Math.max(1, island.peakY);
       if (island.climate === 'northern') {
@@ -960,8 +961,29 @@ export function createArchipelagoIslandManager(
       tColors[i * 3 + 1] = cMix.g;
       tColors[i * 3 + 2] = cMix.b;
     }
-    terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
     terrainGeo.computeVertexNormals();
+    if (island.id === 'compass-atoll') {
+      const tNorm = terrainGeo.attributes.normal as THREE.BufferAttribute;
+      for (let i = 0; i < tPos.count; i++) {
+        const lx = tPos.getX(i);
+        const lz = tPos.getZ(i);
+        const py = tPos.getY(i);
+        computeStorybookTerrainVertexColor(cMix, {
+          height: py,
+          peakY: island.peakY,
+          normalY: tNorm.getY(i),
+          worldX: island.center.x + lx,
+          worldZ: island.center.z + lz,
+          sandHex: island.sandColorHex,
+          turfHex: island.turfColorHex,
+          stoneHex: island.stoneColorHex,
+        });
+        tColors[i * 3] = cMix.r;
+        tColors[i * 3 + 1] = cMix.g;
+        tColors[i * 3 + 2] = cMix.b;
+      }
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
 
     const terrainKind =
       island.climate === 'desert'
