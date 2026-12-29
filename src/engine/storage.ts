@@ -1,3 +1,4 @@
+import { sanitizePreferredLevel } from './preferredLevel.ts';
 import { mergeKidsAdventureIds } from '../data/kidsAdventures.ts';
 import {
   isValidCatDecorId,
@@ -264,12 +265,7 @@ export function loadProgress(scope?: string): UserProgress {
           ? Math.round(parsed.townActivityCount)
           : 0,
       onboardingConfirmed: Boolean(parsed.onboardingConfirmed),
-      preferredCefrLevel:
-        parsed.preferredCefrLevel === 'A1' ||
-        parsed.preferredCefrLevel === 'A2' ||
-        parsed.preferredCefrLevel === 'B1+'
-          ? parsed.preferredCefrLevel
-          : undefined,
+      preferredCefrLevel: sanitizePreferredLevel(parsed.preferredCefrLevel),
       learnerFor:
         parsed.learnerFor === 'self' ||
         parsed.learnerFor === 'child' ||

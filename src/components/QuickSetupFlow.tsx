@@ -1,458 +1,187 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, Check, Compass, GraduationCap, Heart, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
 import { trackProductEvent } from '../engine/productAnalytics';
-import type { AgeTrack, PreferredCefrChoice } from '../types/learning';
+import { exactPreferredLevel, ONBOARDING_CEFR_LEVELS } from '../engine/preferredLevel.ts';
+import { FIRST_60S_PROMPTS_BY_LEVEL } from '../engine/retentionEngine';
+import type { AgeTrack, CefrLevel, PreferredCefrChoice } from '../types/learning';
+import type { UiLocale } from '../i18n/types.ts';
 
 export type LearnerForChoice = 'self' | 'child' | 'students' | 'skipped';
-export type MainLearningGoalChoice =
-  | 'speak'
-  | 'school'
-  | 'travel'
-  | 'work-or-study'
-  | 'skipped';
+export type MainLearningGoalChoice = 'speak' | 'school' | 'travel' | 'work-or-study' | 'skipped';
 
-export const ONBOARDING_TRACK_OPTIONS: {
-  id: AgeTrack;
-  label: string;
-  hint: string;
-  outcome: string;
-}[] = [
-  {
-    id: 'kids',
-    label: 'Kids · 6–11',
-    hint: 'Pictures, words and stories',
-    outcome: 'Short visual lessons, three games and stars.',
-  },
-  {
-    id: 'teens',
-    label: 'Teens · 12–17',
-    hint: 'Quests and visual lessons',
-    outcome: 'Level-based lessons and Meowland 3D adventures.',
-  },
-  {
-    id: 'adults',
-    label: 'Adults · 18+',
-    hint: 'Real-life English and practice',
-    outcome: 'Targeted lessons and practice at your level.',
-  },
-];
+export const ONBOARDING_TRACK_OPTIONS = [
+  { id: 'kids', label: 'Kids · 6–11', outcome: 'Pictures, words and games' },
+  { id: 'teens', label: 'Teens · 12–17', outcome: 'Visual lessons and Meowland' },
+  { id: 'adults', label: 'Adults · 18+', outcome: 'English for everyday life' },
+] as const;
+export const ONBOARDING_LEVEL_OPTIONS = ONBOARDING_CEFR_LEVELS.map(id=>({id}));
+const GOALS = [
+  { id:'speak', labelKey:'quickSetup.goal.speak', hintKey:'quickSetup.goal.speakHint' },
+  { id:'school', labelKey:'quickSetup.goal.school', hintKey:'quickSetup.goal.schoolHint' },
+  { id:'travel', labelKey:'quickSetup.goal.travel', hintKey:'quickSetup.goal.travelHint' },
+  { id:'work-or-study', labelKey:'quickSetup.goal.workOrStudy', hintKey:'quickSetup.goal.workOrStudyHint' },
+] as const;
 
-export const ONBOARDING_LEVEL_OPTIONS: {
-  id: PreferredCefrChoice;
-  label: string;
-  hint: string;
-}[] = [
-  { id: 'A1', label: 'A1 · Beginner', hint: 'Core sentences, prepositions & basics' },
-  { id: 'A2', label: 'A2 · Elementary', hint: 'Everyday stories, modals & phrasals' },
-  {
-    id: 'B1+',
-    label: 'B1+ · Intermediate & Up',
-    hint: 'Fluency nuance, debates & advanced structure',
-  },
-];
-
-export const ONBOARDING_WHO_OPTIONS: {
-  id: Exclude<LearnerForChoice, 'skipped'>;
-  labelKey: 'quickSetup.who.self' | 'quickSetup.who.child' | 'quickSetup.who.students';
-  hintKey:
-    | 'quickSetup.who.selfHint'
-    | 'quickSetup.who.childHint'
-    | 'quickSetup.who.studentsHint';
-}[] = [
-  {
-    id: 'self',
-    labelKey: 'quickSetup.who.self',
-    hintKey: 'quickSetup.who.selfHint',
-  },
-  {
-    id: 'child',
-    labelKey: 'quickSetup.who.child',
-    hintKey: 'quickSetup.who.childHint',
-  },
-  {
-    id: 'students',
-    labelKey: 'quickSetup.who.students',
-    hintKey: 'quickSetup.who.studentsHint',
-  },
-];
-
-export const ONBOARDING_GOAL_OPTIONS: {
-  id: Exclude<MainLearningGoalChoice, 'skipped'>;
-  labelKey:
-    | 'quickSetup.goal.speak'
-    | 'quickSetup.goal.school'
-    | 'quickSetup.goal.travel'
-    | 'quickSetup.goal.workOrStudy';
-  hintKey:
-    | 'quickSetup.goal.speakHint'
-    | 'quickSetup.goal.schoolHint'
-    | 'quickSetup.goal.travelHint'
-    | 'quickSetup.goal.workOrStudyHint';
-}[] = [
-  {
-    id: 'speak',
-    labelKey: 'quickSetup.goal.speak',
-    hintKey: 'quickSetup.goal.speakHint',
-  },
-  {
-    id: 'school',
-    labelKey: 'quickSetup.goal.school',
-    hintKey: 'quickSetup.goal.schoolHint',
-  },
-  {
-    id: 'travel',
-    labelKey: 'quickSetup.goal.travel',
-    hintKey: 'quickSetup.goal.travelHint',
-  },
-  {
-    id: 'work-or-study',
-    labelKey: 'quickSetup.goal.workOrStudy',
-    hintKey: 'quickSetup.goal.workOrStudyHint',
-  },
-];
-
-type SetupStep = 1 | 2 | 3 | 4;
-
+const PreviewStage = React.lazy(()=>import('../three/CatStage').then(m=>({default:m.CatStage})));
+const PREVIEW = FIRST_60S_PROMPTS_BY_LEVEL.A1[0];
+const previewFallback = '/kids-frames/in.webp';
+type SetupStep = 1 | 2 | 3;
 interface QuickSetupFlowProps {
   isOpen: boolean;
   initialTrack: AgeTrack;
   initialLevel?: PreferredCefrChoice;
   initialLearnerFor?: LearnerForChoice;
   initialMainLearningGoal?: MainLearningGoalChoice;
-  onConfirm: (
-    track: AgeTrack,
-    level: PreferredCefrChoice,
-    learnerFor: LearnerForChoice,
-    mainLearningGoal: MainLearningGoalChoice
-  ) => void;
-  onSkip: (
-    track: AgeTrack,
-    level: PreferredCefrChoice,
-    learnerFor: LearnerForChoice,
-    mainLearningGoal: MainLearningGoalChoice
-  ) => void;
-  onClose?: () => void;
+  /** Stable non-PII identity scope supplied by App; resets a draft on account switch. */
+  draftScope?: string;
+  reducedMotion?: boolean;
+  staticSceneMode?: boolean;
+  onConfirm: (track:AgeTrack,level:PreferredCefrChoice,learnerFor:LearnerForChoice,mainLearningGoal:MainLearningGoalChoice)=>void;
+  onSkip: (track:AgeTrack,level:PreferredCefrChoice,learnerFor:LearnerForChoice,mainLearningGoal:MainLearningGoalChoice)=>void;
+  onClose?: ()=>void;
+  onSelectUiLocale?: (locale:UiLocale)=>void;
 }
 
 export const QuickSetupFlow: React.FC<QuickSetupFlowProps> = ({
-  isOpen,
-  initialTrack,
-  initialLevel = 'A1',
-  initialLearnerFor,
-  initialMainLearningGoal,
-  onConfirm,
-  onSkip,
-  onClose,
+  isOpen,initialTrack,initialLevel='A1',initialLearnerFor='skipped',initialMainLearningGoal='skipped',
+  draftScope='',reducedMotion=false,staticSceneMode=false,onConfirm,onSkip,onClose,onSelectUiLocale,
 }) => {
-  const { t, locale } = useI18n();
-  const localized=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
-  const tracks={kids:[localized('Kids · 6–11','Дети · 6–11','Niños · 6–11'),localized('Scenes, games and stars','Сцены, игры и звёзды','Escenas, juegos y estrellas')],teens:[localized('Teens · 12–17','Подростки · 12–17','Adolescentes · 12–17'),localized('Lessons and Meowland quests','Уроки и Meowland','Lecciones y aventuras Meowland')],adults:[localized('Adults · 18+','Взрослые · 18+','Adultos · 18+'),localized('Real-life English','Английский для жизни','Inglés para la vida')]};
-  const [step, setStep] = useState<SetupStep>(1);
-  const [selectedTrack, setSelectedTrack] = useState<AgeTrack>(initialTrack);
-  const [selectedLevel, setSelectedLevel] = useState<PreferredCefrChoice>(initialLevel);
-  const [selectedLearnerFor, setSelectedLearnerFor] = useState<LearnerForChoice>(
-    initialLearnerFor ?? 'skipped'
-  );
-  const [selectedGoal, setSelectedGoal] = useState<MainLearningGoalChoice>(
-    initialMainLearningGoal ?? 'skipped'
-  );
+  const {t,locale}=useI18n();
+  const tr=(en:string,ru:string,es:string)=>locale==='ru'?ru:locale==='es'?es:en;
+  const [step,setStep]=useState<SetupStep>(1);
+  const [track,setTrack]=useState<AgeTrack>(initialTrack);
+  const [who,setWho]=useState<LearnerForChoice>(initialLearnerFor);
+  const [goal,setGoal]=useState<MainLearningGoalChoice>(initialMainLearningGoal);
+  const [level,setLevel]=useState<CefrLevel>(exactPreferredLevel(initialLevel));
+  const [unsure,setUnsure]=useState(false);
+  const [previewAnswer,setPreviewAnswer]=useState<'in'|'on'|null>(null);
+  const [replay,setReplay]=useState(0);
+  const panel=useRef<HTMLElement>(null);
+  const titleRef=useRef<HTMLHeadingElement>(null);
+  const finished=useRef(false);
 
-  useEffect(() => {
+  // A close/reopen in the same profile resumes the draft. A different profile
+  // or saved preference starts a new draft; no age/date/name is collected.
+  useEffect(()=>{
+    setStep(1);setTrack(initialTrack);setWho(initialLearnerFor);setGoal(initialMainLearningGoal);
+    setLevel(exactPreferredLevel(initialLevel));setUnsure(false);setPreviewAnswer(null);finished.current=false;
+  },[draftScope,initialTrack,initialLevel,initialLearnerFor,initialMainLearningGoal]);
+  useEffect(()=>{
     if (!isOpen) return;
-    setStep(1);
-    setSelectedTrack(initialTrack);
-    setSelectedLevel(initialLevel);
-    setSelectedLearnerFor(initialLearnerFor ?? 'skipped');
-    setSelectedGoal(initialMainLearningGoal ?? 'skipped');
-  }, [isOpen, initialTrack, initialLevel, initialLearnerFor, initialMainLearningGoal]);
-
-  useEffect(()=>{if(isOpen)trackProductEvent('audience_setup_started');},[isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (step === 2) {
-      trackProductEvent('goal_question_viewed', { questionId: 'learner_for' });
-    } else if (step === 3) {
-      trackProductEvent('goal_question_viewed', { questionId: 'main_goal' });
-    }
-  }, [isOpen, step]);
-
-  const handleSkipCurrent = () => {
-    // Age/learner audience is required; goals and level can be skipped.
-    if (step < 3) {onClose?.();return;}
-    if (step === 2) {
-      trackProductEvent('goal_question_skipped', { questionId: 'learner_for' });
-    } else if (step === 3) {
-      trackProductEvent('goal_question_skipped', { questionId: 'main_goal' });
-    }
-    const finalWho: LearnerForChoice =
-      selectedLearnerFor && selectedLearnerFor !== 'skipped'
-        ? selectedLearnerFor
-        : 'skipped';
-    const finalGoal: MainLearningGoalChoice =
-      selectedGoal && selectedGoal !== 'skipped' ? selectedGoal : 'skipped';
-    onSkip(selectedTrack, selectedLevel, finalWho, finalGoal);
-  };
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        if (onClose) {
-          onClose();
-        } else {
-          handleSkipCurrent();
-        }
-      }
+    finished.current=false;
+    trackProductEvent('audience_setup_started');
+    const former=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    const originalOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    const onKey=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){e.preventDefault();onClose?.();return;}
+      if(e.key!=='Tab'||!panel.current)return;
+      const candidates=Array.from(panel.current.querySelectorAll<HTMLElement>('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]')).filter(el=>el.getClientRects().length);
+      if(!candidates.length){e.preventDefault();titleRef.current?.focus();return;}
+      const first=candidates[0],last=candidates[candidates.length-1];
+      if(!panel.current.contains(document.activeElement)){e.preventDefault();first.focus();}
+      else if(e.shiftKey&&(document.activeElement===first||document.activeElement===titleRef.current)){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+    document.addEventListener('keydown',onKey);
+    const id=requestAnimationFrame(()=>titleRef.current?.focus());
+    return()=>{cancelAnimationFrame(id);document.removeEventListener('keydown',onKey);document.body.style.overflow=originalOverflow;former?.focus();};
+  },[isOpen,onClose]);
+  useEffect(()=>{
+    if(!isOpen)return;
+    titleRef.current?.focus();
+    if(step===2)trackProductEvent('goal_question_viewed',{questionId:'main_goal'});
+  },[isOpen,step]);
 
-  if (!isOpen) return null;
-
-  const headingText =
-    step === 1
-      ? t('dashboard.setupTrackQuestion')
-      : step === 2
-        ? t('quickSetup.whoQuestion')
-        : step === 3
-          ? t('quickSetup.goalQuestion')
-          : t('dashboard.setupLevelQuestion');
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{
-        paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
-        paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
-        paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
-        paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
-      }}
-    >
-      <div
-        aria-hidden="true"
-        data-testid="quick-setup-backdrop"
-        onClick={onClose ?? handleSkipCurrent}
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]"
-      />
-
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={headingText}
-        data-testid="dashboard-onboarding-card"
-        className="relative z-10 w-full max-w-2xl max-h-full overflow-y-auto rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-[var(--surface-card)] p-4 sm:p-6 shadow-2xl space-y-5"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-              {t('dashboard.setupStep', { step, total: 4 })}
-            </p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-1">
-              {headingText}
-            </h2>
-            {step === 2 && (
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
-                {t('quickSetup.whoSubtitle')}
-              </p>
-            )}
-            {step === 3 && (
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1">
-                {t('quickSetup.goalSubtitle')}
-              </p>
-            )}
+  function finish(skip:boolean, nextTrack=track,nextWho=who,nextGoal=goal,nextLevel:PreferredCefrChoice=level){
+    if(finished.current)return;finished.current=true;
+    (skip?onSkip:onConfirm)(nextTrack,nextLevel,nextWho,nextGoal);
+    // Reopening after a completed choice edits the path from the beginning.
+    setStep(1);
+  }
+  function chooseAudience(nextTrack:AgeTrack,nextWho:LearnerForChoice){
+    setTrack(nextTrack);setWho(nextWho);
+    trackProductEvent('goal_question_answered',{questionId:'learner_for',value:nextWho});
+    if(nextTrack==='kids'||nextWho==='child'){
+      finish(false,'kids','child','skipped','A1');
+      return;
+    }
+    setStep(2);
+  }
+  const nextGoal=(next:MainLearningGoalChoice)=>{
+    setGoal(next);
+    if(next==='skipped')trackProductEvent('goal_question_skipped',{questionId:'main_goal'});
+    else trackProductEvent('goal_question_answered',{questionId:'main_goal',value:next});
+    setStep(3);
+  };
+  if(!isOpen)return null;
+  const headings={
+    1:tr('Choose your learning adventure','Выбери свой путь','Elige tu aventura de aprendizaje'),
+    2:tr('What would you like to practise?','Что хочется практиковать?','¿Qué quieres practicar?'),
+    3:tr('Start where you feel comfortable','С какого уровня начнём?','Empieza donde te sientas cómodo'),
+  };
+  const levels:Record<CefrLevel,string>={
+    A1:tr('First words & sentences','Первые слова и фразы','Primeras palabras y frases'),
+    A2:tr('Everyday conversations','Повседневные ситуации','Conversaciones cotidianas'),
+    B1:tr('Independent conversations','Самостоятельное общение','Conversación independiente'),
+    B2:tr('More complex ideas','Более сложные мысли','Ideas más complejas'),
+    C1:tr('Precise, fluent English','Точная и беглая речь','Inglés preciso y fluido'),
+    C2:tr('Nuance & advanced expression','Нюансы и сложные темы','Matices y expresión avanzada'),
+  };
+  const cards={
+    kids:[tr('Kids · 6–11','Дети · 6–11','Niños · 6–11'),tr('Pictures, first words and games','Картинки, первые слова и игры','Imágenes, palabras y juegos'),Sparkles],
+    teens:[tr('Teens · 12–17','Подростки · 12–17','Adolescentes · 12–17'),tr('Scenes, lessons and Meowland','Сцены, уроки и Meowland','Escenas, lecciones y Meowland'),Compass],
+    adults:[tr('Adults · 18+','Взрослые · 18+','Adultos · 18+'),tr('English for everyday life','Английский для жизни','Inglés para la vida'),BookOpen],
+  } as const;
+  const option="rounded-2xl border px-3 py-3 min-h-12 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 transition-colors";
+  const chosen=" border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40";
+  const normal=" border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-400";
+  const primary="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600";
+  const textMuted="text-xs leading-snug text-slate-600 dark:text-[var(--text-muted)]";
+  return <div className="fixed inset-0 z-50 flex items-center justify-center p-3" style={{paddingBottom:'max(.75rem,env(safe-area-inset-bottom))',paddingTop:'max(.75rem,env(safe-area-inset-top))'}}>
+    <div aria-hidden="true" data-testid="quick-setup-backdrop" onClick={onClose} className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"/>
+    <section ref={panel} role="dialog" aria-modal="true" aria-labelledby="quick-setup-title" data-testid="dashboard-onboarding-card" className="relative flex flex-col w-full max-w-2xl max-h-full overflow-auto rounded-3xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 sm:p-6 shadow-2xl text-slate-900 dark:text-[var(--text-primary)] space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0"><p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{t('dashboard.setupStep',{step,total:3})} · {tr('Guest access','Без регистрации','Acceso sin registro')}</p>
+          <h2 id="quick-setup-title" tabIndex={-1} ref={titleRef} className="font-display text-xl sm:text-2xl font-bold mt-1 outline-none">{headings[step]}</h2>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {step===1&&onSelectUiLocale&&<select data-testid="onboarding-language" aria-label={tr('Interface language','Язык интерфейса','Idioma de la interfaz')} value={locale} onChange={e=>onSelectUiLocale(e.target.value as UiLocale)} className="min-h-11 px-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)]"><option value="en">EN</option><option value="ru">RU</option><option value="es">ES</option></select>}
+          {step>1&&<button type="button" data-testid="onboarding-back-btn" onClick={()=>setStep((step-1) as SetupStep)} className="px-3 min-h-11 text-sm font-semibold rounded-xl border border-slate-200 dark:border-[var(--border-hairline)]">{t('common.back')}</button>}
+          {onClose&&<button type="button" data-testid="onboarding-close-btn" onClick={onClose} className="inline-flex min-w-11 min-h-11 rounded-xl items-center justify-center hover:bg-slate-100 dark:hover:bg-[var(--surface-muted)]" aria-label={t('common.close')}><X size={20}/></button>}
+        </div>
+      </div>
+      <div className="flex gap-1.5" aria-hidden="true">{[1,2,3].map(s=><div key={s} className={'h-1 rounded-full flex-1 '+(s<=step?'bg-emerald-500':'bg-slate-200 dark:bg-[var(--border-hairline)]')}/>)}</div>
+      {step===1&&<>
+        <div data-testid="onboarding-preview" className="grid grid-cols-[100px_1fr] sm:grid-cols-[155px_1fr] items-center gap-3 rounded-2xl border border-emerald-100 dark:border-emerald-900 bg-emerald-50/50 dark:bg-emerald-950/20 p-2">
+          <div className="h-24 sm:h-32">
+            <Suspense fallback={<img src={previewFallback} alt="" className="w-full h-full object-contain rounded-xl"/>}><PreviewStage scene={PREVIEW.scene} frameless hideStatusDecor hideActionLabel hideTopLabel hideBottomCaption hideSlowMo groundedInitialFrame staticPreviewProgress={1} reducedMotion={reducedMotion} staticSceneMode={staticSceneMode} fallbackImageSrc={previewFallback} replayNonce={replay}/></Suspense>
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {step > 1 && (
-              <button
-                type="button"
-                data-testid="onboarding-back-btn"
-                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as SetupStep) : 1))}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)] text-xs font-semibold text-slate-700 dark:text-[var(--text-secondary)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-              >
-                {t('common.back')}
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="onboarding-dismiss-btn"
-              onClick={handleSkipCurrent}
-              disabled={step < 3}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-            >
-              {t('dashboard.skipForNow')}
-            </button>
-            {onClose && (
-              <button
-                type="button"
-                data-testid="onboarding-close-btn"
-                onClick={onClose}
-                aria-label={t('common.close')}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-slate-500 dark:text-[var(--text-muted)] hover:text-slate-900 dark:hover:text-[var(--text-primary)] hover:bg-slate-100 dark:hover:bg-[var(--surface-hover)] inline-flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+          <div className="min-w-0"><div className="flex items-center justify-between gap-1"><p className="text-sm font-bold">{tr('Try a tiny scene','Попробуй мини-сцену','Prueba una mini escena')}</p><button className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-emerald-700 dark:text-emerald-300" aria-label={tr('Replay scene','Повторить сцену','Repetir escena')} onClick={()=>setReplay(v=>v+1)}><RotateCcw size={16}/></button></div>
+            <p className={textMuted}>The cat is ___ the box.</p>
+            <div className="flex gap-2 mt-1">{(['in','on'] as const).map(a=><button type="button" key={a} aria-pressed={previewAnswer===a} onClick={()=>setPreviewAnswer(a)} data-testid={'onboarding-preview-'+a} className={'min-h-10 px-4 rounded-xl border font-bold text-sm '+(previewAnswer===a?(a==='in'?'bg-emerald-600 text-white border-emerald-600':'bg-amber-100 text-amber-900 border-amber-300'):'bg-white dark:bg-[var(--surface-card)] border-slate-200 dark:border-[var(--border-hairline)]')}>{a}</button>)}</div>
+            <p aria-live="polite" className={textMuted+' mt-1'}>{previewAnswer==='in'?tr('Yes! In = inside.','Да! In = внутри.','¡Sí! In = dentro.'):previewAnswer==='on'?tr('Look: inside, not on top. Try again.','Смотри: внутри, не сверху. Попробуй ещё.','Mira: dentro, no encima. Intenta otra vez.'):tr('Watch, choose, learn.','Смотри, выбирай, учись.','Mira, elige, aprende.')}</p>
           </div>
         </div>
-
-        {/* Step 1: Age Group */}
-        {step === 1 && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {ONBOARDING_TRACK_OPTIONS.map((opt) => {
-              const active = selectedTrack === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`onboarding-track-${opt.id}`}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedTrack(opt.id);
-                    setStep(2);
-                  }}
-                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[108px] flex flex-col justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
-                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
-                  }`}
-                >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{tracks[opt.id][0]}</p>
-                    <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 mt-0.5">
-                      {tracks[opt.id][1]}
-                    </p>
-                  </div>
-
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Step 2: Q1 — Who is learning? */}
-        {step === 2 && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {ONBOARDING_WHO_OPTIONS.map((opt) => {
-              const active = selectedLearnerFor === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`onboarding-who-${opt.id}`}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedLearnerFor(opt.id);
-                    if(opt.id==='child'){setSelectedTrack('kids');setSelectedLevel('A1');}
-                    trackProductEvent('goal_question_answered', {
-                      questionId: 'learner_for',
-                      value: opt.id,
-                    });
-                    setStep(3);
-                  }}
-                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
-                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
-                  }`}
-                >
-                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{t(opt.labelKey)}</p>
-                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t(opt.hintKey)}</p>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Step 3: Q2 — What's the main goal? */}
-        {step === 3 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {ONBOARDING_GOAL_OPTIONS.map((opt) => {
-              const active = selectedGoal === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-testid={`onboarding-goal-${opt.id}`}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedGoal(opt.id);
-                    trackProductEvent('goal_question_answered', {
-                      questionId: 'main_goal',
-                      value: opt.id,
-                    });
-                    setStep(4);
-                  }}
-                  className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[76px] flex flex-col justify-center gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                    active
-                      ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
-                      : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
-                  }`}
-                >
-                  <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{t(opt.labelKey)}</p>
-                  <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">{t(opt.hintKey)}</p>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Step 4: Starting Level */}
-        {step === 4 && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {ONBOARDING_LEVEL_OPTIONS.map((lvl) => {
-                const active = selectedLevel === lvl.id;
-                return (
-                  <button
-                    key={lvl.id}
-                    type="button"
-                    data-testid={`onboarding-level-${lvl.id}`}
-                    onClick={() => setSelectedLevel(lvl.id)}
-                    aria-pressed={active}
-                    className={`w-full text-left rounded-2xl border p-4 transition-colors min-h-[84px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                      active
-                        ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
-                        : 'border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-[var(--surface-muted)]'
-                    }`}
-                  >
-                    <p className="text-sm font-bold text-slate-900 dark:text-[var(--text-primary)]">{lvl.label}</p>
-                    <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] mt-1">{lvl.hint}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-[var(--border-subtle)]">
-              <p className="text-xs text-slate-600 dark:text-[var(--text-muted)]">
-                Tailors your Recommended Lessons and Games Hub order for{' '}
-                <strong className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">{selectedTrack}</strong> at{' '}
-                <strong className="font-semibold text-slate-900 dark:text-[var(--text-primary)]">{selectedLevel}</strong>.
-              </p>
-              <button
-                type="button"
-                data-testid="onboarding-confirm-btn"
-                onClick={() =>
-                  onConfirm(
-                    selectedTrack,
-                    selectedLevel,
-                    selectedLearnerFor,
-                    selectedGoal
-                  )
-                }
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#6ED3A7] hover:bg-[#5bc294] text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-              >
-                {t('dashboard.applyPath')}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-    </div>
-  );
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{ONBOARDING_TRACK_OPTIONS.map(({id})=>{const [label,hint,Icon]=cards[id];return <button key={id} type="button" data-testid={'onboarding-track-'+id} onClick={()=>chooseAudience(id,id==='kids'?'child':'self')} className={option+normal+' flex items-center gap-3 sm:flex-col sm:items-start'}><Icon className="w-5 h-5 text-emerald-600 shrink-0"/><span><strong className="text-sm block">{label}</strong><span className={textMuted}>{hint}</span></span><ArrowRight className="w-4 h-4 ml-auto sm:hidden text-slate-400"/></button>;})}</div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" data-testid="onboarding-who-child" onClick={()=>chooseAudience('kids','child')} className={option+normal+' flex items-center gap-2 text-sm font-semibold'}><Heart size={17} className="shrink-0 text-emerald-600"/>{tr('For my child','Для ребёнка','Para mi hijo/a')}</button>
+          <button type="button" data-testid="onboarding-who-students" onClick={()=>chooseAudience('adults','students')} className={option+normal+' flex items-center gap-2 text-sm font-semibold'}><GraduationCap size={18} className="shrink-0 text-emerald-600"/>{tr('For teaching','Для обучения других','Para enseñar')}</button>
+        </div>
+        <p className={textMuted}>{tr('Kids start with a protected visual A1 experience. No name, date of birth or sign-up required.','Дети начинают с защищённого визуального курса A1. Имя, дата рождения и регистрация не нужны.','Los niños comienzan con un curso visual A1 protegido. Sin nombre, fecha de nacimiento ni registro.')}</p>
+      </>}
+      {step===2&&<>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{GOALS.map(g=><button type="button" key={g.id} data-testid={'onboarding-goal-'+g.id} aria-pressed={goal===g.id} className={option+(goal===g.id?chosen:normal)} onClick={()=>nextGoal(g.id)}><strong className="block text-sm">{t(g.labelKey)}</strong><span className={textMuted}>{t(g.hintKey)}</span></button>)}</div>
+        <button type="button" data-testid="onboarding-goal-skip" className="self-start px-3 min-h-11 text-sm underline text-slate-600 dark:text-[var(--text-muted)]" onClick={()=>nextGoal('skipped')}>{tr('Just explore','Просто попробовать','Solo explorar')}</button>
+        <button type="button" data-testid="onboarding-dismiss-btn" onClick={()=>finish(true,track,who,'skipped','A1')} className={primary}>{tr('Start with basics','Начать с простого','Empezar con lo básico')} <ArrowRight size={16}/></button>
+      </>}
+      {step===3&&<>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{ONBOARDING_LEVEL_OPTIONS.map(({id})=><button type="button" key={id} data-testid={'onboarding-level-'+id} aria-pressed={!unsure&&level===id} onClick={()=>{setLevel(id);setUnsure(false);}} className={option+(!unsure&&level===id?chosen:normal)}><span className="font-display font-bold text-lg flex justify-between">{id}{!unsure&&level===id&&<Check size={17} className="text-emerald-600"/>}</span><span className={textMuted}>{levels[id]}</span></button>)}</div>
+        <button type="button" data-testid="onboarding-level-unsure" aria-pressed={unsure} onClick={()=>{setLevel('A1');setUnsure(true);}} className={option+(unsure?chosen:normal)+' text-sm font-semibold'}>{tr('Not sure? Try a beginner scene','Не уверен? Начни с простой сцены','¿No estás seguro? Prueba una escena básica')}</button>
+        <p className={textMuted}>{tr('This is a starting preference, not a placement test. Change it anytime.','Это выбор стартового уровня, не тест знаний. Можно изменить позже.','Es una preferencia inicial, no una prueba de nivel. Puedes cambiarla después.')}</p>
+        <div className="flex flex-wrap gap-2 justify-between items-center"><button type="button" data-testid="onboarding-dismiss-btn" onClick={()=>finish(true)} className="min-h-11 px-3 text-sm text-slate-600 dark:text-[var(--text-muted)]">{t('dashboard.skipForNow')}</button><button type="button" data-testid="onboarding-confirm-btn" className={primary+' flex-1 sm:flex-initial'} onClick={()=>finish(false)}>{tr('Start learning','Начать учиться','Empezar a aprender')} <ArrowRight size={18}/></button></div>
+      </>}
+    </section>
+  </div>;
 };

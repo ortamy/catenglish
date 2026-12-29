@@ -1,3 +1,4 @@
+import { firstLessonBuilderTip } from '../data/firstLessonPresentation';
 import React, { useMemo, useState } from 'react';
 import { Check, GripHorizontal, RotateCcw, X } from 'lucide-react';
 import { shuffleDeterministically } from '../engine/progressEngine';
@@ -39,7 +40,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
   onPreviewScene,
   onSubmitEnter,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [draggingCat, setDraggingCat] = useState(false);
 
   const shuffledOptions = useMemo(
@@ -251,6 +252,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
       <div className="space-y-3">
         {!kidsMode && (
           <div className="rounded-lg bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200/80 dark:border-[var(--border-hairline)] px-3 py-1.5 text-[11px] text-slate-700 dark:text-[var(--text-secondary)]">
+            {exercise.id==='bs-build-1' ? <span className="font-semibold text-emerald-800 dark:text-emerald-300">{firstLessonBuilderTip(locale)}</span> : <>
             <span className="font-semibold text-emerald-800 dark:text-emerald-300">Domino Chain: </span>
             <span className="font-mono font-medium">
               Actor / Anchor → Action Vector → Target → Place / Time Frame
@@ -260,6 +262,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
                 Цепочка домино: Актёр / Опора → Вектор действия → Цель → Место / Время
               </p>
             )}
+            </>}
           </div>
         )}
 
@@ -269,7 +272,7 @@ export const ExerciseWidget: React.FC<ExerciseWidgetProps> = ({
         >
           {selectedWords.length === 0 ? (
             <span className="text-xs text-slate-400 dark:text-[var(--text-subtle)]">
-              {kidsMode
+              {kidsMode || exercise.id==='bs-build-1'
                 ? t('lesson.kids.tapWordsOrder')
                 : 'Tap scattered 3D word cubes on stage or tiles below in order...'}
             </span>

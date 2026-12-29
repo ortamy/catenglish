@@ -1,3 +1,4 @@
+import { isAdvancedPreference } from './preferredLevel.ts';
 import { VOCAB_CARD_SUMMARIES, type VocabCardSummary } from '../data/vocabCardIndex.ts';
 import type {
   CefrLevel,
@@ -305,7 +306,7 @@ export function completeFirst60sOnboardingInProgress(
 
   const updatedBase: UserProgress = {
     ...prev,
-    preferredCefrLevel: payload.skipped
+    preferredCefrLevel: payload.skipped || (prev.onboardingConfirmed && prev.preferredCefrLevel && (prev.learnerFor !== undefined || !['A1','B1+'].includes(prev.preferredCefrLevel)))
       ? prev.preferredCefrLevel
       : mapCalibrationLevelToPreferredCefr(payload.calibratedLevel),
     onboardingConfirmed: payload.skipped ? prev.onboardingConfirmed : true,
@@ -793,7 +794,7 @@ export function buildQuickSessionItems(
   const preferred = progress.preferredCefrLevel ?? 'A1';
   const sortedDrills = [...QUICK_SPRINT_DRILLS].sort((a, b) => {
     const aFit =
-      preferred === 'B1+'
+      isAdvancedPreference(preferred)
         ? a.minLevel === 'B1' || a.minLevel === 'A2'
           ? 0
           : 1
@@ -801,7 +802,7 @@ export function buildQuickSessionItems(
           ? 0
           : 1;
     const bFit =
-      preferred === 'B1+'
+      isAdvancedPreference(preferred)
         ? b.minLevel === 'B1' || b.minLevel === 'A2'
           ? 0
           : 1

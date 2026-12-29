@@ -1,3 +1,4 @@
+import { isAdvancedPreference } from './preferredLevel.ts';
 import type { ScaffoldingMode } from '../i18n/types.ts';
 import type {
   AgeTrack,
@@ -78,7 +79,7 @@ export function resolveAudiencePathSettings(params: {
     return {
       track: 'teens',
       preferredCefrLevel,
-      scaffoldingMode: preferredCefrLevel === 'B1+' ? 'english-only' : 'light',
+      scaffoldingMode: isAdvancedPreference(preferredCefrLevel) ? 'english-only' : 'light',
       learnerFor,
       mainLearningGoal,
       defaultHomeView: 'teens-home',
@@ -88,7 +89,7 @@ export function resolveAudiencePathSettings(params: {
   return {
     track: 'adults',
     preferredCefrLevel,
-    scaffoldingMode: preferredCefrLevel === 'B1+' ? 'english-only' : 'guided',
+    scaffoldingMode: isAdvancedPreference(preferredCefrLevel) ? 'english-only' : 'guided',
     learnerFor,
     mainLearningGoal,
     defaultHomeView: 'adults-home',

@@ -27,11 +27,11 @@ export const CURRICULUM_LESSON_SUMMARIES: CurriculumLessonSummary[] = [
     "id": "build-a-sentence",
     "order": 1,
     "title": "Build a Sentence",
-    "subtitle": "Domino chain: Actor → Action Vector → Target · [a] vs. [to →]",
+    "subtitle": "Watch the cat and build a simple English sentence.",
     "estimatedLevel": "A1",
     "category": "sentence-structure",
     "estimatedMinutes": 5,
-    "firstObjective": "Line up energy left-to-right down a Physical Domino Chain (Actor Anchor → Action Vector → Target)",
+    "firstObjective": "Say who first, then what they do.",
     "reviewTags": [
       "word-order",
       "svo",

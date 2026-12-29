@@ -1,3 +1,4 @@
+import { exactPreferredLevel } from '../engine/preferredLevel.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -77,7 +78,7 @@ export const MeowboundView: React.FC<MeowboundViewProps> = ({ progress, onBack }
       userId,
       dateIso: todayIso,
       runIndex: saved.totalRunsFinished,
-      level: progress.preferredCefrLevel === 'A2' ? 'A2' : 'A1',
+      level: exactPreferredLevel(progress.preferredCefrLevel),
       startingSpinBank: 6,
       lockedCardIds: saved.lockedCardIds,
       absorbLevels: saved.absorbLevels,

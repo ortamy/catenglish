@@ -1,0 +1,17 @@
+# Guest-first onboarding and audience paths
+## What was wrong
+The old four-question sequence requested age, then who, then goal, then only A1/A2/B1+. The initial query effect ran before fresh guests qualified; clicking a specific landing card was forgotten. A child could not revisit the path without automatically switching to teens. The first warmup replay could overwrite an explicit level preference; UTM source persisted arbitrary URL text.
+
+## New paths
+All new guests reach the existing landing first. Opening setup shows a live reused 3D "in/on" scene (static picture fallback; optional quiz, no reward or required form). Kids and parents take a single tap into protected A1 visual adventures; no date of birth, identity or forced login. Teen/adult learners and educators choose an optional goal, then any of A1–C2 (or "Not sure", default A1). Skip after audience selection reaches the starter path. The first dashboard card offers a real unfinished lesson at the chosen CEFR level from the existing 311-lesson catalog, then adjacent lessons when that level is exhausted. No inferred language proficiency is claimed. Goal selection changes the existing focus shortcut (speaking, stories, adventures, lesson or teacher dictionary).
+The draft survives closing/reopening until selection is saved or the progress/account scope changes. Saved choices persist in the existing progress snapshot and survive refresh/login. Old B1+ is accepted and displayed as legacy; its lesson floor is B1. An explicit preference is never downgraded by a generic warmup replay. A parent may open setup again from the existing grown-ups gate, without silently changing the child's path or deleting progress.
+
+## External links and privacy
+Existing learning deep links restore once after qualifying a fresh guest. Direct game cards and footer actions retain their intent. Protected child track ignores adult links/referral side effects; fresh query-string shop/tariffs/invite links do not automatically launch checkout. Returning users retain their existing deep links and progress. UTM source is an allowlisted local first-party category only; unknown text becomes "other". Existing server analytics receive only event names, with A1/A2/B1+ aggregate level buckets; there is no server-side attribution dashboard or PII collection introduced here. No new database migrations, calls to paid AI services, game assets, registration requirements or payment actions.
+
+## Acceptance
+- Actual browser: show landing and optional live scene; mobile fitting; child/parent safe path; teen/adult/teacher paths, all explicit A1–C2 levels and unsure/skip; returning guest and account; direct learning route and selected game card. Verify a real lesson opens, not invented course material.
+- Existing 311 lessons, all source tests, type check and production build; native Node server module smoke and isolated HTTP entry fixtures.
+
+### First lesson copy
+The first real lesson (“Build a Sentence”) now has a plain learner subtitle in EN/RU/ES, both on the home recommendation and lesson catalog. Its existing scenes, example sentences, options, IDs, correct-answer logic and optional teacher/physics formulas are unchanged. Learner-facing explore labels, rule, hint and exercise instructions use simple concrete actions and familiar words; no technical notation is shown by default. A language switch is available directly in setup; no preference is required to proceed.

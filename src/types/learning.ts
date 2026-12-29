@@ -731,7 +731,7 @@ export type TalkDifficultyPreference = 'auto' | 'kids' | 'easy-a2' | 'natural-b1
 
 export type TalkFocusMode = 'friendly' | 'coach' | 'quiz';
 
-export type PreferredCefrChoice = 'A1' | 'A2' | 'B1+';
+export type PreferredCefrChoice = CefrLevel | 'B1+';
 
 export type ArchipelagoIslandId =
   | 'lighthouse-port'

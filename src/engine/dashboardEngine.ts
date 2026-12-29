@@ -1,3 +1,4 @@
+import { preferredLevelIndex } from './preferredLevel.ts';
 import {
   BadgeDefinition,
   CefrLevel,
@@ -272,21 +273,12 @@ export function getRecommendedNextAction(
   }
 
   const preferredMinLevelIdx =
-    progress.preferredCefrLevel === 'B1+'
-      ? 2
-      : progress.preferredCefrLevel === 'A2'
-        ? 1
-        : 0;
-  const preferredUnfinished =
-    preferredMinLevelIdx > 0
-      ? sortedLessons.find(
-          (l) =>
-            !progress.lessonRecords[l.id] &&
-            CEFR_ORDER.indexOf(l.estimatedLevel) >= preferredMinLevelIdx
-        )
-      : undefined;
+    preferredLevelIndex(progress.preferredCefrLevel);
+  const unfinished = sortedLessons.filter(l => !progress.lessonRecords[l.id]);
   const nextUnfinished =
-    preferredUnfinished ?? sortedLessons.find((l) => !progress.lessonRecords[l.id]);
+    unfinished.find(l => CEFR_ORDER.indexOf(l.estimatedLevel) === preferredMinLevelIdx)
+    ?? unfinished.find(l => CEFR_ORDER.indexOf(l.estimatedLevel) > preferredMinLevelIdx)
+    ?? unfinished[0];
   if (nextUnfinished) {
     return {
       kind: 'next-lesson',
@@ -295,7 +287,7 @@ export function getRecommendedNextAction(
       eyebrow: completedCount === 0 ? 'Recommended Start' : 'Up Next on Your Path',
       reason:
         completedCount === 0 && nextUnfinished.order === 1
-          ? 'Begin with the 3D Domino Chain (Actor → Action Vector → Target) and build momentum.'
+          ? 'Watch the cat and build a simple English sentence.'
           : `${nextUnfinished.objectives[0] ?? nextUnfinished.subtitle}`,
     };
   }
@@ -375,11 +367,7 @@ export function computeProficiencyRecommendations(
   }
 
   const preferredFloorIdx =
-    progress.preferredCefrLevel === 'B1+'
-      ? 2
-      : progress.preferredCefrLevel === 'A2'
-        ? 1
-        : 0;
+    preferredLevelIndex(progress.preferredCefrLevel);
   frontierIdx = Math.max(frontierIdx, preferredFloorIdx);
 
   const activeCefrLevel = CEFR_ORDER[frontierIdx];

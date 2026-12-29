@@ -16,8 +16,13 @@ def click_next(page):
 def qualify(page, track,who,goal,level='A1'):
  page.get_by_test_id('landing-view').wait_for(timeout=30000)
  page.get_by_test_id('landing-hero-cta').click()
- page.get_by_test_id('onboarding-track-'+track).click()
- page.get_by_test_id('onboarding-who-'+who).click()
+ if who=='child' and track!='kids':
+  page.get_by_test_id('onboarding-who-child').click();return
+ if who=='students':
+  page.get_by_test_id('onboarding-who-students').click()
+ else:
+  page.get_by_test_id('onboarding-track-'+track).click()
+ if track=='kids':return
  page.get_by_test_id('onboarding-goal-'+goal).click()
  page.get_by_test_id('onboarding-level-'+level).click()
  page.get_by_test_id('onboarding-confirm-btn').click()
@@ -76,9 +81,9 @@ with sync_playwright() as p:
  teen=setup(b,390,844);teen.goto(url+'?shop=1');qualify(teen,'teens','self','speak','A2')
  teen.get_by_test_id('dashboard-view').wait_for(timeout=30000)
  assert teen.get_by_test_id('dashboard-quick-link-games').get_attribute('data-audience-focus')=='cinema';assert_fit(teen)
- adult=setup(b,1440,900);adult.goto(url);qualify(adult,'adults','self','travel','B1+')
+ adult=setup(b,1440,900);adult.goto(url);qualify(adult,'adults','self','travel','B1')
  adult.get_by_test_id('dashboard-view').wait_for(timeout=30000)
- assert adult.get_by_test_id('dashboard-quick-link-games').get_attribute('data-audience-focus')=='talk';assert 'B1+' in adult.get_by_test_id('dashboard-audience').inner_text()
+ assert adult.get_by_test_id('dashboard-quick-link-games').get_attribute('data-audience-focus')=='talk';assert 'B1' in adult.get_by_test_id('dashboard-audience').inner_text()
  print('PASS landing-first qualification, child/teen/adult routing and audience shortcut',flush=True)
  print('PASS mobile 375/390, desktop 1440, lesson, wrong-answer retry, persistence, three games, parent gate, child deep links; no uncaught JS errors',flush=True)
  b.close()

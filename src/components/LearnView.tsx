@@ -1,3 +1,4 @@
+import { learnerLessonSubtitle } from '../data/firstLessonPresentation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import {
@@ -61,7 +62,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
   requestedFilter,
   onStartLesson,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [filter, setFilter] = useState<CatalogFilter>(requestedFilter?.filter ?? 'all');
   const [categoryFilter, setCategoryFilter] = useState<LearnCategoryFilter>('all');
   const [completionFilter, setCompletionFilter] = useState<LearnCompletionFilter>('all');
@@ -629,7 +630,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                           {lesson.title}
                         </h2>
                         <p className="text-xs sm:text-sm text-slate-600 dark:text-[var(--text-muted)] leading-relaxed line-clamp-2">
-                          {lesson.subtitle}
+                          {learnerLessonSubtitle(lesson,locale)}
                         </p>
                       </div>
                     </div>

@@ -1,3 +1,4 @@
+import { preferredLevelIndex, sanitizePreferredLevel } from './preferredLevel.ts';
 import { VOCAB_CARD_SUMMARIES } from '../data/vocabCardIndex';
 import {
   AiProviderConfig,
@@ -183,6 +184,11 @@ export function resolveTalkDifficultyFromSettings(progress: UserProgress): TalkD
     pref === 'fluent-c1'
   ) {
     return pref;
+  }
+  // Explicit language level, not age, guides the default speaking difficulty.
+  if (progress.track !== 'kids' && sanitizePreferredLevel(progress.preferredCefrLevel)) {
+    const level = preferredLevelIndex(progress.preferredCefrLevel);
+    return level >= 3 ? 'fluent-c1' : level >= 2 ? 'natural-b1' : 'easy-a2';
   }
   return getDifficultyDefaultFromTrack(progress.track);
 }

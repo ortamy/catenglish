@@ -131,7 +131,7 @@ test('Quick Setup goal fields merge safely and new analytics events record clean
   clearRecordedProductEvents();
 });
 
-test('QuickSetupFlow uses Meowland naming and keeps all 4 steps accessible with skip', () => {
+test('QuickSetupFlow uses Meowland naming and provides three short steps, protected parent and student choices, and optional goals', () => {
   const quickSetupSrc = fs.readFileSync(
     path.join(WORKSPACE_ROOT, 'src/components/QuickSetupFlow.tsx'),
     'utf8'
@@ -143,5 +143,7 @@ test('QuickSetupFlow uses Meowland naming and keeps all 4 steps accessible with 
   assert.ok(quickSetupSrc.includes("trackProductEvent('goal_question_viewed'"));
   assert.ok(quickSetupSrc.includes("trackProductEvent('goal_question_answered'"));
   assert.ok(quickSetupSrc.includes("trackProductEvent('goal_question_skipped'"));
-  assert.ok(quickSetupSrc.includes('total: 4'));
+  assert.ok(quickSetupSrc.includes('total:3'));
+  assert.ok(quickSetupSrc.includes('onboarding-preview'));
+  assert.ok(quickSetupSrc.includes('onboarding-level-unsure'));
 });
