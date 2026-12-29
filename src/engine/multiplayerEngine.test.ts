@@ -911,7 +911,7 @@ test('MultiplayerView and server.ts keep Chat/Split/Hide toggles detached from s
   const connectEnd = viewSource.indexOf('// Execute Meowhub Cinema Hall launch intent');
   assert.ok(connectIdx > 0 && connectEnd > connectIdx);
   const connectBlock = viewSource.slice(connectIdx, connectEnd);
-  assert.ok(connectBlock.includes('[detachSocket, handleServerEvent]'));
+  assert.ok(connectBlock.includes('[detachSocket, handleServerEvent, resetModeration]'));
 
   // Split, Chat, Hide buttons must only flip local UI state — never reconnect or leave
   for (const testId of [

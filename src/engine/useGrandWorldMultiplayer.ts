@@ -1,3 +1,5 @@
+import {useModerationJournal} from './useModerationJournal';
+import {applyModerationState,maySendRoomEvent,isJailed,isRoomMuted} from './roomModerationClient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CatOutfitId, CatPersonaId } from '../types/learning';
 import type {
@@ -150,6 +152,9 @@ export function useGrandWorldMultiplayer({
   const [roomError, setRoomError] = useState<string | null>(null);
   const [selfPlayerId, setSelfPlayerId] = useState<string>(() => getOrCreateLocalPlayerId());
   const [serverPlayers, setServerPlayers] = useState<MultiplayerPlayerState[]>([]);
+  const serverPlayersRef=useRef(serverPlayers);serverPlayersRef.current=serverPlayers;
+  const moderation=useModerationJournal();
+  const {receive:receiveModeration,reset:resetModeration}=moderation;
   const [placedProps, setPlacedProps] = useState<PlacedWorldProp[]>(() => loadLocalPlacedProps());
   const [coopQuests, setCoopQuests] = useState<GrandWorldQuestProgressState | null>(null);
   const [recentSocialFx, setRecentSocialFx] = useState<SocialInteractionEvent[]>([]);
@@ -200,7 +205,8 @@ export function useGrandWorldMultiplayer({
 
   const sendWs = useCallback((event: ClientToServerEvent) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    const self=serverPlayersRef.current.find(p=>p.playerId===selfPlayerIdRef.current);
+    if (ws && ws.readyState === WebSocket.OPEN && maySendRoomEvent(self,event)) {
       ws.send(JSON.stringify(event));
       return true;
     }
@@ -223,10 +229,16 @@ export function useGrandWorldMultiplayer({
 
   const handleServerEvent = useCallback(
     (event: ServerToClientEvent) => {
+      receiveModeration(event);
       switch (event.type) {
+        case 'moderation:state': setServerPlayers(prev=>applyModerationState(prev,event)); break;
+        case 'moderation:notice':
+        case 'moderation:applied':
+        case 'moderation:error': break;
         case 'room:welcome': {
           setRoomError(null);
           setConnectionState('connected');
+          selfPlayerIdRef.current=event.selfPlayerId;
           setSelfPlayerId(event.selfPlayerId);
           setActiveRoomId(event.room.roomId);
           setServerPlayers(event.players);
@@ -369,7 +381,7 @@ export function useGrandWorldMultiplayer({
           break;
       }
     },
-    [onAwardMultiplayerReward, pushBubble, selfPlayerId]
+    [onAwardMultiplayerReward, pushBubble, selfPlayerId, receiveModeration]
   );
 
   const connectToRoom = useCallback(
@@ -377,6 +389,8 @@ export function useGrandWorldMultiplayer({
       const code = sanitizeRoomId(rawCode) ?? generateGrandRoomCode();
       setRoomCodeInput(code);
       setRoomError(null);
+      resetModeration();
+      setServerPlayers([]);setDemoBuddyActive(false);
       intentionalLeaveRef.current = false;
       targetRoomRef.current = code;
 
@@ -386,8 +400,8 @@ export function useGrandWorldMultiplayer({
       }
 
       if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
+        const old=wsRef.current;wsRef.current=null;
+        old.onmessage=null;old.onclose=null;old.onerror=null;old.onopen=null;old.close();
       }
 
       if (typeof window === 'undefined' || typeof WebSocket === 'undefined') {
@@ -413,6 +427,7 @@ export function useGrandWorldMultiplayer({
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if(wsRef.current!==ws||intentionalLeaveRef.current)return;
         ws.send(
           JSON.stringify({
             type: 'room:join',
@@ -430,6 +445,7 @@ export function useGrandWorldMultiplayer({
       };
 
       ws.onmessage = (evt) => {
+        if(wsRef.current!==ws)return;
         try {
           const parsed = JSON.parse(String(evt.data)) as ServerToClientEvent;
           handleServerEvent(parsed);
@@ -439,6 +455,7 @@ export function useGrandWorldMultiplayer({
       };
 
       ws.onerror = () => {
+        if(wsRef.current!==ws)return;
         // Fallback smoothly if server WebSocket isn't reachable
         if (!intentionalLeaveRef.current) {
           setConnectionState('offline-buddy');
@@ -447,7 +464,14 @@ export function useGrandWorldMultiplayer({
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        if(wsRef.current!==ws)return;
+        wsRef.current=null;setServerPlayers([]);setDemoBuddyActive(false);
+        if(event.code===4003){
+          intentionalLeaveRef.current=true;targetRoomRef.current=null;
+          if(reconnectTimerRef.current!==null)window.clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current=null;setActiveRoomId(null);setActivity(null);setCoopQuests(null);setLocalActivity(null);setPlacedProps(loadLocalPlacedProps());setConnectionState('idle');setRoomError('Removed from room. Automatic reconnect stopped.');return;
+        }
         if (!intentionalLeaveRef.current && targetRoomRef.current) {
           setConnectionState('reconnecting');
           if (reconnectTimerRef.current !== null) {
@@ -470,7 +494,7 @@ export function useGrandWorldMultiplayer({
       equippedOutfits,
       handleServerEvent,
       professorAccessories,
-      selfPlayerId,
+      selfPlayerId,resetModeration,
     ]
   );
 
@@ -499,13 +523,15 @@ export function useGrandWorldMultiplayer({
       wsRef.current.close();
       wsRef.current = null;
     }
+    resetModeration();
     setActiveRoomId(null);
     setConnectionState('idle');
     setServerPlayers([]);
+    setPlacedProps(loadLocalPlacedProps());
     setCoopQuests(null);
     setActivity(null);
     setLocalActivity(null);
-  }, [sendWs]);
+  }, [sendWs,resetModeration]);
 
   // Auto-join invite ?room=... link once when Grand Open World is entered
   useEffect(() => {
@@ -536,13 +562,13 @@ export function useGrandWorldMultiplayer({
 
   // Persist solo local placed props when not connected to a live room
   useEffect(() => {
-    if (connectionState === 'connected' || typeof window === 'undefined') return;
+    if ((activeRoomId&&connectionState!=='offline-buddy')||connectionState === 'connected' || typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(LOCAL_PROPS_STORAGE_KEY, JSON.stringify(placedProps.slice(-12)));
     } catch {
       // ignore storage errors
     }
-  }, [connectionState, placedProps]);
+  }, [activeRoomId,connectionState, placedProps]);
 
   // Expire floating chat bubbles & 3D social interaction bursts
   useEffect(() => {
@@ -1137,6 +1163,9 @@ export function useGrandWorldMultiplayer({
     roomError,
     selfPlayerId,
     remotePlayers,
+    serverPlayers,
+    selfServerPlayer:connectionState==='connected'?serverPlayers.find(p=>p.playerId===selfPlayerId):undefined,
+    moderation,sendModeration:sendWs,
     placedProps,
     coopQuests,
     recentSocialFx,

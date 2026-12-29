@@ -94,6 +94,10 @@ export interface MultiplayerPlayerState {
   score: number;
   joinedAt: number;
   isAccountLinked?: boolean;
+  /** Server-derived, display only; never accepted from a client. */
+  isVerifiedAdmin?: boolean;
+  jailUntilMs?: number;
+  muteUntilMs?: number;
 }
 
 export interface PlacedWorldProp {
@@ -315,6 +319,10 @@ export type ServerToClientEvent =
       newlyCompletedRound?: boolean;
       rewardedPlayerIds?: string[];
     }
+  | { type: 'moderation:state'; playerId: string; effect: 'jail' | 'mute'; untilMs: number | null; anchor?: Vec3Town }
+  | { type: 'moderation:applied'; action: import('../engine/multiplayerAuthority.ts').RoomModerationAction; targetPlayerId: string; reason: string; atMs: number; untilMs?: number }
+  | { type: 'moderation:notice'; action: 'warn' | 'kick' | 'jail' | 'unjail' | 'mute' | 'unmute'; reason: string; untilMs?: number; }
+  | { type: 'moderation:error'; code: 'FORBIDDEN' | 'INVALID' | 'TARGET_UNAVAILABLE'; }
   | {
       type: 'room:error';
       code: 'ROOM_FULL' | 'INVALID_ROOM' | 'INVALID_PAYLOAD' | 'RATE_LIMITED';
@@ -322,6 +330,7 @@ export type ServerToClientEvent =
     };
 
 export type ClientToServerEvent =
+  | import('../engine/multiplayerAuthority.ts').RoomModerationRequest
   | {
       type: 'room:join';
       roomId: string;

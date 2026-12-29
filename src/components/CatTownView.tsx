@@ -1,3 +1,5 @@
+import {RoomModerationPanel} from './RoomModerationPanel';
+import {isJailed,isRoomMuted,visibleRoomOutfits,isVerifiedRoomAdmin} from '../engine/roomModerationClient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Anchor,
@@ -670,13 +672,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     [progress]
   );
 
-  // Local role-only render; normal multiplayer payload below stays unchanged.
+  // A requested exclusive fitting is shown online only after the server verifies the role and saved fitting.
   const renderedOutfits = useMemo(() => architectEquipped ? [OWNER_ARCHITECT_ID] : equippedOutfits,[architectEquipped,equippedOutfits]);
   const mp = useGrandWorldMultiplayer({
     enabled: selectedLocationId === 'grand-world',
     nickname: guestNickname ?? 'CatExplorer',
     catPersona: progress.activeCatPersona ?? 'classic',
-    equippedOutfits,
+    equippedOutfits:renderedOutfits,
     professorAccessories: Boolean(progress.professorAccessories),
     equippedItemId: selectedLocationId === 'grand-world' ? inventoryState.equippedItemId : null,
     onAwardMultiplayerReward: (xp, coinsReward) => {
@@ -732,9 +734,22 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     },
   });
 
+  const liveRoomOutfits=mp.connectionState==='connected'?visibleRoomOutfits(mp.selfServerPlayer):mp.activeRoomId||mp.connectionState==='connecting'||mp.connectionState==='reconnecting'?equippedOutfits:renderedOutfits;
+  const showArchitectBadge=mp.connectionState==='connected'?isVerifiedRoomAdmin(mp.selfServerPlayer)&&liveRoomOutfits.includes(OWNER_ARCHITECT_ID):architectEquipped&&!mp.activeRoomId;
+  const selfModerationRef=useRef(mp.selfServerPlayer);selfModerationRef.current=mp.selfServerPlayer;
+  const roomJailedNow=useCallback(()=>isJailed(selfModerationRef.current),[]);
+  const roomMutedNow=useCallback(()=>isRoomMuted(selfModerationRef.current),[]);
+  useEffect(()=>{
+    if(!roomJailedNow())return;
+    touchVectorRef.current.x=0;touchVectorRef.current.z=0;
+    recognitionRef.current?.abort();setIsListeningMic(false);
+    setIsVoyaging(false);setVoyageRequest(null);setOpenSeaHelmMode('land');
+    setActiveSeaEvent(null);setArchipelagoModalOpen(false);setActiveTrialId(null);
+    setCommandRequest(null);setVoiceCommandRequest(null);setFocusDestination(null);
+  },[mp.selfServerPlayer?.jailUntilMs,roomJailedNow]);
   const advanceCityQuests = useCallback(
     (input: CityQuestEvalInput) => {
-      if (selectedLocationId !== 'grand-world') return;
+      if (selectedLocationId !== 'grand-world'||roomJailedNow()) return;
 
       // Sync non-move quest actions to the live multiplayer room so friends advance together
       if (
@@ -1063,6 +1078,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleCollectPickup = useCallback(
     (pickupId: string) => {
+      if(roomJailedNow())return;
       const res = collectWorldPickup(latestInventoryRef.current, pickupId, Date.now());
       if (res.item) {
         latestInventoryRef.current = res.state;
@@ -1081,6 +1097,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleCollectTrinket = useCallback(
     (trinketId: string) => {
+      if(roomJailedNow())return;
       const prev = latestMeowlandRef.current.scavenger;
       const res = collectScavengerTrinket(prev, trinketId);
       if (res.trinket) {
@@ -1114,6 +1131,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleOpenWorldChest = useCallback(
     (chestId: string) => {
+      if(roomJailedNow())return;
       const spawn = getMeowlandChestSpawn(chestId);
       const outcome = onOpenChest
         ? onOpenChest(chestId)
@@ -1226,6 +1244,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handlePlaceSelectedProp = useCallback(() => {
+      if(roomJailedNow())return;
     const propId = inventoryState.selectedPlaceableId;
     if (!inventoryState.ownedPlaceables.includes(propId)) {
       setPropFeedback('Unlock this prop in your Bag & Market first.');
@@ -1265,6 +1284,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleTriggerCatInteraction = useCallback(
     (explicitTarget?: InteractableCatTarget | null, overrideItemId?: MeowlandItemId | null) => {
+      if(roomJailedNow()||roomMutedNow())return;
       const target = explicitTarget ?? nearInteractTarget;
       if (!target) return;
       const activeItem = overrideItemId !== undefined ? overrideItemId : inventoryState.equippedItemId;
@@ -1351,6 +1371,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handlePhysicsEvent = useCallback(
     (events: CatPhysicsEvents) => {
+      if(roomJailedNow())return;
       if (events.passedThroughPortalId) {
         advanceCityQuests({ passedPortalId: events.passedThroughPortalId });
         const note = `Walked cleanly through ${events.passedThroughPortalLabel ?? events.passedThroughPortalId}.`;
@@ -1407,6 +1428,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleSelectHotspot = useCallback(
     (hotspot: TownHotspot) => {
+      if(roomJailedNow())return;
       setActiveHotspot(hotspot);
       onSpeak(hotspot.sentence);
     },
@@ -1415,6 +1437,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handlePropClick = useCallback(
     (targetId: TownTargetId) => {
+      if(roomJailedNow())return;
       advanceCityQuests({ commandTargetId: targetId });
       if (!activeLocationSpec) return;
       const hs = activeLocationSpec.hotspots.find((h) => h.targetId === targetId);
@@ -1427,6 +1450,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleNpcInteract = useCallback(
     (hotspot: TownHotspot) => {
+      if(roomJailedNow())return;
       setActiveHotspot(hotspot);
       onMeow('friendly');
       const profile = getNpcDialogueProfile(
@@ -1467,6 +1491,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleSelectNpcRoleplayChoice = useCallback(
     (choice: NpcRoleplayChoice) => {
+      if(roomJailedNow())return;
       if (!activeNpcDialogue) return;
       const choiceKey = `${activeNpcDialogue.profile.hotspotId}:${choice.id}`;
       const alreadyClaimed = latestMeowlandRef.current.claimedNpcChoiceKeys.includes(choiceKey);
@@ -1499,6 +1524,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleVoiceStepProgress = useCallback(
     (stepIndex: number, step: VoiceActionStep) => {
+      if(roomJailedNow())return;
       setVoiceActiveStep((prev) => ({
         index: stepIndex,
         total: prev?.total ?? lastVoicePlan?.steps.length ?? 1,
@@ -1510,6 +1536,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleVoicePlanComplete = useCallback(
     (plan: VoiceCommandPlan, verification: VoiceExecutionVerification) => {
+      if(roomJailedNow())return;
       setVoiceActiveStep(null);
       if (plan.isStopCommand) {
         setPhysicsNote('Cat stopped cleanly.');
@@ -1580,6 +1607,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleRunCommand = async (rawText: string) => {
+      if(roomJailedNow())return;
     const trimmed = rawText.trim();
     if (!trimmed || !activeLocationSpec) return;
 
@@ -1731,6 +1759,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   runCommandRef.current = handleRunCommand;
 
   const handleToggleVoiceMic = useCallback(() => {
+      if(roomJailedNow())return;
     if (!speechCtor) {
       setMicFallbackNote(
         'Microphone speech recognition is not supported in this browser — type your command below!'
@@ -1809,6 +1838,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleCommandComplete = useCallback(
     (cmd: ParsedCatTownCommand) => {
+      if(roomJailedNow())return;
       advanceCityQuests({
         completedHotspotId: cmd.completedChallengeId ?? null,
         commandTargetId: cmd.targetId,
@@ -1940,6 +1970,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleOpenArchipelagoModal = useCallback(
     (islandId?: ArchipelagoIslandId) => {
+      if(roomJailedNow())return;
       setArchipelagoFocusIslandId(islandId ?? activeIslandId);
       setArchipelagoModalOpen(true);
     },
@@ -1948,6 +1979,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleSailToIsland = useCallback(
     (destId: ArchipelagoIslandId) => {
+      if(roomJailedNow())return;
       if (destId === activeIslandId && !isVoyaging) {
         const spec = getArchipelagoIslandSpec(destId);
         setFocusDestination((prev) => ({
@@ -1982,6 +2014,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleReturnByBoat = useCallback(() => {
+      if(roomJailedNow())return;
     trackProductEvent('boat_return_clicked', {
       source: 'button',
       fromIslandId: activeIslandId,
@@ -1992,6 +2025,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleVoyageComplete = useCallback(
     (destId: ArchipelagoIslandId) => {
+      if(roomJailedNow())return;
       const spec = getArchipelagoIslandSpec(destId);
       setActiveIslandId(destId);
       setIsVoyaging(false);
@@ -2021,6 +2055,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleArchipelagoBeaconClick = useCallback(
     (islandId: ArchipelagoIslandId) => {
+      if(roomJailedNow())return;
       onMeow('curious');
       handleOpenArchipelagoModal(islandId);
     },
@@ -2028,6 +2063,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleArchipelagoFerryClick = useCallback(() => {
+      if(roomJailedNow())return;
     onMeow('curious');
     handleOpenArchipelagoModal(activeIslandId);
   }, [activeIslandId, handleOpenArchipelagoModal, onMeow]);
@@ -2188,6 +2224,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [seaHudMode]);
 
   const handleOpenSeaTakeHelm = useCallback(() => {
+      if(roomJailedNow())return;
     setIsVoyaging(false);
     setVoyageRequest(null);
     setActiveSeaEvent(null);
@@ -2196,11 +2233,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [onMeow]);
 
   const handleOpenSeaResumeCourse = useCallback(() => {
+      if(roomJailedNow())return;
     setArchipelagoFocusIslandId(activeIslandId === 'lighthouse-port' ? 'lantern-cove' : activeIslandId);
     setArchipelagoModalOpen(true);
   }, [activeIslandId]);
 
   const handleOpenSeaDockAtPort = useCallback(() => {
+      if(roomJailedNow())return;
     setActiveSeaEvent(null);
     setSeaNearEvent(null);
     setSeaBoundaryWarnFactor(0);
@@ -2212,6 +2251,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [onMeow]);
 
   const handleExitBoatKeepIsland = useCallback(() => {
+      if(roomJailedNow())return;
     setActiveSeaEvent(null);
     setSeaNearEvent(null);
     setSeaBoundaryWarnFactor(0);
@@ -2231,6 +2271,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       nearEvent: OpenSeaActiveEvent | null;
       boundaryWarningFactor?: number;
     }) => {
+      if(roomJailedNow())return;
       const qx = Math.round(sample.x);
       const qz = Math.round(sample.z);
       const qy = Math.round(sample.yaw * 10) / 10;
@@ -2271,6 +2312,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleOpenSeaEventOpen = useCallback(
     (evt: OpenSeaActiveEvent) => {
+      if(roomJailedNow())return;
       if (openSeaHelmMode === 'autopilot' || openSeaHelmMode === 'free-sail') {
         setPrevHelmBeforeEvent(openSeaHelmMode);
       }
@@ -2289,6 +2331,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleOpenSeaAutoTrigger = useCallback(
     (evt: { kind: 'pirate' | 'whirlpool' | 'mine' | 'flotsam'; id: string }) => {
+      if(roomJailedNow())return;
       if (evt.kind === 'mine' || evt.kind === 'flotsam') {
         const pickup = generateOpenSeaPickups().find((p) => p.id === evt.id);
         if (!pickup) return;
@@ -2331,6 +2374,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleMerchantResolve = useCallback(
     (merchantId: string, correct: boolean, buyItem: boolean) => {
+      if(roomJailedNow())return;
       const m = SEA_MERCHANTS.find((it) => it.id === merchantId);
       if (!m) return;
       const pos = evaluateMerchantPosition(m, seaClockRef.current);
@@ -2356,6 +2400,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handlePirateSlotResolve = useCallback(
     (pirateId: string, slot: SeaLanguageQuestion, correct: boolean, finalVictory: boolean) => {
+      if(roomJailedNow())return;
       const p = SEA_PIRATES.find((it) => it.id === pirateId);
       if (!p) return;
       const pos = evaluatePiratePosition(p, seaClockRef.current);
@@ -2381,6 +2426,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleDerelictSceneResolve = useCallback(
     (derelictId: string, question: SeaLanguageQuestion, correct: boolean, allScenesDone: boolean) => {
+      if(roomJailedNow())return;
       const d = SEA_DERELICTS.find((it) => it.id === derelictId);
       if (!d) return;
       const outcome = resolveDerelictSceneInProgress(
@@ -2407,6 +2453,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleMicroIslandResolve = useCallback(
     (islandId: string, correct: boolean, usePlank: boolean) => {
+      if(roomJailedNow())return;
       const outcome = resolveMicroIslandRepairInProgress(
         { ...progress, meowlandProgress: latestMeowlandRef.current },
         islandId,
@@ -2428,6 +2475,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleWhirlpoolResolve = useCallback(
     (escapedCleanly: boolean) => {
+      if(roomJailedNow())return;
       const outcome = resolveWhirlpoolEscapeInProgress(
         { ...progress, meowlandProgress: latestMeowlandRef.current },
         escapedCleanly
@@ -2445,6 +2493,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleBottleResolve = useCallback(
     (pickupId: string, correct: boolean) => {
+      if(roomJailedNow())return;
       const pickup = generateOpenSeaPickups().find((p) => p.id === pickupId);
       if (!pickup) return;
       const outcome = collectSeaPickupInProgress(
@@ -2467,6 +2516,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleRematchResolve = useCallback(
     (markerId: string, correct: boolean) => {
+      if(roomJailedNow())return;
       const outcome = resolveRematchMarkerInProgress(
         { ...progress, meowlandProgress: latestMeowlandRef.current },
         markerId,
@@ -2483,6 +2533,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleArchipelagoChallengeSubmit = useCallback(
     (challengeId: string, selectedOption: string) => {
+      if(roomJailedNow())return {correct:false,awardedXp:0,awardedCoins:0,beaconJustLit:false,newlyUnlockedOutfits:[]};
       const result = onSubmitArchipelagoChallenge
         ? onSubmitArchipelagoChallenge(challengeId, selectedOption)
         : (() => {
@@ -2528,6 +2579,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleOpenTrial = useCallback((trialId: string) => {
+      if(roomJailedNow())return;
     const spec = getMeowlandTrialById(trialId);
     if (!spec) return;
     setActiveTrialId(spec.id);
@@ -2540,6 +2592,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       correctCount: number;
       missedStageIds: string[];
     }): TrialRunSummary => {
+      if(roomJailedNow())return {cleared:false,stars:0,newlyCleared:false,awardedXp:0,awardedCoins:0,chestGranted:null,dailyPatrolAwarded:false};
       const outcome = onCompleteSanctuaryTrial
         ? onCompleteSanctuaryTrial(payload)
         : (() => {
@@ -2577,6 +2630,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleClaimDailyPatrolLocal = useCallback(() => {
+      if(roomJailedNow())return;
     const res = onClaimDailyPatrol
       ? onClaimDailyPatrol()
       : (() => {
@@ -2605,6 +2659,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleLostCompassEvent = useCallback(
     (evt: LostCompassStageEvent) => {
+      if(roomJailedNow())return;
       const cur = latestLostCompassRef.current;
       if (evt.type === 'enter-follow') {
         const res = startLostCompassFollow(cur);
@@ -2673,6 +2728,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
 
   const handleSolveIslandPuzzle = useCallback(
     (puzzle: IslandPuzzleSpec) => {
+      if(roomJailedNow())return;
       let wasNew = false;
       mutateMeowland((m) => {
         const res = completeIslandPuzzleInProgress(
@@ -2709,11 +2765,13 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   );
 
   const handleTrapHit = useCallback(() => {
+      if(roomJailedNow())return;
     playWrongSound(progress.soundEnabled);
     onMeow('curious');
   }, [onMeow, progress.soundEnabled]);
 
   const handleJumpToDistrict = (district: GrandWorldDistrictSpec) => {
+      if(roomJailedNow())return;
     setActiveIslandId('lighthouse-port');
     setIsVoyaging(false);
     setVoyageRequest(null);
@@ -2729,6 +2787,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   };
 
   const handleJumpToIslandDistrict = (district: ArchipelagoIslandDistrictSpec) => {
+      if(roomJailedNow())return;
     setIsVoyaging(false);
     setVoyageRequest(null);
     setFocusDestination((prev) => ({
@@ -2765,6 +2824,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   }, [initialTarget]);
 
   const handleJumpToFriend = (friendPos: Vec3Town, friendName: string) => {
+      if(roomJailedNow())return;
     const dest = { x: friendPos.x + 1.15, y: friendPos.y ?? 0, z: friendPos.z + 1.15 };
     setFocusDestination((prev) => ({
       pos: dest,
@@ -2788,6 +2848,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   };
 
   const handleQuickCheckAnswer = (checkId: string, correct: boolean, answerText: string) => {
+      if(roomJailedNow())return;
     setQuickCheckFeedback((prev) => ({
       ...prev,
       [checkId]: correct ? 'correct' : 'wrong',
@@ -2923,12 +2984,12 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     : 'relative h-[320px] sm:h-[440px] lg:h-[580px]'
                 }
               >
-                {architectEquipped && <span data-testid="owner-architect-world-badge" className="pointer-events-none absolute z-10 left-3 top-3 inline-flex h-8 items-center gap-1 rounded-full bg-slate-900 px-3 text-xs font-bold text-emerald-100">ADMIN ∞</span>}
+                {showArchitectBadge && <span data-testid="owner-architect-world-badge" className="pointer-events-none absolute z-10 left-3 top-3 inline-flex h-8 items-center gap-1 rounded-full bg-slate-900 px-3 text-xs font-bold text-emerald-100">ADMIN ∞</span>}
                 <CatTownStage
                   key={activeLocationSpec.id}
                   locationId={activeLocationSpec.id}
                   catPersona={progress.activeCatPersona ?? 'classic'}
-                  equippedOutfits={renderedOutfits}
+                  equippedOutfits={liveRoomOutfits}
                   professorAccessories={progress.professorAccessories}
                   reducedMotion={progress.reducedMotion}
                   staticSceneMode={progress.staticSceneMode}
@@ -2945,6 +3006,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   onExitWorld={isOnIsland ? undefined : exitToHub}
                   focusDestination={focusDestination}
                   remotePlayers={isGrandWorld ? mp.remotePlayers : []}
+                  selfModeration={isGrandWorld ? mp.selfServerPlayer : undefined}
                   chatBubblesByPlayer={isGrandWorld ? mp.chatBubblesByPlayer : {}}
                   gatherSpot={isGrandWorld ? mp.activeGatherSpot : null}
                   gatherArrived={isGrandWorld ? mp.gatherArrived : false}
@@ -3023,6 +3085,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   className={isFullscreen ? 'w-full h-full' : ''}
                 />
 
+                {isGrandWorld&&<RoomModerationPanel players={mp.serverPlayers} selfId={mp.selfPlayerId} connected={mp.connectionState==='connected'} journal={mp.moderation} send={mp.sendModeration}/>}
                 {isGrandWorld && (
                   <OpenSeaHUD
                     hudMode={seaHudMode}
