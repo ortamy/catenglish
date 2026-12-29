@@ -13,7 +13,9 @@ import {
   createTimberTexture,
   type ArtAssetTracker,
   type PbrTextureSet,
+  type JungleFloraMaterialCache,
 } from './meowlandArtCore';
+import { batchStaticMeshesByMaterial } from './staticMeshBatcher';
 
 export interface CompassAtollDressingRuntime {
   group: THREE.Group;
@@ -240,20 +242,23 @@ export function buildCompassAtollWorldDressing(
     propCount += 1;
   };
 
+  const staticDressingGroup = new THREE.Group();
+  staticDressingGroup.name = 'CompassAtoll_StaticLampsAndFlora';
+  const lampArmGeo = tracker.trackGeo(new THREE.BoxGeometry(0.65, 0.1, 0.1));
   const addLanternPost = (wx: number, wz: number) => {
     const wy = terrainFn(wx, wz) - 0.08;
     const g = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, darkWoodMat);
     pole.position.y = 1.25;
     pole.castShadow = true;
-    const arm = new THREE.Mesh(tracker.trackGeo(new THREE.BoxGeometry(0.65, 0.1, 0.1)), darkWoodMat);
+    const arm = new THREE.Mesh(lampArmGeo, darkWoodMat);
     arm.position.set(0.28, 2.38, 0);
     const orb = new THREE.Mesh(lampOrbGeo, lanternGlowMat);
     orb.position.set(0.55, 2.15, 0);
     g.add(pole, arm, orb);
     g.position.set(wx, wy, wz);
     g.rotation.y = rand() * Math.PI * 2;
-    group.add(g);
+    staticDressingGroup.add(g);
     propCount += 1;
   };
 
@@ -699,6 +704,7 @@ export function buildCompassAtollWorldDressing(
 
   // Extra jungle flora clusters enriching cliff flanks & cove edge
   const flowerPalette = [0xf9a8d4, 0xfdba74, 0xfde047, 0x93c5fd];
+  const floraMatCache: JungleFloraMaterialCache = { flowerByHex: new Map() };
   for (let i = 0; i < 18; i++) {
     const ang = (i / 18) * Math.PI * 2 + 0.15;
     const rad = 24 + (i % 3) * 11;
@@ -713,10 +719,10 @@ export function buildCompassAtollWorldDressing(
       palmLeafMat,
       palmLeafAltMat,
       i % 2 === 0 ? flowerPalette[i % flowerPalette.length] : null,
-      tracker
+      tracker, floraMatCache
     );
     bush.position.set(fx, fy - 0.1, fz);
-    group.add(bush);
+    staticDressingGroup.add(bush);
     propCount += 1;
   }
 
@@ -740,6 +746,9 @@ export function buildCompassAtollWorldDressing(
   spyglass.rotation.y = Math.PI;
   group.add(spyglass);
   propCount += 1;
+
+  disposables.push(batchStaticMeshesByMaterial(staticDressingGroup));
+  group.add(staticDressingGroup);
 
   // --- Biome Hero Sundial, Statues, Fences, Vine Curtains & 6 Instanced Flora Layers ---
   if (compassSpec && dressingLayout) {

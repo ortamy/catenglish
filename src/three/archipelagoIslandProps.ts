@@ -28,7 +28,9 @@ import {
   createTimberTexture,
   type ArtAssetTracker,
   type PbrTextureSet,
+  type JungleFloraMaterialCache,
 } from './meowlandArtCore';
+import { batchStaticMeshesByMaterial } from './staticMeshBatcher';
 import {
   buildCompassAtollLostCompassSetpiece,
   type LostCompassRuntimeVisuals,
@@ -1290,6 +1292,10 @@ export function createArchipelagoIslandManager(
       })
     );
 
+    const staticFloraGroup = new THREE.Group();
+    staticFloraGroup.name = `${island.id}_StaticFloraAndBoulders`;
+    const floraMatCache: JungleFloraMaterialCache = { flowerByHex: new Map() };
+
     island.trees.forEach((tr, tIdx) => {
       const ty = terrainFn(tr.x, tr.z) - 0.16;
       if (tr.kind === 'palm') {
@@ -1304,7 +1310,7 @@ export function createArchipelagoIslandManager(
           'standard'
         );
         palm.position.set(tr.x, ty, tr.z);
-        islandGroup.add(palm);
+        staticFloraGroup.add(palm);
       } else if (tr.kind === 'pine') {
         const pine = buildStylizedPineGroup(
           tr.scale,
@@ -1316,7 +1322,7 @@ export function createArchipelagoIslandManager(
           artTracker
         );
         pine.position.set(tr.x, ty, tr.z);
-        islandGroup.add(pine);
+        staticFloraGroup.add(pine);
       } else {
         const cypress = buildTwistedCypressGroup(
           tr.scale,
@@ -1327,7 +1333,7 @@ export function createArchipelagoIslandManager(
           artTracker
         );
         cypress.position.set(tr.x, ty, tr.z);
-        islandGroup.add(cypress);
+        staticFloraGroup.add(cypress);
       }
     });
 
@@ -1342,7 +1348,7 @@ export function createArchipelagoIslandManager(
       boulder.position.set(rk.x, ry + rk.height * 0.42, rk.z);
       boulder.castShadow = true;
       boulder.receiveShadow = true;
-      islandGroup.add(boulder);
+      staticFloraGroup.add(boulder);
     });
 
     // Subtle lush floral undergrowth clusters on non-desert/non-northern islands
@@ -1362,12 +1368,15 @@ export function createArchipelagoIslandManager(
           islandPalmMat,
           islandPalmAltMat,
           fl % 2 === 0 ? flowerPalette[fl % flowerPalette.length] : null,
-          artTracker
+          artTracker, floraMatCache
         );
         cluster.position.set(fx, fy - 0.1, fz);
-        islandGroup.add(cluster);
+        staticFloraGroup.add(cluster);
       }
     }
+
+    disposables.push(batchStaticMeshesByMaterial(staticFloraGroup));
+    islandGroup.add(staticFloraGroup);
 
     // 6b. Island Signature Atmosphere & Hero Landmarks
     let lostCompass: LostCompassRuntimeVisuals | undefined = undefined;

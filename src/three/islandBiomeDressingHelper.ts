@@ -23,6 +23,7 @@ import {
   buildStoneStatueGroup,
   type ArtAssetTracker,
 } from './meowlandArtCore';
+import { batchStaticMeshesByMaterial } from './staticMeshBatcher';
 
 export interface BiomeDressingMats {
   stoneMat: THREE.Material;
@@ -376,6 +377,8 @@ export function buildBiomeDressingLayers(params: {
 
   // --- 4. Hanging Vine Curtains on Sea-Arch Islet & Hilltop Pergola Flanks ---
   if (profile.vineCurtainCount > 0) {
+    const staticVineGroup = new THREE.Group();
+    staticVineGroup.name = `${island.id}_StaticVineCurtains`;
     const vineMat = tracker.trackMat(
       new THREE.MeshStandardMaterial({ color: 0x3b6e3c, roughness: 0.85 })
     );
@@ -396,7 +399,7 @@ export function buildBiomeDressingLayers(params: {
       tracker
     );
     archCurtain.position.set(archIslet.x, 9.2, archIslet.z - 2.9);
-    group.add(archCurtain);
+    staticVineGroup.add(archCurtain);
     addedCount += 1;
 
     // Additional vine curtains hanging from beacon hilltop pergola / arches
@@ -417,9 +420,12 @@ export function buildBiomeDressingLayers(params: {
       );
       curtain.position.set(vx, vy, vz);
       curtain.rotation.y = -ang + Math.PI / 2;
-      group.add(curtain);
+      staticVineGroup.add(curtain);
       addedCount += 1;
     }
+    const batch = batchStaticMeshesByMaterial(staticVineGroup);
+    batch.createdGeos.forEach(g => tracker.trackGeo(g));
+    group.add(staticVineGroup);
   }
 
   // --- 5. Six Deterministic InstancedMesh Micro-Dressing Layers ---

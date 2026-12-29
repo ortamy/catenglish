@@ -567,13 +567,19 @@ export function buildStylizedPineGroup(
 /**
  * Builds a lush broadleaf jungle bush cluster with optional tropical blossoms (pink / coral / gold).
  */
+export interface JungleFloraMaterialCache {
+  flowerByHex: Map<number, THREE.MeshStandardMaterial>;
+  centerMat?: THREE.MeshStandardMaterial;
+}
+
 export function buildJungleFloraCluster(
   scale: number,
   seed: number,
   leafMat: THREE.Material,
   leafAltMat: THREE.Material,
   flowerColorHex: number | null,
-  tracker: ArtAssetTracker
+  tracker: ArtAssetTracker,
+  matCache?: JungleFloraMaterialCache
 ): THREE.Group {
   const rand = mulberry32(seed);
   const group = new THREE.Group();
@@ -600,12 +606,16 @@ export function buildJungleFloraCluster(
   }
 
   if (flowerColorHex !== null) {
-    const flowerMat = tracker.trackMat(
-      new THREE.MeshStandardMaterial({ color: flowerColorHex, roughness: 0.45 })
-    );
-    const centerMat = tracker.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 })
-    );
+    let flowerMat = matCache?.flowerByHex.get(flowerColorHex);
+    if (!flowerMat) {
+      flowerMat = tracker.trackMat(new THREE.MeshStandardMaterial({ color: flowerColorHex, roughness: 0.45 }));
+      matCache?.flowerByHex.set(flowerColorHex, flowerMat);
+    }
+    let centerMat = matCache?.centerMat;
+    if (!centerMat) {
+      centerMat = tracker.trackMat(new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 }));
+      if (matCache) matCache.centerMat = centerMat;
+    }
     const count = 1 + Math.floor(rand() * 2);
     for (let f = 0; f < count; f++) {
       const fx = (rand() - 0.5) * 0.55 * scale;
