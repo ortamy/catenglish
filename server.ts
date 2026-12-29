@@ -12,13 +12,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { WebSocket, WebSocketServer } from 'ws';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { CRYPTO_WALLET_CONFIG } from './src/config/cryptoWalletConfig.ts';
 import { resolvePlategaModerationCode } from './src/config/legalAndModerationConfig.ts';
-import {
-  getCryptoDropById,
-  isValidTronTxid,
-  verifyTronTransactionPayloads,
-} from './src/engine/cryptoStoreEngine.ts';
+import { registerDisabledCryptoCheckoutRoutes } from './src/engine/cryptoCheckoutRoutes.ts';
 import {
   PLATEGA_MAX_TRANSACTION_RUB,
   buildPreModerationStubResponse,
@@ -1325,139 +1320,7 @@ async function startServer() {
     });
   });
 
-  app.get('/api/crypto/status', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (isProd || process.env.TRON_STAGING_REDEMPTION_ENABLED !== 'true') {
-      res.json({ checkoutAvailable: false });
-      return;
-    }
-    try {
-      const { token } = extractSessionToken(req);
-      const authenticated = Boolean(token && (await accountStore.getSessionAccount(token)).ok);
-      res.json({ checkoutAvailable: authenticated });
-    } catch {
-      res.status(503).json({ checkoutAvailable: false });
-    }
-  });
-
-  app.post('/api/crypto/verify-tron', async (req, res) => {
-    if (!enforceIpRateLimit(verifyTronRateLimiter, req, res)) return;
-
-    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
-    const rawTxid = typeof req.body?.txid === 'string' ? req.body.txid.trim() : '';
-
-    const item = getCryptoDropById(itemId);
-    if (!item) {
-      res.status(400).json({
-        verified: false,
-        verificationStatus: 'unknown_item',
-        error: 'Unknown Crypto Vault item.',
-      });
-      return;
-    }
-
-    if (!isValidTronTxid(rawTxid)) {
-      res.status(400).json({
-        verified: false,
-        verificationStatus: 'invalid_txid',
-        error: 'A valid 64-character hexadecimal TRON TXID is required.',
-      });
-      return;
-    }
-
-    const cleanTxid = rawTxid.toLowerCase();
-    // The snapshot ledger is serialized inside one server instance only. On-chain
-    // redemptions remain disabled unless a single-replica staging operator opts in.
-    if (isProd || process.env.TRON_STAGING_REDEMPTION_ENABLED !== 'true') {
-      res.status(503).json({ verified: false, verificationStatus: 'network_unavailable', error: 'Crypto redemption is unavailable. Do not send a payment.' });
-      return;
-    }
-    const { token: sessionToken, viaCookie } = extractSessionToken(req);
-    if (viaCookie && !verifyCookieCsrf(req, res)) return;
-    try {
-      if (!sessionToken || !(await accountStore.getSessionAccount(sessionToken)).ok) {
-        res.status(401).json({ verified: false, error: 'Sign in before redeeming a verified payment.' });
-        return;
-      }
-    } catch {
-      res.status(503).json({ verified: false, error: 'Account verification is temporarily unavailable.' });
-      return;
-    }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    try {
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      const tronApiKey = process.env.TRONGRID_API_KEY?.trim();
-      if (tronApiKey) {
-        headers['TRON-PRO-API-KEY'] = tronApiKey;
-      }
-
-      const [txRes, eventsRes] = await Promise.all([
-        fetch(`https://api.trongrid.io/v1/transactions/${cleanTxid}`, {
-          headers,
-          signal: controller.signal,
-        }),
-        fetch(`https://api.trongrid.io/v1/transactions/${cleanTxid}/events`, {
-          headers,
-          signal: controller.signal,
-        }),
-      ]);
-
-      if (!txRes.ok || !eventsRes.ok) {
-        res.status(503).json({
-          verified: false,
-          verificationStatus: 'network_unavailable',
-          error: 'Unable to reach TRON blockchain verification right now. Please try again.',
-        });
-        return;
-      }
-
-      const [txPayload, eventsPayload] = await Promise.all([txRes.json(), eventsRes.json()]);
-      const verification = verifyTronTransactionPayloads(
-        txPayload,
-        eventsPayload,
-        item,
-        CRYPTO_WALLET_CONFIG.recipientAddress
-      );
-
-      if (!verification.verified) {
-        res.status(422).json({
-          verified: false,
-          verificationStatus: 'unconfirmed_on_chain',
-          error: verification.reason,
-        });
-        return;
-      }
-
-      const redemption = await accountStore.recordVerifiedCryptoUnlock({
-        token: sessionToken,
-        itemId: item.id,
-        txid: cleanTxid,
-      });
-      if (!redemption.ok) {
-        res.status(redemption.status).json({ verified: false, error: redemption.error });
-        return;
-      }
-
-      res.json({
-        verified: true,
-        verificationStatus: 'confirmed',
-        itemId: item.id,
-        txid: cleanTxid,
-        asset: verification.asset,
-        reason: verification.reason,
-      });
-    } catch {
-      res.status(503).json({
-        verified: false,
-        verificationStatus: 'network_unavailable',
-        error: 'TRON verification timed out or is unreachable. Try again shortly.',
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-  });
+  registerDisabledCryptoCheckoutRoutes(app, (req,res) => enforceIpRateLimit(verifyTronRateLimiter,req,res));
 
   const plategaConfig = readPlategaConfig();
   const durablePlatega = accountAdapter instanceof SupabaseAccountPersistenceAdapter ? accountAdapter : null;

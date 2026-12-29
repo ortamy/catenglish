@@ -218,7 +218,12 @@ test('server, UI components, and env config uphold Platega pre-moderation, statu
   assert.match(serverSource, /validatePlategaPurchaseRequest/);
   assert.match(serverSource, /resolvePlategaGatewayStatus/);
   assert.match(serverSource, /gateway_not_activated/);
-  assert.match(serverSource, /verificationStatus/);
+  // Crypto HTTP handling now lives in a separately fail-closed route module.
+  const cryptoRouteSource = fs.readFileSync(path.join(root, 'src/engine/cryptoCheckoutRoutes.ts'), 'utf8');
+  assert.match(serverSource, /registerDisabledCryptoCheckoutRoutes\(app,/);
+  assert.match(cryptoRouteSource, /verificationStatus/);
+  assert.match(cryptoRouteSource, /checkoutAvailable:false/);
+  assert.match(cryptoRouteSource, /Do not send a payment/);
   assert.match(serverSource, /plategaRateLimiter/);
   assert.match(serverSource, /authenticCallback/);
   assert.match(fs.readFileSync(path.join(root, 'src/engine/plategaGateway.ts'), 'utf8'), /timingSafeEqual/);
