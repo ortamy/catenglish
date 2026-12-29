@@ -70,3 +70,11 @@ export function resolveInitialLandingState(
   if (hasDeepLink) return false;
   return false;
 }
+
+
+/** Fresh external links may resume a learning game after qualification. A link
+ * is never authority to purchase, collect a reward, or navigate into checkout. */
+export function shouldRestoreInitialDeepLink(params: URLSearchParams, freshGuest: boolean): boolean {
+  if (!freshGuest) return true;
+  return !['shop','tariffs','invite'].some(flag=>params.get(flag)==='1') && params.get('tab')!=='invite';
+}

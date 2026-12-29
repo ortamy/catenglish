@@ -71,6 +71,14 @@ export interface ProductAnalyticsEvent {
 }
 
 const UTM_SESSION_KEY = 'catenglish_utm_source_v1';
+// Existing in-memory analytics can distinguish known acquisition channels;
+// never persist arbitrary URL text, email, referral code or user identifier.
+const SAFE_UTM_SOURCES = new Set(['youtube','youtube_shorts','telegram','telegram_launch','instagram','threads','pinterest','github','direct','other']);
+export function sanitizeUtmSource(value: unknown): string | null {
+  if(typeof value!=='string'||!value.trim())return null;
+  const normalized=value.trim().toLowerCase();
+  return SAFE_UTM_SOURCES.has(normalized)?normalized:'other';
+}
 const MAX_ANALYTICS_EVENTS = 50;
 const recordedAnalyticsEvents: ProductAnalyticsEvent[] = [];
 
@@ -80,7 +88,7 @@ export function resolveUtmSource(): string | null {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('utm_source')?.trim();
     if (fromUrl) {
-      const clean = fromUrl.slice(0, 64);
+      const clean = sanitizeUtmSource(fromUrl)!;
       try {
         window.sessionStorage?.setItem(UTM_SESSION_KEY, clean);
       } catch {
@@ -89,7 +97,11 @@ export function resolveUtmSource(): string | null {
       return clean;
     }
     const stored = window.sessionStorage?.getItem(UTM_SESSION_KEY)?.trim();
-    return stored || null;
+    const safe = sanitizeUtmSource(stored);
+    if(safe&&safe!==stored) {
+      try{window.sessionStorage?.setItem(UTM_SESSION_KEY,safe);}catch{/* storage unavailable */}
+    }
+    return safe;
   } catch {
     return null;
   }

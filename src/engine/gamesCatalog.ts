@@ -1,3 +1,4 @@
+import { isAdvancedPreference } from './preferredLevel.ts';
 import { CAT_CINEMA_SHOWS } from '../data/catCinemaShows';
 import { WORD_DETECTIVE_CASES } from '../data/wordDetectiveCases';
 import {
@@ -471,7 +472,7 @@ export function getOrderedGameModes(
     priorityMap.set('detective', 6);
     priorityMap.set('gambit', 7);
     priorityMap.set('meowthon', 8);
-  } else if (progress.preferredCefrLevel === 'B1+') {
+  } else if (isAdvancedPreference(progress.preferredCefrLevel)) {
     priorityMap.set('talk', 0);
     priorityMap.set('detective', 1);
     priorityMap.set('gambit', 2);
@@ -506,7 +507,7 @@ export function getRecommendedModeIds(
   if (progress.track === 'kids') {
     return new Set<GameModeId>(['alphabet', 'town', 'cinema']);
   }
-  if (progress.preferredCefrLevel === 'B1+') {
+  if (isAdvancedPreference(progress.preferredCefrLevel)) {
     return new Set<GameModeId>(['talk', 'detective', 'gambit']);
   }
   if (progress.preferredCefrLevel === 'A2') {

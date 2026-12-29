@@ -1,3 +1,4 @@
+import { isAdvancedPreference } from '../engine/preferredLevel.ts';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Coins, Gauge, Sparkles, Volume2, X } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
@@ -45,7 +46,7 @@ export const First60sExperience: React.FC<First60sExperienceProps> = ({
 }) => {
   const { scaffolding, t } = useI18n();
   const [internalLevel, setInternalLevel] = useState<CalibrationTrackLevel>(
-    progress.preferredCefrLevel === 'B1+' ? 'B1-B2' : 'A1'
+    isAdvancedPreference(progress.preferredCefrLevel) ? 'B1-B2' : 'A1'
   );
   const calibratedLevel = controlledLevel ?? internalLevel;
   const [stepIndex, setStepIndex] = useState(0);

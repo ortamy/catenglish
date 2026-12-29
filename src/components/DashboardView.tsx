@@ -1,3 +1,4 @@
+import { learnerLessonSubtitle } from '../data/firstLessonPresentation';
 import { NumberTicker } from './NumberTicker';
 import { audienceFocus } from '../engine/audienceQualification';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -455,6 +456,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const primaryLessonCard = (spanClassName: string) => (
     <section
+      data-testid="dashboard-recommended-lesson"
+      data-lesson-id={recommended.lesson.id}
+      data-level={recommended.lesson.estimatedLevel}
       className={`${spanClassName} min-w-0 flex flex-col justify-between gap-3`}
     >
       <div className="space-y-3">
@@ -476,7 +480,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {String(recommended.lesson.order).padStart(2, '0')}. {recommended.lesson.title}
           </h2>
           <p className="text-sm text-slate-600 dark:text-[var(--text-muted)] mt-1.5 leading-relaxed max-w-2xl">
-            {recommended.lesson.subtitle} — {recommended.reason}
+            {recommended.lesson.id==='build-a-sentence' ? learnerLessonSubtitle(recommended.lesson,locale) : hasFirstAction ? `${recommended.lesson.subtitle} — ${recommended.reason}` : content('Watch a real 3D scene and choose the words.','Посмотри 3D-сцену и выбери слова.','Mira una escena 3D y elige las palabras.')}
           </p>
         </div>
       </div>

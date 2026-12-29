@@ -1,3 +1,4 @@
+import { exactPreferredLevel } from '../engine/preferredLevel.ts';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, m } from 'motion/react';
 import {
@@ -89,12 +90,7 @@ export const MeowthonFullscreenShell: React.FC<MeowthonFullscreenShellProps> = (
       seed: 1,
       playerCount: 2,
       primaryPersona: progress.activeCatPersona ?? 'classic',
-      levelPreset:
-        progress.preferredCefrLevel === 'B1+'
-          ? 'B1'
-          : progress.preferredCefrLevel === 'A2'
-            ? 'A2'
-            : 'A1',
+      levelPreset: exactPreferredLevel(progress.preferredCefrLevel),
       timerSec: 15,
       blockLength: 5,
     })

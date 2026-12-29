@@ -315,11 +315,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
         {/* Single-focus center statement */}
         <div className="relative z-10 w-full max-w-3xl mx-auto px-5 sm:px-8 py-10 sm:py-12 text-center my-auto">
           <h1 className="font-display font-bold text-slate-900 dark:text-slate-50 tracking-tight text-balance leading-[1.06] text-[clamp(2.35rem,5.2vw,4rem)]">
-            Learn English through 3D cat scenes.
+            {locale==='ru'?'Учи английский в 3D-сценах с котами.':locale==='es'?'Aprende inglés con escenas de gatos en 3D.':'Learn English through 3D cat scenes.'}
           </h1>
 
           <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-400 tracking-normal">
-            Master real-world vocabulary in 5 minutes a day · No sign-up required
+            {locale==='ru'?'Живой английский за 5 минут в день · Без регистрации':locale==='es'?'Inglés cotidiano en 5 minutos al día · Sin registro':'Master real-world vocabulary in 5 minutes a day · No sign-up required'}
           </p>
 
           <div className="mt-6 sm:mt-7 flex justify-center">
@@ -329,7 +329,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               onClick={handleHeroCta}
               className="inline-flex items-center justify-center gap-2 min-h-[52px] px-7 sm:px-8 rounded-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-base tracking-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <span>{progress.onboardingConfirmed ? 'Continue learning →' : 'Start Lesson 1 →'}</span>
+              <span>{progress.onboardingConfirmed ? t('landing.continueLearning')+' →' : locale==='ru'?'Начать учиться →':locale==='es'?'Empezar a aprender →':'Start Lesson 1 →'}</span>
             </button>
           </div>
         </div>

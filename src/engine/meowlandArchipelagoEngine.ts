@@ -2907,6 +2907,10 @@ const PREFERRED_TO_ISLAND: Record<
   A1: ['lantern-cove', 'oasis-dunes'],
   A2: ['lantern-cove', 'oasis-dunes', 'coral-lagoon'],
   'B1+': ['compass-atoll', 'coral-lagoon', 'mist-observatory', 'citrus-harbor', 'frost-hearth', 'aurora-citadel'],
+  B1: ['compass-atoll', 'coral-lagoon'],
+  B2: ['mist-observatory', 'citrus-harbor'],
+  C1: ['frost-hearth'],
+  C2: ['aurora-citadel'],
 };
 
 export function getRecommendedIslandForProgress(
@@ -2915,7 +2919,7 @@ export function getRecommendedIslandForProgress(
   const lit = new Set(progress.meowlandProgress?.archipelago?.litBeaconIslandIds ?? []);
   if (progress.preferredCefrLevel) {
     const bucket = PREFERRED_TO_ISLAND[progress.preferredCefrLevel];
-    const unlitInBucket = bucket.find((id) => !lit.has(id));
+    const unlitInBucket = bucket?.find((id) => !lit.has(id));
     if (unlitInBucket) return unlitInBucket;
   }
 

@@ -1,3 +1,4 @@
+import { plainFirstLesson } from '../data/firstLessonPresentation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -167,7 +168,7 @@ const Why3DBreakdownAccordion: React.FC<Why3DBreakdownAccordionProps> = ({
 };
 
 export const LessonPlayer: React.FC<LessonPlayerProps> = ({
-  lesson,
+  lesson: originalLesson,
   track,
   soundEnabled,
   showRussian,
@@ -183,12 +184,13 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   onExit,
 }) => {
   const { locale, scaffolding, t } = useI18n();
+  const lesson=useMemo(()=>plainFirstLesson(originalLesson,locale),[originalLesson,locale]);
   const kidsMode = isKidsLessonMode(track);
   const kidsOverride = useMemo(
     () => (kidsMode ? getKidsLessonOverride(lesson.id) : null),
     [kidsMode, lesson.id]
   );
-  const showRuNotes = showRussian && !scaffolding.englishImmersionOnly;
+  const showRuNotes = showRussian && !scaffolding.englishImmersionOnly && !(lesson.id==='build-a-sentence' && locale==='ru');
   const [stage, setStage] = useState<LessonStage>('explore');
   const [exploreIdx, setExploreIdx] = useState(0);
   const [explorePage, setExplorePage] = useState(0);
@@ -310,9 +312,9 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
 
   const activeExercises = useMemo(() => {
     const filtered = filterExercisesForTrack(lesson.exercises, track, lesson.estimatedLevel);
-    if (!kidsMode) return filtered;
+    if (!kidsMode || (lesson.id==='build-a-sentence' && locale!=='en')) return filtered;
     return filtered.map((ex) => applyKidsExerciseOverride(lesson.id, ex));
-  }, [kidsMode, lesson.estimatedLevel, lesson.exercises, lesson.id, track]);
+  }, [kidsMode, lesson.estimatedLevel, lesson.exercises, lesson.id, track, locale]);
 
   const exploreGroups = useMemo(() => {
     if (!kidsMode) return [lesson.exploreOptions];
@@ -774,7 +776,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
   const currentExplore = lesson.exploreOptions[exploreIdx] ?? lesson.exploreOptions[0];
   const currentExploreDisplay = useMemo(() => {
     if (!currentExplore) return null;
-    if (!kidsMode) {
+    if (!kidsMode || lesson.id==='build-a-sentence') {
       return {
         label: currentExplore.label,
         explanation: currentExplore.explanation,
@@ -913,8 +915,10 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 : `${lesson.levelLabel ?? lesson.estimatedLevel} · ${lesson.title}`}
             </p>
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-[var(--text-primary)] mt-0.5">
-              {kidsMode
-                ? (kidsOverride?.exploreHeading ?? t('lesson.kids.tapToWatch'))
+              {lesson.id==='build-a-sentence' && !kidsMode
+                ? (locale==='ru'?'Посмотри, что делает кот':locale==='es'?'Mira qué hace el gato':'Watch what the cat does')
+                : kidsMode
+                ? (locale==='en' ? kidsOverride?.exploreHeading : undefined) ?? t('lesson.kids.tapToWatch')
                 : lesson.exploreOptions.some((opt) => Boolean(opt.roleCue))
                   ? 'Switch scene roles to see when have becomes has'
                   : 'Tap a word to see the cat act it out'}
@@ -974,7 +978,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
               >
                 {visibleExploreItems.map(({ opt, globalIdx }) => {
                   const active = globalIdx === exploreIdx;
-                  const labelText = kidsMode
+                  const labelText = kidsMode && lesson.id!=='build-a-sentence'
                     ? applyKidsExploreOverride(lesson.id, opt).label
                     : opt.label;
                   return (
@@ -1178,7 +1182,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 sourceContext={lessonSourceContext}
               />
             </p>
-            {lesson.trackNotes?.[track] && (
+            {lesson.id!=='build-a-sentence' && lesson.trackNotes?.[track] && (
               <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
                 Tip ({track}):{' '}
                 <InteractiveText
@@ -1301,7 +1305,7 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                   }`}
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                  {kidsMode ? t('lesson.kids.hint') : t('lesson.physicsHintBtn')}
+                  {kidsMode || lesson.id==='build-a-sentence' ? t('lesson.kids.hint') : t('lesson.physicsHintBtn')}
                 </button>
                 <button
                   type="button"
@@ -1360,7 +1364,8 @@ export const LessonPlayer: React.FC<LessonPlayerProps> = ({
                 {showRuNotes && currentExercise.ruHint && (
                   <p className="text-amber-800 dark:text-amber-300">{currentExercise.ruHint}</p>
                 )}
-                {!kidsMode && renderPhysicsBreakdown(currentExercise, 'amber')}
+                {!kidsMode && lesson.id!=='build-a-sentence' && renderPhysicsBreakdown(currentExercise, 'amber')}
+                {!kidsMode && lesson.id==='build-a-sentence' && <Why3DBreakdownAccordion resetKey={'first-hint-'+currentExercise.id}>{renderPhysicsBreakdown(currentExercise, 'amber')}</Why3DBreakdownAccordion>}
               </div>
             )}
 
