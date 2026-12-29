@@ -1,3 +1,4 @@
+import type { LostCompassQuestState } from '../engine/lostCompassQuestEngine';
 import * as THREE from 'three';
 import {
   getGrandWorldTerrainHeight,
@@ -77,6 +78,7 @@ export interface CatTownEnvironment {
   setTrajectoryPath: (points: Vec3Town[], endPos?: Vec3Town | null) => void;
   setLitArchipelagoBeacons: (litIds: ArchipelagoIslandId[]) => void;
   setCompletedTrials: (completedTrialIds: string[]) => void;
+  setLostCompassQuestState: (state: LostCompassQuestState) => void;
   syncArchipelagoLod: (
     activeIslandId: ArchipelagoIslandId,
     targetIslandId: ArchipelagoIslandId | null,
@@ -86,6 +88,7 @@ export interface CatTownEnvironment {
     terrainHitMeshes: THREE.Object3D[];
     beaconHitMeshes: THREE.Object3D[];
     trialHitMeshes: THREE.Object3D[];
+    lostCompassHitMeshes: THREE.Object3D[];
   };
   setArchipelagoFerryPose: (
     pose: {
@@ -2812,6 +2815,10 @@ export function buildCatTownEnvironment(
     archipelagoManager?.setCompletedTrials(completedTrialIds);
   };
 
+  const setLostCompassQuestState = (state: LostCompassQuestState) => {
+    archipelagoManager?.setLostCompassQuestState(state);
+  };
+
   const syncArchipelagoLod = (
     activeIslandId: ArchipelagoIslandId,
     targetIslandId: ArchipelagoIslandId | null,
@@ -2827,6 +2834,7 @@ export function buildCatTownEnvironment(
     terrainHitMeshes: archipelagoManager?.getActiveTerrainHitMeshes() ?? [],
     beaconHitMeshes: archipelagoManager?.getActiveBeaconHitMeshes() ?? archipelagoBeaconHitMeshes,
     trialHitMeshes: archipelagoManager?.getActiveTrialHitMeshes() ?? [],
+    lostCompassHitMeshes: archipelagoManager?.getActiveLostCompassHitMeshes() ?? [],
   });
 
   const setArchipelagoFerryPose = (
@@ -2954,6 +2962,7 @@ export function buildCatTownEnvironment(
     setTrajectoryPath,
     setLitArchipelagoBeacons,
     setCompletedTrials,
+    setLostCompassQuestState,
     syncArchipelagoLod,
     getArchipelagoHitMeshes,
     setArchipelagoFerryPose,

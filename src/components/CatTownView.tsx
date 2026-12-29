@@ -2674,16 +2674,14 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       const cur = latestLostCompassRef.current;
       if (evt.type === 'enter-follow') {
         const res = startLostCompassFollow(cur);
-        if (res.changed) {
-          persistLostCompass(res.nextState);
-        }
+        if (!res.changed) return;
+        persistLostCompass(res.nextState);
         onSpeak('Follow the stones');
         showCompassToast('FOLLOW the glowing stepping stones!');
       } else if (evt.type === 'light-stone') {
         const res = stepLostCompassFollowStone(cur, evt.stoneIndex);
-        if (res.litNow) {
-          persistLostCompass(res.nextState);
-        }
+        if (!res.litNow) return;
+        persistLostCompass(res.nextState);
         playCubeTapPop(progress.soundEnabled, evt.stoneIndex);
         if (res.followCompleted) {
           onSpeak('Push the glowing stone plate beside the temple arch.');
@@ -2693,17 +2691,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         playGrassRustleSound(progress.soundEnabled);
       } else if (evt.type === 'activate-push') {
         const res = triggerLostCompassPushPlate(cur);
-        if (res.activated) {
-          persistLostCompass(res.nextState);
-        }
+        if (!res.activated) return;
+        persistLostCompass(res.nextState);
         playStoneGrindSound(progress.soundEnabled);
         onMeow('curious');
         showCompassToast('Gate opened! OPEN the brass chest inside!');
       } else if (evt.type === 'activate-open') {
         const res = triggerLostCompassChestOpen(cur);
-        if (res.opened) {
-          persistLostCompass(res.nextState);
-        }
+        if (!res.opened) return;
+        persistLostCompass(res.nextState);
         playChestSparkleRevealSound(progress.soundEnabled);
         onSpeak('Golden fish discovered!');
         setCelebrationFxRequest((prev) => ({

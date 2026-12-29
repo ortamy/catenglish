@@ -2208,12 +2208,15 @@ export function getArchipelagoTrialShrineSpec(
   return ARCHIPELAGO_TRIAL_SHRINE_SPECS.find((s) => s.islandId === islandId) ?? null;
 }
 
-const layoutCache = new Map<ArchipelagoIslandId, WorldPhysicsLayout>();
+const layoutCache = new Map<string, WorldPhysicsLayout>();
 
 export function getArchipelagoIslandPhysicsLayout(
-  islandId: ArchipelagoIslandId
+  islandId: ArchipelagoIslandId,
+  options: { lostCompassGateOpen?: boolean } = {}
 ): WorldPhysicsLayout {
-  const cached = layoutCache.get(islandId);
+  const gateOpen = islandId === 'compass-atoll' && options.lostCompassGateOpen === true;
+  const cacheKey = gateOpen ? 'compass-atoll:gate-open' : islandId;
+  const cached = layoutCache.get(cacheKey);
   if (cached) return cached;
 
   const spec = getArchipelagoIslandSpec(islandId);
@@ -2420,9 +2423,7 @@ export function getArchipelagoIslandPhysicsLayout(
 
   // Compass Atoll Lost Compass setpiece (single-source parity with 3D visuals)
   if (spec.id === 'compass-atoll') {
-    const setpiece = buildCompassAtollSetpieceColliders(spec.center, terrainHeightAt, {
-      gateOpen: false,
-    });
+    const setpiece = buildCompassAtollSetpieceColliders(spec.center, terrainHeightAt, { gateOpen });
     boxes.push(...setpiece.boxes);
     cylinders.push(...setpiece.cylinders);
   }
@@ -2449,7 +2450,7 @@ export function getArchipelagoIslandPhysicsLayout(
     terrainHeightAt,
   };
 
-  layoutCache.set(islandId, layout);
+  layoutCache.set(cacheKey, layout);
   return layout;
 }
 
