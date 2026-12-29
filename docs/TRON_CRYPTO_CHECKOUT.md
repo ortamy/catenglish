@@ -24,6 +24,10 @@ BlockBee was researched as a technical option only, but **is not approved and ap
 
 If a provider is later approved, official [address creation](https://docs.blockbee.io/api/create-payment-address), [custom payment flow](https://docs.blockbee.io/get-started/custom-payment-flow), [webhooks](https://docs.blockbee.io/webhooks/custom-payment-flow-webhooks) and [payment logs](https://docs.blockbee.io/api/get-payment-logs) support the candidate order model. Keep multi-token off, unique opaque per-order callback reference, owner-approved output address, signature verification and exact trusted callback origin; reject unknown references/coin, defer pending, reconcile lost/duplicate callback via same invoice and confirmed input TXID. BlockBee reports stablecoin `value` in cents; it is not TRC-20 six-decimal base units. Even a signed confirmed callback cannot substitute for exact on-chain proof and approved output/forwarding verification. No provider API or real transaction used.
 
+## Jurisdiction gate — independent from provider and technology
+
+The [Organic Law of Georgia on the National Bank of Georgia](https://matsne.gov.ge/en/document/view/101044), current official legislative source checked 2026-12-29, Article 39¹(2) bans virtual-asset payments other than cases specified in an NBG legal act that are necessary to provide virtual-asset services. Article 52⁵(2)–(4) requires registration/authorization for virtual-asset service activities and limits those activities. This is a regulatory risk flag, not legal advice or a determination of CatEnglish's applicable law: merchant entity, registration, customer/settlement jurisdictions, exact service, and any legally applicable exception have not been established. A provider accepting crypto technically, a non-custodial wallet or the founder's physical location cannot establish permission to receive payment for this product. Before any activation, a qualified local professional and appropriately licensed/registered settlement provider must review the actual merchant and settlement flow, confirm lawful payment method, any relevant authorization/exception and adult payer/refund/tax compliance in writing. If no lawful route is established, keep crypto disabled; use only separately approved lawful payment methods. No bypass, currency relabeling or transfer workaround.
+
 ## Buyer checkout flow after gates (not live)
 
 1. Authenticated linked adult/payer, exact price/asset/network/amount and fees upfront. Confirm age/parental payments and appropriate disclosures for child-directed app; crypto not required for learning.
@@ -35,6 +39,7 @@ If a provider is later approved, official [address creation](https://docs.blockb
 
 | Gate | Status |
 |---|---|
+| Local qualified legal and licensed settlement review confirms merchant jurisdiction, lawful settlement method and any applicable authorization/exception, tax/consumer/parent policies | Not established; no payments |
 | Owner approves payment provider after written exact-category and jurisdiction approval / exact custody account; verified ability to receive uniquely allocated USDT TRC-20 invoices, minimum, expected fees, region/merchant/legal terms and adult payer/refund policy | Not verified |
 | Provider integration with allowlisted production/sandbox origins, authenticated API, invoice idempotency/lookup, exact fee/amount and webhook verification if used; no secret in frontend | Not implemented; fixture only |
 | Preserve legacy accounts and payments; backup/restore/readback; inspect approved dedicated store identity, apply reviewed migration 011 separately, confirm RLS and CAS; no duplicate legacy TXIDs | Not applied |
