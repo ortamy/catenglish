@@ -71,58 +71,43 @@ server-verified event attribution are not measured by this SQL stage.
 
 ## Setup and release gate
 
-1. The owner's dedicated free CatEnglish project `mluwgjadsvbzxtwoisia`
-   was provisioned separately from MONO. The previous portfolio project was
-   removed by explicit owner choice. Do not use or change MONO. Keep production
-   file storage unchanged until account preservation is proven.
-2. Before any Cloud Run storage switch, obtain a consistent, encrypted,
-   server-only export of current state (existing file/other driver) and
-   confirm preservation of accounts, sessions, progress and reward claims.
-   Plan a write-quiesced cutover and a reversible restore. Do not initialize
-   an empty store in place of existing accounts or publish any backup/keys.
-3. The dedicated target was initialized with 001 and 002, and verified empty
-   at revision 0. See [legacy import runbook](../scripts/LEGACY_MIGRATION.md).
-   Import the complete trusted snapshot only with the reviewed CLI: exact
-   destination, nonempty source, verified SHA-256 and independent account count,
-   pristine target CAS, exact readback and no automatic uncertain-write replay.
-   The 002 RPC supports this directly; do not reapply 001 to a live database.
-   Verify row counts and revision under a secure admin connection. Preserve
-   the encrypted source export until the validated rollback plan permits removal.
-4. No admin is created by migration. Have the owner create/sign into a
-   controlled account, verify account ownership separately (legacy email
-   claims alone are unverified), identify its immutable DB-issued UUID in
-   the dedicated DB, then grant exactly that verified UUID through a
-   privileged SQL operator. Do not grant by a self-claimed email/nickname,
-   a browser-provided playerId, or an HTTP parameter. Template (replace the
-   parameter only after verification; no secrets in the repo):
+1. The owner deliberately approved a dedicated Catenglish fresh-start Supabase
+   project. Existing accounts in that project must be preserved. This runtime
+   cleanup does **not** delete any cloud service, reset data, change Supabase
+   migrations, initialize users or migrate data between projects.
+2. Use migrations 001–007 on the existing approved project; never replay 001
+   alone over 002+. Verify private RLS, service-only RPCs and current data
+   before any authorized release. Securely preserve legacy exports; a
+   [separate offline verified import](../scripts/LEGACY_MIGRATION.md) remains
+   available for approved future recovery into a pristine destination only.
+3. Configure three server-side database settings:
+   `CATENGLISH_SUPABASE_URL`, `CATENGLISH_SUPABASE_SERVICE_ROLE_KEY`,
+   `CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF`. The last setting must be the
+   explicitly approved project ref; its existing name is retained for
+   deployment compatibility. It never triggers a reset, initial write or
+   import. The runtime always uses Supabase and ignores obsolete driver/import
+   settings. Startup reads and validates the snapshot before listening;
+   missing/mismatched config or unavailable/invalid data fails closed. Valid
+   empty initial stores are accepted only on the explicitly selected project.
+   Existing stored accounts, sessions and progress remain unchanged by startup.
+   File/memory test fixtures cannot be selected by runtime configuration.
+4. No admin is created by migration or startup. After independently verifying
+   the owner-controlled account and immutable database UUID, grant exactly that
+   UUID using the privileged SQL template (never a client-supplied email/id):
 
    ```sql
    insert into catenglish_private.user_roles(account_id,role)
    values ('VERIFIED-DB-UUID-HERE'::uuid,'admin');
    ```
 
-   Revoke with a privileged delete for that exact UUID. Role deletion
-   takes effect immediately on the next Studio read; account deletion and
-   any change to credentials/linked identity also revoke its grant.
-5. Keep the existing Cloud Run config until staging proves backup/import,
-   concurrent registration/sync, guest/user isolation, reused sessions,
-   normal/expired/ordinary-user/admin access, logout, progress preservation,
-   real page rendering and temporary DB failure recovery. Apply the
-   dedicated URL and service key only in server secret settings. Production or
-   Cloud Run with explicit `AUTH_STORAGE_DRIVER=supabase` must also set
-   `CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF=mluwgjadsvbzxtwoisia` and
-   `CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS` to the independently verified
-   positive imported account count. At startup the app checks the configured
-   URL matches the project ref, reads the snapshot without writing, and aborts
-   if the store is unavailable, revision is zero or account count is below
-   that floor. This supplements (does not prove) exact migration readback.
-   If legitimate future account deletions lower the count, revise the floor
-   only after verification of account deletion and preservation; never guess.
-6. Roll back application code against the **current** DB snapshot API
-   (it remains compatible). Do not restore the frozen 001 row or replay 001
-   over live data; for a required provider rollback, pause writes, securely
-   export current row-backed state and verify reconciliation before changing
-   storage. Do not activate live payments during verification.
+   No private data or secret may be put in GitHub, browser Vite variables,
+   prompts, or logs. Admin revocation takes effect on the next Studio read.
+5. Rehearse login, sync/reload, registration, guest/user isolation, logout,
+   admin denial, failure recovery and real page rendering in isolated fixtures
+   or approved staging. Never use live money for regression testing.
+6. Roll back code against the same durable DB. Preserve/reconcile current
+   state if a recovery is needed; do not restore the frozen 001 table or
+   use an old ephemeral account store. No production change is automatic.
 
 Verify locally:
 
@@ -133,7 +118,8 @@ npm run build && node --test scripts/account-entry.test.mjs
 
 The entry smoke runs the production server with a local synthetic imported
 account and actual PGlite schema/RPC implementation. No external network or
-credentials are used. It confirms an empty target cannot begin listening,
+credentials are used. It confirms missing/wrong/unavailable project config cannot begin listening,
+accepts a deliberately selected valid empty target without creating an admin,
 and verifies `/studio`, previous-password login, cross-account rejection,
 progress sync/reload, ordinary-user admin denial, and session logout. It
 is not a visual browser or live production test.
@@ -143,5 +129,5 @@ The owner cabinet has five sections: Overview, Payments, Users, Analytics, Setti
 - visit_started measures reported per-tab browser sessions; landing_viewed measures landing displays, not unique human visitors. No device ID, email, IP, cross-site tracker or raw metadata is stored. Counts before tracking started are unknown; no attribution or unique visitor rate is inferred.
 - Funnel cards show raw first-party selections, account registrations, lesson completion events, checkout starts and provider confirmations. The cohort metric counts confirmed orders among checkouts created in the period, not a visitor-to-paid conversion rate.
 - Gross confirmed RUB is the total for distinct orders with an independently verified CONFIRMED event, dated by first receipt, before commissions/refunds. Pending, canceled and ordinary in-game purchase events never count as paid. Partially refunded/chargeback states are visible; exact refund amounts and net proceeds cannot be derived from current provider schema. The journal shows at most 50 records and excludes payer emails, provider links and any secret.
-- Admin RPC checks the legacy session and private immutable admin UUID. Older databases without the owner reporting RPC render “unavailable”, not zero money. Use migration 005/006 only after preserving the legacy store; never enable Platega until merchant and real test verification. Owner credentials must be the verified owner-controlled CatEnglish account, not a generated shared password. Role is assigned using the UUID after successful verified sign-in; ordinary accounts cannot view any counts.
+- Admin RPC checks the legacy session and private immutable admin UUID. Older databases without the owner reporting RPC render “unavailable”, not zero money. Use migrations 005/006 only against the approved durable store with an appropriate backup; never enable Platega until merchant and real test verification. Owner credentials must be the verified owner-controlled CatEnglish account, not a generated shared password. Role is assigned using the UUID after successful verified sign-in; ordinary accounts cannot view any counts.
 - Local QA: node --test supabase/tests/studio_business.test.mjs and node --test scripts/account-entry.test.mjs. The browser fixture optionally seeds a synthetic 149 RUB confirmation only in isolated PGlite; it never calls payment APIs. Do not inject these fixtures in production.

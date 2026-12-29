@@ -79,13 +79,13 @@ Text-to-speech runs off the main thread in `src/audio/kokoroTts.worker.ts`, orch
   - Repeatable side activities (*Meowland* events, multiplayer rounds, *Meowchat* bonuses) flow through `awardActivityProgress()` so midnight `todayXp` resets, `streakDays`, `activityHistory`, `resolveDailyGoalCoinBonus()`, `evaluateUnlockedBadges()`, and `townActivityCount` stay unified.
   - *Meowland* quests, scavenger progress, NPC roleplay choices/favors, and voice challenges persist inside `UserProgress.meowlandProgress` (migrated & sanitized from legacy local keys in `src/engine/storage.ts`), keeping `townCompletedChallengeIds` strictly bounded to unique hotspot IDs (`countSolvedTownHotspots`).
 - **Fail-Closed TRON Checkout & API Rate Limiting (`server.ts`, `src/engine/cryptoStoreEngine.ts`, `src/engine/rateLimiter.ts`)**:
-  - `isValidTronTxid()` enforces exact 64-hex transaction IDs. `TronCheckoutModal` verifies payments via `POST /api/crypto/verify-tron` (which queries `https://api.trongrid.io/v1/transactions/${txid}` + `/events` and verifies recipient wallet, currency, and expected amount via `verifyTronTransactionPayloads()`, failing closed on mismatch or upstream errors).
+  - `isValidTronTxid()` enforces exact 64-hex transaction IDs. `TronCheckoutModal` verifies payments via `POST /api/crypto/verify-tron` (which queries the configured TRON verification provider and verifies recipient wallet, currency, and expected amount via `verifyTronTransactionPayloads()`, failing closed on mismatch or upstream errors).
   - The `"Preview Only (Demo)"` button grants only an ephemeral session preview (`previewCryptoLoadout`) and never unlocks permanent ownership (`ownedCryptoItemIds`).
   - Express sets `app.set('trust proxy', 1)` and applies per-IP sliding-window rate limiters (`createIpRateLimiter()`) with `429` + `Retry-After` on `/api/cat-town/interpret`, `/api/talk-with-cat`, `/api/meowhub/cohost`, `/api/crypto/verify-tron`, and `/api/platega/*`.
 - **Platega Pre-Moderation Tariffs, Legal/Support Footer & `OPLAT` Toggle (`src/engine/plategaEngine.ts`, `src/config/legalAndModerationConfig.ts`, `src/components/PlategaTariffsSection.tsx`, `src/components/LegalDocsModal.tsx`, `src/components/SiteFooter.tsx`, `server.ts`)**:
   - Transparent RUB tariffs (`290 ₽` – `4,990 ₽`) inside `CatOutfitShopView` (`RUB Tariffs` tab) are strictly capped at `PLATEGA_MAX_TRANSACTION_RUB = 10_000` in both client validation and server lookup.
   - Checkout collects and validates `customerEmail` (auto-pre-filled from `linkedAccount?.email` when signed in), submits to rate-limited `POST /api/platega/create-payment` (alongside `GET /api/platega/status` and fail-closed `POST /api/platega/webhook`), and renders a clear pre-moderation notice (`status: 'moderation_unavailable'`, `granted: false`) with zero real charges or unverified unlocks.
-  - `SiteFooter` + `LegalDocsModal` provide always-accessible desktop & mobile links for Privacy Policy (`Политика конфиденциальности`), Terms of Use (`Пользовательское соглашение`), direct support (`support@catenglish.app`), `Tariffs (RUB)`, and the temporary moderation code (`OPLAT`, removable via `VITE_PLATEGA_MODERATION_CODE=""` / `PLATEGA_MODERATION_CODE=""`).
+  - `SiteFooter` + `LegalDocsModal` provide always-accessible desktop & mobile links for Privacy Policy (`Политика конфиденциальности`), Terms of Use (`Пользовательское соглашение`), direct support (listed in the product footer), `Tariffs (RUB)`, and the temporary moderation code (`OPLAT`, removable via `VITE_PLATEGA_MODERATION_CODE=""` / `PLATEGA_MODERATION_CODE=""`).
 - **First-Entry Track, CEFR Picker & First 60 Seconds 3D Onboarding (`src/components/First60sExperience.tsx`, `src/components/DashboardView.tsx`, `src/engine/retentionEngine.ts`)**:
   - New visitors immediately experience a skip-anytime (`first60s-skip-btn`) 3-prompt live 3D cat showcase (`First60sExperience`) on a clean light studio canvas with instant **`A1`** vs. **`B1–B2`** CEFR calibration (`FIRST_60S_PROMPTS_BY_LEVEL`), audio pronunciation, and idempotent `+25 Coins` / `+20 XP` completion reward (`first-60s-welcome`), alongside the dismissible track/CEFR quick selector and a `"Replay 60s Tour"` trigger (`dashboard-replay-first60s`).
   - **3D-Only Single-Focus Landing & Zero-Vendor Funnel Analytics (`src/components/LandingView.tsx`, `src/components/MeowlandCatParade3D.tsx`, `src/components/IslandChain3D.tsx`, `src/engine/productAnalytics.ts`, `src/engine/gamesCatalog.ts`)**: The landing hero focuses on a single headline (`English you can see. Words you can use.`), a single dashboard CTA, and a live 3D `MeowlandCatParade3D` promenade reusing `buildCatRig` + `createCatMaterialLibrary` (static paused 3D frame on `reducedMotion`, safe `webglcontextlost` fallback). Below the hero, `See it. Hear it. Say it.` lazy-loads `CatStage` (`preferStatic3DFrame`), `Grow from island to island` renders a single-canvas 6-island A1–C2 3D archipelago (`IslandChain3D`: `A1 Port`, `A2 Cove`, `B1 Tropics`, `B2 North`, `C1 Volcano`, `C2 Horizon`), and `Play talks. Games teach.` displays 3 mode cards (*Meowchat*, *Meowbloxy*, *Meowsleuth*) with shared-context `GameModePortrait3D` avatars. `hasCompletedFirstLearningAction()` hides demotivating guest zeros (`0d`, `0 XP`, `0%`, `0 lessons`, `0 friends`) in `TopNav`/`DashboardView`/`SocialGrowthCard`, and `trackProductEvent()` emits `hero_cta_click`, `scroll_to_demo`, `demo_start`, `demo_phrase_completed`, `warmup_started`, `warmup_completed`, `first_lesson_started`, `first_lesson_completed`, and `signup_after_success` without adding any external analytics vendor.
@@ -105,7 +105,7 @@ Text-to-speech runs off the main thread in `src/audio/kokoroTts.worker.ts`, orch
   - **Frictionless Guest Play + Clear Auth Entry Points**: Visitors play immediately with zero login wall. `TopNav` (`topnav-auth-btn` on desktop), `DashboardView` (`dashboard-auth-prompt`), `ProfileView` (`profile-account-card`), `SettingsModal`, and `AccountSyncModal` provide one-tap Create Account / Log In, editable Cat Nickname on registration, password show/hide toggle, inline validation, and a live Guest Progress Migration Preview (`XP`, `Coins`, `Lessons`, `Outfits`).
   - **Persistent `HttpOnly` Sessions + Startup Hydration**: Passwords are salted and hashed with `crypto.scryptSync` (`N=16384, r=8, p=1`) and verified via `crypto.timingSafeEqual`. Random 32-byte session tokens (`SESSION_TTL_MS = 7 days`) are SHA-256 hashed in durable storage (never stored in browser `localStorage`/`sessionStorage`), issued via `HttpOnly` cookies (`catenglish_session`, `SameSite=None; Secure; Partitioned` over HTTPS / Cloud Run iframes, `SameSite=Lax` on local HTTP) + optional Bearer headers, protected by `verifyCookieCsrf()` (`X-Requested-With: CatenglishApp` / verified `Origin`), and rate-limited (`authRegisterRateLimiter`, `authLoginRateLimiter`, `authSyncRateLimiter`). Startup `GET /api/auth/me` auto-hydrates active sessions without wiping local guest progress on `401`.
   - **Non-Destructive Smart Merge (`mergeUserProgress`)**: Both `POST /api/auth/login` (with `guestProgress`) and startup `/api/auth/me` hydration union-merge local and cloud state (`Math.max` on XP/coins/streaks, union of lessons keeping highest accuracy/completions, union of outfits/crypto items/badges/vocab SRS/custom cards/*Meowland* state).
-  - **Pluggable Durable Persistence (`AccountPersistenceAdapter`)**: Configured via `AUTH_STORAGE_DRIVER` (`file` | `firestore` | `postgres` | `supabase` | `memory` in `.env.example`): atomic temp-rename `FileAccountPersistenceAdapter` for local/dev, `FirestoreRestAccountPersistenceAdapter` (with emulator or GCP service-account/metadata auth) for serverless Cloud Run persistence, and parameterized `PostgresAccountPersistenceAdapter` for Cloud SQL/PostgreSQL (`DATABASE_URL`).
+  - **Single Durable Persistence (`AccountPersistenceAdapter`)**: The server uses only the dedicated Supabase REST/RPC account adapter. It validates the exact configured project and snapshot before listening. File/memory adapters are explicit offline test fixtures, not runtime alternatives; legacy import remains a separate restricted offline operation.
 - **Multi-Language UI Localization & Study Scaffolding (`src/i18n/`, `I18nContext.tsx`)**:
   - **Built-In & Extensible Locales**: Supports **English (`en`)**, **Russian (`ru`)**, and **Spanish (`es`)** out of the box via `SUPPORTED_UI_LOCALES`, typed `UiTranslationKey` dictionaries (`src/i18n/locales/en.ts`, `ru.ts`, `es.ts`), automatic `'en'` fallback in `translate()`, and runtime/compile-time extension via `registerLocaleDictionary()` (`EXTENSIBLE_FUTURE_LOCALES` includes `pt`, `fr`, `de`, `tr`). All `src/i18n/*` imports use explicit `.ts` extensions and `import type` for Node 22 ESM compatibility.
   - **Strict UI vs. English Practice Boundary**: UI chrome (`TopNav`, `SettingsModal`, `AccountSyncModal`, `SiteFooter`, `LegalDocsModal`, `DashboardView`, `GamesHubView`, `ProfileView`, `CatOutfitShopView`, `InviteEarnView`, `MysteryDropBanner`, `WordLookupPopover`, `LessonPlayer`, `WordDetectiveView`, `ErrorBoundary`, `CatLoadingStage`, `First60sExperience`, `QuickSessionModal`, `PlategaTariffsSection`, `ShareCatCardPanel`) localizes immediately on switch and updates `document.documentElement.lang`, while **target English lessons, exercise prompts, answer choices, tokens, vocabulary examples, and core English practice content remain strictly in English**.
@@ -198,41 +198,36 @@ Transport failures or invalid RPC responses do not fall back to local file data
 or fake successful cloud saves. Browser provider API keys are device-only and
 are redacted before sync and in the server storage path.
 
-**Deployment checklist (do not run against MONO/portfolio):**
-1. Obtain a separate Catenglish Supabase project within the owner's permitted
-   free quota. The dedicated CatEnglish project `mluwgjadsvbzxtwoisia` was
-   provisioned after the owner's explicit portfolio removal; MONO stays
-   separate. Do not pause/reuse unrelated projects or upgrade to paid.
-2. Before changing the active driver, inspect the current Catenglish storage
-   driver, make an authorized backup of existing account/session/growth records
-   in a secure server-only location and plan a one-time offline import. Never
-   paste password hashes, player PII or keys in chat/GitHub. Keep serving the
-   current deployment until existing-account migration is verified. The new
-   migration is additive/idempotent and initializes an empty pilot store only;
-   it does not import existing data.
-3. The verified **dedicated Catenglish project** already has both
-   `001_catenglish_account_store.sql` and `002_catenglish_relational_studio.sql`.
-   Use the [legacy migration runbook](../scripts/LEGACY_MIGRATION.md) to import
-   only after the complete source export; never replay 001 over 002. Verify
-   that public/anon/authenticated/service_role do not have direct table access,
-   that anon/authenticated cannot execute the RPCs, and that service_role
-   can execute them. The strict fixture checks SQL replay and CAS conflict behavior.
-4. In the actual server hosting secret settings (not the Vite build or browser),
-   set `AUTH_STORAGE_DRIVER=supabase`, `CATENGLISH_SUPABASE_URL` to the dedicated
-   project HTTPS origin and `CATENGLISH_SUPABASE_SERVICE_ROLE_KEY` to its server-only
-   secret/service_role key. Production/Cloud Run also requires
-   `CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF` (verified dedicated ref) and
-   `CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS` (verified positive source count).
-   Startup fails closed before listening on missing gate, wrong project,
-   unavailable store, zero revision or insufficient imported accounts. Restart
-   only after exact backup/import verification.
-5. Test an isolated synthetic registration, login, profile edit, progress sync,
-   reload, logout, session expiry, and recovery from a temporary DB outage.
-   Confirm no premium crypto grant from browser-supplied item IDs and that
-   `/api/health` identifies the driver (liveness, not proof of a successful DB read).
-   Do not run a real payment or activate production TRON redemption.
-6. If any verification fails, roll back the server configuration to the previous
-   **same backing store** and reconcile any writes; do not reset the database.
+**Deployment checklist (existing approved Catenglish project only):**
+1. The dedicated Catenglish Supabase project is separate from MONO. The owner
+   chose an explicit fresh-start account store, and the current runtime remains
+   bound to that same project. Do not create, delete, pause, or reuse a cloud
+   database. A new deployment never resets the current store.
+2. Before any authorized release, confirm host identity/project, current
+   account/progress availability, and an appropriate backup/rollback plan.
+   Preserve any old export securely. The [legacy migration runbook](../scripts/LEGACY_MIGRATION.md)
+   is a separate offline recovery procedure, not a prerequisite of the
+   already-approved active store and never an import over live accounts.
+3. Verify migrations 001–007 and private RLS, service-only RPC permissions,
+   account/role/session isolation and CAS behavior. Do not replay 001 alone
+   against live data. No schema change is needed for the Supabase-only runtime.
+4. In server secret settings (never Vite/client), retain exactly the existing
+   three required database settings: `CATENGLISH_SUPABASE_URL` (HTTPS project
+   origin), `CATENGLISH_SUPABASE_SERVICE_ROLE_KEY` (server key), and
+   `CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF` (exact approved project ref).
+   The ref name is kept for deployed compatibility. It is a project identity
+   guard, not a request to clear or initialize the store. Old driver/import
+   configuration is not consulted. Missing/mismatched credentials, unreadable
+   or invalid snapshots fail closed before the server listens, including local
+   server development. An explicitly selected valid empty store can start;
+   nonempty stores stay nonempty because startup only reads, never writes.
+5. Test isolated synthetic registration, login, sync/reload, logout, session
+   expiry, role denial, temporary outage and payment readiness. No production
+   payment or TRON redemption. `/api/health` reports `authStorage=supabase`
+   after startup; liveness is not proof of ongoing availability.
+6. Roll back application code/configuration against the **same** backing store;
+   never roll back to an old local database or reset Supabase. Cloud deployment
+   remains manually gated, with no automatic production change.
 
 This is a compatibility pilot for the current whole-state account persistence
 interface, not a high-scale database design. The private compatibility snapshot
@@ -253,10 +248,10 @@ and `PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test supabase/t
 (PGlite 0.6.4 fixture; no remote database or provider calls).
 
 ### Nightly release gates
-The no-deploy `Verify Catenglish` workflow tests all source fixtures, TypeScript, isolated PostgreSQL migration and Vite build on the nightly branch/PR. Cloud Run remains a manual, explicitly enabled existing-service release only (dispatch from main, `CATENGLISH_AUTO_DEPLOY=1`, `CATENGLISH_LEGACY_MIGRATION_VERIFIED=1`, verified data-preserving import and authorized Google Cloud credentials). Main pushes verify without deployment. Deploy env updates preserve unrelated existing secrets/configuration rather than replace the entire environment. No Cloud Run resources or paid services were created during the readiness pass. The dedicated free CatEnglish database is ready; keep the existing storage and do not switch driver until a data-preserving migration has been verified.
+The no-deploy `Verify Catenglish` workflow tests all source fixtures, TypeScript, isolated PostgreSQL migration and Vite build on the nightly branch/PR. Cloud Run remains a manual, explicitly enabled existing-service release only (dispatch from main, `CATENGLISH_AUTO_DEPLOY=1`, `CATENGLISH_LEGACY_MIGRATION_VERIFIED=1`, verified data-preserving import and authorized Google Cloud credentials). Main pushes verify without deployment. Deploy env updates preserve unrelated existing secrets/configuration rather than replace the entire environment. No Cloud Run resources or paid services were created during the readiness pass. The designated Catenglish Supabase store is the sole runtime database. The older manual legacy-deploy flag remains a release gate; do not assert an import to bypass it.
 
 ### Account + Studio rollout (2026-12-28)
-See [CatEnglish database and Studio](CATENGLISH_DATABASE_STUDIO.md) for the isolated private row schema, compatible CAS snapshot transition, role provisioning, metrics definitions and rollback gates. New UI keeps guest onboarding/home actions separate from Profile analytics. A confirmed cookie hydrates only the same account's local cache; explicit guest import on sign-in is opt-in. Studio is read-only and fails closed without the database/role. Before production switching from file storage: export current trusted production account snapshot securely, verify exact account/session/ledger counts and revision, import into the dedicated DB, test register/login/sync/logout and account isolation, then change server-only secrets/driver, verify health and rollback plan. Do not drop original storage or activate an admin by email assertion. Email verification/recovery and per-account transactional RPCs remain release follow-ups; current legacy auth remains compatible.
+See [CatEnglish database and Studio](CATENGLISH_DATABASE_STUDIO.md) for the isolated private row schema, compatible CAS snapshot transition, role provisioning, metrics definitions and rollback gates. New UI keeps guest onboarding/home actions separate from Profile analytics. A confirmed cookie hydrates only the same account's local cache; explicit guest import on sign-in is opt-in. Studio is read-only and fails closed without the database/role. Before an authorized release of the Supabase-only runtime: verify current approved store health, account/session/ledger preservation, backup and rollback plan; test register/login/sync/logout and account isolation. Legacy import is a separate offline recovery procedure, never a required runtime action. Do not drop original storage or activate an admin by email assertion. Email verification/recovery and per-account transactional RPCs remain release follow-ups; current legacy auth remains compatible.
 
 ### Kids-first visual route (staged; do not deploy before account preservation)
 - New visitors always start on the public landing and qualify through age, learner, goal and CEFR level before entering; established teen/adult users keep their original curriculum. The kids/child track selects a separate four-tab shell (Home, Adventures, Games, My cat), not a CSS-hidden adult dashboard. The parent-only navigation friction gate is not identity/age verification. No shop, gambling/risk, external social links, open chat, microphone or referral CTAs are included in the child shell. Payment endpoints remain unchanged and inactive.

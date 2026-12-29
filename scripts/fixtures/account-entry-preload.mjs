@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { MemoryAccountPersistenceAdapter } from '../../src/engine/accountPersistenceAdapter.ts';
+import { MemoryAccountPersistenceAdapter } from '../../src/engine/accountPersistenceTestFixtures.ts';
 import { ServerAccountStore } from '../../src/engine/serverAccountStore.ts';
 import { createInitialProgress } from '../../src/engine/progressEngine.ts';
 import { inspect, transfer } from '../import-legacy-accounts.mjs';
@@ -58,5 +58,6 @@ globalThis.fetch = async (input, init) => {
   assert.equal(init?.method, 'POST');
   assert.equal(new Headers(init?.headers).get('apikey'), 'sb_secret_fixture_not_real');
   assert.equal(init?.redirect, 'error');
+  if (process.env.CATENGLISH_TEST_UNAVAILABLE_STORE === '1') return new Response('{}', {status:503});
   return Response.json(await rpc(url.pathname.split('/').at(-1), JSON.parse(String(init?.body))));
 };

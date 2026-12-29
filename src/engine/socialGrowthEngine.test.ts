@@ -1,3 +1,4 @@
+import { FileAccountPersistenceAdapter } from './accountPersistenceTestFixtures.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -252,7 +253,7 @@ test('claimSocialCrateInProgress enforces Step 2 follow, duplicate URL, cooldown
 test('ServerAccountStore persists referral attribution, preserves offline referrer coins on sync, and blocks global post reuse', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catenglish-growth-'));
   try {
-    const store = new ServerAccountStore(tmpDir);
+    const store = new ServerAccountStore(new FileAccountPersistenceAdapter(tmpDir));
 
     // 1. Account A registers
     const progA = createInitialProgress();

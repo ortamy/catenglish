@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { FileAccountPersistenceAdapter } from './accountPersistenceAdapter.ts';
+import { FileAccountPersistenceAdapter } from './accountPersistenceTestFixtures.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { mergeUserProgress } from './progressMergeEngine.ts';
 import { createIpRateLimiter } from './rateLimiter.ts';
@@ -210,7 +210,7 @@ test('ServerAccountStore persists hashed sessions across server restarts and enf
 test('ServerAccountStore login merges local guest progress into existing cloud save and validates inputs', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'catenglish-auth-merge-'));
   try {
-    const store = new ServerAccountStore(tmpDir);
+    const store = new ServerAccountStore(new FileAccountPersistenceAdapter(tmpDir));
 
     // Reject weak passwords & invalid emails
     const badEmail = await store.registerAccount({

@@ -7,7 +7,6 @@ import type { LinkedAccountSummary } from '../types/multiplayer.ts';
 import {
   type AccountPersistenceAdapter,
   AccountStorageConflictError,
-  FileAccountPersistenceAdapter,
   type StoredAccountFile,
   type StoredAccountRecord,
   type StoredSessionRecord,
@@ -79,11 +78,8 @@ export class ServerAccountStore {
   private readonly authAttempts = new Map<string, number[]>();
   private writeQueue: Promise<void> = Promise.resolve();
 
-  constructor(dataDirOrAdapter: string | AccountPersistenceAdapter) {
-    this.adapter =
-      typeof dataDirOrAdapter === 'string'
-        ? new FileAccountPersistenceAdapter(dataDirOrAdapter)
-        : dataDirOrAdapter;
+  constructor(adapter: AccountPersistenceAdapter) {
+    this.adapter = adapter;
   }
 
   get storageDriver(): AccountPersistenceAdapter['driver'] {

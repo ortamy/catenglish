@@ -8,7 +8,7 @@ import test from 'node:test';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/account-entry-preload.mjs', import.meta.url));
-async function launch(empty, fresh = false) {
+async function launch(empty, overrides = {}) {
   const reservation = createServer();
   reservation.listen(0, '127.0.0.1');
   await once(reservation, 'listening');
@@ -16,11 +16,11 @@ async function launch(empty, fresh = false) {
   await new Promise((resolve, reject) => reservation.close(e => e ? reject(e) : resolve()));
   const env = {
     PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'production', PORT: String(port),
-    AUTH_STORAGE_DRIVER: 'supabase', CATENGLISH_SUPABASE_URL: 'https://catenglish-fixture.supabase.co',
+    CATENGLISH_SUPABASE_URL: 'https://catenglish-fixture.supabase.co',
     CATENGLISH_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture_not_real',
-    ...(fresh ? { CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: 'catenglish-fixture' } : {
-      CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF: 'catenglish-fixture', CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS: '1',
-    }), CATENGLISH_TEST_EMPTY_STORE: empty ? '1' : '0',
+    CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: 'catenglish-fixture',
+    CATENGLISH_TEST_EMPTY_STORE: empty ? '1' : '0',
+    ...overrides,
   };
   const child = spawn(process.execPath, ['--import', 'tsx', '--import', fixture, 'server.ts'], {
     cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'],
@@ -45,15 +45,21 @@ async function launch(empty, fresh = false) {
   return { request, ready, exit, close, diagnostic: () => diagnostic };
 }
 
-test('production entry point refuses to listen on an empty imported-store fixture', { timeout: 25000 }, async () => {
-  const server = await launch(true);
-  try {
-    const [code] = await Promise.race([server.exit, delay(18000, undefined, { ref: false }).then(() => { throw Error('Server did not exit'); })]);
-    assert.notEqual(code, 0);
-    assert.match(server.diagnostic(), /imported-store readiness check failed/);
-    await assert.rejects(server.request('/api/health'));
-  } finally { await server.close(); }
-});
+for (const [name, overrides, diagnosticPattern] of [
+  ['unconfigured project', { CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: '', AUTH_STORAGE_DRIVER: 'file' }, /FRESH_START_PROJECT_REF/],
+  ['wrong project', { CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: 'wrong-project' }, /explicitly selected dedicated/],
+  ['unavailable database', { CATENGLISH_TEST_UNAVAILABLE_STORE: '1', AUTH_STORAGE_DRIVER: 'firestore' }, /storage unavailable/],
+]) {
+  test('production entry refuses to listen on ' + name, { timeout: 25000 }, async () => {
+    const server = await launch(true, overrides);
+    try {
+      const [code] = await Promise.race([server.exit, delay(18000, undefined, { ref: false }).then(() => { throw Error('Server did not exit'); })]);
+      assert.notEqual(code, 0);
+      assert.match(server.diagnostic(), diagnosticPattern);
+      await assert.rejects(server.request('/api/health'));
+    } finally { await server.close(); }
+  });
+}
 
 test('production HTTP entry point serves migrated login, isolated sync, admin denial and logout from real SQL fixture', { timeout: 55000 }, async () => {
   const server = await launch(false);
@@ -96,9 +102,9 @@ test('production HTTP entry point serves migrated login, isolated sync, admin de
   } finally { await server.close(); }
 });
 
-// Fresh start is a deliberate alternative, not a bypass of the imported-account gate.
+// An explicitly selected dedicated project may be empty; this is not an account reset.
 test('production entry accepts a deliberately selected fresh empty database without granting admin', {timeout:25000}, async()=>{
-  const server=await launch(true,true);
+  const server=await launch(true);
   try {
     const health=await server.ready();
     assert.equal(health.status,200);

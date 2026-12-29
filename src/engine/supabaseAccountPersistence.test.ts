@@ -31,8 +31,8 @@ function localSupabaseFixture() {
     return Response.json(true);
   };
   return {
-    adapter: (importGate?: { projectRef: string; minimumAccounts: number }) => new SupabaseAccountPersistenceAdapter({
-      importGate,
+    adapter: (projectRef = 'catenglish-fixture') => new SupabaseAccountPersistenceAdapter({
+      projectRef,
       url: 'https://catenglish-fixture.supabase.co',
       serviceKey: 'sb_secret_fixture_not_real',
       fetcher,
@@ -107,9 +107,9 @@ test('storage outage, malformed response, unsafe origin, anon credential fail cl
   fixture.setCorrupt(true);
   await assert.rejects(adapter.load(), /invalid snapshot/);
   await assert.rejects(adapter.save(createEmptyStoredAccountFile()), /fresh loaded snapshot/);
-  assert.throws(() => new SupabaseAccountPersistenceAdapter({ url: 'http://test.supabase.co', serviceKey: 'sb_secret_fixture_not_real' }));
-  assert.throws(() => new SupabaseAccountPersistenceAdapter({ url: 'https://test.supabase.co', serviceKey: 'sb_publishable_fixture' }));
-  assert.throws(() => new SupabaseAccountPersistenceAdapter({ url: 'https://test.supabase.co.example.invalid', serviceKey: 'sb_secret_fixture_not_real' }));
+  assert.throws(() => new SupabaseAccountPersistenceAdapter({ projectRef: 'test', url: 'http://test.supabase.co', serviceKey: 'sb_secret_fixture_not_real' }));
+  assert.throws(() => new SupabaseAccountPersistenceAdapter({ projectRef: 'test', url: 'https://test.supabase.co', serviceKey: 'sb_publishable_fixture' }));
+  assert.throws(() => new SupabaseAccountPersistenceAdapter({ projectRef: 'test', url: 'https://test.supabase.co.example.invalid', serviceKey: 'sb_secret_fixture_not_real' }));
 });
 
 test('redaction is nonmutating and restoring a profile keeps local provider credentials', () => {
@@ -142,6 +142,7 @@ test('autosync depends on identity, not changing account lastSyncedAt response',
 test('Studio and aggregate event RPCs are restricted to the dedicated service transport', async () => {
   const requests: Array<{name:string;body:unknown}> = [];
   const adapter = new SupabaseAccountPersistenceAdapter({
+    projectRef:'catenglish-fixture',
     url:'https://catenglish-fixture.supabase.co',
     serviceKey:'sb_secret_fixture_not_real',
     fetcher: async (url,init) => {
@@ -176,68 +177,69 @@ test('stale cookie from another account cannot receive the first account progres
 });
 
 
-test('startup migration gate rejects empty, incomplete or wrong-project stores without writing', async () => {
+test('startup checks exactly the selected durable store, accepts explicit empty selection and never writes/resets', async () => {
   const fixture = localSupabaseFixture();
-  const gate = { projectRef: 'catenglish-fixture', minimumAccounts: 2 };
-  const adapter = fixture.adapter(gate);
-  await assert.rejects(adapter.verifyStorageReady(), /readiness check failed/);
-  assert.equal(fixture.requests.filter(r => r.endsWith('_write')).length, 0);
-  assert.throws(() => fixture.adapter({ ...gate, projectRef: 'another-project' }), /Invalid Catenglish imported-store/);
-  assert.throws(() => fixture.adapter({ ...gate, minimumAccounts: 0 }), /Invalid Catenglish imported-store/);
-  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'migration-a')).ok);
-  await assert.rejects(adapter.verifyStorageReady(), /readiness check failed/);
-  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'migration-b')).ok);
+  const adapter = fixture.adapter();
   await adapter.verifyStorageReady();
+  assert.throws(() => fixture.adapter('another-project'), /explicitly selected dedicated/);
+  assert.throws(() => fixture.adapter(''), /explicitly selected dedicated/);
+  assert.deepEqual(fixture.requests, ['catenglish_account_store_read']);
+  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'existing-a')).ok);
+  assert.ok((await register(new ServerAccountStore(fixture.adapter()), 'existing-b')).ok);
+  const before = fixture.snapshot;
+  await adapter.verifyStorageReady();
+  assert.deepEqual(fixture.snapshot, before, 'startup does not reset existing data');
   assert.equal(fixture.requests.filter(r => r.endsWith('_write')).length, 2);
+  fixture.setCorrupt(true);
+  await assert.rejects(adapter.verifyStorageReady(), /invalid snapshot/);
+  fixture.setCorrupt(false);
   fixture.setOutage(true);
   await assert.rejects(adapter.verifyStorageReady(), /unavailable/);
 });
 
-test('production Supabase env requires independently checked project and positive imported count', () => {
-  const names = ['NODE_ENV', 'K_SERVICE', 'AUTH_STORAGE_DRIVER', 'CATENGLISH_SUPABASE_URL',
-    'CATENGLISH_SUPABASE_SERVICE_ROLE_KEY', 'CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF',
-    'CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS', 'CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF'] as const;
-  const previous = new Map(names.map(n => [n, process.env[n]]));
-  try {
-    process.env.NODE_ENV = 'production';
-    process.env.AUTH_STORAGE_DRIVER = 'supabase';
-    process.env.CATENGLISH_SUPABASE_URL = 'https://catenglish-fixture.supabase.co';
-    process.env.CATENGLISH_SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_fixture_not_real';
-    delete process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF;
-    delete process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS;
-    delete process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF;
-    const create = () => createAccountPersistenceAdapterFromEnv('unused-file-location');
-    assert.throws(create, /requires the verified migration/);
-    process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF = 'wrong-project';
-    process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = '2';
-    assert.throws(create, /Invalid Catenglish imported-store/);
-    process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF = 'catenglish-fixture';
-    for (const count of ['0', '1.5', '01', '99999999999999999']) {
-      process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = count;
-      assert.throws(create, /requires the verified migration/);
-    }
-    process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS = '2';
-    assert.equal(create().driver, 'supabase');
-    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'catenglish-fixture';
-    assert.throws(create, /Choose either fresh start/);
-    delete process.env.CATENGLISH_SUPABASE_MIGRATION_PROJECT_REF;
-    delete process.env.CATENGLISH_SUPABASE_MIN_IMPORTED_ACCOUNTS;
-    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'other-project';
-    assert.throws(create, /Fresh start requires/);
-    process.env.CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF = 'catenglish-fixture';
-    assert.equal(create().driver, 'supabase');
-  } finally {
-    for (const [name, value] of previous) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
+test('server environment requires the dedicated Supabase identity, with no alternative database or file fallback', () => {
+  const env = {
+    CATENGLISH_SUPABASE_URL: 'https://catenglish-fixture.supabase.co',
+    CATENGLISH_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture_not_real',
+    CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF: 'catenglish-fixture',
+  };
+  assert.equal(createAccountPersistenceAdapterFromEnv(env).driver, 'supabase');
+  // Old configuration names, even if present in a previous deployment,
+  // cannot select another driver. Their values are not consulted.
+  for (const stale of ['auto', 'file', 'memory', 'firestore', 'postgres']) {
+    assert.equal(createAccountPersistenceAdapterFromEnv({...env, AUTH_STORAGE_DRIVER: stale}).driver, 'supabase');
+    assert.throws(() => createAccountPersistenceAdapterFromEnv({AUTH_STORAGE_DRIVER: stale}), /FRESH_START_PROJECT_REF/);
   }
+  for (const name of Object.keys(env) as Array<keyof typeof env>) {
+    assert.throws(() => createAccountPersistenceAdapterFromEnv({...env,[name]:''}));
+  }
+  assert.throws(() => createAccountPersistenceAdapterFromEnv({...env, CATENGLISH_SUPABASE_FRESH_START_PROJECT_REF:'other-project'}), /explicitly selected dedicated/);
+  assert.throws(() => createAccountPersistenceAdapterFromEnv({...env, CATENGLISH_SUPABASE_SERVICE_ROLE_KEY:'sb_publishable_fixture'}), /server-only/);
+});
+
+test('payment readiness remains a server-only RPC and fails closed on unconfirmed readiness', async () => {
+  let ready: unknown = false;
+  const adapter = new SupabaseAccountPersistenceAdapter({
+    projectRef:'catenglish-fixture', url:'https://catenglish-fixture.supabase.co',serviceKey:'sb_secret_fixture_not_real',
+    fetcher: async (url,init) => {
+      assert.match(String(url), /catenglish_platega_ready$/);
+      assert.equal(init?.method,'POST');
+      assert.deepEqual(JSON.parse(String(init?.body)), {});
+      return Response.json(ready);
+    },
+  });
+  assert.equal(await adapter.plategaReady(), false);
+  ready = { ready: true };
+  assert.equal(await adapter.plategaReady(), false);
+  ready = true;
+  assert.equal(await adapter.plategaReady(), true);
 });
 
 test('owner QA capability only accepts the durable hashed-session role response', async () => {
   const seen: unknown[] = [];
   let response: unknown = {authorized:false};
   const adapter = new SupabaseAccountPersistenceAdapter({
+    projectRef:'catenglish-fixture',
     url:'https://catenglish-fixture.supabase.co',serviceKey:'sb_secret_fixture_not_real',
     fetcher: async (_url,init) => { seen.push(JSON.parse(String(init?.body))); return Response.json(response); },
   });

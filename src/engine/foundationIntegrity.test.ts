@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MemoryAccountPersistenceAdapter } from './accountPersistenceAdapter.ts';
+import { MemoryAccountPersistenceAdapter } from './accountPersistenceTestFixtures.ts';
 import { ServerAccountStore } from './serverAccountStore.ts';
 import { createInitialProgress } from './progressEngine.ts';
 import { QUICK_SESSION_DAILY_COINS } from './economySecurity.ts';
