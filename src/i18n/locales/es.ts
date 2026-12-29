@@ -706,6 +706,8 @@ export const ES_TRANSLATIONS: Partial<UiDictionary> = {
     'Navega en mar abierto desde el Puerto del Faro hacia 8 islas climáticas por nivel de inglés y enciende sus 8 balizas.',
   'archipelago.voyageBtn': 'Islas y Ferry',
   'archipelago.currentZone': 'Atracado en {zone}',
+  'archipelago.mainlandDeparture': 'Continente · salidas desde el puerto del faro',
+  'archipelago.currentIsland': 'En {zone}',
   'archipelago.beaconsLit': '{lit}/8 balizas encendidas',
   'archipelago.recommendedBadge': 'Recomendado',
   'archipelago.sailToIsland': 'Navegar a la isla',

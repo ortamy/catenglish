@@ -603,6 +603,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     toId: ArchipelagoIslandId;
     nonce: number;
   } | null>(null);
+  // A completed/cancelled request is cleared, but its identity must never be reused.
+  // The mounted stage remembers the last processed nonce.
+  const voyageNonceRef = useRef(0);
   const [isVoyaging, setIsVoyaging] = useState(false);
   const [archipelagoModalOpen, setArchipelagoModalOpen] = useState(false);
   const [archipelagoFocusIslandId, setArchipelagoFocusIslandId] =
@@ -2008,11 +2011,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
         isReturn: destId === 'lighthouse-port',
         harborId: currentHarborId,
       });
-      setVoyageRequest((prev) => ({
+      setVoyageRequest({
         fromId: activeIslandId,
         toId: destId,
-        nonce: (prev?.nonce ?? 0) + 1,
-      }));
+        nonce: ++voyageNonceRef.current,
+      });
       const sailingMsg = t('archipelago.sailingStatus', { zone: spec.name });
       setPhysicsNote(sailingMsg);
       setFullscreenCoachNote(sailingMsg);

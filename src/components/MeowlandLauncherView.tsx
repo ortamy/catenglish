@@ -15,6 +15,7 @@ import { useI18n } from '../context/I18nContext';
 import { GameModePortrait3D } from './GameModePortrait3D';
 import { GameTeaserCarousel } from './GameTeaserCarousel';
 import { GAME_TEASERS } from '../config/gameTeasers';
+import { ARCHIPELAGO_OFFSHORE_IDS } from '../engine/meowlandArchipelagoEngine';
 import {
   ALL_TOWN_HOTSPOTS,
   countSolvedTownHotspots,
@@ -42,9 +43,9 @@ const LEVEL_BADGE_STYLES: Record<string, string> = {
 const LAUNCHER_HIGHLIGHTS = [
   {
     id: 'districts',
-    title: '7 Biomes + 4 CEFR Islands',
+    title: `${GRAND_WORLD_DISTRICTS.length} Biomes + ${ARCHIPELAGO_OFFSHORE_IDS.length} CEFR Islands`,
     description:
-      'Explore the mainland districts, then board the ferry at Lighthouse Port to sail across Lantern Cove (A1–A2), Compass Atoll (B1), Mist Observatory (B2), and Aurora Citadel (C1–C2).',
+      'Explore the mainland districts, then sail from Lighthouse Port to coastal, desert, tropical and snowy CEFR islands.',
     icon: Compass,
     accent: 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400',
   },
@@ -178,7 +179,7 @@ export const MeowlandLauncherView: React.FC<MeowlandLauncherViewProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-slate-600 dark:text-[var(--text-muted)] tabular-nums">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
                     <Compass className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; 4 Islands</span>
+                    <span>{GRAND_WORLD_DISTRICTS.length} Districts &amp; {ARCHIPELAGO_OFFSHORE_IDS.length} Islands</span>
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-[var(--surface-subtle)] border border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-medium">
                     <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
