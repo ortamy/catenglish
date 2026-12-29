@@ -21,3 +21,10 @@ test('owner cosmetic fitting resolves only canonical outfits and sets; crypto ne
   for(const crypto of CRYPTO_DROP_CATALOG)assert.equal(resolveQaFittingOutfits({kind:'crypto',id:crypto.id}),null);
   assert.equal(resolveQaFittingOutfits({kind:'outfit',id:'not-valid'}),null);
 });
+
+test('owner fitting API accepts only exact canonical descriptors, including crypto preview only',async()=>{
+  const {parseQaFittingDescriptor}=await import('./ownerQaCatalog.ts');
+  for(const e of QA_CATALOG)assert.deepEqual(parseQaFittingDescriptor(e.descriptor),e.descriptor);
+  for(const bad of [null,[],{}, {kind:'outfit',id:'unknown'}, {kind:'crypto',id:CRYPTO_DROP_CATALOG[0].id,paid:true}, {kind:'outfit',id:CAT_OUTFIT_CATALOG[0].id,accountId:'other'}])
+    assert.equal(parseQaFittingDescriptor(bad),null);
+});
