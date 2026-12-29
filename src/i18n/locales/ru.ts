@@ -706,6 +706,8 @@ export const RU_TRANSLATIONS: Partial<UiDictionary> = {
     'Плывите через открытое море из Порта Маяка к 8 островам по уровням английского и климатам и зажгите 8 маяков.',
   'archipelago.voyageBtn': 'Острова и паром',
   'archipelago.currentZone': 'Причал: {zone}',
+  'archipelago.mainlandDeparture': 'Материк · рейсы из порта Маяка',
+  'archipelago.currentIsland': 'На острове {zone}',
   'archipelago.beaconsLit': 'Маяков зажжено: {lit}/8',
   'archipelago.recommendedBadge': 'Рекомендуем',
   'archipelago.sailToIsland': 'Отплыть на остров',

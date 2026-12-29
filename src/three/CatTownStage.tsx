@@ -4094,7 +4094,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           type="button"
           data-testid="town-boat-prompt"
           onClick={() => stateRef.current.triggerBoatToggleNow?.()}
-          className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/50 bg-white/95 dark:bg-[var(--stage-control-bg)] px-3.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-md hover:bg-emerald-50 dark:hover:bg-emerald-950/60 whitespace-nowrap shrink-0 transition-colors"
+          className={`absolute ${isFullscreen ? 'bottom-[calc(var(--hud-dock-h,96px)+12px)]' : 'bottom-14'} left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-2 rounded-xl border border-emerald-300 dark:border-emerald-500/50 bg-white/95 dark:bg-[var(--stage-control-bg)] px-3.5 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 shadow-md hover:bg-emerald-50 dark:hover:bg-emerald-950/60 whitespace-nowrap shrink-0 transition-colors`}
         >
           {boatPrompt === 'board' ? (
             <>

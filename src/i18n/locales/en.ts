@@ -704,6 +704,8 @@ export const EN_TRANSLATIONS = {
     'Sail across the open sea from Lighthouse Port to 8 English proficiency & climate islands and light all 8 crystal beacons.',
   'archipelago.voyageBtn': 'Sail Islands',
   'archipelago.currentZone': 'Docked at {zone}',
+  'archipelago.mainlandDeparture': 'Mainland · Lighthouse Port departures',
+  'archipelago.currentIsland': 'On {zone}',
   'archipelago.beaconsLit': '{lit}/8 Beacons Lit',
   'archipelago.recommendedBadge': 'Recommended',
   'archipelago.sailToIsland': 'Sail to Island',

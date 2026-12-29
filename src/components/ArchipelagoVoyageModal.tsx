@@ -233,7 +233,9 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
                 {t('archipelago.title')}
               </h2>
               <p className="text-xs text-slate-600 dark:text-[var(--text-muted)] truncate">
-                {t('archipelago.currentZone', { zone: activeZoneSpec.name })} ·{' '}
+                {activeIslandId === 'lighthouse-port'
+                  ? t('archipelago.mainlandDeparture')
+                  : t('archipelago.currentIsland', { zone: activeZoneSpec.name })} ·{' '}
                 {t('archipelago.beaconsLit', { lit: totalBeaconsLit })}
               </p>
             </div>
@@ -269,15 +271,15 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
         </header>
 
         {/* Scrollable Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+        <div className="min-w-0 p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-4">
           {/* Free Exploration + Sailor Gear Milestones Banner */}
-          <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] p-3.5 flex flex-col gap-3">
             <p className="text-xs text-slate-700 dark:text-[var(--text-secondary)] leading-relaxed max-w-xl">
               {totalBeaconsLit === ARCHIPELAGO_OFFSHORE_IDS.length
                 ? t('archipelago.allBeaconsLit')
                 : t('archipelago.freeExploreNote')}
             </p>
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-600 dark:text-[var(--text-muted)] mr-1">
                 {t('archipelago.sailorTrackTitle')}:
               </span>
@@ -302,7 +304,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Island Navigation Cards */}
-            <div className="lg:col-span-5 space-y-2">
+            <div className="min-w-0 lg:col-span-5 space-y-2">
               {MEOWLAND_ARCHIPELAGO_ISLANDS.filter(
                 (isle): isle is typeof isle & { id: Exclude<ArchipelagoIslandId, 'lighthouse-port'> } =>
                   isle.id !== 'lighthouse-port'
@@ -444,7 +446,7 @@ export const ArchipelagoVoyageModal: React.FC<ArchipelagoVoyageModalProps> = ({
             </div>
 
             {/* Active Island Strictly-English Challenge Console */}
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-3.5">
+            <div className="min-w-0 lg:col-span-7 rounded-2xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--surface-card)] p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-[var(--border-subtle)] pb-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
