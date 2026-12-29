@@ -16,7 +16,9 @@ import {
   createTimberTexture,
   createWaterfallTexture,
   type ArtAssetTracker,
+  type JungleFloraMaterialCache,
 } from './meowlandArtCore';
+import { batchStaticMeshesByMaterial } from './staticMeshBatcher';
 
 export interface LostCompassRuntimeVisuals {
   group: THREE.Group;
@@ -579,13 +581,18 @@ export function buildCompassAtollLostCompassSetpiece(
     [-3.8, -42.5, 1.02, null],
     [4.0, -42.0, 0.96, 0xfdba74],
   ];
+  const staticFloraGroup = new THREE.Group();
+  staticFloraGroup.name = 'CompassAtoll_SetpieceStaticFlora';
+  const floraMatCache: JungleFloraMaterialCache = { flowerByHex: new Map() };
   floraSpots.forEach(([fdx, fdz, sc, colorHex], idx) => {
     const fx = islandCenter.x + fdx;
     const fz = islandCenter.z + fdz;
-    const bush = buildJungleFloraCluster(sc, 8100 + idx * 97, leafMat, leafAltMat, colorHex, tracker);
+    const bush = buildJungleFloraCluster(sc, 8100 + idx * 97, leafMat, leafAltMat, colorHex, tracker, floraMatCache);
     bush.position.set(fx, terrainFn(fx, fz) - 0.12, fz);
-    group.add(bush);
+    staticFloraGroup.add(bush);
   });
+  disposables.push(batchStaticMeshesByMaterial(staticFloraGroup));
+  group.add(staticFloraGroup);
 
   // --- 8. Sequential Stepping-Stone Glow Pads (FOLLOW_ACTIVE) ---
   const stoneUnlitMat = tracker.trackMat(

@@ -133,3 +133,26 @@ The 3D candidate is based on Gemini Helium's art direction and actual patch; the
 | Docked Compass, (−21,3.2,174) → (−25,6.5,256) | 1,190 → 1,191 | 218,432 → 214,978 |
 
 The counts cover the entire visible game scene in `renderer.info`, not just the new art meshes. Direct counts show lower rendered triangles in all five samples; total calls for the detailed docked scene remain high (not an FPS improvement or achievement of the proposed full-scene budget). Mobile is reduced-motion validation. Hardware GPU FPS, live multiplayer on this candidate, and repeated real-GPU resource leak measurement remain unverified. Unit tests cover exact terrain/shore/winding, finite geometry, fog, disposal events, actual transformed outer-ring bounds, and real ferry top planes; the existing all-islands mount/update suite passed. Reproduce the isolated browser route with `scripts/test_storybook_browser.py` against a local preview only.
+
+### Helium phase 2: bounded static-dressing batching (2026-12-29)
+
+This incorporates Helium's shared flower-material cache, material-based mesh batching and dedicated static dressing groups. Only island trees/boulders/understory, Compass extra flora and static lamp posts, vine curtains and Lost Compass decorative flora are eligible. The proposed whole-Compass dressing batch is intentionally omitted: animated tower parts, banners, fire/smoke, interactive architecture, cargo, signposts and quest hit meshes are not passed into the batcher. No routes, terrain, colliders, seat/helm, quest logic or gameplay dispatch changed.
+
+Indexed sources retain indexing, normals and attribute layouts. Only opaque stock materials and ordinary static object subtrees are accepted. Hidden or named descendants, user data, custom render/raycast hooks, uncommon attributes, morphs, mirrored transforms, incompatible materials, layers, render order and unsupported object classes are rejected rather than silently altered. Buckets are separated into 20m XZ cells, limited to 32,768 vertices; source materials/geometries remain owned by existing trackers and only newly merged geometry is disposed by the new batch result. Spatial batching reduces submissions, not the total mesh triangle inventory; merged bounds can render a small number of formerly individually culled triangles.
+
+Measured exact baseline d04d60e versus local phase-2 candidate, both with the same temporary fixed-camera renderer instrumentation and reduced-motion desktop guest Compass voyage (1280×800, software SwiftShader):
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Actual manager visible mesh inventory, detailed Compass fixture | 1,299 | 734 |
+| Actual manager total visible triangle inventory (same fixture) | 94,754 | 94,754 |
+| Harbor fixed camera renderer calls / triangles | 265 / 122,934 | 265 / 122,934 |
+| Mid-channel, before detailed LOD renderer calls / triangles | 47 / 105,912 | 47 / 105,912 |
+| Detailed Compass fixed camera renderer calls / triangles | 1,089 / 207,144 | 738 / 209,124 |
+| Detailed Compass renderer geometries / textures | 1,321 / 30 | 1,255 / 30 |
+
+Fixed island submissions fall 32.2% with ~0.96% more drawn triangles from spatial culling; whole-island fixture visible meshes fall 43.5% without adding triangles. Mean absolute RGB error (0–255) between matching fixed images is 0.047 harbor, 0.001 mid-channel, 0.068 island; pixels with any channel difference >8 are 0.07%, 0.00%, 0.18% respectively. Minor timed character, particle and water state differs. These are actual software-rendered scene counts, not physical-GPU FPS or a promise of faster every-frame rendering. The short non-equivalent normal-camera software sampling does not establish a hardware frame-time improvement.
+
+Tests cover indexed transform/normal/UV fidelity, material and render flag isolation, whole-subtree rejection and exactly-once disposal. Repeated mount/return fixture verifies all three actual Compass hit meshes remain attached and raycastable across three cycles. The pre-existing Lost Compass interaction dispatch gap is independent: CatTownStage.tsx declares lostCompassState/onLostCompassEvent (lines 256–257) but has no dispatch references, and catTownProps.ts does not expose the manager's getActiveLostCompassHitMeshes. Both actual guest journeys displayed the journal Ready 0/3; no completion or repaired quest interaction is claimed.
+
+At 390×844 reduced-motion touch viewport, fixed harbor calls/triangles remain 82 / 108,902, pre-LOD channel 15 / 104,272, and detailed Compass 692 / 187,382 → 451 / 187,990 (34.8% fewer submissions, 0.32% extra drawn triangles; 806 → 748 geometry resources). Matching island fixed PNGs are pixel-identical in this particular run (mean RGB error rounds to 0.000). The independent uninstrumented normal-motion desktop guest route asserted departure, docking, return to Lighthouse Port and zero uncaught page errors. No login/account data, production API or hardware device was involved.
