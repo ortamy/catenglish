@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildOwnerCryptoAura } from './ownerCryptoAura';
+import type { CryptoItemId } from '../types/cryptoStore';
 import { OWNER_ARCHITECT_ID } from '../engine/ownerArchitect';
 import { buildOwnerArchitectParts, updateOwnerArchitectAnimation, type OwnerArchitectParts } from './ownerArchitectRig';
 import { shouldShowPinkSignatureBow } from '../engine/catOutfitShopEngine';
@@ -15,6 +17,7 @@ export interface CatAppearanceOptions {
   sceneProfessorMode?: boolean;
   sceneHat?: boolean;
   sceneHeadphones?: boolean;
+  ownerAuraId?:CryptoItemId|null;
 }
 
 export interface CatRig {
@@ -2822,8 +2825,12 @@ export function buildCatRig(
   });
 
   let ownerArchitect: OwnerArchitectParts | null = null;
+  let ownerAura: ReturnType<typeof buildOwnerCryptoAura> = null;
+  let ownerAuraId:CryptoItemId|null=null;
   let activePersonaCache: CatPersonaId = 'classic';
   const applyAppearance = (opts: CatAppearanceOptions) => {
+    const aura=variant==='primary'?opts.ownerAuraId??null:null;
+    if(aura!==ownerAuraId){ownerAura?.dispose();ownerAura=aura?buildOwnerCryptoAura(aura,root):null;ownerAuraId=aura;}
     const targetPersona: CatPersonaId =
       variant === 'primary' ? (opts.persona ?? 'classic') : 'classic';
     if (variant === 'primary' && targetPersona !== activePersonaCache) {
@@ -3226,9 +3233,9 @@ export function buildCatRig(
     lowBatteryGroup,
     lowBatteryBar,
     applyAppearance,
-    updateOwnerArchitectMotion: (elapsed,dt,moving,reduced) => { if(ownerArchitect) updateOwnerArchitectAnimation(ownerArchitect,elapsed,dt,moving,reduced); },
+    updateOwnerArchitectMotion: (elapsed,dt,moving,reduced) => { if(ownerArchitect) updateOwnerArchitectAnimation(ownerArchitect,elapsed,dt,moving,reduced); ownerAura?.update(elapsed,reduced); },
     dispose: () => {
-      ownerArchitect?.dispose(); ownerArchitect=null;
+      ownerArchitect?.dispose(); ownerArchitect=null; ownerAura?.dispose(); ownerAura=null;
       geometries.forEach((g) => g.dispose());
       newSetParts.animated?.lilyRippleBaseMats.forEach((m) => m.dispose());
       wave2SetParts.dispose();

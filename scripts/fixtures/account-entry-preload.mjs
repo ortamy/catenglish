@@ -11,7 +11,7 @@ import { inspect, transfer } from '../import-legacy-accounts.mjs';
 
 const pg = new PGlite();
 await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
-for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql','007_catenglish_practice_counts.sql','008_catenglish_owner_fitting.sql']) {
+for (const migration of ['001_catenglish_account_store.sql', '002_catenglish_relational_studio.sql', '003_catenglish_platega.sql', '004_catenglish_audience_counts.sql', '005_catenglish_studio_business.sql', '006_catenglish_visit_learning_counts.sql','007_catenglish_practice_counts.sql','008_catenglish_owner_fitting.sql','009_catenglish_owner_loadout.sql']) {
   await pg.exec(await readFile(new URL(`../../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 await pg.exec('set role service_role');
@@ -20,6 +20,8 @@ const queries = {
   catenglish_account_store_write: ['select public.catenglish_account_store_write($1,$2::jsonb) as result', b => [b.p_expected_revision, JSON.stringify(b.p_payload)]],
   catenglish_studio_read: ['select public.catenglish_studio_read($1,$2,$3,$4) as result', b => [b.p_token_hash,b.p_days,b.p_limit,b.p_offset]],
   catenglish_studio_business_read: ['select public.catenglish_studio_business_read($1,$2) as result', b=>[b.p_token_hash,b.p_days]],
+  catenglish_owner_loadout_read: ['select public.catenglish_owner_loadout_read($1) as result', b=>[b.p_token_hash]],
+  catenglish_owner_loadout_write: ['select public.catenglish_owner_loadout_write($1,$2::jsonb) as result', b=>[b.p_token_hash,JSON.stringify(b.p_loadout)]],
   catenglish_owner_fitting_read: ['select public.catenglish_owner_fitting_read($1) as result', b=>[b.p_token_hash]],
   catenglish_owner_fitting_write: ['select public.catenglish_owner_fitting_write($1,$2,$3) as result', b=>[b.p_token_hash,b.p_kind,b.p_item_id]],
   catenglish_record_product_event: ['select public.catenglish_record_product_event($1) as result', b => [b.p_name]],

@@ -50,7 +50,7 @@ import {
 } from '../engine/profileIdentity';
 import { computeLevelFromXp, computeOverallAccuracy, getTodayIso } from '../engine/progressEngine';
 import { computeGrammarRadarProfile } from '../engine/radarMetrics';
-import { CefrLevel, Lesson, UserProgress } from '../types/learning';
+import { CefrLevel, Lesson, UserProgress, CatPersonaId, CatOutfitId } from '../types/learning';
 import type { LinkedAccountSummary } from '../types/multiplayer';
 import { useI18n } from '../context/I18nContext';
 import { BadgesGallery } from './BadgesGallery';
@@ -69,6 +69,7 @@ interface ProfileViewProps {
   progress: UserProgress;
   ownerVerified?: boolean;
   architectEquipped?: boolean;
+  ownerAppearance?: {persona:CatPersonaId;outfits:CatOutfitId[];auraId?:import("../types/cryptoStore").CryptoItemId|null};
   guestNickname: string;
   linkedAccount?: LinkedAccountSummary | null;
   authSyncBusy?: boolean;
@@ -93,6 +94,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   progress,
   ownerVerified = false,
   architectEquipped = false,
+  ownerAppearance,
   guestNickname,
   linkedAccount = null,
   authSyncBusy = false,
@@ -146,10 +148,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setBioInput(progress.profileBio ?? '');
   }, [progress.profileBio]);
 
-  const activePersona = progress.activeCatPersona ?? 'classic';
+  const activePersona = ownerVerified?ownerAppearance?.persona??progress.activeCatPersona??'classic':progress.activeCatPersona??'classic';
   const equippedOutfits = useMemo(
-    () => resolveEffectiveEquippedOutfits(progress),
-    [progress]
+    () => ownerVerified&&ownerAppearance?ownerAppearance.outfits:resolveEffectiveEquippedOutfits(progress),
+    [progress,ownerVerified,ownerAppearance]
   );
   const coins = progress.coins ?? INITIAL_COINS;
   const levelInfo = useMemo(() => computeLevelFromXp(progress.xp), [progress.xp]);
@@ -334,8 +336,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Interactive 3D Cat Avatar Preview */}
           <div className="lg:col-span-4 space-y-2.5">
-            {ownerVerified && architectEquipped ? <div className="h-64 sm:h-72"><OwnerArchitectPreview3D persona={activePersona} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/></div> : <ProfileCatAvatar3D
+            {ownerVerified && architectEquipped ? <div className="h-64 sm:h-72"><OwnerArchitectPreview3D ownerAuraId={ownerAppearance?.auraId} persona={activePersona} reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode}/></div> : <ProfileCatAvatar3D
               persona={activePersona}
+              ownerAuraId={ownerVerified?ownerAppearance?.auraId:null}
               equippedOutfits={equippedOutfits}
               professorAccessories={progress.professorAccessories}
               reducedMotion={progress.reducedMotion}

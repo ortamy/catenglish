@@ -1,10 +1,11 @@
-import { OWNER_ARCHITECT_ID, isOwnerArchitectActive } from './engine/ownerArchitect';
+import { OWNER_ARCHITECT_ID } from './engine/ownerArchitect';
 import { redactCloudProgress, preserveDeviceAiConfig } from './engine/cloudProgressPrivacy';
 import React, {
   Suspense,
   lazy,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -45,8 +46,8 @@ import {
   resolveMotionConfigMode,
 } from './engine/quietMotion';
 import { OwnerQaLauncher, useQaAccess } from './components/OwnerQaLauncher';
-import { useOwnerFittingPreference } from './components/useOwnerFittingPreference';
-import { resolveQaFittingOutfits } from './engine/ownerQaCatalog';
+import { useOwnerLoadout } from './components/useOwnerLoadout';
+import { ownerAppearance, ownerShopProjection } from './engine/ownerLoadout';
 import { MysteryDropBanner } from './components/MysteryDropBanner';
 import { PromoBannerStack, PromoCountdownBar } from './components/PromoBanner';
 import {
@@ -96,7 +97,6 @@ const MeowthonFullscreenShell = lazyWithRetry(() =>
     default: m.MeowthonFullscreenShell,
   }))
 );
-const OwnerWardrobeView = lazyWithRetry(() => import('./components/OwnerWardrobeView'));
 const CatOutfitShopView = lazyWithRetry(() =>
   import('./components/CatOutfitShopView').then((m) => ({ default: m.CatOutfitShopView }))
 );
@@ -615,11 +615,9 @@ export default function App() {
   const ownerQaAccess = useQaAccess(authToken, Boolean(linkedAccount), false,
     linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '');
   const ownerQaEnabled = ownerQaAccess === 'allowed' && Boolean(linkedAccount);
-  const [ownerRealShopSession, setOwnerRealShopSession] = useState('');
   const ownerSessionKey = linkedAccount ? `${linkedAccount.playerId}:${authEpochRef.current}` : '';
-  const ownerFitting = useOwnerFittingPreference(ownerQaEnabled, ownerSessionKey, authToken);
-  const verifiedOwner = ownerQaEnabled && ownerFitting.status !== 'denied';
-  const showOwnerWardrobe = verifiedOwner && ownerRealShopSession !== ownerSessionKey;
+  const ownerLoadout = useOwnerLoadout(ownerQaEnabled, ownerSessionKey, authToken);
+  const verifiedOwner = ownerQaEnabled && ownerLoadout.status !== 'denied';
   const [authSyncBusy, setAuthSyncBusy] = useState(false);
   const [showAccountSyncModal, setShowAccountSyncModal] = useState(false);
   const [accountSyncEverOpened, setAccountSyncEverOpened] = useState(false);
@@ -711,12 +709,12 @@ export default function App() {
     neuralTts.getStatus
   );
 
-  // Render-only owner fitting. Never pass a derived inventory to sync or economy.
-  const architectEquipped = isOwnerArchitectActive(verifiedOwner && ownerRealShopSession !== ownerSessionKey, ownerFitting.status, ownerFitting.descriptor);
-  const qaOutfits = verifiedOwner && ownerRealShopSession !== ownerSessionKey && ownerFitting.descriptor
-    ? resolveQaFittingOutfits(ownerFitting.descriptor) : null;
-  const equippedOutfits = (qaOutfits?.includes(OWNER_ARCHITECT_ID) && !architectEquipped ? null : qaOutfits) ?? resolveEffectiveEquippedOutfits(progress);
-  const activeCatPersona = progress.activeCatPersona ?? 'classic';
+  // Only visual projections; never sync these role-derived selections as purchased inventory.
+  const ownerVisual = useMemo(()=>verifiedOwner && ownerLoadout.loadout ? ownerAppearance(ownerLoadout.loadout) : null,[verifiedOwner,ownerLoadout.loadout]);
+  const ownerShopProgress=useMemo(()=>ownerVisual&&ownerLoadout.loadout?ownerShopProjection(progress,ownerLoadout.loadout):progress,[ownerVisual,ownerLoadout.loadout,progress]);
+  const architectEquipped = Boolean(ownerVisual?.outfits.includes(OWNER_ARCHITECT_ID));
+  const equippedOutfits = ownerVisual?.outfits ?? resolveEffectiveEquippedOutfits(progress);
+  const activeCatPersona = ownerVisual?.persona ?? progress.activeCatPersona ?? 'classic';
   const effectivePlaybackRate: SlowMoPlaybackRate = slowMoEnabled ? slowMoSpeed : 1;
   const activeWordAssembly = activeLesson
     ? lessonWordAssembly
@@ -2857,7 +2855,7 @@ export default function App() {
                   </section>
                 ) : isLoadingCurriculum ? <ViewLoadingFallback/> : activeLesson ? (
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                    <div className="ce-kids-scene"><CatStage scene={stageScene} catPersona={activeCatPersona} reactionNonce={reactionNonce} reactionType={reactionType} replayNonce={replayNonce} wordAssembly={activeWordAssembly} groundedInitialFrame hideStatusDecor hideSlowMo reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} onReplay={handleReplayScene} onCatTap={handleCatTap} /></div>
+                    <div className="ce-kids-scene"><CatStage scene={stageScene} catPersona={activeCatPersona} ownerAuraId={ownerVisual?.crypto.auraId} equippedOutfits={ownerVisual?.outfits} activeToyId={ownerVisual?.toy} equippedDecorIds={ownerVisual?.decor} reactionNonce={reactionNonce} reactionType={reactionType} replayNonce={replayNonce} wordAssembly={activeWordAssembly} groundedInitialFrame hideStatusDecor hideSlowMo reducedMotion={progress.reducedMotion} staticSceneMode={progress.staticSceneMode} onReplay={handleReplayScene} onCatTap={handleCatTap} /></div>
                     <LessonPlayer key={`${activeLesson.id}-${lessonSessionKey}`} lesson={activeLesson} track="kids" soundEnabled={progress.soundEnabled} showRussian={progress.showRussian} reducedMotion={progress.reducedMotion} slowMoEnabled={false} onToggleSlowMo={()=>{}} onToggleRussian={handleToggleRussianHints} onSyncStage={handleSyncStage} onSyncWordAssembly={setLessonWordAssembly} onEnqueueStumbleItem={handleEnqueueStumbleItem} onSpeak={handleSpeak} onComplete={handleLessonComplete} onExit={()=>{setCompletionSummary(null);setActiveLesson(null);setLessonWordAssembly(undefined);setStageScene(DEFAULT_HOME_SCENE);}} />
                   </div>
                 ) : <>
@@ -3129,6 +3127,7 @@ export default function App() {
             progress={progress}
             ownerVerified={verifiedOwner}
             architectEquipped={architectEquipped}
+            ownerAppearance={ownerVisual?{persona:ownerVisual.persona,outfits:ownerVisual.outfits,auraId:ownerVisual.crypto.auraId}:undefined}
             guestNickname={guestProfile.nickname}
             linkedAccount={linkedAccount}
             authSyncBusy={authSyncBusy}
@@ -3164,6 +3163,7 @@ export default function App() {
           <CatTownView
             progress={progress}
             architectEquipped={architectEquipped}
+            ownerAppearance={ownerVisual?{persona:ownerVisual.persona,outfits:ownerVisual.outfits,auraId:ownerVisual.crypto.auraId}:undefined}
             guestNickname={guestProfile.nickname}
             initialTarget={townTarget}
             onSpeak={handleSpeak}
@@ -3200,17 +3200,15 @@ export default function App() {
             onFullscreenChange={setTownIsFullscreen}
           />
         ) : !activeLesson && !showVocabDeck && activeTab === 'shop' ? (
-          showOwnerWardrobe ? (
-          <OwnerWardrobeView key={ownerSessionKey} reducedMotion={progress.reducedMotion}
-            onBack={() => handleTabSelect('dashboard')} onRealStore={() => setOwnerRealShopSession(ownerSessionKey)}
-            fitting={ownerFitting.descriptor} fittingStatus={ownerFitting.status} onFit={ownerFitting.save} />
-          ) : <>
-          {verifiedOwner && <button type="button" onClick={() => setOwnerRealShopSession('')} data-testid="shop-owner-qa-preview"
-            className="inline-flex h-9 sm:h-10 items-center gap-2 rounded-xl bg-emerald-100 text-emerald-900 px-3 font-semibold text-sm whitespace-nowrap mb-3">
-            ∞ · {activeUiLocale==='ru'?'Тестовая примерка':activeUiLocale==='es'?'Prueba de objetos':'Test fittings'}
-          </button>}
+          <>
+          {(Boolean(linkedAccount)&&ownerQaAccess==='checking'||verifiedOwner&&!ownerLoadout.loadout) ? <section className="rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-4" data-testid="owner-shop-loading">
+            {ownerQaAccess==='checking'||ownerLoadout.status==='loading'?'…':activeUiLocale==='ru'?'Не удалось открыть доступ владельца.':activeUiLocale==='es'?'Acceso no disponible.':'Owner access unavailable.'}
+            {ownerLoadout.status==='unavailable'&&<button type="button" onClick={ownerLoadout.retry} className="ml-3 px-3 py-2 rounded-lg bg-white text-emerald-900">{activeUiLocale==='ru'?'Повторить':activeUiLocale==='es'?'Reintentar':'Retry'}</button>}
+          </section> :
           <CatOutfitShopView
-            progress={progress}
+            progress={ownerShopProgress}
+            accountProgress={progress}
+            ownerAccess={ownerVisual?{busy:ownerLoadout.status==='saving',equippedArchitect:architectEquipped,onEquip:ownerLoadout.equip}:undefined}
             linkedAccount={linkedAccount}
             authToken={authToken}
             playerId={guestProfile.playerId}
@@ -3239,7 +3237,7 @@ export default function App() {
             onOpenAccountSync={handleOpenAccountSyncWithCode}
             onOpenLegalDoc={setLegalModalTab}
             onOpenInviteEarn={() => handleTabSelect('invite')}
-          />
+          />}
           </>
         ) : !activeLesson && !showVocabDeck && activeTab === 'invite' ? (
           <InviteEarnView
@@ -3355,6 +3353,9 @@ export default function App() {
                         professorAccessories={progress.professorAccessories}
                         catPersona={activeCatPersona}
                         equippedOutfits={equippedOutfits}
+                        ownerAuraId={ownerVisual?.crypto.auraId}
+                        activeToyId={ownerVisual?.toy}
+                        equippedDecorIds={ownerVisual?.decor}
                         reactionNonce={reactionNonce}
                         reactionType={reactionType}
                         replayNonce={replayNonce}
@@ -3680,6 +3681,9 @@ export default function App() {
                   professorAccessories={progress.professorAccessories}
                   catPersona={activeCatPersona}
                   equippedOutfits={equippedOutfits}
+                  ownerAuraId={ownerVisual?.crypto.auraId}
+                  activeToyId={ownerVisual?.toy}
+                  equippedDecorIds={ownerVisual?.decor}
                   reactionNonce={reactionNonce}
                   reactionType={reactionType}
                   replayNonce={replayNonce}

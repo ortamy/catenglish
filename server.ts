@@ -1,4 +1,6 @@
 import {OWNER_ARCHITECT_ID} from './src/engine/ownerArchitect.ts';
+
+import { migrateOwnerFitting, parseOwnerLoadout } from './src/engine/ownerLoadout.ts';
 import { parseQaFittingDescriptor } from './src/engine/ownerQaCatalog.ts';
 import 'dotenv/config';
 import { execSync } from 'node:child_process';
@@ -436,6 +438,36 @@ async function startServer() {
     if(result?.authorized!==true){res.status(403).json({authorized:false});return;}
     if(result.invalid===true){res.status(400).json({error:'Invalid fitting.'});return;}
     res.json({authorized:true,descriptor:parseQaFittingDescriptor(result.descriptor)});
+  }));
+
+  app.get('/api/admin/owner-loadout',accountApi(async(req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    if(!enforceIpRateLimit(ownerQaRateLimiter,req,res))return;
+    const {token}=extractSessionToken(req);
+    if(!token){res.status(401).json({authorized:false});return;}
+    if(!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)){res.status(503).json({authorized:false});return;}
+    const result=await accountAdapter.readOwnerLoadout(crypto.createHash('sha256').update(token).digest('hex')) as {authorized?:unknown;loadout?:unknown;legacy?:unknown};
+    if(result?.authorized!==true){res.status(403).json({authorized:false});return;}
+    const loadout=result.loadout===null?migrateOwnerFitting(result.legacy):parseOwnerLoadout(result.loadout);
+    if(!loadout){res.status(503).json({error:'Invalid stored loadout.'});return;}
+    res.json({authorized:true,loadout});
+  }));
+  app.put('/api/admin/owner-loadout',accountApi(async(req,res)=>{
+    res.setHeader('Cache-Control','private, no-store');
+    if(!enforceIpRateLimit(ownerQaRateLimiter,req,res))return;
+    const {token,viaCookie}=extractSessionToken(req);
+    if(!token){res.status(401).json({authorized:false});return;}
+    if(viaCookie&&!verifyCookieCsrf(req,res))return;
+    if(!(accountAdapter instanceof SupabaseAccountPersistenceAdapter)){res.status(503).json({authorized:false});return;}
+    const body=req.body;
+    const loadout=body&&typeof body==='object'&&!Array.isArray(body)&&Object.keys(body).length===1?parseOwnerLoadout(body.loadout):null;
+    if(!loadout){res.status(400).json({error:'Invalid loadout.'});return;}
+    const result=await accountAdapter.writeOwnerLoadout(crypto.createHash('sha256').update(token).digest('hex'),loadout) as {authorized?:unknown;loadout?:unknown;invalid?:unknown};
+    if(result?.authorized!==true){res.status(403).json({authorized:false});return;}
+    if(result.invalid===true){res.status(400).json({error:'Invalid loadout.'});return;}
+    const saved=parseOwnerLoadout(result.loadout);
+    if(!saved){res.status(503).json({error:'Invalid stored loadout.'});return;}
+    res.json({authorized:true,loadout:saved});
   }));
 
   app.get('/api/admin/studio', accountApi(async (req, res) => {
