@@ -812,10 +812,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         wsPlayerIdRef.current = null;
         setPlayers([]);
         setLocalBotActive(false); setMatchmakingTimedOut(false);
-        if(event.code===4003){
+        if(event.code===4003||event.code===4004){
           intentionalLeaveRef.current=true;pendingRoomTargetRef.current=null;activeWelcomeRoomIdRef.current=null;
           if(reconnectTimerRef.current!==null)window.clearTimeout(reconnectTimerRef.current);
-          reconnectTimerRef.current=null;setActiveRoom(null);setConnectionState('idle');setRoomError('Removed from room. Automatic reconnect stopped.');return;
+          reconnectTimerRef.current=null;setActiveRoom(null);setConnectionState('idle');setRoomError(event.code===4004?'Multiplayer account restricted. Learning access is unchanged.':'Removed from room. Automatic reconnect stopped.');return;
         }
         if (!intentionalLeaveRef.current && pendingRoomTargetRef.current) {
           setConnectionState('reconnecting');

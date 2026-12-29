@@ -191,7 +191,7 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   }
   private readonly fetcher: typeof fetch;
 
-  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_studio_business_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply' | 'catenglish_owner_fitting_read' | 'catenglish_owner_fitting_write' | 'catenglish_owner_loadout_read' | 'catenglish_owner_loadout_write', body: object): Promise<unknown> {
+  private async rpc(name: 'catenglish_account_store_read' | 'catenglish_account_store_write' | 'catenglish_studio_read' | 'catenglish_studio_business_read' | 'catenglish_record_product_event' | 'catenglish_platega_ready' | 'catenglish_platega_start' | 'catenglish_platega_read' | 'catenglish_platega_bind' | 'catenglish_platega_apply' | 'catenglish_owner_fitting_read' | 'catenglish_owner_fitting_write' | 'catenglish_owner_loadout_read' | 'catenglish_owner_loadout_write' | 'catenglish_multiplayer_status' | 'catenglish_multiplayer_bans_list' | 'catenglish_multiplayer_ban_write', body: object): Promise<unknown> {
     const headers: Record<string, string> = {
       apikey: this.serviceKey, 'Content-Type': 'application/json', Accept: 'application/json',
     };
@@ -240,6 +240,16 @@ export class SupabaseAccountPersistenceAdapter implements AccountPersistenceAdap
   writeOwnerLoadout(tokenHash:string,loadout:{kind:string;id:string}[]):Promise<unknown>{
     if(!/^[a-f0-9]{64}$/.test(tokenHash))return Promise.resolve({authorized:false});
     return this.rpc('catenglish_owner_loadout_write',{p_token_hash:tokenHash,p_loadout:loadout});
+  }
+
+  multiplayerStatus(hash: string): Promise<unknown> {
+    return this.rpc('catenglish_multiplayer_status',{p_hash:hash});
+  }
+  multiplayerBans(hash: string): Promise<unknown> {
+    return this.rpc('catenglish_multiplayer_bans_list',{p_hash:hash});
+  }
+  multiplayerBanWrite(hash:string, targetHash:string|null, banId:string|null, reason:string, durationSeconds:number|null, permanent:boolean, unban:boolean):Promise<unknown>{
+    return this.rpc('catenglish_multiplayer_ban_write',{p_hash:hash,p_target_hash:targetHash,p_ban_id:banId,p_reason:reason,p_duration_seconds:durationSeconds,p_permanent:permanent,p_unban:unban});
   }
 
   // Reuse the deployed server-authoritative Studio role check, without exposing its user rows.

@@ -322,6 +322,10 @@ export type ServerToClientEvent =
   | { type: 'moderation:state'; playerId: string; effect: 'jail' | 'mute'; untilMs: number | null; anchor?: Vec3Town }
   | { type: 'moderation:applied'; action: import('../engine/multiplayerAuthority.ts').RoomModerationAction; targetPlayerId: string; reason: string; atMs: number; untilMs?: number }
   | { type: 'moderation:notice'; action: 'warn' | 'kick' | 'jail' | 'unjail' | 'mute' | 'unmute'; reason: string; untilMs?: number; }
+  | { type:'ban:list'; items:import('../engine/multiplayerAuthority.ts').AccountBanListItem[] }
+  | { type:'ban:notice'; reason:string; untilMs:number|null }
+  | { type:'ban:error'; code:'FORBIDDEN'|'INVALID'|'TARGET_UNAVAILABLE'|'UNAVAILABLE' }
+  | { type:'ban:applied'; action:'ban'|'unban'; banId:string; atMs:number }
   | { type: 'moderation:error'; code: 'FORBIDDEN' | 'INVALID' | 'TARGET_UNAVAILABLE'; }
   | {
       type: 'room:error';
@@ -330,6 +334,7 @@ export type ServerToClientEvent =
     };
 
 export type ClientToServerEvent =
+  | import('../engine/multiplayerAuthority.ts').AccountBanRequest
   | import('../engine/multiplayerAuthority.ts').RoomModerationRequest
   | {
       type: 'room:join';
