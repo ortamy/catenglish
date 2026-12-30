@@ -82,6 +82,7 @@ import {
   getLocationPhysicsLayout,
   getLocationSpec,
   getMeowlandChestSpawn,
+  GRAND_WORLD_WATER_LEVEL,
   MEOWLAND_CHEST_SPAWNS,
   TOWN_PROPS,
   TownHotspot,
@@ -122,6 +123,12 @@ import {
   getArchipelagoIslandSpec,
   getArchipelagoIslandTerrainHeight,
 } from '../engine/meowlandArchipelagoEngine';
+import {
+  evaluateIslandNpcGesture,
+  getIslandNpcLivingProfile,
+  type IslandNpcGestureSample,
+  type IslandNpcLivingAction,
+} from '../engine/archipelagoLivingEngine';
 import { findNearestUnfoundTrinket } from '../engine/meowlandScavengerEngine';
 import {
   MultiplayerActionState,
@@ -1163,6 +1170,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       waveUntil: number;
       activeSocialAnim: ActiveSocialAnim | null;
       modularOutfit?: AttachedNpcModularOutfit;
+      livingAction?: IslandNpcLivingAction;
     }
     const npcLimit = locationId === 'grand-world' ? spec.hotspots.length : 2;
     const npcSlots: StageNpcSlot[] = spec.hotspots.slice(0, npcLimit).map((hs, idx) => {
@@ -1318,6 +1326,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         const islandSpec = getArchipelagoIslandSpec(mountedId);
         for (let i = 0; i < islandSpec.npcs.length; i++) {
           const npc = islandSpec.npcs[i];
+          const living = getIslandNpcLivingProfile(mountedId, npc, i);
           const npcY = getArchipelagoIslandTerrainHeight(mountedId, npc.x, npc.z);
           const npcPos: Vec3Town = { x: npc.x, y: npcY, z: npc.z };
           const hs: TownHotspot = {
@@ -1342,9 +1351,11 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             npcName: npc.name,
             npcOutfits: npc.outfits,
             npcAction: 'idle',
+            patrolWaypoints: living.waypoints,
           };
           const rig = buildCatRig(mats, npc.variant);
           rig.root.scale.setScalar(npc.variant === 'companionA' ? 0.84 : 0.82);
+          rig.root.userData.isNpc = true;
           const preset = resolveNpcModularPreset({
             id: npc.id,
             name: npc.name,
@@ -1368,6 +1379,7 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
             waveUntil: 0,
             activeSocialAnim: null,
             modularOutfit,
+            livingAction: living.action,
           });
           islandNpcColliderPool.push({
             id: `island-npc-${npc.id}`,
@@ -2099,6 +2111,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
           centerZ: TOWN_PROPS.ramp.center.z,
         };
 
+    const islandNpcGestureScratch: IslandNpcGestureSample = {
+      headPitch: 0,
+      headRoll: 0,
+      leftArmX: 0,
+      rightArmX: 0,
+      rightArmZ: 0,
+      bodyBobY: 0,
+      tailYaw: 0,
+    };
+
     function animateNpcSlot(
       slot: StageNpcSlot,
       peerPool: CatActorCollider[],
@@ -2191,6 +2213,18 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
         rig.rightArm.rotation.z = isWaving ? 0.95 + Math.sin(t * 7) * 0.2 : 0;
         rig.bodyPivot.position.y = reduced || shouldYieldToPlayer ? 0 : Math.abs(Math.sin(stride)) * 0.045;
         rig.tailPivot.rotation.y = reduced ? 0.1 : Math.sin(t * 3.1 + phaseOffset) * 0.26;
+        if (slot.livingAction && !reduced && !isWaving) {
+          evaluateIslandNpcGesture(slot.livingAction, t, phaseOffset, reduced, islandNpcGestureScratch);
+          rig.headGroup.rotation.x = islandNpcGestureScratch.headPitch;
+          rig.headGroup.rotation.z = islandNpcGestureScratch.headRoll;
+          if (shouldYieldToPlayer) {
+            rig.leftArm.rotation.x = islandNpcGestureScratch.leftArmX;
+            rig.rightArm.rotation.x = islandNpcGestureScratch.rightArmX;
+            rig.rightArm.rotation.z = islandNpcGestureScratch.rightArmZ;
+            rig.bodyPivot.position.y = islandNpcGestureScratch.bodyBobY;
+            rig.tailPivot.rotation.y = islandNpcGestureScratch.tailYaw;
+          }
+        }
         return;
       }
 
@@ -2260,6 +2294,17 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       } else {
         rig.root.position.set(hs.npcPos.x, hs.npcPos.y, hs.npcPos.z);
         rig.root.rotation.y = hs.npcYaw;
+      }
+      if (slot.livingAction && !isWaving) {
+        evaluateIslandNpcGesture(slot.livingAction, t, phaseOffset, reduced, islandNpcGestureScratch);
+        rig.headGroup.rotation.x = islandNpcGestureScratch.headPitch;
+        rig.headGroup.rotation.z = islandNpcGestureScratch.headRoll;
+        rig.leftArm.rotation.x = islandNpcGestureScratch.leftArmX;
+        rig.rightArm.rotation.x = islandNpcGestureScratch.rightArmX;
+        rig.rightArm.rotation.z = islandNpcGestureScratch.rightArmZ;
+        rig.tailPivot.rotation.y = islandNpcGestureScratch.tailYaw;
+        rig.bodyPivot.position.y = islandNpcGestureScratch.bodyBobY;
+        return;
       }
       rig.leftArm.rotation.x = 0;
       rig.rightArm.rotation.z = isWaving ? 1.0 + Math.sin(t * 7) * 0.22 : 0;
@@ -3244,13 +3289,16 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
 
       if (isMoving && !s.reducedMotion) {
         s.activeSocialAnim = null;
-        s.walkCycle += dt * (s.scriptedCommand?.verb === 'run' ? 13 : isPinkTeacher ? 10.4 : 9.5);
-        playerCat.bodyPivot.position.y =
-          Math.abs(Math.sin(s.walkCycle)) * (isPinkTeacher ? 0.08 : 0.065);
-        playerCat.bodyPivot.rotation.x = 0;
-        playerCat.leftArm.rotation.x = Math.sin(s.walkCycle) * (isPinkTeacher ? 0.54 : 0.45);
-        playerCat.rightArm.rotation.x = -Math.sin(s.walkCycle) * (isPinkTeacher ? 0.54 : 0.45);
-        playerCat.tailPivot.rotation.y = Math.sin(s.walkCycle * 0.8) * 0.34;
+        const groundAtCat = locationId === 'grand-world' ? getGrandWorldTerrainHeight(s.catPos.x, s.catPos.z) : 0;
+        const isCatSwimming = locationId === 'grand-world' && !isSeatedOrInBoat && groundAtCat < GRAND_WORLD_WATER_LEVEL - 0.18;
+        s.walkCycle += dt * (isCatSwimming ? 7.2 : s.scriptedCommand?.verb === 'run' ? 13 : isPinkTeacher ? 10.4 : 9.5);
+        playerCat.bodyPivot.position.y = isCatSwimming
+          ? Math.sin(s.walkCycle * 0.75) * 0.045
+          : Math.abs(Math.sin(s.walkCycle)) * (isPinkTeacher ? 0.08 : 0.065);
+        playerCat.bodyPivot.rotation.x = isCatSwimming ? 0.34 : 0;
+        playerCat.leftArm.rotation.x = Math.sin(s.walkCycle) * (isCatSwimming ? 0.85 : isPinkTeacher ? 0.54 : 0.45);
+        playerCat.rightArm.rotation.x = -Math.sin(s.walkCycle) * (isCatSwimming ? 0.85 : isPinkTeacher ? 0.54 : 0.45);
+        playerCat.tailPivot.rotation.y = Math.sin(s.walkCycle * 0.8) * (isCatSwimming ? 0.48 : 0.34);
         playerCat.headGroup.rotation.z = isPinkTeacher ? Math.sin(s.walkCycle * 0.5) * 0.055 : 0;
         playerCat.leftEar.rotation.z = 0;
         playerCat.rightEar.rotation.z = 0;
@@ -3361,7 +3409,10 @@ export const CatTownStage: React.FC<CatTownStageProps> = ({
       dynamicLayer?.update(elapsed, now, s.reducedMotion || s.staticSceneMode);
 
       if (locationId === 'grand-world') {
-        openSeaLayer?.update(elapsed, s.openSeaState, s.reducedMotion || s.staticSceneMode);
+        openSeaLayer?.update(elapsed, s.openSeaState, s.reducedMotion || s.staticSceneMode, {
+          x: camera.position.x,
+          z: camera.position.z,
+        });
         if (
           !s.activeVoyage &&
           s.boatState === 'on_foot' &&

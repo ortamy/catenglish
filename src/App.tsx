@@ -3173,6 +3173,8 @@ export default function App() {
             onSpeak={handleSpeak}
             onMeow={handleMeow}
             onOpenOutfitShop={handleOpenOutfitShop}
+            onOpenProfile={() => handleTabSelect('profile')}
+            onOpenSettings={() => setShowSettingsModal(true)}
             onBackToGames={() => handleTabSelect('games')}
             onCompleteTownChallenge={handleCompleteTownChallenge}
             onVisitLandmark={handleVisitLandmark}

@@ -31,6 +31,8 @@ import { TUNNEL_DIMENSIONS } from './catEnergyState';
 import { CatMaterialLibrary } from './catMaterials';
 import { createCustomShip, type CustomShipHandle } from './customShipsBuilder';
 import { MAINLAND_TERRAIN_HALF_EXTENT, MAINLAND_TERRAIN_SEGMENTS, mainlandTerrainCoordinate, mainlandTerrainTint } from './meowlandTerrainMesh';
+import { MAINLAND_HARBOR_EXITS } from '../engine/shoreNavigation';
+import { createWorldPbrBundle } from './worldPbrTextures';
 
 export interface TownHotspotVisual {
   hotspot: TownHotspot;
@@ -219,7 +221,10 @@ export function buildCatTownEnvironment(
     });
   };
 
-  // Shared tracked materials for location atmospheres
+  const worldPbr = createWorldPbrBundle(4);
+
+  // Shared tracked materials for location atmospheres (upgraded with lightweight procedural PBR)
+  const isGrandWorld = locationId === 'grand-world';
   const outerLawnMat = trackMat(
     new THREE.MeshStandardMaterial({
       color:
@@ -246,6 +251,9 @@ export function buildCatTownEnvironment(
               : locationId === 'park'
                 ? 0xbbe8cd
                 : 0xe6eee9,
+      map: locationId === 'park' ? worldPbr.grassColor : worldPbr.cobbleColor,
+      bumpMap: locationId === 'park' ? worldPbr.grassBump : worldPbr.cobbleBump,
+      bumpScale: 0.018,
       roughness: 0.9,
       metalness: 0.02,
     })
@@ -257,9 +265,12 @@ export function buildCatTownEnvironment(
           ? 0xe2d3ba
           : locationId === 'observatory'
             ? 0x475569
-            : 0xcbdad2,
+            : 0xffffff,
+      map: locationId === 'observatory' ? null : worldPbr.cobbleColor,
+      bumpMap: locationId === 'observatory' ? null : worldPbr.cobbleBump,
+      bumpScale: 0.022,
       roughness: 0.88,
-      metalness: 0.03,
+      metalness: 0.02,
     })
   );
   const treeFoliageMat = trackMat(
@@ -302,10 +313,52 @@ export function buildCatTownEnvironment(
     })
   );
   const stoneMarbleMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xf1ebe1, roughness: 0.72, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({
+      color: isGrandWorld ? 0xffffff : 0xf1ebe1,
+      map: worldPbr.stoneColor,
+      bumpMap: worldPbr.stoneBump,
+      bumpScale: 0.03,
+      roughness: 0.78,
+      metalness: 0.03,
+    })
   );
   const terracottaMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0xc86d4d, roughness: 0.68, metalness: 0.03 })
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: worldPbr.roofTileColor,
+      bumpMap: worldPbr.roofTileBump,
+      bumpScale: 0.038,
+      roughness: 0.72,
+      metalness: 0.02,
+    })
+  );
+  const plasterWallMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: worldPbr.plasterColor,
+      bumpMap: worldPbr.plasterBump,
+      bumpScale: 0.018,
+      roughness: 0.86,
+      metalness: 0.01,
+    })
+  );
+  const boardwalkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: worldPbr.woodDeckColor,
+      bumpMap: worldPbr.woodDeckBump,
+      bumpScale: 0.026,
+      roughness: 0.82,
+      metalness: 0.02,
+    })
+  );
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: worldPbr.contactShadowTex,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+    })
   );
   const domeNavyMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x312e81, roughness: 0.42, metalness: 0.18 })
@@ -419,6 +472,9 @@ export function buildCatTownEnvironment(
     const terrainMat = trackMat(
       new THREE.MeshStandardMaterial({
         vertexColors: true,
+        map: worldPbr.terrainDetailMap,
+        bumpMap: worldPbr.terrainDetailBump,
+        bumpScale: 0.024,
         roughness: 0.92,
         metalness: 0.0,
       })
@@ -1242,6 +1298,17 @@ export function buildCatTownEnvironment(
   // 8. CAT TOWN · GRAND OPEN WORLD (4-DISTRICT CONNECTED 3D CITY)
   // =========================================================================
   if (locationId === 'grand-world') {
+    const scalePlanarUv = (geo: THREE.BufferGeometry, su: number, sv: number): THREE.BufferGeometry => {
+      const uv = geo.getAttribute('uv');
+      if (uv) {
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+        }
+        uv.needsUpdate = true;
+      }
+      return geo;
+    };
+
     const plazaDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(5.2, 44)), stoneTileMat);
     plazaDisc.rotation.x = -Math.PI / 2;
     plazaDisc.position.set(0, 0.008, -0.4);
@@ -1249,22 +1316,32 @@ export function buildCatTownEnvironment(
     root.add(plazaDisc);
 
     // Connecting wide stone boulevards linking all 5 downtown districts + path into mountains
-    const avenueEW = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(56.0, 2.8)), stoneTileMat);
+    const avenueEW = new THREE.Mesh(trackGeo(scalePlanarUv(new THREE.PlaneGeometry(56.0, 2.8), 4.6, 0.24)), stoneTileMat);
     avenueEW.rotation.x = -Math.PI / 2;
     avenueEW.position.set(0, 0.006, -0.4);
     avenueEW.receiveShadow = true;
-    const avenueNS = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.0, 42.0)), stoneTileMat);
+    const avenueNS = new THREE.Mesh(trackGeo(scalePlanarUv(new THREE.PlaneGeometry(3.0, 42.0), 0.25, 3.5)), stoneTileMat);
     avenueNS.rotation.x = -Math.PI / 2;
     avenueNS.position.set(0, 0.006, 0.0);
     avenueNS.receiveShadow = true;
-    const northPromenade = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(46.0, 2.6)), stoneTileMat);
+    const northPromenade = new THREE.Mesh(trackGeo(scalePlanarUv(new THREE.PlaneGeometry(46.0, 2.6), 3.8, 0.22)), stoneTileMat);
     northPromenade.rotation.x = -Math.PI / 2;
     northPromenade.position.set(-1.5, 0.006, -12.4);
     northPromenade.receiveShadow = true;
     root.add(avenueEW, avenueNS, northPromenade);
 
+    // Helper: grounded soft contact shadow decal under hero buildings & props
+    const shadowDiscGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+    shadowDiscGeo.rotateX(-Math.PI / 2);
+    const addContactShadow = (sx: number, sz: number, w: number, d: number, y = 0.011) => {
+      const sh = new THREE.Mesh(shadowDiscGeo, contactShadowMat);
+      sh.position.set(sx, y, sz);
+      sh.scale.set(w, 1, d);
+      root.add(sh);
+    };
+
     // District 2: Cozy Cat Café & Bakery Wooden Terrace Deck (West Wing)
-    const cafeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19.6, 0.05, 16.4)), mats.woodWarm);
+    const cafeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19.6, 0.05, 16.4)), boardwalkMat);
     cafeDeck.position.set(-16.6, 0.025, -2.4);
     cafeDeck.receiveShadow = true;
     root.add(cafeDeck);
@@ -1272,26 +1349,98 @@ export function buildCatTownEnvironment(
     // District 3: Sunny Park Meadow Lawn (East / Southeast Wing)
     const parkLawn = new THREE.Mesh(
       trackGeo(new THREE.PlaneGeometry(22.0, 19.6)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0xbbe8cd, roughness: 0.92, metalness: 0.01 }))
+      trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: worldPbr.grassColor,
+          bumpMap: worldPbr.grassBump,
+          bumpScale: 0.024,
+          roughness: 0.94,
+          metalness: 0.01,
+        })
+      )
     );
     parkLawn.rotation.x = -Math.PI / 2;
     parkLawn.position.set(16.8, 0.007, 9.6);
     parkLawn.receiveShadow = true;
     root.add(parkLawn);
 
-    // District 4: Harbor & Market Row Cobble Quayside + Split Seawalls (leaving Pier & Cove Open)
-    const harborCobble = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(31.0, 9.4)), stoneTileMat);
+    // District 4: Harbor & Market Row Cobble Quayside + Split Seawalls (matching physics openings verbatim!)
+    const harborCobble = new THREE.Mesh(trackGeo(scalePlanarUv(new THREE.PlaneGeometry(31.0, 9.4), 2.6, 0.78)), stoneTileMat);
     harborCobble.rotation.x = -Math.PI / 2;
     harborCobble.position.set(-13.2, 0.007, 16.6);
     harborCobble.receiveShadow = true;
-    const quayWallWest = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.0, 0.44, 0.56)), stoneMarbleMat);
-    quayWallWest.position.set(-26.8, 0.22, 21.4);
-    quayWallWest.castShadow = true;
-    quayWallWest.receiveShadow = true;
-    const quayWallMid = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19.4, 0.44, 0.56)), stoneMarbleMat);
-    quayWallMid.position.set(-7.5, 0.22, 21.4);
-    quayWallMid.castShadow = true;
-    quayWallMid.receiveShadow = true;
+
+    const addQuayWallSegment = (minX: number, maxX: number) => {
+      const w = maxX - minX;
+      if (w <= 0.1) return;
+      const seg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, 0.56, 0.58)), stoneMarbleMat);
+      seg.position.set((minX + maxX) * 0.5, 0.16, 21.4);
+      seg.castShadow = true;
+      seg.receiveShadow = true;
+      const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w + 0.06, 0.09, 0.68)), mats.creamPorcelain);
+      cap.position.set((minX + maxX) * 0.5, 0.45, 21.4);
+      cap.receiveShadow = true;
+      root.add(seg, cap);
+    };
+    addQuayWallSegment(-31.8, -25.9); // West quay edge
+    addQuayWallSegment(-22.9, -21.7); // Between West Harbor Stairs & Pier
+    addQuayWallSegment(-17.3, -15.7); // Between Pier & East Harbor Stairs
+    addQuayWallSegment(-12.7, -1.4);  // Between East Harbor Stairs & Cove Slipway
+
+    // Single-source Visual Harbor Exit Stairs & Stone Slipway (matching MAINLAND_HARBOR_EXITS 1:1)
+    for (const exit of MAINLAND_HARBOR_EXITS) {
+      if (exit.id === 'lighthouse-stairs-west') continue;
+      const rampGroup = new THREE.Group();
+      rampGroup.name = `visual-${exit.id}`;
+      const width = exit.halfX * 2;
+      const length = Math.abs(exit.lowCoord - exit.highCoord);
+      const stepCount = exit.kind === 'timber-stairs' ? 6 : 5;
+      const stepMat = exit.kind === 'timber-stairs' ? boardwalkMat : stoneMarbleMat;
+      for (let st = 0; st < stepCount; st++) {
+        const t = st / (stepCount - 1);
+        const sz = exit.highCoord + (exit.lowCoord - exit.highCoord) * t;
+        const sy = exit.highY + (exit.lowY - exit.highY) * t;
+        const stepMesh = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(width, 0.18, length / stepCount + 0.08)),
+          stepMat
+        );
+        stepMesh.position.set(exit.centerX, sy - 0.05, sz);
+        stepMesh.castShadow = true;
+        stepMesh.receiveShadow = true;
+        rampGroup.add(stepMesh);
+      }
+      if (exit.kind === 'timber-stairs') {
+        const railGeo = trackGeo(new THREE.BoxGeometry(0.12, 0.12, length));
+        [-exit.halfX + 0.06, exit.halfX - 0.06].forEach((ox) => {
+          const stringer = new THREE.Mesh(railGeo, mats.woodDark);
+          stringer.position.set(exit.centerX + ox, (exit.highY + exit.lowY) * 0.5 + 0.34, exit.centerZ);
+          stringer.rotation.x = Math.atan2(exit.highY - exit.lowY, length);
+          const pTop = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.72, 8)), mats.woodDark);
+          pTop.position.set(exit.centerX + ox, exit.highY + 0.32, exit.highCoord + 0.15);
+          const pBot = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.85, 8)), mats.woodDark);
+          pBot.position.set(exit.centerX + ox, exit.lowY + 0.25, exit.lowCoord - 0.15);
+          const cap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.09, 8, 6)), mats.brassGold);
+          cap.position.set(exit.centerX + ox, exit.highY + 0.7, exit.highCoord + 0.15);
+          rampGroup.add(stringer, pTop, pBot, cap);
+        });
+      }
+      root.add(rampGroup);
+    }
+
+    // Wet shoreline foam trim softening the quay/waterline transition
+    const foamEdgeMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      })
+    );
+    const quayFoam = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(34.0, 0.9)), foamEdgeMat);
+    quayFoam.rotation.x = -Math.PI / 2;
+    quayFoam.position.set(-14.5, GRAND_WORLD_WATER_LEVEL + 0.025, 22.4);
+    root.add(quayFoam);
 
     // Animated PBR Open Sea Surface spanning Lighthouse Port out to distant Archipelago Islands
     const oceanGeo = trackGeo(new THREE.PlaneGeometry(1440, 1040, 112, 92));
@@ -1340,7 +1489,7 @@ export function buildCatTownEnvironment(
     const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     oceanMesh.position.set(10, GRAND_WORLD_WATER_LEVEL, 320);
     oceanMesh.receiveShadow = true;
-    root.add(harborCobble, quayWallWest, quayWallMid, oceanMesh);
+    root.add(harborCobble, oceanMesh);
 
     // Six custom-built ships bobbing in deep water clear of pier & player ferry dock
     const harborShipSpecs: Array<{
@@ -1458,7 +1607,14 @@ export function buildCatTownEnvironment(
 
     // Boulevard Roadway & Zebra Crosswalk (spans whole city width at z = 11.4)
     const roadMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9, metalness: 0.03 })
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: worldPbr.roadColor,
+        bumpMap: worldPbr.roadBump,
+        bumpScale: 0.024,
+        roughness: 0.9,
+        metalness: 0.02,
+      })
     );
     const roadStrip = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(54.0, 3.1)), roadMat);
     roadStrip.rotation.x = -Math.PI / 2;
@@ -1527,6 +1683,7 @@ export function buildCatTownEnvironment(
     fJet.position.y = 1.62;
     fJet.rotation.x = Math.PI;
     fGroup.add(fRim, fRimCap, fWater, fountainWaterRing, fPillar, fUpperBowl, fJet);
+    addContactShadow(fSpec.center.x, fSpec.center.z, 4.4, 4.4, 0.012);
     registerClickableProp(fGroup, 'fountain');
     root.add(fGroup);
 
@@ -1580,7 +1737,14 @@ export function buildCatTownEnvironment(
       const frame = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 1.15, 0.14)), mats.woodWarm);
       frame.position.set(0, 1.38, 0);
       frame.castShadow = true;
-      const cork = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.66, 0.92, 0.16)), mats.creamPorcelain);
+      const corkMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: worldPbr.corkColor,
+          roughness: 0.92,
+        })
+      );
+      const cork = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.66, 0.92, 0.16)), corkMat);
       cork.position.set(0, 1.38, 0.01);
       const headerRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.05, 0.16, 0.36)), mats.mintEdge);
       headerRoof.position.set(0, 2.02, 0);
@@ -1597,6 +1761,7 @@ export function buildCatTownEnvironment(
         nbGroup.add(card);
       });
       nbGroup.add(frame, cork, headerRoof);
+      addContactShadow(nbSpec.center.x, nbSpec.center.z, 2.5, 1.3, 0.012);
       registerClickableProp(nbGroup, 'noticeboard');
       root.add(nbGroup);
     }
@@ -1606,7 +1771,7 @@ export function buildCatTownEnvironment(
     if (bkSpec) {
       const bkGroup = new THREE.Group();
       bkGroup.position.set(bkSpec.center.x, 0, bkSpec.center.z);
-      const bkBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.2, 3.2, 3.8)), mats.creamPorcelain);
+      const bkBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.2, 3.2, 3.8)), plasterWallMat);
       bkBody.position.y = 1.6;
       bkBody.castShadow = true;
       bkBody.receiveShadow = true;
@@ -1616,9 +1781,15 @@ export function buildCatTownEnvironment(
       bkRoof.castShadow = true;
       const bkDoor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.92, 1.75, 0.12)), mats.woodDark);
       bkDoor.position.set(-1.35, 0.875, 1.91);
+      const bkHandle = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 6)), mats.brassGold);
+      bkHandle.position.set(-1.05, 0.84, 1.99);
       const bkWindow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.35, 1.25, 0.1)), mats.glassSky);
       bkWindow.position.set(0.85, 1.45, 1.91);
-      const bkShelf = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.45, 0.16, 0.56)), mats.woodWarm);
+      const bkMullionV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 1.28, 0.12)), mats.woodDark);
+      bkMullionV.position.set(0.85, 1.45, 1.92);
+      const bkMullionH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.38, 0.07, 0.12)), mats.woodDark);
+      bkMullionH.position.set(0.85, 1.45, 1.92);
+      const bkShelf = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.45, 0.16, 0.56)), boardwalkMat);
       bkShelf.position.set(0.85, 0.78, 2.12);
       const bkSign = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.28, 0.09, 10, 18)), mats.brassGold);
       bkSign.position.set(0, 3.35, 1.95);
@@ -1631,14 +1802,15 @@ export function buildCatTownEnvironment(
         stripe.rotation.x = 0.28;
         bkGroup.add(stripe);
       }
-      bkGroup.add(bkBody, bkRoof, bkDoor, bkWindow, bkShelf, bkSign);
+      bkGroup.add(bkBody, bkRoof, bkDoor, bkHandle, bkWindow, bkMullionV, bkMullionH, bkShelf, bkSign);
+      addContactShadow(bkSpec.center.x, bkSpec.center.z, 6.2, 4.9, 0.055);
       registerClickableProp(bkGroup, 'bakery');
       root.add(bkGroup);
     }
     const kioskSpec = propById.cafe!;
     const cafeBuilding = new THREE.Group();
     cafeBuilding.position.set(kioskSpec.center.x, 0, kioskSpec.center.z);
-    const kioskBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.0, 2.55, 1.7)), mats.creamPorcelain);
+    const kioskBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.0, 2.55, 1.7)), plasterWallMat);
     kioskBody.position.y = 1.275;
     kioskBody.castShadow = true;
     const kioskRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.25, 0.2, 1.9)), mats.mintEdge);
@@ -2028,7 +2200,7 @@ export function buildCatTownEnvironment(
       dockGroup.position.set(dockSpec.center.x, 0, dockSpec.center.z);
       const deck = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(dockSpec.halfExtents.hx * 2, 0.24, dockSpec.halfExtents.hz * 2)),
-        mats.woodWarm
+        boardwalkMat
       );
       deck.position.y = 0.12;
       deck.receiveShadow = true;
@@ -2084,6 +2256,7 @@ export function buildCatTownEnvironment(
       const crateFruit = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.7, 0.25, 0.55)), mats.coralToy);
       crateFruit.position.set(0.65, 1.09, 0);
       stGroup.add(stCounter, stTop, crateFish, crateFruit);
+      addContactShadow(stallSpec.center.x, stallSpec.center.z, 4.3, 2.1, 0.012);
       registerClickableProp(stGroup, 'market-stall');
       root.add(stGroup);
     }
@@ -2096,9 +2269,10 @@ export function buildCatTownEnvironment(
       const ctBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.8, 1.2, 3.8)), stoneMarbleMat);
       ctBase.position.y = 0.6;
       ctBase.castShadow = true;
-      const ctShaft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.9, 4.4, 2.9)), mats.creamPorcelain);
+      const ctShaft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.9, 4.4, 2.9)), plasterWallMat);
       ctShaft.position.y = 3.4;
       ctShaft.castShadow = true;
+      addContactShadow(ctSpec.center.x, ctSpec.center.z, 5.2, 5.2, 0.012);
       const ctTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.25, 0.3, 3.25)), mats.mintEdge);
       ctTrim.position.y = 5.65;
       const ctSpire = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.35, 2.4, 4)), mats.mintPrimary);
@@ -2154,7 +2328,12 @@ export function buildCatTownEnvironment(
       });
       const libDoor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.3, 2.1, 0.14)), mats.woodDark);
       libDoor.position.set(0, 1.05, 2.02);
-      libGroup.add(libBody, libRoof, libPediment, libDoor);
+      const libDoorL = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 6)), mats.brassGold);
+      libDoorL.position.set(-0.18, 0.98, 2.1);
+      const libDoorR = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 6)), mats.brassGold);
+      libDoorR.position.set(0.18, 0.98, 2.1);
+      libGroup.add(libBody, libRoof, libPediment, libDoor, libDoorL, libDoorR);
+      addContactShadow(libSpec.center.x, libSpec.center.z, 7.6, 5.4, 0.012);
       registerClickableProp(libGroup, 'library');
       root.add(libGroup);
     }
@@ -2230,7 +2409,7 @@ export function buildCatTownEnvironment(
       pierGroup.position.set(pierSpec.center.x, 0, pierSpec.center.z);
       const pierDeck = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(pierSpec.halfExtents.hx * 2, 0.24, pierSpec.halfExtents.hz * 2)),
-        mats.woodWarm
+        boardwalkMat
       );
       pierDeck.position.y = 0.12;
       pierDeck.castShadow = true;
@@ -2273,10 +2452,29 @@ export function buildCatTownEnvironment(
       const lhIslandBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.6, 1.4, 5.4)), stoneMarbleMat);
       lhIslandBase.position.set(0, -0.45, -0.1);
       lhIslandBase.receiveShadow = true;
-      const lhDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 0.16, 5.0)), mats.woodWarm);
+      const lhDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.2, 0.16, 5.0)), boardwalkMat);
       lhDeck.position.set(0, 0.2, -0.1);
       lhDeck.receiveShadow = true;
       terrainHitMeshes.push(lhDeck);
+
+      // Visual landing steps on west edge matching lighthouse-stairs-west collider
+      const lhExit = MAINLAND_HARBOR_EXITS.find((e) => e.id === 'lighthouse-stairs-west');
+      if (lhExit) {
+        const stepsCount = 5;
+        for (let st = 0; st < stepsCount; st++) {
+          const t = st / (stepsCount - 1);
+          const wx = lhExit.highCoord + (lhExit.lowCoord - lhExit.highCoord) * t;
+          const wy = lhExit.highY + (lhExit.lowY - lhExit.highY) * t;
+          const stepMesh = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(0.65, 0.16, lhExit.halfZ * 2)),
+            boardwalkMat
+          );
+          stepMesh.position.set(wx - lhSpec.center.x, wy - 0.04, lhExit.centerZ - lhSpec.center.z);
+          stepMesh.castShadow = true;
+          stepMesh.receiveShadow = true;
+          lhGroup.add(stepMesh);
+        }
+      }
 
       // Multi-band red & white Striped Lighthouse Tower
       const towerBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.42, 1.62, 1.4, 24)), stoneMarbleMat);
@@ -2994,6 +3192,7 @@ export function buildCatTownEnvironment(
       archipelagoManager?.dispose();
       archipelagoFerryHandle?.dispose();
       customShipHandles.forEach((h) => h.dispose());
+      worldPbr.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
     },

@@ -163,6 +163,11 @@ import {
   getQualityProfile,
   type MeowlandQualityTier,
 } from '../engine/meowlandQualityEngine';
+import { MeowlandCompactHud } from './MeowlandCompactHud';
+import {
+  getSocialSafeguardPolicy,
+  isNearHarborOrPier,
+} from '../engine/meowlandHudEngine';
 import { LostCompassQuestModal } from './LostCompassQuestModal';
 import {
   claimDailyMeowlandPatrolInProgress,
@@ -299,6 +304,8 @@ interface CatTownViewProps {
   onStartLessonById?: (lessonId: string) => void;
   onOpenVocabDeck?: () => void;
   onBackToGames?: () => void;
+  onOpenProfile?: () => void;
+  onOpenSettings?: () => void;
   onFullscreenChange?: (active: boolean) => void;
 }
 
@@ -340,9 +347,11 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   onStartLessonById,
   onOpenVocabDeck,
   onBackToGames,
+  onOpenProfile,
+  onOpenSettings,
   onFullscreenChange,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [selectedLocationId, setSelectedLocationId] = useState<TownLocationId | null>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -427,7 +436,6 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       return false;
     }
   });
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [windowedMoreOpen, setWindowedMoreOpen] = useState(false);
   const [mobileCmdExpanded, setMobileCmdExpanded] = useState(false);
   const [seaDockHeightPx, setSeaDockHeightPx] = useState(60);
@@ -522,8 +530,6 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
   } | null>(null);
   const worldContainerRef = useRef<HTMLDivElement | null>(null);
   const landDockRef = useRef<HTMLDivElement | null>(null);
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
-  const roundHubsRef = useRef<HTMLDivElement | null>(null);
   const windowedMoreRef = useRef<HTMLDivElement | null>(null);
   const nativeFullscreenActiveRef = useRef(false);
   const [playerYaw, setPlayerYaw] = useState(0);
@@ -1978,6 +1984,10 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     () => getArchipelagoIslandSpec(activeIslandId),
     [activeIslandId]
   );
+  const socialPolicy = useMemo(
+    () => getSocialSafeguardPolicy(progress, locale),
+    [progress.track, progress.learnerFor, locale]
+  );
 
   const handleOpenArchipelagoModal = useCallback(
     (islandId?: ArchipelagoIslandId) => {
@@ -2196,25 +2206,17 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
     };
   }, []);
 
-  // Dismiss More popovers on Escape or click outside
+  // Dismiss windowed More popover on Escape or click outside
   useEffect(() => {
-    if (!moreMenuOpen && !windowedMoreOpen) return;
+    if (!windowedMoreOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setMoreMenuOpen(false);
         setWindowedMoreOpen(false);
       }
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
-      if (
-        moreMenuOpen &&
-        !moreMenuRef.current?.contains(target) &&
-        !roundHubsRef.current?.contains(target)
-      ) {
-        setMoreMenuOpen(false);
-      }
       if (windowedMoreOpen && !windowedMoreRef.current?.contains(target)) {
         setWindowedMoreOpen(false);
       }
@@ -2225,14 +2227,18 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerdown', onPointerDown);
     };
-  }, [moreMenuOpen, windowedMoreOpen]);
+  }, [windowedMoreOpen]);
 
-  // Auto-close More menu when switching into sailing/combat/trade
-  useEffect(() => {
-    if (seaHudMode !== 'docked') {
-      setMoreMenuOpen(false);
-    }
-  }, [seaHudMode]);
+  const showContextualTransport = useMemo(
+    () =>
+      isNearHarborOrPier({
+        catPos,
+        activeIslandId,
+        isVoyaging,
+        seaHudMode,
+      }),
+    [catPos.x, catPos.y, catPos.z, activeIslandId, isVoyaging, seaHudMode]
+  );
 
   const handleOpenSeaTakeHelm = useCallback(() => {
       if(roomJailedNow())return;
@@ -3108,6 +3114,7 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                     nearEvent={seaNearEvent}
                     soundEnabled={progress.soundEnabled}
                     reducedMotion={progress.reducedMotion || progress.staticSceneMode}
+                    showDockedSailChip={!isFullscreen}
                     onOpenVocab={onOpenVocabDeck}
                     onTakeHelm={handleOpenSeaTakeHelm}
                     onResumeCourse={handleOpenSeaResumeCourse}
@@ -3118,71 +3125,68 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   />
                 )}
 
-                {/* Fullscreen Top-Left Minimal Status Badge (≤ 4 chips, flex-nowrap, hidden during active sailing) */}
+                {/* Fullscreen Compact HUD: Logo Menu + Explore/Learn/Social + Contextual Pier Transport */}
                 {isFullscreen && seaHudMode === 'docked' && (
-                  <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-nowrap items-center gap-1.5 max-w-[calc(100%-116px)] lg:max-w-[calc(100%-224px)]">
-                    <div className="pointer-events-auto rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] px-2.5 py-1.5 shadow-sm flex flex-nowrap items-center gap-2 text-xs min-w-0">
-                      <span className="font-bold text-slate-900 dark:text-[var(--text-primary)] truncate">
-                        {isVoyaging && voyageRequest
-                          ? t('archipelago.sailingStatus', {
-                              zone: getArchipelagoIslandSpec(voyageRequest.toId).name,
-                            })
-                          : isGrandWorld && activeIslandId !== 'lighthouse-port'
-                            ? `${activeArchipelagoSpec.name} (${activeArchipelagoSpec.tierLabel})`
-                            : currentDistrict
-                              ? currentDistrict.shortName
-                              : activeLocationSpec.shortName}
-                      </span>
-                      <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums shrink-0">
-                        {solvedInActive}/{totalInActive}
-                      </span>
-                      {!hudMinimalMode && isGrandWorld && (
-                        <span
-                          data-testid="town-archipelago-beacons-badge"
-                          className="hidden md:inline-flex items-center gap-1 font-bold text-sky-800 dark:text-sky-300 tabular-nums shrink-0 pl-1.5 border-l border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap"
-                        >
-                          <Anchor className="w-3 h-3 text-sky-700 dark:text-sky-400 shrink-0" />
-                          {litBeaconIslandIds.length}/{ARCHIPELAGO_TOTAL_BEACONS}
-                        </span>
-                      )}
-                      {!hudMinimalMode && (
-                        <span
-                          data-testid="town-coin-balance"
-                          className="hidden sm:inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 tabular-nums shrink-0 pl-1.5 border-l border-slate-200 dark:border-[var(--border-hairline)] whitespace-nowrap"
-                        >
-                          <Coins className="w-3 h-3 text-amber-600 shrink-0" />
-                          {coins}
-                        </span>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      data-testid="town-meow-btn"
-                      onClick={() => onMeow('friendly')}
-                      aria-label="Meow"
-                      title="Meow"
-                      className="pointer-events-auto min-w-[36px] min-h-[36px] rounded-xl bg-white/95 dark:bg-[var(--stage-control-bg)] border border-slate-200 dark:border-[var(--border-hairline)] hover:bg-white dark:hover:bg-[var(--surface-elevated)] text-slate-900 dark:text-[var(--text-primary)] inline-flex items-center justify-center shadow-sm shrink-0"
-                    >
-                      <Cat className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="town-hud-minimal-toggle"
-                      onClick={toggleHudMinimalMode}
-                      aria-pressed={hudMinimalMode}
-                      aria-label={hudMinimalMode ? 'Show full HUD' : 'Minimal HUD'}
-                      title={hudMinimalMode ? 'Standard HUD' : 'Minimal HUD'}
-                      className={`pointer-events-auto min-w-[36px] min-h-[36px] rounded-xl border inline-flex items-center justify-center shadow-sm shrink-0 transition-colors ${
-                        hudMinimalMode
-                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-white'
-                      }`}
-                    >
-                      {hudMinimalMode ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                    </button>
-                  </div>
+                  <MeowlandCompactHud
+                    locale={locale}
+                    isGrandWorld={isGrandWorld}
+                    zoneLabel={
+                      isVoyaging && voyageRequest
+                        ? t('archipelago.sailingStatus', {
+                            zone: getArchipelagoIslandSpec(voyageRequest.toId).name,
+                          })
+                        : isGrandWorld && activeIslandId !== 'lighthouse-port'
+                          ? `${activeArchipelagoSpec.name} (${activeArchipelagoSpec.tierLabel})`
+                          : currentDistrict
+                            ? currentDistrict.shortName
+                            : activeLocationSpec.shortName
+                    }
+                    solvedInActive={solvedInActive}
+                    totalInActive={totalInActive}
+                    litBeaconsCount={litBeaconIslandIds.length}
+                    totalBeacons={ARCHIPELAGO_TOTAL_BEACONS}
+                    coins={coins}
+                    completedQuestsCount={completedQuestsCount}
+                    totalQuestsCount={GRAND_WORLD_QUESTS.length}
+                    remotePlayersCount={mp.remotePlayers.length}
+                    activeToolSheet={activeToolSheet}
+                    hudMinimalMode={hudMinimalMode}
+                    dpadOpen={dpadOpen}
+                    qualityTier={qualityTier}
+                    isOnIsland={isOnIsland}
+                    isVoyaging={isVoyaging}
+                    isCompassAtoll={isGrandWorld && activeIslandId === 'compass-atoll'}
+                    showContextualTransport={showContextualTransport}
+                    recommendedIslandLabel={recommendedIslandSpec.name}
+                    archipelagoModalOpen={archipelagoModalOpen}
+                    socialPolicy={socialPolicy}
+                    sailAriaLabel={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
+                    returnAriaLabel={t('archipelago.sailBackMainland')}
+                    voyageAriaLabel={t('archipelago.voyageBtn')}
+                    onToggleToolSheet={toggleToolSheet}
+                    onOpenArchipelagoModal={() => handleOpenArchipelagoModal(activeIslandId)}
+                    onSailToRecommended={() => handleSailToIsland(recommendedIslandId)}
+                    onReturnByBoat={handleReturnByBoat}
+                    onToggleMinimalMode={toggleHudMinimalMode}
+                    onCycleQualityTier={handleCycleQualityTier}
+                    onToggleDpad={() => setDpadOpen((v) => !v)}
+                    onToggleCompassJournal={() => setLostCompassJournalOpen((v) => !v)}
+                    onMeow={() => onMeow('friendly')}
+                    onTalkNpc={() => {
+                      const npcHotspot = activeLocationSpec.hotspots.find((h) => Boolean(h.npcName));
+                      if (npcHotspot && !isOnIsland) {
+                        handleSelectHotspot(npcHotspot);
+                      } else {
+                        toggleToolSheet('hotspots');
+                      }
+                    }}
+                    onOpenOutfitShop={onOpenOutfitShop}
+                    onOpenGames={onBackToGames}
+                    onOpenProfile={onOpenProfile}
+                    onOpenSettings={onOpenSettings}
+                    onOpenVocabDeck={onOpenVocabDeck}
+                    onExit={isOnIsland ? handleReturnByBoat : exitToHub}
+                  />
                 )}
 
                 {/* Contextual Top-Center Quest Toast (non-overlapping, ephemeral) */}
@@ -3785,304 +3789,15 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                         messages={messages}
                         deckHighlightWords={deckHighlightWords}
                         onOpenVocabDeck={onOpenVocabDeck}
+                        kidsSafeMode={socialPolicy.isKidsSafe}
+                        kidsSafeBadge={socialPolicy.badgeLabel}
+                        kidsSafeNotice={socialPolicy.noticeText}
                       />
                     </div>
                   </div>
                 )}
 
-                {/* Fullscreen Left Vertical Round Hubs */}
-                {isFullscreen && seaHudMode === 'docked' && isGrandWorld && (
-                  <div
-                    ref={roundHubsRef}
-                    data-testid="town-round-hubs"
-                    className="pointer-events-auto absolute left-[max(0.5rem,env(safe-area-inset-left))] top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 sm:gap-1.5 max-h-[calc(100vh-90px)] overflow-y-auto no-scrollbar py-1 px-0.5"
-                  >
-                    {/* 1. Map */}
-                    <button
-                      type="button"
-                      data-testid="town-minimap-toggle"
-                      onClick={() => toggleToolSheet('districts')}
-                      aria-expanded={activeToolSheet === 'districts'}
-                      aria-label="Map"
-                      title="Map"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'districts'
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <Compass className="w-4 h-4" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Map
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 2. Bag */}
-                    <button
-                      type="button"
-                      data-testid="town-bag-toggle"
-                      onClick={() => toggleToolSheet('bag')}
-                      aria-expanded={activeToolSheet === 'bag'}
-                      aria-label="Bag"
-                      title="Bag"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'bag'
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <Backpack className="w-4 h-4" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Bag
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 3. Quests */}
-                    <button
-                      type="button"
-                      data-testid="town-quests-toggle"
-                      onClick={() => toggleToolSheet('quests')}
-                      aria-expanded={activeToolSheet === 'quests'}
-                      aria-label={`Quests ${completedQuestsCount}/${GRAND_WORLD_QUESTS.length}`}
-                      title={`Quests ${completedQuestsCount}/${GRAND_WORLD_QUESTS.length}`}
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'quests'
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <Award className="w-4 h-4" />
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold inline-flex items-center justify-center tabular-nums ring-1 ring-white">
-                        {completedQuestsCount}
-                      </span>
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm tabular-nums">
-                          Quests {completedQuestsCount}/{GRAND_WORLD_QUESTS.length}
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 4. Friends */}
-                    <button
-                      type="button"
-                      data-testid="town-friends-toggle"
-                      onClick={() => toggleToolSheet('friends')}
-                      aria-expanded={activeToolSheet === 'friends'}
-                      aria-label="Friends"
-                      title="Friends"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'friends'
-                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <Users className="w-4 h-4" />
-                      {mp.remotePlayers.length > 0 && (
-                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold inline-flex items-center justify-center tabular-nums ring-1 ring-white">
-                          {mp.remotePlayers.length}
-                        </span>
-                      )}
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Friends
-                        </span>
-                      )}
-                    </button>
-
-                    <div className="w-6 h-px bg-slate-200 dark:bg-[var(--border-hairline)] mx-auto my-0.5" />
-
-                    {/* 5. Return / Sail */}
-                    {isOnIsland ? (
-                      <button
-                        type="button"
-                        data-testid="town-return-by-boat-btn-fs"
-                        disabled={isVoyaging}
-                        onClick={handleReturnByBoat}
-                        aria-label={t('archipelago.sailBackMainland')}
-                        title={t('archipelago.sailBackMainland')}
-                        className="group relative mx-auto w-10 h-10 rounded-full border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white shadow-sm flex items-center justify-center shrink-0 transition-colors"
-                      >
-                        <Ship className="w-4 h-4" />
-                        {!hudMinimalMode && (
-                          <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                            Return
-                          </span>
-                        )}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        data-testid="town-sail-to-island-btn-fs"
-                        disabled={isVoyaging}
-                        onClick={() => handleSailToIsland(recommendedIslandId)}
-                        aria-label={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
-                        title={t('archipelago.sailToNamed', { zone: recommendedIslandSpec.name })}
-                        className="group relative mx-auto w-10 h-10 rounded-full border border-sky-600 bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white shadow-sm flex items-center justify-center shrink-0 transition-colors"
-                      >
-                        <Ship className="w-4 h-4" />
-                        {!hudMinimalMode && (
-                          <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                            Sail
-                          </span>
-                        )}
-                      </button>
-                    )}
-
-                    {/* 6. Islands */}
-                    <button
-                      type="button"
-                      data-testid="town-voyage-toggle"
-                      onClick={() => handleOpenArchipelagoModal(activeIslandId)}
-                      aria-label={t('archipelago.voyageBtn')}
-                      title={t('archipelago.voyageBtn')}
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        archipelagoModalOpen || activeIslandId !== 'lighthouse-port'
-                          ? 'bg-sky-700 border-sky-700 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-sky-200 dark:border-sky-800/70 text-sky-800 dark:text-sky-300 hover:bg-sky-50'
-                      }`}
-                    >
-                      <Anchor className="w-4 h-4" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Islands
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 7. Tasks */}
-                    <button
-                      type="button"
-                      data-testid="town-fullscreen-hotspots-toggle"
-                      onClick={() => toggleToolSheet('hotspots')}
-                      aria-expanded={activeToolSheet === 'hotspots'}
-                      aria-label="Tasks"
-                      title="Tasks"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'hotspots'
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <MapPin className="w-4 h-4 text-amber-500 shrink-0" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Tasks
-                        </span>
-                      )}
-                    </button>
-
-                    <div className="w-6 h-px bg-slate-200 dark:bg-[var(--border-hairline)] mx-auto my-0.5" />
-
-                    {/* 8. Coach */}
-                    <button
-                      type="button"
-                      data-testid="town-coach-drawer-toggle"
-                      onClick={() => toggleToolSheet('coach')}
-                      aria-expanded={activeToolSheet === 'coach'}
-                      aria-label="Coach"
-                      title="Coach"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        activeToolSheet === 'coach'
-                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          Coach
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 9. D-Pad */}
-                    <button
-                      type="button"
-                      data-testid="town-fullscreen-dpad-toggle"
-                      onClick={() => setDpadOpen((v) => !v)}
-                      aria-expanded={dpadOpen}
-                      aria-label="D-Pad"
-                      title="D-Pad"
-                      className={`group relative mx-auto w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                        dpadOpen
-                          ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                          : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                      }`}
-                    >
-                      <Gamepad2 className="w-4 h-4" />
-                      {!hudMinimalMode && (
-                        <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                          D-Pad
-                        </span>
-                      )}
-                    </button>
-
-                    {/* 10. More (sideways popover menu to the right) */}
-                    <div ref={moreMenuRef} className="relative mx-auto">
-                      <button
-                        type="button"
-                        data-testid="town-more-menu-toggle"
-                        onClick={() => setMoreMenuOpen((v) => !v)}
-                        aria-expanded={moreMenuOpen}
-                        aria-label="More"
-                        title="More"
-                        className={`group relative w-10 h-10 rounded-full border shadow-sm flex items-center justify-center shrink-0 transition-colors ${
-                          moreMenuOpen
-                            ? 'bg-slate-900 dark:bg-emerald-600 border-slate-900 dark:border-emerald-500 text-white'
-                            : 'bg-white/95 dark:bg-[var(--stage-control-bg)] border-slate-200 dark:border-[var(--border-hairline)] text-slate-700 dark:text-[var(--text-secondary)] hover:bg-emerald-50'
-                        }`}
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                        {!hudMinimalMode && (
-                          <span className="pointer-events-none hidden sm:group-hover:inline-flex absolute left-12 rounded-lg bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white whitespace-nowrap shadow-sm">
-                            More
-                          </span>
-                        )}
-                      </button>
-
-                      {moreMenuOpen && (
-                        <div
-                          className="absolute left-full ml-2 top-0 z-30 flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--stage-control-bg)] p-1.5 shadow-lg whitespace-nowrap"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMoreMenuOpen(false);
-                              toggleHudMinimalMode();
-                            }}
-                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 whitespace-nowrap shrink-0"
-                          >
-                            {hudMinimalMode ? 'Standard' : 'Minimal'}
-                          </button>
-                          <button
-                            type="button"
-                            data-testid="meowland-quality-toggle"
-                            onClick={handleCycleQualityTier}
-                            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[var(--border-hairline)] bg-slate-50 dark:bg-[var(--surface-subtle)] text-[11px] font-bold text-slate-700 dark:text-[var(--text-secondary)] hover:bg-slate-100 whitespace-nowrap shrink-0"
-                          >
-                            {getQualityProfile(qualityTier).label}
-                          </button>
-                          {isGrandWorld && activeIslandId === 'compass-atoll' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMoreMenuOpen(false);
-                                setLostCompassJournalOpen((v) => !v);
-                              }}
-                              className="h-8 px-2.5 rounded-lg border border-amber-300 bg-amber-50 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 whitespace-nowrap shrink-0"
-                            >
-                              Compass
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                {/* Compact HUD replaces legacy 10-circle vertical rail in fullscreen docked mode */}
 
                 {/* Fullscreen Variant 2 Compact Bottom Command Dock (hidden during active sailing so OpenSeaHUD owns bottom center!) */}
                 {isFullscreen && seaHudMode === 'docked' && (
@@ -4581,6 +4296,9 @@ export const CatTownView: React.FC<CatTownViewProps> = ({
                   messages={messages}
                   deckHighlightWords={deckHighlightWords}
                   onOpenVocabDeck={onOpenVocabDeck}
+                  kidsSafeMode={socialPolicy.isKidsSafe}
+                  kidsSafeBadge={socialPolicy.badgeLabel}
+                  kidsSafeNotice={socialPolicy.noticeText}
                 />
               </div>
             )}

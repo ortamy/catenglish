@@ -67,6 +67,7 @@ interface OpenSeaHUDProps {
   boundaryWarningFactor?: number;
   soundEnabled?: boolean;
   reducedMotion?: boolean;
+  showDockedSailChip?: boolean;
   onToggleSound?: () => void;
   onOpenVocab?: () => void;
   onTakeHelm: () => void;
@@ -113,6 +114,7 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
   boundaryWarningFactor = 0,
   soundEnabled = true,
   reducedMotion = false,
+  showDockedSailChip = true,
   onToggleSound,
   onOpenVocab,
   onTakeHelm,
@@ -285,8 +287,11 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
     return null;
   }
 
-  // 2. Docked state: sleek Sail chip tucked cleanly under Top-Left location pill (zero bottom-left NPC collision!)
+  // 2. Docked state: sleek Sail chip tucked cleanly under Top-Left location pill (suppressed in fullscreen compact HUD mode)
   if (hudMode === 'docked') {
+    if (!showDockedSailChip && openSea.rematchMarkers.length === 0) {
+      return null;
+    }
     return (
       <div
         data-testid="open-sea-hud"
@@ -296,20 +301,22 @@ const OpenSeaHUDInner: React.FC<OpenSeaHUDProps> = ({
         <div
           className="pointer-events-auto absolute flex items-center gap-1.5"
           style={{
-            top: isFullscreen ? 'max(3.6rem, calc(env(safe-area-inset-top) + 3.05rem))' : '3.25rem',
+            top: isFullscreen ? 'max(7.2rem, calc(env(safe-area-inset-top) + 6.4rem))' : '3.25rem',
             left: 'max(0.75rem, env(safe-area-inset-left))',
           }}
         >
-          <m.button
-            type="button"
-            data-testid="open-sea-take-helm-btn"
-            {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
-            onClick={onTakeHelm}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-500 px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-amber-600 whitespace-nowrap shrink-0"
-          >
-            <Ship className="h-3.5 w-3.5 shrink-0" />
-            <span>{t('openSea.sailBtn')}</span>
-          </m.button>
+          {showDockedSailChip && (
+            <m.button
+              type="button"
+              data-testid="open-sea-take-helm-btn"
+              {...(reducedMotion ? {} : ADVENTURE_TAP_PROPS)}
+              onClick={onTakeHelm}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-500 px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-amber-600 whitespace-nowrap shrink-0"
+            >
+              <Ship className="h-3.5 w-3.5 shrink-0" />
+              <span>{t('openSea.sailBtn')}</span>
+            </m.button>
+          )}
           {openSea.rematchMarkers.length > 0 && (
             <m.button
               type="button"

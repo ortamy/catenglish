@@ -2239,7 +2239,7 @@ export function getArchipelagoIslandPhysicsLayout(
     minZ: spec.pierStartZ,
     maxZ: spec.pierEndZ,
     topSurfaceY: 0.28,
-    stepUpTolerance: 0.45,
+    stepUpTolerance: 0.55,
     kind: 'pier',
   });
   // Left and right timber pier rails (open north & south ends)
@@ -2448,6 +2448,7 @@ export function getArchipelagoIslandPhysicsLayout(
     ramps: [],
     portals: [],
     terrainHeightAt,
+    waterLevel: -0.22, // matches GRAND_WORLD_WATER_LEVEL without circular import
   };
 
   layoutCache.set(cacheKey, layout);

@@ -185,6 +185,9 @@ interface MeowlandWorldDrawersProps {
   friendChatInput: string;
   onChangeFriendChatInput: (v: string) => void;
   onSwitchToQuests: () => void;
+  kidsSafeMode?: boolean;
+  kidsSafeBadge?: string;
+  kidsSafeNotice?: string;
   // Hotspots & Voice Challenge
   activeHotspot: TownHotspot | null;
   onSelectHotspot: (hs: TownHotspot) => void;
@@ -282,6 +285,9 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
   friendChatInput,
   onChangeFriendChatInput,
   onSwitchToQuests,
+  kidsSafeMode = false,
+  kidsSafeBadge = 'Safe',
+  kidsSafeNotice = 'Safe mode is on for kids: chat uses preset English phrases and NPCs stay open.',
   activeHotspot,
   onSelectHotspot,
   onRunCommand,
@@ -1340,33 +1346,43 @@ export const MeowlandWorldDrawers: React.FC<MeowlandWorldDrawersProps> = ({
               )}
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!friendChatInput.trim()) return;
-                mp.sendChat(friendChatInput);
-                onChangeFriendChatInput('');
-              }}
-              className="flex items-center gap-1.5"
-            >
-              <input
-                type="text"
-                data-testid="town-friends-chat-input"
-                value={friendChatInput}
-                onChange={(e) => onChangeFriendChatInput(e.target.value)}
-                placeholder="Chat with friends..."
-                className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs text-slate-900 dark:text-[var(--text-primary)]"
-              />
-              <button
-                type="submit"
-                data-testid="town-friends-chat-send"
-                disabled={!friendChatInput.trim()}
-                aria-label="Send friend chat"
-                className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
+            {kidsSafeMode ? (
+              <div
+                data-testid="town-friends-kids-safe-notice"
+                className="rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 px-3 py-2 text-[11px] text-emerald-950 dark:text-emerald-200"
               >
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            </form>
+                <span className="font-extrabold mr-1.5">{kidsSafeBadge}:</span>
+                <span>{kidsSafeNotice}</span>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!friendChatInput.trim()) return;
+                  mp.sendChat(friendChatInput);
+                  onChangeFriendChatInput('');
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  data-testid="town-friends-chat-input"
+                  value={friendChatInput}
+                  onChange={(e) => onChangeFriendChatInput(e.target.value)}
+                  placeholder="Chat with friends..."
+                  className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl border border-slate-300 dark:border-[var(--border-strong)] bg-white dark:bg-[var(--surface-card)] text-xs text-slate-900 dark:text-[var(--text-primary)]"
+                />
+                <button
+                  type="submit"
+                  data-testid="town-friends-chat-send"
+                  disabled={!friendChatInput.trim()}
+                  aria-label="Send friend chat"
+                  className="min-w-[38px] min-h-[38px] px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-200 text-white inline-flex items-center justify-center"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
           </section>
         )}
 

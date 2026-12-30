@@ -33,7 +33,8 @@ export interface OpenSeaLayerHandle {
   update: (
     elapsedSec: number,
     openSea: OpenSeaProgressState | undefined,
-    reducedMotion: boolean
+    reducedMotion: boolean,
+    cameraPos?: { x: number; z: number }
   ) => void;
   dispose: () => void;
 }
@@ -489,7 +490,7 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
   return {
     root,
     interactiveMeshes,
-    update(elapsedSec, openSea, reducedMotion) {
+    update(elapsedSec, openSea, reducedMotion, cameraPos) {
       const cleared = openSea?.clearedEncounterIds ?? [];
       const collected = openSea?.collectedPickupIds ?? [];
 
@@ -500,7 +501,10 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
         const roll = reducedMotion ? 0 : Math.sin(elapsedSec * 1.4 + m.phase) * 0.04;
         m.group.position.set(pos.x, SEA_WATER_Y + bob, pos.z);
         m.group.rotation.set(0, pos.yaw, roll);
-        m.handle.updateAnimation(elapsedSec + m.phase, reducedMotion, true);
+        const distSq = cameraPos
+          ? (pos.x - cameraPos.x) * (pos.x - cameraPos.x) + (pos.z - cameraPos.z) * (pos.z - cameraPos.z)
+          : 0;
+        m.handle.updateAnimation(elapsedSec + m.phase, reducedMotion, true, distSq);
       }
 
       // Pirates patrol
@@ -510,9 +514,13 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
         if (isCleared) continue;
         const pos = evaluatePiratePosition(p.cfg, elapsedSec);
         const bob = reducedMotion ? 0 : Math.sin(elapsedSec * 2.1 + p.phase) * 0.24;
+        const roll = reducedMotion ? 0 : Math.sin(elapsedSec * 1.55 + p.phase) * 0.045;
         p.group.position.set(pos.x, SEA_WATER_Y + bob, pos.z);
-        p.group.rotation.set(0, pos.yaw, 0);
-        p.handle.updateAnimation(elapsedSec + p.phase, reducedMotion, true);
+        p.group.rotation.set(0, pos.yaw, roll);
+        const distSq = cameraPos
+          ? (pos.x - cameraPos.x) * (pos.x - cameraPos.x) + (pos.z - cameraPos.z) * (pos.z - cameraPos.z)
+          : 0;
+        p.handle.updateAnimation(elapsedSec + p.phase, reducedMotion, true, distSq);
         if (p.shieldAura && !reducedMotion) {
           p.shieldAura.rotation.z = elapsedSec * 0.9;
         }
@@ -522,7 +530,11 @@ export function createOpenSeaLayer(parentScene: THREE.Scene): OpenSeaLayerHandle
       for (const d of derelictGroups) {
         d.group.visible = !cleared.includes(d.id);
         if (d.group.visible) {
-          d.handle.updateAnimation(elapsedSec + d.phase, reducedMotion, false);
+          const dRoll = reducedMotion ? -0.14 : -0.14 + Math.sin(elapsedSec * 0.95 + d.phase) * 0.035;
+          d.group.rotation.z = dRoll;
+          const dx = d.group.position.x - (cameraPos?.x ?? d.group.position.x);
+          const dz = d.group.position.z - (cameraPos?.z ?? d.group.position.z);
+          d.handle.updateAnimation(elapsedSec + d.phase, reducedMotion, false, dx * dx + dz * dz);
         }
       }
 

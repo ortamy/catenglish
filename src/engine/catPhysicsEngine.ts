@@ -42,6 +42,12 @@ export interface RampCollider {
   lowY: number;
   centerZ: number;
   halfZ: number;
+  /** Optional axis for north/south harbor stairs & slipways (defaults to 'x'). */
+  axis?: 'x' | 'z';
+  centerX?: number;
+  halfX?: number;
+  highZ?: number;
+  lowZ?: number;
 }
 
 export interface PortalVolume {
@@ -83,6 +89,8 @@ export interface WorldPhysicsLayout {
   ramps: RampCollider[];
   portals: PortalVolume[];
   terrainHeightAt?: (x: number, z: number) => number;
+  /** When defined, prevents cats from sinking to deep seabeds so swimming exits reach piers/ramps/beaches cleanly. */
+  waterLevel?: number;
 }
 
 export interface CatPhysicsBody {
@@ -239,12 +247,33 @@ export function resolveSupportSurface(
   footAllowance = 0.22,
   maxWalkableY = Infinity
 ): { y: number; surfaceId: string | null; surfaceLabel: string | null } {
-  const terrainY = layout.terrainHeightAt ? layout.terrainHeightAt(pos.x, pos.z) : 0;
+  const rawTerrainY = layout.terrainHeightAt ? layout.terrainHeightAt(pos.x, pos.z) : 0;
+  const swimFloorY = layout.waterLevel !== undefined ? layout.waterLevel - 0.14 : -Infinity;
+  const terrainY = Math.max(rawTerrainY, swimFloorY);
   let bestY = terrainY;
   let surfaceId: string | null = null;
   let surfaceLabel: string | null = null;
 
   for (const ramp of layout.ramps) {
+    if (ramp.axis === 'z' && ramp.highZ !== undefined && ramp.lowZ !== undefined && ramp.centerX !== undefined && ramp.halfX !== undefined) {
+      const minZ = Math.min(ramp.highZ, ramp.lowZ);
+      const maxZ = Math.max(ramp.highZ, ramp.lowZ);
+      if (
+        pos.z >= minZ - footAllowance &&
+        pos.z <= maxZ + footAllowance &&
+        Math.abs(pos.x - ramp.centerX) <= ramp.halfX + footAllowance
+      ) {
+        const denom = ramp.lowZ - ramp.highZ || 1;
+        const t = clamp((pos.z - ramp.highZ) / denom, 0, 1);
+        const rampY = ramp.highY + t * (ramp.lowY - ramp.highY);
+        if (pos.y >= rampY - 0.42 && rampY >= bestY && rampY <= maxWalkableY) {
+          bestY = rampY;
+          surfaceId = ramp.id;
+          surfaceLabel = ramp.label;
+        }
+      }
+      continue;
+    }
     const minX = Math.min(ramp.highX, ramp.lowX);
     const maxX = Math.max(ramp.highX, ramp.lowX);
     if (
@@ -255,7 +284,7 @@ export function resolveSupportSurface(
       const denom = ramp.lowX - ramp.highX || 1;
       const t = clamp((pos.x - ramp.highX) / denom, 0, 1);
       const rampY = ramp.highY + t * (ramp.lowY - ramp.highY);
-      if (pos.y >= rampY - 0.35 && rampY >= bestY && rampY <= maxWalkableY) {
+      if (pos.y >= rampY - 0.42 && rampY >= bestY && rampY <= maxWalkableY) {
         bestY = rampY;
         surfaceId = ramp.id;
         surfaceLabel = ramp.label;
@@ -557,7 +586,8 @@ export function resolveCatWorldCollisions(
     }
   }
 
-  const floorY = layout.terrainHeightAt ? layout.terrainHeightAt(x, z) : 0;
+  const rawFloorY = layout.terrainHeightAt ? layout.terrainHeightAt(x, z) : 0;
+  const floorY = layout.waterLevel !== undefined ? Math.max(rawFloorY, layout.waterLevel - 0.14) : rawFloorY;
 
   return {
     x,
@@ -693,7 +723,8 @@ export function stepCatPhysics(
       // Sweep from the previous foot height when descending, rather than merely
       // testing the next point.  A fast fall can cross a thin surface by more
       // than its step-up tolerance in one fixed step.
-      const terrainFloorY = layout.terrainHeightAt ? layout.terrainHeightAt(body.pos.x, body.pos.z) : 0;
+      const rawFloorY = layout.terrainHeightAt ? layout.terrainHeightAt(body.pos.x, body.pos.z) : 0;
+      const terrainFloorY = layout.waterLevel !== undefined ? Math.max(rawFloorY, layout.waterLevel - 0.14) : rawFloorY;
       const landingSupport = resolveSupportSurface(
         { x: body.pos.x, y: Math.max(terrainFloorY, body.pos.y), z: body.pos.z },
         layout,

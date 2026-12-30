@@ -5,6 +5,8 @@ import {
 } from '../engine/ferryCrewEngine.ts';
 import { createFerryPbrTextureBundle, type FerryPbrTextureBundle } from './ferryPbrTextures.ts';
 import { createFerryCrewGroup, type FerryCrewHandle } from './ferryCrewProps.ts';
+import { createShipCrewGroup, type ShipCrewGroupHandle } from './shipCrewProps.ts';
+import { acquireSharedShipPbr, releaseSharedShipPbr } from './shipPbrShared.ts';
 
 export type CustomShipArchetype = 'ferry' | 'brig' | 'caravel' | 'skiff' | 'derelict';
 
@@ -33,9 +35,10 @@ export interface CustomShipHandle {
   sails: THREE.Mesh[];
   pennants: THREE.Mesh[];
   crew: CustomShipCrewRig[];
+  shipCrewCount: number;
   bowFoam: THREE.Mesh | null;
   lanternMeshes: THREE.Mesh[];
-  updateAnimation: (elapsed: number, reduced: boolean, wakeActive?: boolean) => void;
+  updateAnimation: (elapsed: number, reduced: boolean, wakeActive?: boolean, cameraDistSq?: number) => void;
   dispose: () => void;
 }
 
@@ -204,34 +207,40 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   const sailColor = options.sailColor ?? defaults.sail;
   const accentColor = options.accentColor ?? defaults.accent;
 
-  const ferryPbr: FerryPbrTextureBundle | null =
-    archetype === 'ferry' ? createFerryPbrTextureBundle() : null;
+  const ownsFerryPbr = archetype === 'ferry' && playerCockpit;
+  const shipPbr: FerryPbrTextureBundle | null = ownsFerryPbr
+    ? createFerryPbrTextureBundle()
+    : acquireSharedShipPbr();
+  const ferryPbr: FerryPbrTextureBundle | null = archetype === 'ferry' ? shipPbr : null;
 
   const hullMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: ferryPbr?.hullColor ? 0xffffff : hullColor,
-      map: ferryPbr?.hullColor ?? null,
-      bumpMap: ferryPbr?.hullBump ?? null,
-      bumpScale: 0.018,
-      roughness: 0.62,
-      metalness: 0.08,
+      color: ownsFerryPbr && shipPbr?.hullColor ? 0xffffff : hullColor,
+      map: shipPbr?.hullColor ?? null,
+      bumpMap: shipPbr?.hullBump ?? null,
+      bumpScale: 0.022,
+      roughness: archetype === 'derelict' ? 0.88 : 0.62,
+      metalness: archetype === 'derelict' ? 0.02 : 0.08,
     })
   );
   const hullDarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: new THREE.Color(hullColor).multiplyScalar(0.68),
-      roughness: 0.72,
-      metalness: 0.06,
+      map: shipPbr?.hullColor ?? null,
+      bumpMap: shipPbr?.hullBump ?? null,
+      bumpScale: 0.016,
+      roughness: archetype === 'derelict' ? 0.9 : 0.72,
+      metalness: 0.05,
     })
   );
   const deckMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: archetype === 'derelict' ? 0x64748b : ferryPbr?.deckColor ? 0xffffff : 0xc08a58,
-      map: ferryPbr?.deckColor ?? null,
-      roughnessMap: ferryPbr?.deckRoughness ?? null,
-      bumpMap: ferryPbr?.deckBump ?? null,
-      bumpScale: 0.022,
-      roughness: ferryPbr?.deckRoughness ? 0.92 : 0.78,
+      color: archetype === 'derelict' ? 0x7c8694 : ownsFerryPbr && shipPbr?.deckColor ? 0xffffff : 0xcfa06e,
+      map: shipPbr?.deckColor ?? null,
+      roughnessMap: shipPbr?.deckRoughness ?? null,
+      bumpMap: shipPbr?.deckBump ?? null,
+      bumpScale: 0.024,
+      roughness: shipPbr?.deckRoughness ? 0.92 : 0.78,
       metalness: 0.02,
     })
   );
@@ -243,13 +252,19 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     })
   );
   const mastMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.78, metalness: 0.04 })
+    new THREE.MeshStandardMaterial({
+      color: 0x6b4528,
+      bumpMap: shipPbr?.hullBump ?? null,
+      bumpScale: 0.014,
+      roughness: 0.78,
+      metalness: 0.04,
+    })
   );
   const ropeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: ferryPbr?.ropeColor ? 0xffffff : 0x9c8260,
-      map: ferryPbr?.ropeColor ?? null,
-      bumpMap: ferryPbr?.ropeBump ?? null,
+      color: shipPbr?.ropeColor ? 0xffffff : 0x9c8260,
+      map: shipPbr?.ropeColor ?? null,
+      bumpMap: shipPbr?.ropeBump ?? null,
       bumpScale: 0.03,
       roughness: 0.92,
     })
@@ -259,10 +274,10 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   );
   const sailMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: ferryPbr?.sailColor ? 0xffffff : sailColor,
-      map: ferryPbr?.sailColor ?? null,
-      roughnessMap: ferryPbr?.sailRoughness ?? null,
-      roughness: ferryPbr?.sailRoughness ? 0.88 : 0.74,
+      color: ownsFerryPbr && shipPbr?.sailColor ? 0xffffff : sailColor,
+      map: shipPbr?.sailColor ?? null,
+      roughnessMap: shipPbr?.sailRoughness ?? null,
+      roughness: shipPbr?.sailRoughness ? 0.88 : 0.74,
       side: THREE.DoubleSide,
     })
   );
@@ -301,6 +316,20 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   const pennants: THREE.Mesh[] = [];
   const crew: CustomShipCrewRig[] = [];
   const lanternMeshes: THREE.Mesh[] = [];
+  let shipCrewHandle: ShipCrewGroupHandle | null = null;
+
+  const mountLivingCrew = (crewArchetype: CustomShipArchetype) => {
+    shipCrewHandle = createShipCrewGroup(crewArchetype, shipPbr);
+    group.add(shipCrewHandle.group);
+    for (let i = 0; i < shipCrewHandle.rigs.length; i++) {
+      const rig = shipCrewHandle.rigs[i];
+      crew.push({
+        root: rig.root,
+        head: rig.headGroup,
+        phase: shipCrewHandle.states[i].spec.phase,
+      });
+    }
+  };
 
   const markShadow = (obj: THREE.Mesh, cast = castShadow) => {
     obj.castShadow = cast;
@@ -574,7 +603,7 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     group.add(cargoCrate, crateStrap);
 
     if (!playerCockpit) {
-      addCrewCat(0, 0.56, -0.35, 0, 0xf59e0b, 0x0284c7, 'sailor', 0.4);
+      mountLivingCrew('ferry');
     } else if (ferryPbr) {
       // Mount living non-player cat crew aboard the Lighthouse Port passenger ferry
       ferryCrewHandle = createFerryCrewGroup(ferryPbr);
@@ -650,13 +679,16 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     const nest = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.46, 0.36, 0.34, 10)), hullDarkMat);
     nest.position.set(0, 5.85, 0.05);
 
+    const mainSailH = isDerelict ? 2.1 : 3.25;
     const mainSail = markShadow(
-      new THREE.Mesh(trackGeo(createCurvedSailGeo(3.85, isDerelict ? 2.1 : 3.25, 0.72, 0.88)), sailMat)
+      new THREE.Mesh(trackGeo(createCurvedSailGeo(3.85, mainSailH, 0.72, 0.88)), sailMat)
     );
     mainSail.position.set(0, 3.85, 0.32);
     if (isDerelict) mainSail.rotation.z = 0.24;
-    const mainStripe = new THREE.Mesh(trackGeo(createCurvedSailGeo(3.75, 0.56, 0.74, 0.96)), accentMat);
-    mainStripe.position.set(0, 0, 0.04);
+    const mainStripe = new THREE.Mesh(
+      trackGeo(createSailBandGeo(3.85, mainSailH, 0.52, 0.72, 0.88, 0.014)),
+      accentMat
+    );
     mainSail.add(mainStripe);
     sails.push(mainSail);
 
@@ -680,12 +712,12 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
       group.add(pennant);
 
       addHelmWheel(0, 2.18, -1.35, 1.05);
-      addCrewCat(0, 2.18, -1.85, 0, 0xf59e0b, 0x0369a1, 'sailor', 0.2);
-      addCrewCat(-0.62, 1.02, 2.65, -0.35, 0xe2e8f0, 0x0f766e, 'bandana', 1.8);
+      mountLivingCrew('brig');
       addLantern(0, 2.25, 3.65, 1.35);
       addLantern(-1.05, 2.55, -3.15, 1.25);
       addLantern(1.05, 2.55, -3.15, 1.25);
     } else {
+      mountLivingCrew('derelict');
       addLantern(0, 2.45, -2.95, 1.2);
     }
 
@@ -748,13 +780,19 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     const nest = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.54, 0.4, 0.38, 10)), hullDarkMat);
     nest.position.set(0, 6.65, 0.05);
 
-    // Dark curved sails with bold crimson pirate stripes
+    // Dark curved sails with bold crimson pirate stripes (curved to parent surface — zero clipping)
     const mainSail = markShadow(new THREE.Mesh(trackGeo(createCurvedSailGeo(4.35, 3.6, 0.82, 0.86)), sailMat));
     mainSail.position.set(0, 4.45, 0.38);
-    const stripeTop = new THREE.Mesh(trackGeo(createCurvedSailGeo(4.15, 0.52, 0.84, 0.96)), accentMat);
-    stripeTop.position.set(0, 0.9, 0.04);
-    const stripeBot = new THREE.Mesh(trackGeo(createCurvedSailGeo(4.25, 0.52, 0.84, 0.96)), accentMat);
-    stripeBot.position.set(0, -0.9, 0.04);
+    const stripeTop = new THREE.Mesh(
+      trackGeo(createSailBandGeo(4.35, 3.6, 0.5, 0.82, 0.86, 0.015)),
+      accentMat
+    );
+    stripeTop.position.set(0, 0.9, 0);
+    const stripeBot = new THREE.Mesh(
+      trackGeo(createSailBandGeo(4.35, 3.6, 0.5, 0.82, 0.86, 0.015)),
+      accentMat
+    );
+    stripeBot.position.set(0, -0.9, 0);
     mainSail.add(stripeTop, stripeBot);
     sails.push(mainSail);
 
@@ -772,9 +810,7 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     pennants.push(flag);
 
     addHelmWheel(0, 2.86, -1.55, 1.1);
-    addCrewCat(0, 2.86, -2.05, 0, 0x334155, 0x1e1b4b, 'tricorne', 0.1);
-    addCrewCat(0.68, 1.14, 2.85, 0.35, 0xf97316, 0x7f1d1d, 'bandana', 1.5);
-    addCrewCat(-0.72, 1.14, 1.15, -0.7, 0x475569, 0x991b1b, 'bandana', 2.8);
+    mountLivingCrew('caravel');
 
     addLantern(-1.12, 3.18, -3.35, 1.35);
     addLantern(1.12, 3.18, -3.35, 1.35);
@@ -823,13 +859,18 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     pennant.position.set(0.28, 3.12, 0.38);
     pennants.push(pennant);
 
-    addCrewCat(-0.18, 0.54, -0.78, 0.2, 0xf97316, 0x0f766e, 'sunhat', 0.9);
+    mountLivingCrew('skiff');
     addLantern(0, 0.85, 1.72, 0.88);
 
     group.add(hull, deck, trim, basket, mast, jib, pennant);
   }
 
-  const updateAnimation = (elapsed: number, reduced: boolean, wakeActive = false) => {
+  const updateAnimation = (
+    elapsed: number,
+    reduced: boolean,
+    wakeActive = false,
+    cameraDistSq = 0
+  ) => {
     if (bowFoam) {
       bowFoam.visible = wakeActive && !reduced;
       if (bowFoam.visible) {
@@ -839,6 +880,7 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
       }
     }
     ferryCrewHandle?.update(elapsed, reduced);
+    shipCrewHandle?.update(elapsed, reduced, cameraDistSq);
     if (reduced) return;
 
     for (let i = 0; i < sails.length; i++) {
@@ -846,12 +888,6 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     }
     for (let i = 0; i < pennants.length; i++) {
       pennants[i].rotation.y = Math.sin(elapsed * 4.8 + i * 1.6) * 0.22;
-    }
-    for (let i = 0; i < crew.length; i++) {
-      const c = crew[i];
-      c.root.rotation.z = Math.sin(elapsed * 1.7 + c.phase) * 0.06;
-      c.head.rotation.y = Math.sin(elapsed * 0.85 + c.phase * 1.7) * 0.34;
-      c.head.rotation.x = Math.sin(elapsed * 1.2 + c.phase) * 0.06;
     }
     for (let i = 0; i < lanternMeshes.length; i++) {
       const s = 0.95 + Math.sin(elapsed * 3.1 + i) * 0.08;
@@ -864,12 +900,20 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     sails,
     pennants,
     crew,
+    shipCrewCount: ferryCrewHandle
+      ? ferryCrewHandle.simulation.members.length
+      : crew.length,
     bowFoam,
     lanternMeshes,
     updateAnimation,
     dispose: () => {
       ferryCrewHandle?.dispose();
-      ferryPbr?.dispose();
+      shipCrewHandle?.dispose();
+      if (ownsFerryPbr) {
+        ferryPbr?.dispose();
+      } else {
+        releaseSharedShipPbr();
+      }
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
     },

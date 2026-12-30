@@ -12,6 +12,7 @@ import {
   type WorldPhysicsLayout,
 } from './catPhysicsEngine.ts';
 import type { BounceToySpec } from './catLocomotionKinematics.ts';
+import { MAINLAND_HARBOR_EXITS } from './shoreNavigation.ts';
 
 export type TownLocationId =
   | 'grand-world'
@@ -2810,7 +2811,8 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
       const cz = prop.center.z;
       const hx = prop.halfExtents.hx;
       const hz = prop.halfExtents.hz;
-      // Walkable harbor boardwalk + split seawall opening onto Ocean Pier (-21.8..-17.2) and Emerald Cove Beach (x > 2.2)
+      // Walkable harbor boardwalk + split seawalls with clean openings for Ocean Pier (-21.8..-17.2),
+      // West Harbor Stairs (-25.9..-22.9), East Harbor Stairs (-15.7..-12.7), and Cove Slipway (-1.4..2.2)
       boxes.push(
         {
           id: 'harbor-dock',
@@ -2822,14 +2824,36 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           minZ: cz - hz,
           maxZ: cz + hz,
           topSurfaceY: prop.topSurfaceY,
-          stepUpTolerance: 0.28,
+          stepUpTolerance: 0.44,
           kind: 'prop',
         },
         {
           id: 'harbor-quay-rail-west',
           label: 'Harbor Quayside Wall West',
           minX: -56.0,
+          maxX: -25.9,
+          minY: 0,
+          maxY: 1.25,
+          minZ: 21.1,
+          maxZ: 22.4,
+          kind: 'wall',
+        },
+        {
+          id: 'harbor-quay-rail-pier-west',
+          label: 'Harbor Quayside Wall Pier West',
+          minX: -22.9,
           maxX: -21.7,
+          minY: 0,
+          maxY: 1.25,
+          minZ: 21.1,
+          maxZ: 22.4,
+          kind: 'wall',
+        },
+        {
+          id: 'harbor-quay-rail-pier-east',
+          label: 'Harbor Quayside Wall Pier East',
+          minX: -17.3,
+          maxX: -15.7,
           minY: 0,
           maxY: 1.25,
           minZ: 21.1,
@@ -2839,8 +2863,8 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
         {
           id: 'harbor-quay-rail',
           label: 'Harbor Quayside Edge',
-          minX: -17.3,
-          maxX: 2.2,
+          minX: -12.7,
+          maxX: -1.4,
           minY: 0,
           maxY: 1.25,
           minZ: 21.1,
@@ -2848,6 +2872,24 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'wall',
         }
       );
+      for (const exit of MAINLAND_HARBOR_EXITS) {
+        if (exit.id === 'lighthouse-stairs-west') continue;
+        ramps.push({
+          id: exit.id,
+          label: exit.label,
+          axis: exit.axis,
+          highX: exit.centerX + exit.halfX,
+          lowX: exit.centerX - exit.halfX,
+          centerX: exit.centerX,
+          halfX: exit.halfX,
+          highZ: exit.highCoord,
+          lowZ: exit.lowCoord,
+          highY: exit.highY,
+          lowY: exit.lowY,
+          centerZ: exit.centerZ,
+          halfZ: exit.halfZ,
+        });
+      }
       GRAND_WORLD_HARBOR_BOLLARDS.forEach((bx, idx) => {
         cylinders.push({
           id: `harbor-bollard-${idx}`,
@@ -2949,13 +2991,24 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'wall',
         },
         {
-          id: 'lighthouse-rail-w',
+          id: 'lighthouse-rail-w-north',
           label: 'Lighthouse Island Edge',
           minX: cx - 4.0,
           maxX: cx - 3.55,
           minY: 0,
           maxY: 1.3,
           minZ: 41.2,
+          maxZ: 42.55,
+          kind: 'wall',
+        },
+        {
+          id: 'lighthouse-rail-w-south',
+          label: 'Lighthouse Island Edge',
+          minX: cx - 4.0,
+          maxX: cx - 3.55,
+          minY: 0,
+          maxY: 1.3,
+          minZ: 44.85,
           maxZ: 46.5,
           kind: 'wall',
         },
@@ -2994,6 +3047,20 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
           kind: 'wall',
         }
       );
+      const lhExit = MAINLAND_HARBOR_EXITS.find((e) => e.id === 'lighthouse-stairs-west');
+      if (lhExit) {
+        ramps.push({
+          id: lhExit.id,
+          label: lhExit.label,
+          axis: lhExit.axis,
+          highX: lhExit.highCoord,
+          lowX: lhExit.lowCoord,
+          highY: lhExit.highY,
+          lowY: lhExit.lowY,
+          centerZ: lhExit.centerZ,
+          halfZ: lhExit.halfZ,
+        });
+      }
       cylinders.push({
         id: 'lighthouse',
         label: prop.label,
@@ -3341,6 +3408,7 @@ function buildLocationPhysicsLayout(loc: TownLocationSpec): WorldPhysicsLayout {
     ramps,
     portals,
     terrainHeightAt: loc.id === 'grand-world' ? getGrandWorldTerrainHeight : undefined,
+    waterLevel: loc.id === 'grand-world' ? GRAND_WORLD_WATER_LEVEL : undefined,
   };
 }
 

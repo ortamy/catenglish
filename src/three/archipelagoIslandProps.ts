@@ -272,14 +272,72 @@ export function createArchipelagoIslandManager(
       spire.scale.set(4.2, 3.2, 4.2);
       spire.position.y = 3.9;
       landmarkGroup.add(cabin, spire);
+    } else if (island.landmarkStyle === 'coral-pavilion') {
+      const archL = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      archL.scale.set(1.1, 3.4, 1.1);
+      archL.position.set(-2.0, 1.6, 0);
+      const archR = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      archR.scale.set(1.1, 3.4, 1.1);
+      archR.position.set(2.0, 1.6, 0);
+      const pavilionRoof = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
+      pavilionRoof.scale.set(6.2, 2.4, 4.4);
+      pavilionRoof.position.y = 4.1;
+      const finial = new THREE.Mesh(silhouetteCupolaGeo, silMat);
+      finial.scale.set(0.9, 1.2, 0.9);
+      finial.position.y = 5.1;
+      landmarkGroup.add(archL, archR, pavilionRoof, finial);
+    } else if (island.landmarkStyle === 'compass-terrace') {
+      const plinth = new THREE.Mesh(silhouetteArchGeo, silMat);
+      plinth.scale.set(6.0, 1.4, 6.0);
+      plinth.position.y = 0.7;
+      const shaft = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      shaft.scale.set(2.4, 4.2, 2.4);
+      shaft.position.y = 3.1;
+      const crown = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
+      crown.scale.set(3.4, 2.2, 3.4);
+      crown.position.y = 6.0;
+      landmarkGroup.add(plinth, shaft, crown);
+    } else if (island.landmarkStyle === 'aurora-colonnade') {
+      for (let p = 0; p < 4; p++) {
+        const ang = (p * Math.PI) / 2 + Math.PI / 4;
+        const pillar = new THREE.Mesh(silhouetteTowerGeo, silMat);
+        pillar.scale.set(0.85, 4.6, 0.85);
+        pillar.position.set(Math.cos(ang) * 2.4, 2.2, Math.sin(ang) * 2.4);
+        landmarkGroup.add(pillar);
+      }
+      const haloRoof = new THREE.Mesh(silhouetteCupolaGeo, silRoofMat);
+      haloRoof.scale.set(3.2, 1.1, 3.2);
+      haloRoof.position.y = 4.4;
+      const spireCrystal = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
+      spireCrystal.scale.set(1.5, 2.6, 1.5);
+      spireCrystal.position.y = 6.4;
+      landmarkGroup.add(haloRoof, spireCrystal);
+    } else if (island.landmarkStyle === 'tropical-overlook') {
+      const stiltBase = new THREE.Mesh(silhouetteTowerGeo, silMat);
+      stiltBase.scale.set(1.6, 3.2, 1.6);
+      stiltBase.position.y = 1.5;
+      const deck = new THREE.Mesh(silhouetteArchGeo, silMat);
+      deck.scale.set(5.4, 0.9, 4.6);
+      deck.position.y = 3.0;
+      const canopy = new THREE.Mesh(silhouetteCupolaGeo, silRoofMat);
+      canopy.scale.set(4.1, 2.1, 3.7);
+      canopy.position.y = 3.35;
+      landmarkGroup.add(stiltBase, deck, canopy);
     } else {
-      const col = new THREE.Mesh(silhouetteTowerGeo, silMat);
-      col.scale.set(2.8, 3.2, 2.8);
-      col.position.y = 1.4;
-      const roof = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
-      roof.scale.set(4.8, 2.5, 4.8);
-      roof.position.y = 3.6;
-      landmarkGroup.add(col, roof);
+      // subtropical-belvedere: terraced stone villa + cypress spire + pergola bar
+      const villa = new THREE.Mesh(silhouetteArchGeo, silMat);
+      villa.scale.set(5.2, 2.4, 3.6);
+      villa.position.y = 1.2;
+      const pergola = new THREE.Mesh(silhouetteArchGeo, silRoofMat);
+      pergola.scale.set(6.4, 0.7, 2.4);
+      pergola.position.set(0, 2.8, 0.8);
+      const cypress = new THREE.Mesh(silhouetteRoofGeo, silRoofMat);
+      cypress.scale.set(1.8, 5.2, 1.8);
+      cypress.position.set(-2.6, 3.8, -0.5);
+      const cupola = new THREE.Mesh(silhouetteCupolaGeo, silRoofMat);
+      cupola.scale.set(1.8, 1.5, 1.8);
+      cupola.position.set(1.2, 2.4, -0.4);
+      landmarkGroup.add(villa, pergola, cypress, cupola);
     }
 
     // Horizon mini-islet sea stacks visible from afar so LOD unmounts never pop out islets
