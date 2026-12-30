@@ -2643,7 +2643,30 @@ export function buildCatTownEnvironment(
     gangplank.position.set(hubSpec.boatDockPos.x - 1.65, 0.24, hubSpec.boatDockPos.z - 0.45);
     gangplank.rotation.z = -0.06;
     gangplank.castShadow = true;
-    root.add(cleatPost, cleatCross, gangplank);
+    const cleatCoil = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.24, 0.055, 6, 14)),
+      mats.woodWarm
+    );
+    cleatCoil.rotation.x = Math.PI / 2;
+    cleatCoil.position.set(hubSpec.boatDockPos.x - 1.9, 0.305, hubSpec.boatDockPos.z - 0.65);
+    const cleatCollar = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.155, 0.022, 6, 12)),
+      mats.glassesMetal
+    );
+    cleatCollar.rotation.x = Math.PI / 2;
+    cleatCollar.position.set(hubSpec.boatDockPos.x - 1.9, 0.44, hubSpec.boatDockPos.z - 0.65);
+    const treadGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.026, 1.24));
+    for (let t = -2; t <= 2; t++) {
+      const tread = new THREE.Mesh(treadGeo, mats.woodDark);
+      const tx = t * 0.27;
+      tread.position.set(
+        hubSpec.boatDockPos.x - 1.65 + tx,
+        0.295 - tx * 0.06,
+        hubSpec.boatDockPos.z - 0.45
+      );
+      root.add(tread);
+    }
+    root.add(cleatPost, cleatCross, gangplank, cleatCoil, cleatCollar);
 
     // Build Custom Composite Ferry moored at Lighthouse Port (clear player cockpit at (0, 0.58, -0.35))
     archipelagoFerryGroup = new THREE.Group();

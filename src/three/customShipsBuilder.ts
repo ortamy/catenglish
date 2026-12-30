@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  FERRY_CARGO_CRATE_ANCHOR,
+  FERRY_DECK_TOP_Y,
+} from '../engine/ferryCrewEngine.ts';
+import { createFerryPbrTextureBundle, type FerryPbrTextureBundle } from './ferryPbrTextures.ts';
+import { createFerryCrewGroup, type FerryCrewHandle } from './ferryCrewProps.ts';
 
 export type CustomShipArchetype = 'ferry' | 'brig' | 'caravel' | 'skiff' | 'derelict';
 
@@ -94,6 +100,36 @@ function createCurvedSailGeo(
 }
 
 /**
+ * Builds a horizontal reef stripe band whose vertices lie strictly along the
+ * parent `createCurvedSailGeo` surface (offset slightly outward along +Z) so
+ * its top/bottom edges never drop to z=0 and slice through the billowing sail.
+ */
+function createSailBandGeo(
+  parentWidth: number,
+  parentHeight: number,
+  bandHeight: number,
+  parentBelly: number,
+  taperTop = 0.88,
+  zOffset = 0.012,
+  segW = 8
+): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(parentWidth, bandHeight, segW, 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = x / Math.max(0.001, parentWidth * 0.5);
+    const v = (y + parentHeight * 0.5) / Math.max(0.001, parentHeight);
+    const topScale = 1 - (1 - taperTop) * v;
+    const curveZ = (1 - u * u) * Math.sin(v * Math.PI) * parentBelly;
+    pos.setX(i, x * topScale * 0.996);
+    pos.setZ(i, curveZ + zOffset);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Builds a billowing triangular fore/jib sail curve.
  */
 function createCurvedJibGeo(length: number, height: number, belly: number): THREE.PlaneGeometry {
@@ -168,8 +204,18 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   const sailColor = options.sailColor ?? defaults.sail;
   const accentColor = options.accentColor ?? defaults.accent;
 
+  const ferryPbr: FerryPbrTextureBundle | null =
+    archetype === 'ferry' ? createFerryPbrTextureBundle() : null;
+
   const hullMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.62, metalness: 0.08 })
+    new THREE.MeshStandardMaterial({
+      color: ferryPbr?.hullColor ? 0xffffff : hullColor,
+      map: ferryPbr?.hullColor ?? null,
+      bumpMap: ferryPbr?.hullBump ?? null,
+      bumpScale: 0.018,
+      roughness: 0.62,
+      metalness: 0.08,
+    })
   );
   const hullDarkMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -180,8 +226,12 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   );
   const deckMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: archetype === 'derelict' ? 0x64748b : 0xc08a58,
-      roughness: 0.78,
+      color: archetype === 'derelict' ? 0x64748b : ferryPbr?.deckColor ? 0xffffff : 0xc08a58,
+      map: ferryPbr?.deckColor ?? null,
+      roughnessMap: ferryPbr?.deckRoughness ?? null,
+      bumpMap: ferryPbr?.deckBump ?? null,
+      bumpScale: 0.022,
+      roughness: ferryPbr?.deckRoughness ? 0.92 : 0.78,
       metalness: 0.02,
     })
   );
@@ -196,15 +246,23 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.78, metalness: 0.04 })
   );
   const ropeMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: 0x9c8260, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({
+      color: ferryPbr?.ropeColor ? 0xffffff : 0x9c8260,
+      map: ferryPbr?.ropeColor ?? null,
+      bumpMap: ferryPbr?.ropeBump ?? null,
+      bumpScale: 0.03,
+      roughness: 0.92,
+    })
   );
   const ironMat = trackMat(
     new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.72 })
   );
   const sailMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: sailColor,
-      roughness: 0.74,
+      color: ferryPbr?.sailColor ? 0xffffff : sailColor,
+      map: ferryPbr?.sailColor ?? null,
+      roughnessMap: ferryPbr?.sailRoughness ?? null,
+      roughness: ferryPbr?.sailRoughness ? 0.88 : 0.74,
       side: THREE.DoubleSide,
     })
   );
@@ -351,6 +409,7 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
   };
 
   let bowFoam: THREE.Mesh | null = null;
+  let ferryCrewHandle: FerryCrewHandle | null = null;
 
   if (archetype === 'ferry') {
     const hull = markShadow(new THREE.Mesh(trackGeo(createTaperedHullGeo(1.06, 2.05, 0.46, 0.08)), hullMat));
@@ -400,9 +459,15 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
 
     const mainSail = markShadow(new THREE.Mesh(trackGeo(createCurvedSailGeo(2.0, 1.42, 0.36, 0.88)), sailMat));
     mainSail.position.set(0, 2.36, 0.76);
-    const stripe = new THREE.Mesh(trackGeo(createCurvedSailGeo(1.94, 0.28, 0.37, 0.94)), accentMat);
-    stripe.position.set(0, 0, 0.03);
-    mainSail.add(stripe);
+    const stripeFront = new THREE.Mesh(
+      trackGeo(createSailBandGeo(2.0, 1.42, 0.28, 0.36, 0.88, 0.012)),
+      accentMat
+    );
+    const stripeBack = new THREE.Mesh(
+      trackGeo(createSailBandGeo(2.0, 1.42, 0.28, 0.36, 0.88, -0.012)),
+      accentMat
+    );
+    mainSail.add(stripeFront, stripeBack);
     sails.push(mainSail);
 
     const jibSail = markShadow(new THREE.Mesh(trackGeo(createCurvedJibGeo(1.55, 1.75, 0.22)), sailMat));
@@ -426,8 +491,94 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     addLantern(-0.56, 1.44, -1.62, 0.95);
     addLantern(0.56, 1.44, -1.62, 0.95);
 
+    // Brass porthole bezels & iron mast collar strap (grounded storybook hardware)
+    const bezelGeo = trackGeo(new THREE.TorusGeometry(0.128, 0.022, 6, 14));
+    bezelGeo.rotateY(Math.PI / 2);
+    const bzL = new THREE.Mesh(bezelGeo, ironMat);
+    bzL.position.set(-0.61, 0.86, -1.22);
+    const bzR = new THREE.Mesh(bezelGeo, ironMat);
+    bzR.position.set(0.61, 0.86, -1.22);
+    const mastCollar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.125, 0.135, 0.09, 10)), ironMat);
+    mastCollar.position.set(0, FERRY_DECK_TOP_Y + 0.04, 0.65);
+
+    // Side safety handrails (leaving port gangway gap clear for boarding near z=-0.1..0.2)
+    const railPostGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.028, 0.34, 6));
+    const railSpecs: Array<[number, number, number]> = [
+      [-0.84, 0.32, 0.78], // port forward rail
+      [0.84, -0.78, 0.78], // starboard continuous rail
+    ];
+    for (let r = 0; r < railSpecs.length; r++) {
+      const [rx, zStart, zEnd] = railSpecs[r];
+      const len = zEnd - zStart;
+      const topBar = markShadow(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.05, 0.045, len)), trimMat), false);
+      topBar.position.set(rx, FERRY_DECK_TOP_Y + 0.33, (zStart + zEnd) * 0.5);
+      const midRope = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, len, 5)), ropeMat);
+      midRope.rotation.x = Math.PI / 2;
+      midRope.position.set(rx, FERRY_DECK_TOP_Y + 0.18, (zStart + zEnd) * 0.5);
+      group.add(topBar, midRope);
+      const postCount = Math.max(2, Math.round(len / 0.52) + 1);
+      for (let p = 0; p < postCount; p++) {
+        const pz = zStart + (len * p) / (postCount - 1);
+        const post = new THREE.Mesh(railPostGeo, mastMat);
+        post.position.set(rx, FERRY_DECK_TOP_Y + 0.16, pz);
+        group.add(post);
+      }
+    }
+    // Port aft stanchion beside cabin corner
+    const portAftPost = new THREE.Mesh(railPostGeo, mastMat);
+    portAftPost.position.set(-0.84, FERRY_DECK_TOP_Y + 0.16, -0.72);
+    group.add(bzL, bzR, mastCollar, portAftPost);
+
+    // Single-source anchored starboard cargo crate (matches FERRY_DECK_OBSTACLES)
+    const crateMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: ferryPbr?.deckColor ? 0xffe4c4 : 0xb47d4b,
+        map: ferryPbr?.deckColor ?? null,
+        bumpMap: ferryPbr?.deckBump ?? null,
+        bumpScale: 0.018,
+        roughness: 0.84,
+      })
+    );
+    const cargoCrate = markShadow(
+      new THREE.Mesh(
+        trackGeo(
+          new THREE.BoxGeometry(
+            FERRY_CARGO_CRATE_ANCHOR.width,
+            FERRY_CARGO_CRATE_ANCHOR.height,
+            FERRY_CARGO_CRATE_ANCHOR.depth
+          )
+        ),
+        crateMat
+      )
+    );
+    cargoCrate.position.set(
+      FERRY_CARGO_CRATE_ANCHOR.x,
+      FERRY_CARGO_CRATE_ANCHOR.y + FERRY_CARGO_CRATE_ANCHOR.height * 0.5,
+      FERRY_CARGO_CRATE_ANCHOR.z
+    );
+    const crateStrap = new THREE.Mesh(
+      trackGeo(
+        new THREE.BoxGeometry(
+          FERRY_CARGO_CRATE_ANCHOR.width + 0.018,
+          0.045,
+          FERRY_CARGO_CRATE_ANCHOR.depth + 0.018
+        )
+      ),
+      ironMat
+    );
+    crateStrap.position.set(
+      FERRY_CARGO_CRATE_ANCHOR.x,
+      FERRY_CARGO_CRATE_ANCHOR.y + FERRY_CARGO_CRATE_ANCHOR.height * 0.72,
+      FERRY_CARGO_CRATE_ANCHOR.z
+    );
+    group.add(cargoCrate, crateStrap);
+
     if (!playerCockpit) {
       addCrewCat(0, 0.56, -0.35, 0, 0xf59e0b, 0x0284c7, 'sailor', 0.4);
+    } else if (ferryPbr) {
+      // Mount living non-player cat crew aboard the Lighthouse Port passenger ferry
+      ferryCrewHandle = createFerryCrewGroup(ferryPbr);
+      group.add(ferryCrewHandle.group);
     }
 
     // Dynamic bow foam crest visible when moving
@@ -687,6 +838,7 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
         (bowFoam.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(elapsed * 5.2) * 0.18;
       }
     }
+    ferryCrewHandle?.update(elapsed, reduced);
     if (reduced) return;
 
     for (let i = 0; i < sails.length; i++) {
@@ -716,6 +868,8 @@ export function createCustomShip(options: CustomShipOptions): CustomShipHandle {
     lanternMeshes,
     updateAnimation,
     dispose: () => {
+      ferryCrewHandle?.dispose();
+      ferryPbr?.dispose();
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
     },
